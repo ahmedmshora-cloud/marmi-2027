@@ -1,0 +1,57 @@
+// Corrections made by the admin. The registration file stays as it came; corrections are laid over it, so both the old and the new value are always known.
+import { latin } from './ui.js?v=20261225a';
+
+const FALCON = ['اسم المالك', 'اسم الفريق', 'الجوال', 'رقم الهوية', 'حجل القناص', 'حجل المزرعة', 'الشريحة 1', 'الشريحة 2', 'إسم الصقر', 'ملاحظات'];
+export const FIELDS = {
+  hadad: ['الاسم', 'اسم الفريق', 'مالك الفريق', 'الجوال', 'رقم الشريحة', 'الرقم الشخصي', 'الجنسية', 'الملاحظات'],
+  tala: FALCON, dawo: FALCON,
+  saluki: ['اسم المالك', 'الفريق', 'رقم الجوال', 'رقم الشريحة', 'اسم السلوقي', 'الجنس', 'اللون', 'الرقم الشخصي', 'ملاحظات'],
+};
+const NUMBER = /الجوال|الشريحة|الشخصي|الهوية/;
+export const isNumber = col => NUMBER.test(col);
+export const tidy = (col, s) => { const t = String(s ?? '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim(); return NUMBER.test(col) ? latin(t) : t; };
+export const isPhone = s => /^(974)?[3-7]\d{7}$/.test(s);
+
+// The short fields used by the draw and the sheets, worked out from the registration columns.
+export function derive(kind, cols, v) {
+  const at = c => v[cols.indexOf(c)] || '';
+  if (kind === 'hadad') {
+    const name = at('الاسم'), team = at('اسم الفريق'), owner = at('مالك الفريق'), isTeam = name.startsWith('فريق');
+    return { n: owner || name, t: team || (isTeam ? name : ''), c: at('رقم الشريحة'), p: at('الجوال') };
+  }
+  if (kind === 'saluki') return { n: at('اسم المالك'), t: at('الفريق'), c: at('رقم الشريحة'), b: at('اسم السلوقي'), x: at('الجنس'), l: at('اللون'), p: at('رقم الجوال') };
+  const a = at('حجل القناص'), farm = at('حجل المزرعة'), r = farm && (isPhone(a) || !/\d/.test(a)) ? farm : a;
+  return { n: at('اسم المالك'), t: at('اسم الفريق'), r, hr: a && a !== r ? a : '', c: [at('الشريحة 1'), at('الشريحة 2')].filter(Boolean).join(' / '), b: at('إسم الصقر'), p: at('الجوال') };
+}
+
+// Lays the corrections over the rows. A correction whose starting value no longer matches a newer registration file is not applied; it is returned for review.
+export function applyEdits(comps, edits) {
+  const clash = [];
+  for (const c of comps) for (const r of c.rows) {
+    r.base ||= r.v;
+    const e = edits[r.k]; if (!e && r.v === r.base) continue;
+    const v = [...r.base]; let changed = false;
+    for (const [col, x] of Object.entries(e || {})) {
+      const i = c.cols.indexOf(col); if (i < 0 || r.base[i] === x.to) continue;
+      if (r.base[i] !== x.from) { if (!clash.some(z => z.k === r.k && z.col === col)) clash.push({ k: r.k, col, now: r.base[i], ...x }); continue; }
+      v[i] = x.to; changed = true;
+    }
+    r.v = changed ? v : r.base; Object.assign(r, derive(c.kind, c.cols, r.v)); r.edited = changed;
+  }
+  return clash;
+}
+export const chips = r => (r.c || '').split(/\s*[\/،,\n-]\s*/).filter(Boolean);
+
+// What to warn about before a correction is saved.
+export function warnings(comps, comp, row, v, accepted) {
+  const next = derive(comp.kind, comp.cols, v), out = [], mine = chips(next);
+  for (const chip of new Set(mine)) {
+    if (!chips(row).includes(chip) && !accepted.includes(chip)) for (const c of comps) for (const r of c.rows) if (r.k !== row.k && chips(r).includes(chip)) out.push(`الشريحة ${chip} مسجلة باسم ${r.n} في ${c.name}، طلب ${r.no}`);
+    if (!/^\d{15}$/.test(chip)) out.push(`الشريحة ${chip} ليست 15 رقمًا`);
+  }
+  if (new Set(mine).size < mine.length) out.push('نفس الشريحة مكتوبة مرتين');
+  if (!mine.length && chips(row).length) out.push('السجل يصير بدون شريحة');
+  if (!next.n) out.push('الاسم فاضي');
+  if (next.r && next.r !== row.r) { if (isPhone(next.r)) out.push('الحجل يشبه رقم جوال'); else if (!/\d/.test(next.r)) out.push('الحجل اسم وليس رقم'); }
+  return out;
+}

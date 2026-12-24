@@ -1,63 +1,95 @@
-// The draw: unbiased random order from the browser's cryptographic generator, with one owner's birds spread over the groups and spaced within each.
-function below(n) {
-  const limit = Math.floor(2 ** 32 / n) * n, box = new Uint32Array(1);
-  do crypto.getRandomValues(box); while (box[0] >= limit);
-  return box[0] % n;
-}
-function shuffle(list) {
+// The draw. Random order from the browser's cryptographic generator, then random swaps until the rules hold: no participant or family twice in a group, and wide gaps between one participant's birds.
+const box = new Uint32Array(4096); let used = box.length;
+function word() { if (used === box.length) { crypto.getRandomValues(box); used = 0; } return box[used++]; }
+export function below(n) { const limit = Math.floor(2 ** 32 / n) * n; let x; do x = word(); while (x >= limit); return x % n; }
+const chance = () => word() / 2 ** 32;
+export function shuffle(list) {
   const a = [...list];
   for (let i = a.length - 1; i > 0; i--) { const j = below(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
-const countBy = (items, id) => items.reduce((m, x) => m.set(id(x), (m.get(id(x)) || 0) + 1), new Map());
-
 export function groupSizes(total, groups) {
   const base = Math.floor(total / groups), extra = total % groups;
   return Array.from({ length: groups }, (_, i) => base + (i < extra ? 1 : 0));
 }
 
-function split(items, sizes, id) {
-  const groups = sizes.map(() => []), held = sizes.map(() => new Map());
-  const owners = new Map();
-  for (const x of shuffle(items)) owners.set(id(x), [...(owners.get(id(x)) || []), x]);
-  // Larger owners are placed first so that their birds can be shared out evenly; ties keep the shuffled order.
-  for (const [owner, birds] of [...owners].sort((a, b) => b[1].length - a[1].length)) {
-    for (const bird of birds) {
-      const open = shuffle(sizes.map((_, g) => g).filter(g => groups[g].length < sizes[g]));
-      open.sort((a, b) => (held[a].get(owner) || 0) - (held[b].get(owner) || 0) || (sizes[b] - groups[b].length) - (sizes[a] - groups[a].length));
-      groups[open[0]].push(bird);
-      held[open[0]].set(owner, (held[open[0]].get(owner) || 0) + 1);
+export const BETWEEN = 5; // birds between two birds of one participant, or of two relatives, in a running order
+const widest = (n, k) => Math.floor((n - 1) / (k - 1)); // the largest distance that k birds can all keep from each other
+export const floorFor = (n, k) => Math.min(BETWEEN + 1, widest(n, k));
+// The more room a participant has, the wider the smallest gap. What is left over stays random, so the gaps are not even steps.
+const targetFor = (n, k) => Math.max(floorFor(n, k), Math.min(widest(n, k), Math.round((k === 2 ? 0.8 : 0.7) * n / k)));
+
+// Which birds share a group. Fee birds, when they go last, only trade places with each other.
+function assign(items, sizes, P, feesLast) {
+  const last = x => feesLast && x.fee, order = [...shuffle(items.filter(x => !last(x))), ...shuffle(items.filter(last))];
+  const n = order.length, who = order.map(x => P.of.get(x.k)), at = [], count = sizes.map(() => new Int16Array(P.list.length));
+  sizes.forEach((s, g) => { for (let i = 0; i < s; i++) at.push(g); });
+  const split = order.findIndex(last), first = split < 0 ? n : split;
+  who.forEach((p, i) => count[at[i]][p]++);
+  const load = (g, p) => { let c = count[g][p] * 1000; for (const q of P.kin[p]) if (count[g][q]) c += 10 * count[g][q]; return c; };
+  let stale = 0;
+  for (const until = 40 * n * sizes.length + 20000; stale < until && sizes.length > 1; stale++) {
+    const i = below(n), g = at[i], p = who[i];
+    count[g][p]--; const here = load(g, p); count[g][p]++;
+    if (!here) continue;
+    const j = i < first ? below(first) : first + below(n - first), k = at[j], q = who[j];
+    if (g === k || p === q) continue;
+    count[g][p]--; count[k][q]--;
+    const old = here + load(k, q), now = load(k, p) + load(g, q);
+    if (now <= old) { count[k][p]++; count[g][q]++; who[i] = q; who[j] = p; [order[i], order[j]] = [order[j], order[i]]; if (now < old) stale = 0; }
+    else { count[g][p]++; count[k][q]++; }
+  }
+  let from = 0; return sizes.map(s => order.slice(from, from += s));
+}
+
+// The running order inside one group or one competition.
+function arrange(items, P) {
+  const n = items.length, who = items.map(x => P.of.get(x.k)), times = new Map();
+  for (const p of who) times.set(p, (times.get(p) || 0) + 1);
+  const need = who.map((p, i) => who.map((q, j) => i === j ? 0 : p === q ? targetFor(n, times.get(p)) : P.kin[p].has(q) ? Math.min(BETWEEN + 1, Math.floor(n / 2)) : 0));
+  const hard = who.map((p, i) => who.map((q, j) => i !== j && p === q ? floorFor(n, times.get(p)) : 0));
+  if (n < 3 || !need.some(r => r.some(Boolean))) return shuffle(items);
+  const pay = (a, b, d) => { const x = need[a][b] - d; if (x <= 0) return 0; const y = hard[a][b] - d; return x * x + (y > 0 ? 200 * y * y : 0) + (y > 0 && d === 1 ? 1e5 : 0); };
+  let best, bestCost = Infinity;
+  for (let round = 0; round < 6 && bestCost; round++) {
+    const seat = shuffle(items.map((_, i) => i));
+    let cost = 0; for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) cost += pay(seat[i], seat[j], i - j);
+    if (cost < bestCost) { bestCost = cost; best = [...seat]; }
+    for (let t = 0, steps = 60000; t < steps && cost; t++) {
+      const i = below(n), j = below(n); if (i === j) continue;
+      const a = seat[i], b = seat[j]; let d = 0;
+      for (let m = 0; m < n; m++) { if (m === i || m === j) continue; const c = seat[m], x = Math.abs(m - i), y = Math.abs(m - j); d += pay(a, c, y) - pay(a, c, x) + pay(b, c, x) - pay(b, c, y); }
+      if (d <= 0 || chance() < Math.exp(-d / (30 * (1 - t / steps) ** 2 + 0.01))) { seat[i] = b; seat[j] = a; cost += d; if (cost < bestCost) { bestCost = cost; best = [...seat]; } }
     }
   }
-  return groups;
+  return best.map(i => items[i]);
 }
 
-function tryOrder(items, id, gap) {
-  const pool = new Map();
-  for (const x of shuffle(items)) pool.set(id(x), [...(pool.get(id(x)) || []), x]);
-  const step = new Map([...pool].map(([o, b]) => [o, b.length > 1 ? Math.min(gap, Math.floor((items.length - 1) / (b.length - 1))) : 1]));
-  const last = new Map(), out = [];
-  while (out.length < items.length) {
-    const here = out.length, left = items.length - here;
-    const free = [...pool].filter(([o, b]) => b.length && (!last.has(o) || here - last.get(o) >= step.get(o)));
-    if (!free.length) return null;
-    // An owner whose remaining birds only just fit has to go now; otherwise every remaining bird has the same chance.
-    const due = free.filter(([o, b]) => (b.length - 1) * step.get(o) + 1 >= left);
-    const from = due.length ? due : free;
-    let pick = below(from.reduce((n, [, b]) => n + b.length, 0)), chosen;
-    for (const entry of from) { if (pick < entry[1].length) { chosen = entry; break; } pick -= entry[1].length; }
-    out.push(chosen[1].pop());
-    last.set(chosen[0], here);
-  }
-  return out;
-}
-
-export function runDraw(items, { groups = 1, spread = true, id }) {
-  const sizes = groupSizes(items.length, groups);
+export function runDraw(items, { sizes, people, feesLast = false, spread = true }) {
   if (!spread) { const all = shuffle(items); let at = 0; return sizes.map(n => all.slice(at, at += n)); }
-  return split(items, sizes, id).map(g => {
-    for (let gap = 4; gap > 1; gap--) for (let t = 0; t < 60; t++) { const order = tryOrder(g, id, gap); if (order) return order; }
-    return shuffle(g);
-  });
+  return assign(items, sizes, people, feesLast).map(g => arrange(g, people));
 }
-export { countBy };
+
+// Checks a finished draw against the rules, from the draw itself and not from how it was made.
+export function review(groups, P, { feesLast = false } = {}) {
+  const G = groups.length, total = new Map(), gaps = [], family = [], near = [], crowded = [];
+  for (const g of groups) for (const r of g) { const p = P.of.get(r.k); total.set(p, (total.get(p) || 0) + 1); }
+  groups.forEach((g, at) => {
+    const seats = new Map(); g.forEach((r, i) => { const p = P.of.get(r.k); seats.set(p, [...(seats.get(p) || []), i]); });
+    for (const [p, s] of seats) {
+      const fair = Math.ceil(total.get(p) / G);
+      if (s.length > 1) { const steps = s.slice(1).map((x, i) => x - s[i] - 1); gaps.push({ g: at, p, n: s.length, min: Math.min(...steps), max: Math.max(...steps), can: widest(g.length, s.length) - 1 }); }
+      if (G > 1 && s.length > Math.max(1, fair)) crowded.push({ g: at, p, n: s.length });
+      for (const q of P.kin[p]) if (q > p && seats.has(q)) {
+        if (G > 1) family.push({ g: at, p, q });
+        const min = Math.min(...s.flatMap(a => seats.get(q).map(b => Math.abs(a - b) - 1)));
+        if (min < BETWEEN) near.push({ g: at, p, q, min });
+      }
+    }
+  });
+  const feeGroups = feesLast ? [...new Set(groups.flatMap((g, i) => g.some(r => r.fee) ? [i] : []))] : [];
+  let feesOk = true, seen = false;
+  if (feesLast) for (const g of groups) { const any = g.some(r => r.fee); if (seen && g.some(r => !r.fee)) feesOk = false; if (any) seen = true; }
+  const many = [...total].filter(([, n]) => n > G * 2).map(([p, n]) => ({ p, n, most: Math.max(...groups.map(g => g.filter(r => P.of.get(r.k) === p).length)) }));
+  return { sizes: groups.map(g => g.length), gaps, family, near, crowded, many, feeGroups, feesOk, twice: [...total].filter(([, n]) => n > G && G > 1).map(([p, n]) => ({ p, n })) };
+}

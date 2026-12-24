@@ -1,7 +1,6 @@
 // One layout for every sheet. It produces positioned pages, which are shown and printed as SVG and written to PDF, so both always match.
 export const INK = '#222222', MAROON = '#8A1538', SAND = '#EFE4D2', ZEBRA = '#F7F3F4', GRID = '#D8C6CC', GREY = '#555555';
 const PORTRAIT = [595.28, 841.89], SIDE = 19.84, TOP = 28.35, FOOT = 34;
-const FEST = 'مهرجان قطر الدولي للصقور والصيد', EDITION = '«مرمي 2027» · «النسخة 18»';
 export const IMAGES = { gannas: ['admin/img/gannas.png', 327 / 228], marmi: ['admin/img/marmi.png', 1200 / 437] };
 
 const ctx = document.createElement('canvas').getContext('2d');
@@ -51,9 +50,7 @@ function start(size, title, cols, footer) {
   const p = new Page(size), W = p.w - SIDE * 2, right = p.w - SIDE;
   const [, gr] = IMAGES.gannas, [, mr] = IMAGES.marmi;
   p.image('gannas', right - 54 * gr, TOP - 4, 54 * gr, 54);
-  p.image('marmi', SIDE, TOP, 46 * mr, 46);
-  p.text(FEST, p.w / 2, TOP + 21, { size: 16, color: MAROON });
-  p.text(EDITION, p.w / 2, TOP + 41, { size: 11.5 });
+  p.image('marmi', SIDE, TOP - 2, 52 * mr, 52);
   p.line(SIDE, TOP + 58, right, TOP + 58, MAROON, 0.8);
   let y = TOP + 72;
   p.cell(SIDE, y, W, 30, title, { fill: MAROON, color: '#FFFFFF', size: 14 }); y += 30;
@@ -62,7 +59,6 @@ function start(size, title, cols, footer) {
   const fy = p.h - 25.5;
   p.line(SIDE, fy, right, fy, MAROON, 0.8);
   if (footer.date) { p.text('التاريخ:', right, fy + 13, { size: 9.5, color: MAROON, align: 'r' }); p.text(footer.date, right - measure('التاريخ: ', 9.5, true) - 2, fy + 13, { size: 9.5, bold: false, align: 'r' }); }
-  p.text(footer.name, SIDE, fy + 13, { size: 9.5, bold: false, align: 'l' });
   if (footer.page) p.text(footer.page, p.w / 2, fy + 13, { size: 9.5, bold: false });
   return { p, y: y + hh, xs };
 }
@@ -92,25 +88,23 @@ function paginate(needs, h, room, tail) {
   return pages;
 }
 
-export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, footer, size = PORTRAIT, tight = 15.6 }) {
+export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, footer, size = PORTRAIT, tight = 15.6, onePage = 20 }) {
   const W = size[0] - SIDE * 2, xs = columns(cols, W, size[0] - SIDE);
   const headH = Math.max(22.5, ...cols.map((c, i) => wrap(c.head, xs[i].w - 4, c.headSize || 11, true).length * 13.5 + 8));
   const room = size[1] - FOOT - (TOP + 72 + 30 + headH);
   const lines = rows.map((r, n) => cols.map((c, i) => c.draw ? [] : wrap(c.get(r, n), xs[i].w - (c.pad ?? 4) * 2, c.size || 11, c.bold !== false)));
   const needs = lines.map(row => Math.max(...row.map((l, i) => l.length > 1 ? l.length * (cols[i].size || 11) * 1.22 + 2 : (cols[i].size || 11) * 1.3)));
-  // One page while the rows stay easy to write in, then two pages, and only a list too long for two gets more.
-  const easy = Math.min(max, 20);
+  // One page while the rows stay easy to write in, then as few pages as the set font size allows, with the rows as tall as those pages take.
+  const easy = Math.min(max, onePage);
   let low = easy, count = paginate(needs, low, room, tail).length;
   if (count > 2) { low = tight; count = paginate(needs, low, room, tail).length; }
-  // A list too long for two pages gets comfortable rows instead.
-  if (count > 2) { low = Math.min(max, 21); count = paginate(needs, low, room, tail).length; }
   let h = max;
   while (h > low && paginate(needs, h, room, tail).length > count) h -= 0.5;
   const plan = paginate(needs, h, room, tail);
   return plan.map((list, k) => {
     const s = start(size, title, cols, { ...footer, page: plan.length > 1 ? `صفحة ${k + 1} من ${plan.length}` : '' });
     let y = s.y;
-    s.p.rowHeight = h;
+    s.p.rowHeight = h; s.p.list = list;
     for (const i of list) {
       const rh = Math.max(h, needs[i]), fill = i % 2 ? ZEBRA : '#FFFFFF';
       cols.forEach((c, j) => {
@@ -127,16 +121,17 @@ export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, foo
 // ---------- what each sheet holds
 const chipLines = r => (r.c || '').split(/\s*[\/-]\s*/).filter(Boolean).join('\n');
 const order = { head: 'الترتيب', w: 7.5, pad: 2, size: 11, bold: false, color: GREY, get: (r, i) => i + 1 };
-const person = (o, w, head) => ({ head, w, size: 12, align: 'r', pad: 5, get: r => o.team && r.t || r.n });
+const person = (o, w, head) => ({ head, w, size: 12, align: 'r', pad: 5, get: r => (o.team && r.t || r.n) + (r.fee && o.fees ? ' (رسوم)' : '') });
 const ring = w => ({ head: 'الحجل', w, size: 11.5, ltr: true, get: r => r.r });
 const chip = (w, head = 'الشريحة') => ({ head, w, size: 10, pad: 2, ltr: true, get: chipLines });
 const saluki = [{ head: 'اسم السلوقي', w: 14, size: 12, get: r => r.b }, { head: 'الجنس', w: 8, size: 11, bold: false, get: r => r.x }, { head: 'اللون', w: 10, size: 11, bold: false, get: r => r.l }];
 
 export function sheetColumns(kind, type, o) {
+  if (o.cols) return o.cols;
   if (kind === 'saluki') return [order, person(o, 36, 'اسم المشارك'), ...saluki, chip(20, 'رقم الشريحة')];
   if (kind === 'hadad') {
     const no = { head: 'رقم الطلب', w: 11, size: 11.5, ltr: true, get: r => r.no };
-    return type === 'taf' ? [order, person(o, 38, 'الاسم'), no, chip(19), { head: 'التوقيت', w: 14, draw: 'time' }, { head: 'ملاحظات', w: 12, get: () => '' }] : [order, person(o, 40, 'اسم المشارك'), no, chip(21), { head: 'وقت التسجيل', w: 20, size: 11, bold: false, get: r => r.b }];
+    return type === 'taf' ? [order, person(o, 38, 'الاسم'), no, chip(19), { head: 'التوقيت', w: 14, draw: 'time' }, { head: 'ملاحظات', w: 12, get: () => '' }] : [order, person(o, 46, 'اسم المشارك'), chip(22), { head: 'ملاحظات', w: 25, size: 11, get: () => '' }];
   }
   const tala = kind === 'tala';
   if (type === 'taf') return [order, person(o, tala ? 38 : 36, 'الاسم'), ring(tala ? 13 : 22), chip(16), { head: 'التوقيت', w: 12, draw: 'time' }, { head: 'ملاحظات', w: tala ? 12 : 9, get: () => '' }];
@@ -147,7 +142,7 @@ const PLACES = ['المركز الأول', 'المركز الثاني', 'الم�
 export function resultRows(o) {
   if (o.stage === 'final') return { head: 'الفائزون', rows: PLACES, first: 'المركز' };
   if (!o.qualify) return null;
-  return o.qualify === 1 ? { head: 'نتيجة المجموعة', rows: ['المتأهل'], first: '' } : { head: 'المتأهلون إلى النهائي', rows: Array.from({ length: o.qualify }, (_, i) => String(i + 1)), first: 'م' };
+  return o.qualify === 1 ? { head: 'نتيجة المجموعة', rows: ['المتأهل'], first: '' } : { head: 'المتأهلون', rows: Array.from({ length: o.qualify }, (_, i) => String(i + 1)), first: 'م' };
 }
 export const resultSecond = kind => ({ saluki: 'اسم السلوقي', hadad: 'الشريحة' })[kind] || 'الحجل';
 
@@ -170,9 +165,10 @@ export function sheetPages(kind, type, groups, o) {
   const cols = sheetColumns(kind, type, o);
   return groups.flatMap((g, at) => {
     const mark = pages => { for (const p of pages) p.group = at; return pages; };
-    const base = { title: g.title, cols, rows: g.rows, footer: { date: o.date, name: o.name }, max: kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
+    const base = { title: g.title, cols, rows: g.rows, footer: { date: o.date }, max: o.cols ? 34 : kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
     if (type === 'taf') { const t = tafTail(kind, o); return mark(listPages({ ...base, tail: t.height, drawTail: t.draw })); }
-    return mark(listPages({ ...base, tail: 20, drawTail: (p, y, W, right) => p.text(`${o.noun}: ${g.rows.length}`, right, y + 15, { size: 11, align: 'r' }) }));
+    // A هدد التحدي group of 35 or 36 names stays on one page.
+    return mark(listPages({ ...base, ...(kind === 'hadad' && !o.cols ? { onePage: 15.6 } : {}), tail: 20, drawTail: (p, y, W, right) => p.text(g.foot ?? `${o.noun}: ${g.rows.length}`, right, y + 15, { size: 11, align: 'r' }) }));
   });
 }
 export function dataPages(title, heads, rows, o) {
@@ -181,7 +177,7 @@ export function dataPages(title, heads, rows, o) {
     const longest = Math.max(6, ...rows.map(r => Math.min(String(r[i] ?? '').length, 26)));
     return { head, headSize: 8, w: longest + 1.5, size: 8, pad: 2, bold: false, ltr: /^[\x00-\x7f\s]*$/.test(rows.map(r => r[i]).join('')), get: r => r[i] };
   });
-  return listPages({ title, cols, rows, max: 18, tight: 13, size, footer: { date: o.date, name: o.name } });
+  return listPages({ title, cols, rows, max: 18, tight: 13, size, footer: { date: o.date } });
 }
 
 // ---------- screen and print

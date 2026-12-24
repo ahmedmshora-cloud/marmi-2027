@@ -1,7 +1,6 @@
 // Excel and Word versions of the same sheets, in the approved format.
-import { sheetColumns, resultRows, resultSecond, COMMITTEE, IMAGES, wrap } from './sheets.js';
+import { sheetColumns, resultRows, resultSecond, COMMITTEE, IMAGES, wrap } from './sheets.js?v=20261225a';
 const RED = '8A1538', SAND = 'EFE4D2', ZEB = 'F7F3F4', GRID = 'D8C6CC', INK = '222222', GREY = '555555';
-const FEST = 'مهرجان قطر الدولي للصقور والصيد', EDITION = '«مرمي 2027» · «النسخة 18»';
 const bytes = async id => (await fetch(new URL(IMAGES[id][0], document.baseURI))).arrayBuffer();
 const chipText = s => String(s ?? '');
 
@@ -19,22 +18,24 @@ async function book(ExcelJS) {
   const img = {}; for (const id of ['gannas', 'marmi']) img[id] = wb.addImage({ buffer: await bytes(id), extension: 'png' });
   return { wb, img, used: new Set() };
 }
-function begin({ wb, img, used }, name, title, heads, widths, o, landscape) {
-  const ws = wb.addWorksheet(tab(used, name), { views: [{ rightToLeft: true, showGridLines: false, state: 'frozen', ySplit: 5 }] }), n = heads.length;
+// The logos, the title and the column heads at the top of a printed page. Returns the next free row.
+function top({ img }, ws, r, title, heads) {
+  const n = heads.length;
+  [34, 24, 8].forEach((h, i) => { ws.getRow(r + i).height = h; });
+  for (let i = 1; i <= n; i++) ws.getCell(r + 2, i).border = { bottom: { style: 'medium', color: { argb: 'FF' + RED } } };
+  ws.addImage(img.gannas, { tl: { col: 0.1, row: r - 1 + 0.1 }, ext: { width: 92, height: 64 } });
+  ws.addImage(img.marmi, { tl: { col: n - 2 + 0.6, row: r - 1 + 0.1 }, ext: { width: 170, height: 62 } });
+  ws.mergeCells(r + 3, 1, r + 3, n);
+  Object.assign(ws.getCell(r + 3, 1), { value: title, font: font(14, true, 'FFFFFF'), fill: fill(RED), alignment: mid }); ws.getRow(r + 3).height = 30;
+  heads.forEach((h, i) => Object.assign(ws.getCell(r + 4, i + 1), { value: h, font: font(11, true, RED), fill: fill(SAND), alignment: mid, border: box })); ws.getRow(r + 4).height = 26;
+  return r + 5;
+}
+function begin(b, name, title, heads, widths, o, landscape) {
+  const ws = b.wb.addWorksheet(tab(b.used, name), { views: [{ rightToLeft: true, showGridLines: false, state: 'frozen', ySplit: 5 }] });
   widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
-  for (const [r, t, s, c, h] of [[1, FEST, 16, RED, 34], [2, EDITION, 12, INK, 24]]) {
-    if (n > 3) ws.mergeCells(r, 2, r, n - 1);
-    const cell = ws.getCell(r, n > 3 ? 2 : 1); cell.value = t; cell.font = font(s, true, c); cell.alignment = mid; ws.getRow(r).height = h;
-  }
-  ws.getRow(3).height = 8;
-  for (let i = 1; i <= n; i++) ws.getCell(3, i).border = { bottom: { style: 'medium', color: { argb: 'FF' + RED } } };
-  ws.addImage(img.gannas, { tl: { col: 0.1, row: 0.1 }, ext: { width: 86, height: 60 } });
-  ws.addImage(img.marmi, { tl: { col: n - 1 + 0.02, row: 0.15 }, ext: { width: 120, height: 44 } });
-  ws.mergeCells(4, 1, 4, n);
-  Object.assign(ws.getCell(4, 1), { value: title, font: font(14, true, 'FFFFFF'), fill: fill(RED), alignment: mid }); ws.getRow(4).height = 30;
-  heads.forEach((h, i) => Object.assign(ws.getCell(5, i + 1), { value: h, font: font(11, true, RED), fill: fill(SAND), alignment: mid, border: box })); ws.getRow(5).height = 26;
-  ws.pageSetup = { paperSize: 9, orientation: landscape ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: { left: .3, right: .3, top: .4, bottom: .6, header: .2, footer: .3 }, printTitlesRow: '4:5' };
-  ws.headerFooter.oddFooter = `&L&"Tajawal,Regular"&9${o.name}&R&"Tajawal,Bold"&10${o.date ? 'التاريخ: ' + o.date : ''}`;
+  top(b, ws, 1, title, heads);
+  ws.pageSetup = { paperSize: 9, orientation: landscape ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: { left: .3, right: .3, top: .4, bottom: .6, header: .2, footer: .3 }, ...(landscape ? { printTitlesRow: '1:5' } : {}) };
+  ws.headerFooter.oddFooter = `&C&"Tajawal,Regular"&9${landscape ? '&P' : ''}&R&"Tajawal,Bold"&10${o.date ? 'التاريخ: ' + o.date : ''}`;
   return ws;
 }
 function band(ws, r, c1, c2, text, { red, h, plain } = {}) {
@@ -43,12 +44,14 @@ function band(ws, r, c1, c2, text, { red, h, plain } = {}) {
   if (!plain) Object.assign(ws.getCell(r, c1), { value: text, font: font(red ? 12 : 11, true, red ? 'FFFFFF' : INK), fill: fill(red ? RED : SAND), alignment: mid });
   ws.getRow(r).height = Math.max(ws.getRow(r).height || 0, h || 25);
 }
-export async function sheetsXlsx(ExcelJS, kind, type, groups, o, rowHeights, pageCounts) {
+export async function sheetsXlsx(ExcelJS, kind, type, groups, o, plans) {
   const b = await book(ExcelJS), cols = sheetColumns(kind, type, o), total = cols.reduce((n, c) => n + c.w, 0), n = cols.length;
   for (const [gi, g] of groups.entries()) {
-    const widths = cols.map(c => c.w / total * 118), ws = begin(b, g.tab, g.title, cols.map(c => c.head), widths, o);
+    // Every printed page gets its own block with the logos, because Excel does not repeat pictures from page to page.
+    const plan = plans[gi], breaks = new Map(plan.slice(1).map(p => [p.list[0], p])), widths = cols.map(c => c.w / total * 118), ws = begin(b, g.tab, g.title, cols.map(c => c.head), widths, o);
     let r = 6;
     g.rows.forEach((x, i) => {
+      if (breaks.has(i)) { ws.getRow(r - 1).addPageBreak(); r = top(b, ws, r, g.title, cols.map(c => c.head)); }
       let lines = 1;
       cols.forEach((c, j) => {
         const v = c.draw ? '        :        :        ' : c.get(x, i), cell = ws.getCell(r, j + 1);
@@ -59,7 +62,7 @@ export async function sheetsXlsx(ExcelJS, kind, type, groups, o, rowHeights, pag
         if (i % 2) cell.fill = fill(ZEB);
         lines = Math.max(lines, wrap(String(v ?? ''), c.w / total * 540 - 8, c.size || 11, true).length);
       });
-      ws.getRow(r++).height = Math.max(rowHeights[gi], lines * 16 + 6);
+      ws.getRow(r++).height = Math.max(plan[0].rowHeight, lines * 16 + 6);
     });
     if (type === 'taf') {
       const res = resultRows(o); r++;
@@ -72,8 +75,9 @@ export async function sheetsXlsx(ExcelJS, kind, type, groups, o, rowHeights, pag
       band(ws, r, 1, 1, 'عدد الحضور', { h: 36 }); band(ws, r, 2, 2, '', { plain: true, h: 36 }); band(ws, r, 3, 3, 'عدد الغياب', { h: 36 }); band(ws, r, 4, 4, '', { plain: true, h: 36 });
       band(ws, r, 5, 5, `اعتماد رئيس لجنة ${COMMITTEE[kind]}`, { h: 36 }); ws.getCell(r, 5).font = font(9); band(ws, r, 6, 6, '', { plain: true, h: 36 }); r += 2;
       band(ws, r++, 1, n, 'ملاحظات اللجنة', { red: true }); band(ws, r, 1, n, '', { plain: true, h: 80 });
-    } else { ws.getCell(r, 1).value = `${o.noun}: ${g.rows.length}`; ws.getCell(r, 1).font = font(11); ws.getCell(r, 1).alignment = { horizontal: 'right', readingOrder: 'rtl' }; }
-    ws.pageSetup.fitToHeight = pageCounts[gi];
+    } else { ws.getCell(r, 1).value = g.foot ?? `${o.noun}: ${g.rows.length}`; ws.getCell(r, 1).font = font(11); ws.getCell(r, 1).alignment = { horizontal: 'right', readingOrder: 'rtl' }; }
+    // Excel ignores page breaks while it fits to pages, so a sheet of several pages is printed at a fixed scale.
+    if (plan.length > 1) { ws.pageSetup.fitToPage = false; ws.pageSetup.scale = 82; } else ws.pageSetup.fitToHeight = 1;
     ws.pageSetup.printArea = `A1:${letter(n)}${r}`;
   }
   return b.wb.xlsx.writeBuffer();
@@ -96,9 +100,11 @@ export async function sensorXlsx(ExcelJS, groups, o) {
   const wb = new ExcelJS.Workbook(), used = new Set();
   for (const g of groups) {
     const ws = wb.addWorksheet(tab(used, g.tab), { views: [{ rightToLeft: true }] });
-    ws.addRow(['الترتيب', 'الاسم', o.ringHead, 'الشريحة', o.birdHead]);
-    g.rows.forEach((r, i) => ws.addRow([i + 1, o.team && r.t || r.n, r.r || r.no, chipText(r.c), r.b]));
-    [9, 42, 30, 34, 20].forEach((w, i) => { ws.getColumn(i + 1).width = w; }); ws.getColumn(3).numFmt = ws.getColumn(4).numFmt = '@';
+    const hadad = o.ringHead !== 'الحجل'; // these birds have no ring and no name
+    const cols = [['الترتيب', 9, (r, i) => i + 1], ['الاسم', 42, r => o.team && r.t || r.n], !hadad && ['الحجل', 30, r => r.r], ['الشريحة', 34, r => chipText(r.c)], [o.birdHead, 20, r => hadad ? '' : r.b]].filter(Boolean);
+    ws.addRow(cols.map(c => c[0]));
+    g.rows.forEach((r, i) => ws.addRow(cols.map(c => c[2](r, i))));
+    cols.forEach((c, i) => { const x = ws.getColumn(i + 1); x.width = c[1]; if (/الحجل|الشريحة/.test(c[0])) x.numFmt = '@'; });
   }
   return wb.xlsx.writeBuffer();
 }
@@ -123,9 +129,9 @@ async function word(D, sections, o, landscape) {
       properties: { page: { size: { width: 11906, height: 16838, orientation: landscape ? D.PageOrientation.LANDSCAPE : D.PageOrientation.PORTRAIT }, margin: { top: 500, bottom: 500, left: 400, right: 400, header: 300, footer: 300 } } },
       headers: { default: new D.Header({ children: [table([row([
         cell('', W * .22, { nob: true, kids: [par([pic(g, 86, 60)], 'right')] }),
-        cell('', W * .56, { nob: true, kids: [par([run(FEST, { size: 16, color: RED })]), par([run(EDITION, { size: 11.5 })])] }),
-        cell('', W * .22, { nob: true, kids: [par([pic(m, 126, 46)], 'left')] })], 50)], [W * .22, W * .56, W * .22]), new D.Paragraph({ children: [], border: { top: { style: D.BorderStyle.SINGLE, size: 8, color: RED, space: 1 } }, spacing: { before: 0, after: 60 } })] }) },
-      footers: { default: new D.Footer({ children: [par([...(o.date ? [run('التاريخ: ', { size: 9.5, color: RED }), run(o.date, { size: 9.5, bold: false }), new D.TextRun({ text: '\t', rightToLeft: true })] : []), run(o.name, { size: 9.5, bold: false })], 'right', { tabStops: [{ type: 'right', position: W }], border: { top: { style: D.BorderStyle.SINGLE, size: 8, color: RED, space: 4 } } })] }) },
+        cell('', W * .44, { nob: true, kids: [par([])] }),
+        cell('', W * .34, { nob: true, kids: [par([pic(m, 165, 60)], 'left')] })], 50)], [W * .22, W * .44, W * .34]), new D.Paragraph({ children: [], border: { top: { style: D.BorderStyle.SINGLE, size: 8, color: RED, space: 1 } }, spacing: { before: 0, after: 60 } })] }) },
+      footers: { default: new D.Footer({ children: [par([...(o.date ? [run('التاريخ: ', { size: 9.5, color: RED }), run(o.date, { size: 9.5, bold: false })] : [run('')])], 'right', { tabStops: [{ type: 'right', position: W }], border: { top: { style: D.BorderStyle.SINGLE, size: 8, color: RED, space: 4 } } })] }) },
       children: draw(kit),
     })),
   });
@@ -139,11 +145,11 @@ const listTable = (k, title, cols, rows, heights) => {
     ...rows.map((r, n) => k.row(cols.map((c, i) => k.cell(c.draw ? ':          :' : c.get(r, n), ws[i], { size: c.size || 11, bold: c.bold !== false, color: (c.color || INK).replace('#', ''), align: c.align === 'r' ? 'right' : 'center', ltr: c.ltr, fill: n % 2 ? ZEB : undefined })), heights)),
   ], ws);
 };
-export function sheetsDocx(D, kind, type, groups, o, rowHeights) {
+export function sheetsDocx(D, kind, type, groups, o, plans) {
   const cols = sheetColumns(kind, type, o);
   return word(D, groups.map((g, gi) => k => {
-    const out = [listTable(k, g.title, cols, g.rows, rowHeights[gi])];
-    if (type !== 'taf') return [...out, k.par([k.run(`${o.noun}: ${g.rows.length}`)], 'right', { spacing: { before: 80 } })];
+    const out = [listTable(k, g.title, cols, g.rows, plans[gi][0].rowHeight)];
+    if (type !== 'taf') return [...out, k.par([k.run(g.foot ?? `${o.noun}: ${g.rows.length}`)], 'right', { spacing: { before: 80 } })];
     const res = resultRows(o);
     if (res) {
       const w = [k.W * .18, k.W * .5, k.W * .32], h = res.rows.length > 4 ? 26 : res.rows.length === 4 ? 30 : 42;
