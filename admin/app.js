@@ -292,10 +292,10 @@ async function open(data) {
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const total = DATA.comps.reduce((n, c) => n + c.rows.length, 0), sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
-  const out = () => { store(sessionStorage, SESSION, null); location.reload(); };
+  const out = () => { store(sessionStorage, SESSION, null); store(sessionStorage, 'marmi', null); location.reload(); };
   view = h('main');
   root = h('div', { class: 'app' },
-    h('header', { class: 'top' }, h('img', { src: url(IMAGES.gannas[0]).href, alt: 'جمعية القناص القطرية' }), h('div', {}, h('b', {}, `إدارة ${YEAR}`), h('span', {}, `${total} تسجيل، آخر تحديث ${DATA.updated}`)), h('button', { type: 'button', class: 'btn light', onclick: out }, 'خروج')),
+    h('header', { class: 'top' }, h('img', { src: url(IMAGES.gannas[0]).href, alt: 'جمعية القناص القطرية' }), h('div', {}, h('b', {}, `إدارة ${YEAR}`), h('span', {}, `${total} تسجيل، آخر تحديث ${DATA.updated}`)), h('button', { type: 'button', class: 'btn light', onclick: out }, 'تسجيل الخروج')),
     h('div', { class: 'phone' }, h('label', {}, h('span', { class: 'sr' }, 'المسابقة'), h('select', { onchange: e => go(DATA.comps.find(c => c.name === e.target.value)) }, DATA.comps.map(c => h('option', { value: c.name }, `${nice(c)} (${c.rows.length})`))))),
     h('nav', { 'aria-label': 'المسابقات' }, sections.map(([t, k]) => [h('h2', {}, t), DATA.comps.filter(c => c.kind === k).map(c => h('button', { type: 'button', 'data-c': c.name, onclick: () => go(c) }, h('span', {}, k === 'dawo' ? c.name.replace('دعو ', '') : k === 'saluki' ? c.name.replace('السلوقي ', '') : c.name), h('i', {}, c.rows.length)))])), view);
   document.body.replaceChildren(root);
