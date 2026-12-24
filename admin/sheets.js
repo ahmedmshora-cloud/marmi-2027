@@ -270,7 +270,7 @@ export function visualRuns(text, ltr) {
 }
 export async function toPdf(pages, { PDFLib, fontkit, title }) {
   const { PDFDocument, rgb } = PDFLib, doc = await PDFDocument.create();
-  doc.registerFontkit(fontkit); doc.setTitle(title); doc.setLanguage('ar');
+  doc.registerFontkit(fontkit); doc.setTitle(title); doc.setLanguage('ar'); doc.catalog.getOrCreateViewerPreferences().setReadingDirection('R2L'); // pages side by side start from the right
   const get = async u => (await fetch(new URL(u, document.baseURI))).arrayBuffer();
   const [reg, bold, g, m] = await Promise.all([get('admin/fonts/Tajawal-Regular.ttf'), get('admin/fonts/Tajawal-Bold.ttf'), get(IMAGES.gannas[0]), get(IMAGES.marmi[0])]);
   const fonts = { r: await doc.embedFont(reg), b: await doc.embedFont(bold) }, img = { gannas: await doc.embedPng(g), marmi: await doc.embedPng(m) };
