@@ -1,10 +1,10 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225b';
-import { runDraw, groupSizes, review, BETWEEN } from './draw.js?v=20261225b';
-import { people, pairKey } from './kin.js?v=20261225b';
-import { FIELDS, applyEdits, warnings, tidy, isNumber, chips } from './records.js?v=20261225b';
-import { RULES, readTime, byTime, through, winners, tally } from './outcome.js?v=20261225b';
-import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225b';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225c';
+import { runDraw, groupSizes, review, BETWEEN } from './draw.js?v=20261225c';
+import { people, pairKey } from './kin.js?v=20261225c';
+import { FIELDS, applyEdits, warnings, tidy, isNumber, chips } from './records.js?v=20261225c';
+import { RULES, readTime, byTime, through, winners, tally } from './outcome.js?v=20261225c';
+import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225c';
 
 const YEAR = 'مرمي 2027', STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed', DEVICE = 'marmi-device', SESSION = 'marmi-admin';
 const url = p => new URL(p, document.baseURI);
@@ -145,17 +145,19 @@ function checks(c) {
 }
 
 // ---------- groups for the sheets
-function sheetGroups() {
-  const d = drawOf(), rows = byKey.get(comp.name), kind = ui.type === 'names' ? 'كشف أسماء' : 'كشف تفريغ';
+function sheetGroups(type = ui.type) {
+  const d = drawOf(), rows = byKey.get(comp.name), kind = type === 'names' ? 'كشف أسماء' : 'كشف تفريغ';
   const base = `${kind} ${stageWord()}${nice(comp)}`;
   if (!d) return [{ title: base, tab: nice(comp), rows: pool() }];
   const many = d.groups.length > 1;
   return d.groups.map((g, i) => ({ n: i + 1, title: many ? `${base} - ${d.label} ${i + 1}` : base, tab: many ? `${d.label} ${i + 1}` : nice(comp), rows: g.map(k => rows.get(k)).filter(Boolean) })).filter(g => g.rows.length);
 }
-const chosen = () => { const all = sheetGroups(), only = ui.only?.[slot()]; return only ? all.filter(g => g.n === only) : all; };
+// هدد التحدي sheets are printed one group at a time, so its first group is chosen to begin with. Zero means every group.
+const onlyGroup = () => (drawOf()?.groups.length || 1) < 2 ? 0 : ui.only?.[slot()] ?? (comp.kind === 'hadad' ? 1 : 0);
+const chosen = type => { const all = sheetGroups(type), only = onlyGroup(); return only ? all.filter(g => g.n === only) : all; };
 const qualify = () => comp.kind === 'hadad' && setting().through == null ? 0 : comp.kind === 'dawo' && setting().box == null ? 0 : comp.kind === 'dawo' ? setting().box : passCount();
 const options = () => ({ team: ui.team, date: dateText(ui.date), fees: ui.fees, name: `${stageWord()}${nice(comp)} ${YEAR}`, noun: noun(comp), stage: isFinal() ? 'final' : 'main', qualify: isFinal() ? 0 : qualify(), birdHead: { saluki: 'اسم السلوقي', hadad: 'ملاحظات' }[comp.kind] || 'اسم الطير', ringHead: comp.kind === 'hadad' ? 'رقم الطلب' : 'الحجل' });
-const fileName = () => `${ui.type === 'names' ? 'كشف أسماء' : 'كشف تفريغ'} ${stageWord()}${nice(comp)} ${YEAR}${ui.only?.[slot()] ? ` ${drawOf().label} ${ui.only[slot()]}` : ''}`;
+const fileName = (what = ui.type === 'names' ? 'كشف أسماء' : 'كشف تفريغ') => `${what} ${stageWord()}${nice(comp)} ${YEAR}${onlyGroup() ? ` ${drawOf().label} ${onlyGroup()}` : ''}`;
 const drift = () => {
   const d = drawOf(); if (!d) return null;
   const inDraw = new Set(d.groups.flat()), now = new Set(pool().map(r => r.k));
@@ -174,7 +176,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261225b');
+const office = () => import('./office.js?v=20261225c');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([, i]) => c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -356,15 +358,19 @@ const dateField = o => h('label', {}, 'التاريخ', h('input', { type: 'date
 function sheetsTab() {
   const d = drawOf(), out = [stageBar()];
   if (!pool().length && !d) return [...out, noPool()];
-  const all = sheetGroups(), groups = chosen(), o = options(), pages = sheetPages(comp.kind, ui.type, groups, o), name = fileName(), only = ui.only?.[slot()];
-  const set = (k, v) => { ui[k] = v; render(); };
+  if (!d && comp.kind === 'hadad') return [...out, h('section', { class: 'card empty' }, h('p', {}, 'كشوف هدد التحدي تنطبع لكل مجموعة على حدة، فاعمل القرعة أولًا.'), h('div', { class: 'row center' }, button('فتح القرعة', () => { tabName = 'draw'; render(); })))];
+  const all = sheetGroups(), groups = chosen(), o = options(), pages = sheetPages(comp.kind, ui.type, groups, o), name = fileName(), only = onlyGroup();
+  const set = (k, v) => { ui[k] = v; render(); }, show = n => { (ui.only ||= {})[slot()] = n; render(); };
+  // Names then تفريغ of the same group, ready for one print run.
+  const both = () => { const two = ['names', 'taf'].map(t => { const g = chosen(t), p = sheetPages(comp.kind, t, g, o); return g.map((_, i) => p.filter(x => x.group === i)); }); return two[0].flatMap((p, i) => [...p, ...two[1][i]]); };
   out.push(h('section', { class: 'card' },
     h('div', { class: 'row between' }, pick('نوع الكشف', [['names', 'كشف الأسماء'], ['taf', 'كشف التفريغ']], ui.type, v => set('type', v)), h('span', { class: 'tag' + (d?.approved ? ' ok' : '') }, !d ? 'بترتيب التسجيل، بدون قرعة' : d.approved ? 'من القرعة المعتمدة' : 'من قرعة غير معتمدة')),
+    all.length > 1 && h('div', { class: 'row between pager' }, h('button', { type: 'button', class: 'btn ghost', disabled: !only || only === 1, onclick: () => show(only - 1) }, 'السابقة'), h('select', { 'aria-label': 'المجموعة', onchange: e => show(+e.target.value) }, all.map(g => h('option', { value: g.n, selected: g.n === only }, `${d.label} ${g.n}`)), h('option', { value: 0, selected: !only }, `كل المجموعات (${all.length})`)), h('button', { type: 'button', class: 'btn ghost', disabled: only === all.length, onclick: () => show(only + 1) }, 'التالية')),
     h('div', { class: 'fields' }, dateField(o),
-      all.length > 1 && h('label', {}, 'المجموعات', h('select', { onchange: e => { (ui.only ||= {})[slot()] = +e.target.value; render(); } }, h('option', { value: 0 }, `الكل (${all.length})`), all.map(g => h('option', { value: g.n, selected: g.n === only }, `${d.label} ${g.n}`)))),
       ui.type === 'taf' && !isFinal() && ['tala', 'saluki'].includes(comp.kind) && h('label', {}, 'عدد المتأهلين', h('input', { type: 'number', min: 0, max: 8, value: qualify(), inputMode: 'numeric', onchange: e => setSetting('through', Math.max(0, Math.min(8, Math.round(+e.target.value) || 0))) }), h('small', {}, 'صفر يخفي الخانة'))),
     comp.rows.some(r => r.t) && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ui.team, onchange: e => set('team', e.target.checked) }), 'إظهار اسم الفريق بدل اسم المالك لمن له فريق'),
     groups.some(g => g.rows.some(r => r.fee)) && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ui.fees, onchange: e => set('fees', e.target.checked) }), 'كتابة «رسوم» بجانب الأسماء اللي عليها رسوم'),
+    h('div', { class: 'row exports' }, button(only ? `طباعة أسماء وتفريغ ${d.label} ${only}` : 'طباعة الأسماء والتفريغ', () => print(both()), 'btn gold'), button('PDF للأسماء والتفريغ', () => pdf(both(), fileName('كشف أسماء وتفريغ')), 'btn ghost')),
     exportsRow(comp.kind, ui.type, groups, o, pages, name, ui.type === 'names' && button('إكسل بدون تنسيق لجهاز الحساس', async () => download(`${name} بدون تنسيق.xlsx`, await (await office()).sensorXlsx(await lib('exceljs.min.js', 'ExcelJS'), groups, o), XLSX), 'btn ghost'))), driftNote(), editNote(), ...preview(pages));
   return out;
 }
@@ -491,7 +497,7 @@ async function open(data) {
   DATA = data; saved = load(); comp = DATA.comps[0]; await loadSealed();
   for (const c of DATA.comps) byKey.set(c.name, new Map(c.rows.map(r => [r.k, r])));
   setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225b').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225c').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const total = DATA.comps.reduce((n, c) => n + c.rows.length, 0), sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
