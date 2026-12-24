@@ -1,5 +1,5 @@
 // Excel and Word versions of the same sheets, in the approved format.
-import { GOLD, BAR, badgeSpan, special, totalOf, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, FEST, EDITION, IMAGES, wrap } from './sheets.js?v=20261225l';
+import { GOLD, BAR, badgeSpan, special, totalOf, countText, AGAIN, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, FEST, EDITION, IMAGES, wrap } from './sheets.js?v=20261225m';
 const RED = '8A1538', SAND = 'EFE4D2', ZEB = 'F7F3F4', GRID = 'D8C6CC', INK = '222222', GREY = '555555';
 const bytes = async id => (await fetch(new URL(IMAGES[id][0], document.baseURI))).arrayBuffer();
 const chipText = s => String(s ?? '');
@@ -88,7 +88,7 @@ export async function sheetsXlsx(ExcelJS, kind, type, groups, o, plans) {
         cell.font = font(c.size || 11, c.bold !== false, (c.color || (c.draw ? GREY : INK)).replace('#', ''));
         cell.alignment = { ...mid, horizontal: c.align === 'r' ? 'right' : 'center', ...(c.align === 'r' ? { indent: 1 } : {}), ...(c.ltr ? { readingOrder: 'ltr' } : {}) };
         if (typeof v === 'string') cell.numFmt = '@';
-        if (i % 2) cell.fill = fill(ZEB);
+        if (x.again || i % 2) cell.fill = fill(x.again ? AGAIN.slice(1) : ZEB);
         lines = Math.max(lines, wrap(String(v ?? ''), c.w / total * 540 - 8, c.size || 11, true).length);
       });
       ws.getRow(r++).height = Math.max(plan[0].rowHeight, lines * 16 + 6);
@@ -106,7 +106,7 @@ export async function sheetsXlsx(ExcelJS, kind, type, groups, o, plans) {
       band(ws, r, 1, 1, 'عدد الحضور', { h: 36 }); band(ws, r, 2, 2, '', { plain: true, h: 36 }); band(ws, r, 3, 3, 'عدد الغياب', { h: 36 }); band(ws, r, 4, 4, '', { plain: true, h: 36 });
       band(ws, r, 5, 5, `اعتماد رئيس لجنة ${COMMITTEE[kind]}`, { h: 36 }); ws.getCell(r, 5).font = font(9); band(ws, r, 6, 6, '', { plain: true, h: 36 }); r += 2;
       band(ws, r++, 1, n, 'ملاحظات اللجنة', { red: true }); band(ws, r, 1, n, '', { plain: true, h: 80 });
-    } else { ws.getCell(r, 1).value = g.foot ?? `${o.noun}: ${g.rows.length}`; ws.getCell(r, 1).font = font(11); ws.getCell(r, 1).alignment = { horizontal: 'right', readingOrder: 'rtl' }; }
+    } else { ws.getCell(r, 1).value = g.foot ?? countText(o.noun, g); ws.getCell(r, 1).font = font(11); ws.getCell(r, 1).alignment = { horizontal: 'right', readingOrder: 'rtl' }; }
     // Excel ignores page breaks while it fits to pages, so a sheet of several pages is printed at a fixed scale.
     if (plan.length > 1) { ws.pageSetup.fitToPage = false; ws.pageSetup.scale = 82; } else ws.pageSetup.fitToHeight = 1;
     ws.pageSetup.printArea = `A1:${letter(n)}${r}`;
@@ -132,7 +132,7 @@ export async function sensorXlsx(ExcelJS, groups, o) {
   for (const g of groups) {
     const ws = wb.addWorksheet(tab(used, g.tab), { views: [{ rightToLeft: true }] });
     const hadad = o.ringHead !== 'الحجل'; // these birds have no ring and no name
-    const cols = [['الترتيب', 9, (r, i) => i + 1], ['الاسم', 42, r => o.team && r.t || r.n], !hadad && ['الحجل', 30, r => r.r], ['الشريحة', 34, r => chipText(r.c)], [o.birdHead, 20, r => hadad ? '' : r.b]].filter(Boolean);
+    const cols = [['الترتيب', 9, (r, i) => r.pos ?? i + 1], ['الاسم', 42, r => o.team && r.t || r.n], !hadad && ['الحجل', 30, r => r.r], ['الشريحة', 34, r => chipText(r.c)], [o.birdHead, 20, r => hadad ? '' : r.b]].filter(Boolean);
     ws.addRow(cols.map(c => c[0]));
     g.rows.forEach((r, i) => ws.addRow(cols.map(c => c[2](r, i))));
     cols.forEach((c, i) => { const x = ws.getColumn(i + 1); x.width = c[1]; if (/الحجل|الشريحة/.test(c[0])) x.numFmt = '@'; });
@@ -175,7 +175,7 @@ const listTable = (k, title, cols, rows, heights, badge, last) => {
   return k.table([
     k.row([k.cell(title, sum(ws.slice(0, at)), { span: at, fill: RED, color: 'FFFFFF', size: 14 }), ...badge ? [k.cell('', sum(ws.slice(at)), { span: cols.length - at, fill: GOLD.slice(1), kids: [k.par([k.run(badge.label + '  ', { size: 13, color: RED }), k.run(String(badge.n), { size: 19, color: RED })])] })] : []], BAR, true),
     k.row(cols.map((c, i) => k.cell(c.head, ws[i], { fill: SAND, color: RED, size: c.headSize || 11 })), 22.5, true),
-    ...rows.map((r, n) => k.row(cols.map((c, i) => k.cell(c.draw === 'time' ? ':          :' : c.get(r, n), ws[i], { size: c.size || 11, bold: c.bold !== false, color: (c.color || INK).replace('#', ''), align: c.align === 'r' ? 'right' : 'center', ltr: c.ltr, fill: n % 2 ? ZEB : undefined })), heights)),
+    ...rows.map((r, n) => k.row(cols.map((c, i) => k.cell(c.draw === 'time' ? ':          :' : c.get(r, n), ws[i], { size: c.size || 11, bold: c.bold !== false, color: (c.color || INK).replace('#', ''), align: c.align === 'r' ? 'right' : 'center', ltr: c.ltr, fill: r.again ? AGAIN.slice(1) : n % 2 ? ZEB : undefined })), heights)),
     ...last ? [k.row(last.map((v, i) => k.cell(v, ws[i], { fill: RED, color: 'FFFFFF', size: 12 })), 32)] : [],
   ], ws);
 };
@@ -189,7 +189,7 @@ export function sheetsDocx(D, kind, type, groups, o, plans) {
   return word(D, groups.map((g, gi) => k => {
     const cols = g.cols || sheetColumns(kind, type, o);
     const out = [listTable(k, g.title, cols, g.rows, plans[gi][0].rowHeight - (type === 'taf' && special(kind, o) ? 1.5 : 0), g.badge, g.sum)];
-    if (type !== 'taf') return [...out, k.par([k.run(g.foot ?? `${o.noun}: ${g.rows.length}`)], 'right', { spacing: { before: 80 } })];
+    if (type !== 'taf') return [...out, k.par([k.run(g.foot ?? countText(o.noun, g))], 'right', { spacing: { before: 80 } })];
     if (special(kind, o)) return [...out, ...hadadDocx(k)];
     const res = resultRows(o);
     if (res) {

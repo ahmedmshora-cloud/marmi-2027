@@ -1,10 +1,10 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225l';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225l';
-import { people, pairKey } from './kin.js?v=20261225l';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips } from './records.js?v=20261225l';
-import { RULES, readTime, byTime, through, winners, tally } from './outcome.js?v=20261225l';
-import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225l';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225m';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225m';
+import { people, pairKey } from './kin.js?v=20261225m';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips } from './records.js?v=20261225m';
+import { RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225m';
+import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225m';
 
 const YEAR = 'مرمي 2027', STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed', DEVICE = 'marmi-device', SESSION = 'marmi-admin';
 const url = p => new URL(p, document.baseURI);
@@ -104,13 +104,21 @@ const drawOf = (c = comp, s = stage) => saved.draws[slot(c, s)] || (s === 'main'
 const marksOf = (c = comp, s = stage) => saved.results[slot(c, s)]?.marks || {};
 const known = (c, keys) => { const m = byKey.get(c.name); return keys.map(k => m.get(k)).filter(Boolean); };
 // The order the birds run in: the draw, or the registration order while there is no draw.
-const orderOf = (c = comp, s = stage) => drawOf(c, s)?.groups.map(g => g.filter(k => byKey.get(c.name).has(k))) || [pool(c, s).map(r => r.k)];
+function orderOf(c = comp, s = stage) {
+  const map = byKey.get(c.name), groups = drawOf(c, s)?.groups.map(g => g.filter(k => map.has(k))) || [pool(c, s).map(r => r.k)];
+  if (c.kind !== 'hadad') return groups;
+  const x = withRepeats(groups, marksOf(c, s));
+  for (const [id, t] of x.turns) map.set(id, { ...map.get(birdOf(id)), k: id, again: true, ...t });
+  return x.groups;
+}
+// The numbers of a group's turns: 1, 2, 3, «3 مكرر», 4.
+const numbers = (c, g) => { let n = 0; return g.map(k => k.includes('@') ? `${byKey.get(c.name).get(k).turn} مكرر` : ++n); };
 const passCount = (c = comp, s = stage) => setting(slot(c, s)).through ?? (s === 'semi' ? 1 : RULES[c.kind].through);
 const passed = (c, s) => through(c.kind, orderOf(c, s), marksOf(c, s), passCount(c, s));
 function pool(c = comp, s = stage) {
   if (s === 'main') return setting(c.name).fees === false ? c.rows.filter(r => !r.fee) : c.rows;
   const before = stagesOf(c)[stagesOf(c).indexOf(s) - 1]; if (!before) return [];
-  const keys = passed(c, before).keys;
+  const keys = [...new Set(passed(c, before).keys.map(birdOf))];
   return known(c, keys.length || s !== 'final' ? keys : saved.finalists[c.name] || []);
 }
 const nice = c => c.kind === 'dawo' ? 'ال' + c.name : c.kind === 'saluki' ? 'سباق ' + c.name : c.name;
@@ -152,7 +160,7 @@ function sheetGroups(type = ui.type) {
   const base = `${kind} ${stageWord()}${nice(comp)}`;
   if (!d) return [{ title: base, tab: nice(comp), rows: pool() }];
   const many = d.groups.length > 1;
-  return d.groups.map((g, i) => ({ n: i + 1, title: base, badge: { label: d.label, n: i + 1 }, tab: many ? `${d.label} ${i + 1}` : nice(comp), rows: g.map(k => rows.get(k)).filter(Boolean), ...(comp.kind === 'hadad' ? { date: hadadDate(i + 1) } : {}) })).filter(g => g.rows.length);
+  return orderOf().map((g, i) => ({ n: i + 1, title: base, badge: { label: d.label, n: i + 1 }, tab: many ? `${d.label} ${i + 1}` : nice(comp), rows: g.map((k, j) => ({ ...rows.get(k), pos: numbers(comp, g)[j] })), ...(comp.kind === 'hadad' ? { date: hadadDate(i + 1) } : {}) })).filter(g => g.rows.length);
 }
 // The groups to print or export. هدد التحدي starts with its first group, the others with every group.
 const wanted = () => { const n = drawOf()?.groups.length || 1; return n < 2 ? [1] : ui.only?.[slot()] || (comp.kind === 'hadad' ? [1] : Array.from({ length: n }, (_, i) => i + 1)); };
@@ -187,7 +195,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261225l');
+const office = () => import('./office.js?v=20261225m');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([, i]) => c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -217,7 +225,7 @@ async function toDraw(c, text) {
 async function removeRecord(row, c) {
   const others = compsOf(row.k).filter(x => x !== c);
   if (!await ask({ title: `حذف ${row.n}`, body: [`ينشال من ${nice(c)} فقط، من القائمة والكشوف والنتائج.${others.length ? ` ويبقى في ${others.map(nice).join('، ')}.` : ''}`, 'تقدر ترجعه في أي وقت من تبويب «البيانات».'], yes: 'حذف', danger: true })) return false;
-  await saveSealed(s => { s.gone[`${c.name}|${row.k}`] = { at: new Date().toISOString(), n: row.n, no: row.no }; });
+  await saveSealed(s => { s.gone[`${c.name}|${row.k}`] = { at: new Date().toISOString(), n: row.n, no: row.no, from: placeIn(orderOf(c, 'main'), row.k) }; });
   render(); await toDraw(c, 'انحذف المشارك'); return true;
 }
 function editRecord(row, c = comp) {
@@ -360,7 +368,7 @@ function drawTab() {
     if (locked && !await ask({ title: 'هذه القرعة معتمدة', body: [`لو عملت قرعة جديدة، ترتيب ${nice(comp)} يتغير وأي كشوف مطبوعة من القرعة القديمة ما عادت صحيحة.`, 'القرعة القديمة تنحفظ في سجل القرعات وتقدر ترجعها.'], yes: 'اعمل قرعة جديدة', danger: true, check: 'فاهم، وأبغى أستبدل القرعة المعتمدة' })) return;
     await new Promise(ok => setTimeout(ok, 30));
     const result = runDraw(list, { sizes, people: crowdOf(), feesLast: feesLast(), spread });
-    save(s => { if (d) archive(s, d); s.draws[slot()] = { groups: result.map(g => g.map(r => r.k)), label, at: new Date().toISOString() }; });
+    save(s => { if (d) { archive(s, d); shift(s, 'إعادة القرعة'); } s.draws[slot()] = { groups: result.map(g => g.map(r => r.k)), label, at: new Date().toISOString() }; });
     if (ui.only) delete ui.only[slot()];
     ui.fix = null; ui.fresh = true; render(); navigator.storage?.persist?.().catch(() => {});
   };
@@ -373,7 +381,8 @@ function drawTab() {
   const tapBird = k => {
     if (!ui.held || ui.held === k) { ui.held = ui.held === k ? null : k; return paintFix(); }
     const a = ui.held, y = scrollY; ui.held = null;
-    rewrite(x => { x.groups = x.groups.map(g => g.map(z => z === a ? k : z === k ? a : z)); });
+    const was = [a, k].map(z => placeIn(drawOf().groups, z));
+    rewrite(x => { x.groups = x.groups.map(g => g.map(z => z === a ? k : z === k ? a : z)); }); save(s => { shift(s, 'تبديل', a, was[0], was[1]); shift(s, 'تبديل', k, was[1], was[0]); });
     render(); scrollTo(0, y); toast(`تبدل ${map.get(a)?.n} مع ${map.get(k)?.n}`);
   };
   const paintFix = () => {
@@ -385,6 +394,7 @@ function drawTab() {
     if (!await ask({ title: 'تحديث القرعة بدون إعادتها', body: [late.added.length ? `ينضاف ${birdsText(late.added.length)} في مجموعات مناسبة حسب الشروط، وباقي الترتيب ما يتغير.` : '', late.gone.length ? `ينشال من القرعة ${birdsText(late.gone.length)} ما عاد في القائمة.` : ''].filter(Boolean), yes: 'تحديث القرعة', ...(locked ? { danger: true, check: 'فاهم إن هذه القرعة معتمدة' } : {}) })) return;
     save(s => archive(s, d)); const gone = new Set(late.gone);
     rewrite(x => { const rows = x.groups.map(g => known(comp, g.filter(k => !gone.has(k)))); x.groups = insert(rows, late.added, crowdOf(), { feesLast: feesLast() }).map(g => g.map(z => z.k)); });
+    save(s => { for (const r of late.added) shift(s, 'إضافة', r.k, null, placeIn(s.draws[slot()].groups, r.k)); });
     render(); toast('تحدثت القرعة');
   };
   const G = sizes.length;
@@ -417,7 +427,7 @@ function oldDraws() {
   const old = saved.archive.map((a, i) => [a, i]).filter(([a]) => a.slot === slot());
   return old.length ? h('details', { class: 'card' }, h('summary', {}, `سجل القرعات السابقة (${old.length})`), h('ul', { class: 'log' }, old.map(([a, i]) => h('li', {}, h('span', {}, `${when(a.at)}، ${groupsText(a.groups.length)}${a.approved ? '، معتمدة' : ''}`), button('رجوع لها', async () => {
     if (!await ask({ title: 'الرجوع لقرعة سابقة', body: 'القرعة الحالية تنحفظ في السجل، وتحل هذه محلها.', yes: 'رجوع', danger: true })) return;
-    const now = drawOf(); save(s => { const [back] = s.archive.splice(i, 1), { slot: _, closed: __, ...d } = back; if (now) archive(s, now); s.draws[slot()] = d; }); render();
+    const now = drawOf(); save(s => { const [back] = s.archive.splice(i, 1), { slot: _, closed: __, ...d } = back; if (now) archive(s, now); shift(s, 'الرجوع لقرعة سابقة'); s.draws[slot()] = d; }); render();
   }, 'btn ghost small'))))) : null;
 }
 
@@ -468,8 +478,8 @@ const REPORTS = { main: 'المتأهلون', win: 'الفائزون', groups: '
 const nextStage = () => stagesOf()[stagesOf().indexOf(stage) + 1];
 function resultTable(type) {
   const rule = RULES[comp.kind], groups = orderOf(), marks = marksOf(), map = byKey.get(comp.name), place = new Map(), many = groups.length > 1, label = drawOf()?.label || 'المجموعة';
-  groups.forEach((g, i) => g.forEach((k, j) => place.set(k, [i + 1, j + 1])));
-  const rows = keys => keys.map((k, i) => k && map.get(k) && { ...map.get(k), key: k, at: i }).filter(Boolean), t = tally(groups.flat(), marks);
+  groups.forEach((g, i) => numbers(comp, g).forEach((n, j) => place.set(g[j], [i + 1, n])));
+  const rows = keys => keys.map((k, i) => k && map.get(k) && { ...map.get(k), key: k, at: i }).filter(Boolean), t = tally(once(groups.flat(), marks), marks);
   const num = { head: 'م', w: 6, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, name = w => ({ head: 'الاسم', w, size: 12, align: 'r', pad: 5, get: shownName });
   const who = comp.kind === 'saluki' ? [name(36), { head: 'اسم السلق', w: 15, size: 12, get: r => r.b }, { head: 'اللون', w: 10, size: 11, get: r => r.l }, { head: 'رقم الشريحة', w: 21, size: 10.5, ltr: true, get: r => r.c }]
     : comp.kind === 'hadad' ? [name(40), { head: 'رقم الطلب', w: 12, size: 11.5, ltr: true, get: r => r.no }, { head: 'الشريحة', w: 22, size: 10.5, ltr: true, get: r => chips(r).join('\n') }]
@@ -479,7 +489,7 @@ function resultTable(type) {
   if (type === 'win') return { title: `الفائزون في مسابقة ${nice(comp)}`, rows: rows(winners(comp.kind, groups, marks).keys), foot: '', cols: [{ head: 'المركز', w: 12, size: 12, get: r => ['الأول', 'الثاني', 'الثالث'][r.at] }, ...who, ...time, turn] };
   if (type === 'main') { const next = nextStage(); return { title: `المتأهلون إلى ${next === 'semi' ? 'تصفيات' : next === 'final' ? 'نهائي' : ''} ${nice(comp)}`, rows: rows(passed(comp, stage).keys), foot, cols: [num, ...who, ...time, many ? from : turn] }; }
   if (type === 'groups') return { title: `ملخص نتائج ${stageWord()}${nice(comp)}`, foot, rows: groups.map((g, i) => ({ i, t: tally(g, marks), win: g.filter(k => marks[k]?.s === 'ت') })), cols: [{ head: label, w: 12, size: 12, get: r => r.i + 1 }, ...[['المشاركون', 'all'], ['الحضور', 'here'], ['الغياب', 'away'], ['المستبعد', 'out']].map(([head, k]) => ({ head, w: 11, size: 12, get: r => r.t[k] })), ...comp.kind === 'hadad' ? [{ head: 'المتأهلون', w: 14, size: 12, get: r => r.win.length }] : [{ head: 'النتيجة / اسم المتأهل', w: 44, size: 12, get: r => r.win.map(k => map.get(k)).filter(Boolean).map(shownName).join('\n') || 'لم يتأهل' }]] };
-  const say = k => { const m = marks[k] || {}; return m.s === 'غ' ? 'غائب' : m.s === 'م' ? 'مستبعد' : passes.has(k) ? 'متأهل' : m.s || m.t || m.w ? 'حضر' : ''; }, passes = new Set(isFinal() ? [] : passed(comp, stage).keys);
+  const say = k => { const m = marks[k] || {}; return m.s === 'غ' ? 'غائب' : m.s === 'م' ? 'مستبعد' : m.s === 'ع' ? m.to ? `يعاد في ${label} ${m.to}` : 'يعاد' : passes.has(k) ? 'متأهل' : m.s || m.t || m.w ? 'حضر' : ''; }, passes = new Set(isFinal() ? [] : passed(comp, stage).keys);
   const sorted = rule.timed ? byTime(groups.flat(), marks) : [], rest = groups.flat().filter(k => !sorted.includes(k));
   return { title: `نتائج ${stageWord()}${nice(comp)}`, rows: rows([...sorted, ...rest]), foot, cols: [num, ...many ? [{ head: label, w: 11, size: 11, get: r => place.get(r.key)[0] }] : [], ...who, ...time, { head: 'الحالة', w: 11, size: 11.5, get: r => say(r.key) }] };
 }
@@ -490,10 +500,10 @@ function resultsTab() {
   const shut = !!saved.results[slot()]?.done, G = groups.length, at = Math.min(ui.group[slot()] ?? 0, G - 1), g = groups[at].filter(k => map.has(k));
   const put = (k, x) => save(s => { const r = s.results[slot()] ||= { marks: {} }, m = { ...r.marks[k], ...x }; for (const z of Object.keys(m)) if (m[z] === '' || m[z] == null) delete m[z]; if (Object.keys(m).length) r.marks[k] = m; else delete r.marks[k]; r.at = new Date().toISOString(); (r.on ||= {})[at + 1] ??= comp.kind === 'hadad' && hadadDay(at + 1) || workday(); });
   const total = h('div', { class: 'tally' }), here = h('div', { class: 'tally small' }), outcome = h('div'), lines = h('ol', { class: 'marks' });
-  const counts = t => [['المشاركون', t.all], ['الحضور', t.here], ...rule.timed || final ? [] : [['المتأهلون', t.through]], ['الغياب', t.away], ['المستبعد', t.out], ['لم يُسجل', t.blank]].map(([x, n]) => h('div', {}, h('b', {}, n), h('span', {}, x)));
+  const counts = t => [['المشاركون', t.all], ['الحضور', t.here], ...rule.timed || final ? [] : [['المتأهلون', t.through]], ...comp.kind === 'hadad' && !final ? [['يعاد', t.again]] : [], ['الغياب', t.away], ['المستبعد', t.out], ['لم يُسجل', t.blank]].map(([x, n]) => h('div', {}, h('b', {}, n), h('span', {}, x)));
   const paint = () => {
     const marks = marksOf(), all = groups.flat().filter(k => map.has(k));
-    total.replaceChildren(...counts(tally(all, marks))); here.replaceChildren(...G > 1 ? counts(tally(g, marks)) : []);
+    total.replaceChildren(...counts({ ...tally(once(all, marks), marks), again: all.filter(k => marks[k]?.s === 'ع').length })); here.replaceChildren(...G > 1 ? counts(tally(g, marks)) : []);
     const w = final ? winners(comp.kind, groups, marks) : passed(comp, stage), names = w.keys.map((k, i) => k && map.has(k) && h('li', { value: i + 1 }, h('span', {}, map.get(k).t || map.get(k).n), h('bdi', {}, marks[k]?.t || (comp.kind === 'saluki' ? map.get(k).b : map.get(k).r || map.get(k).no)))).filter(Boolean);
     outcome.replaceChildren(h('h3', {}, final ? 'الفائزون' : `المتأهلون إلى ${STAGE[nextStage()]}${names.length ? ` (${names.length})` : ''}`), names.length ? h('ol', { class: 'top3' }, names) : h('p', { class: 'muted' }, 'ما تسجل أحد بعد'), w.tie ? h('p', { class: 'note bad' }, final ? 'فيه تعادل في التوقيت بين أصحاب المراكز، راجع اللجنة.' : 'فيه تعادل على آخر مركز متأهل، دخلوا كلهم في القائمة. راجع اللجنة.') : '');
   };
@@ -503,24 +513,29 @@ function resultsTab() {
       const m = marksOf()[k] || {}, now = m.s || (m.t || m.w ? 'ح' : '');
       const tap = (v, t) => h('button', { type: 'button', 'data-s': v, 'aria-pressed': String(now === v), disabled: shut, onclick: () => {
         const on = now !== v; if (on && v === 'ت' && rule.each) { const has = g.filter(x => x !== k && marksOf()[x]?.s === 'ت'), max = passCount(); if (max === 1 && has.length) { for (const x of has) put(x, { s: 'ح' }); put(k, { s: v }); lines.replaceChildren(...g.map(row)); paint(); return; } if (max > 1 && has.length >= max) return toast(`عدد المتأهلين في المجموعة ${max}، شيل واحد أولًا`, true); }
-        put(k, { s: on ? v : '', ...(on && (v === 'غ' || v === 'م') ? { w: '' } : {}) }); draw(); paint(); } }, t);
+        put(k, { s: on ? v : '', to: '', at: '', ...(on && (v === 'غ' || v === 'م') ? { w: '' } : {}) }); draw(); paint(); } }, t);
       const input = rule.clock && h('input', { type: 'text', inputMode: 'decimal', dir: 'ltr', value: m.t || '', disabled: shut || now === 'غ', placeholder: rule.clock === 's' ? '19.525' : '00:34:10', 'aria-label': `توقيت ${r.t || r.n}`, enterKeyHint: 'next',
         onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); const f = [...lines.querySelectorAll('input:not(:disabled)')]; (f[f.indexOf(e.target) + 1] || e.target).focus(); if (document.activeElement === e.target) e.target.blur(); } }, onfocus: e => e.target.select(),
         onchange: e => { const t = readTime(e.target.value, rule.clock); e.target.classList.toggle('wrong', t === null); if (t === null) return toast(rule.clock === 's' ? 'اكتب التوقيت مثل 19.525' : 'اكتب التوقيت مثل 00:34:10', true); put(k, { t }); e.target.value = t; const b = li.querySelector('[data-s="ح"]'), x = marksOf()[k] || {}; if (!x.s) b.setAttribute('aria-pressed', String(!!t)); paint(); } });
       const place = final && !rule.timed && h('select', { 'aria-label': `مركز ${r.t || r.n}`, disabled: shut || now === 'غ' || now === 'م', onchange: e => { const w = +e.target.value; if (w) for (const x of g) if (x !== k && marksOf()[x]?.w === w) put(x, { w: '' }); put(k, { w: w || '' }); lines.replaceChildren(...g.map(row)); paint(); } }, [['', 'المركز'], [1, 'الأول'], [2, 'الثاني'], [3, 'الثالث']].map(([v, t]) => h('option', { value: v, selected: (m.w || '') === v }, t)));
-      li.replaceChildren(h('i', {}, i + 1), h('div', { class: 'who' }, h('b', {}, r.t || r.n), h('small', {}, r.t && r.t !== r.n ? `${r.n} · ` : '', h('bdi', {}, comp.kind === 'saluki' ? r.b : r.r || (comp.kind === 'hadad' ? `طلب ${r.no}` : r.no)), comp.kind !== 'saluki' && r.c ? [' · ', h('bdi', {}, chips(r).at(-1).slice(-5))] : '')), h('div', { class: 'set' }, input || '', place || '', h('div', { class: 'state', role: 'group', 'aria-label': `حالة ${r.t || r.n}` }, tap('ح', 'حضر'), !final && !rule.timed && tap('ت', 'متأهل'), tap('غ', 'غائب'), tap('م', 'مستبعد'))));
+      // The group a bird runs again in. It takes its own number there, after the bird that has that number.
+      const again = now === 'ع' && h('label', { class: 'again' }, 'يعاد في', h('select', { 'aria-label': `مجموعة إعادة ${r.t || r.n}`, class: m.to ? '' : 'wrong', disabled: shut, onchange: e => { put(k, { to: +e.target.value || '', at: e.target.value ? new Date().toISOString() : '' }); draw(); paint(); if (e.target.value) toast(`انضاف إلى ${label} ${e.target.value} بترتيب ${r.turn || nums[i]} مكرر`); } },
+        h('option', { value: '' }, `اختر ${label}`), groups.map((x, j) => j + 1).filter(n => n === m.to || n !== at + 1 && !groups[n - 1].includes(`${birdOf(k)}@${n}`)).map(n => h('option', { value: n, selected: n === m.to }, `${label} ${n}${dayOf(comp, stage, n) ? ` (${short(dayOf(comp, stage, n))})` : ''}`))));
+      li.replaceChildren(h('i', {}, nums[i]), h('div', { class: 'who' }, h('b', {}, r.t || r.n), h('small', {}, r.again ? `إعادة من المجموعة ${r.from} · ` : '', r.t && r.t !== r.n ? `${r.n} · ` : '', h('bdi', {}, comp.kind === 'saluki' ? r.b : r.r || (comp.kind === 'hadad' ? `طلب ${r.no}` : r.no)), comp.kind !== 'saluki' && r.c ? [' · ', h('bdi', {}, chips(r).at(-1).slice(-5))] : '')), h('div', { class: 'set' }, input || '', place || '', h('div', { class: 'state', role: 'group', 'aria-label': `حالة ${r.t || r.n}` }, tap('ح', 'حضر'), !final && !rule.timed && tap('ت', 'متأهل'), comp.kind === 'hadad' && !final && G > 1 && tap('ع', 'يعاد'), tap('غ', 'غائب'), tap('م', 'مستبعد')), again || ''));
+      li.classList.toggle('repeat', !!r.again);
     };
     draw(); return li;
   };
+  const nums = numbers(comp, g), label = d?.label || 'المجموعة';
   lines.append(...g.map(row)); paint();
-  const move = n => { ui.group[slot()] = n; render(); view.querySelector('.entry')?.scrollIntoView({ block: 'start' }); }, label = d?.label || 'المجموعة';
+  const move = n => { ui.group[slot()] = n; render(); view.querySelector('.entry')?.scrollIntoView({ block: 'start' }); };
   if (!d) out.push(h('p', { class: 'note' }, 'هذه المرحلة ما لها قرعة بعد، والأسماء بترتيب التسجيل. الأفضل تعمل القرعة قبل النتائج.'));
   else if (!d.approved) out.push(h('p', { class: 'note' }, 'القرعة غير معتمدة. لو عدتها بعد إدخال النتائج، النتائج تبقى مع الطيور لكن المجموعات تتغير.'));
   out.push(h('section', { class: 'card' }, total, outcome),
     h('section', { class: 'card entry' }, G > 1 && h('div', { class: 'row between pager' }, h('button', { type: 'button', class: 'btn ghost', disabled: !at, onclick: () => move(at - 1) }, 'السابقة'), h('select', { 'aria-label': 'المجموعة', onchange: e => move(+e.target.value) }, groups.map((_, i) => h('option', { value: i, selected: i === at }, `${label} ${i + 1}`))), h('button', { type: 'button', class: 'btn ghost', disabled: at === G - 1, onclick: () => move(at + 1) }, 'التالية')), G > 1 && here,
       shut && h('p', { class: 'note' }, 'النتيجة معتمدة ومقفلة. اضغط «فتح للتعديل» لو تحتاج تصحيح.'), lines,
       h('div', { class: 'row' }, !shut && button('الباقي حضر', () => { for (const k of g) { const m = marksOf()[k] || {}; if (!m.s && !m.t && !m.w) put(k, { s: 'ح' }); } render(); }, 'btn ghost'),
-        shut ? button('فتح للتعديل', () => { save(s => { s.results[slot()].done = false; }); render(); }, 'btn ghost') : button('اعتماد النتيجة', async () => { const t = tally(groups.flat(), marksOf()); if (await ask({ title: 'اعتماد النتيجة', body: t.blank ? `باقي ${birdsText(t.blank)} بدون تسجيل. تعتمد النتيجة بدونهم؟` : 'تنقفل النتيجة ولا تتغير إلا لو فتحتها للتعديل.', yes: 'اعتماد' })) { save(s => { (s.results[slot()] ||= { marks: {} }).done = true; }); render(); toast('اعتمدت النتيجة'); } }, 'btn gold')),
+        shut ? button('فتح للتعديل', () => { save(s => { s.results[slot()].done = false; }); render(); }, 'btn ghost') : button('اعتماد النتيجة', async () => { const M = marksOf(), t = tally(groups.flat(), M), lost = groups.flat().filter(k => M[k]?.s === 'ع' && !M[k].to).length; if (lost) return toast(`باقي ${birdsText(lost)} «يعاد» بدون مجموعة، اختر المجموعة أولًا`, true); if (await ask({ title: 'اعتماد النتيجة', body: t.blank ? `باقي ${birdsText(t.blank)} بدون تسجيل. تعتمد النتيجة بدونهم؟` : 'تنقفل النتيجة ولا تتغير إلا لو فتحتها للتعديل.', yes: 'اعتماد' })) { save(s => { (s.results[slot()] ||= { marks: {} }).done = true; }); render(); toast('اعتمدت النتيجة'); } }, 'btn gold')),
       rule.timed && !final && h('details', {}, h('summary', {}, 'تغيير الإعدادات'), h('div', { class: 'fields' }, h('label', {}, 'عدد المتأهلين إلى النهائي', h('input', { type: 'number', min: 1, max: 30, value: passCount(), inputMode: 'numeric', onchange: e => setSetting('through', Math.max(1, Math.min(30, Math.round(+e.target.value) || 10))) }), h('small', {}, 'الأسرع توقيتًا'))))));
   const kinds = final ? ['win', 'full'] : G > 1 ? ['main', 'groups', 'full'] : ['main', 'full'], type = kinds.includes(ui.report) ? ui.report : kinds[0], x = resultTable(type), box = h('section', { class: 'card' }, h('h2', {}, 'طباعة النتائج'), pick('نوع التقرير', kinds.map(k => [k, REPORTS[k]]), type, v => { ui.report = v; render(); view.querySelector('.reports').scrollIntoView({ block: 'start' }); }));
   box.classList.add('reports');
@@ -545,7 +560,7 @@ async function allWinners() {
 
 // ---------- the day's report: attendance of every group that ran on one day
 // Results entered after midnight still belong to the day before.
-const workday = () => { const d = new Date(Date.now() - 5 * 36e5); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const workday = (at = Date.now()) => { const d = new Date(new Date(at) - 5 * 36e5); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const dayOf = (c, s, n) => { const id = slot(c, s); return c.kind === 'hadad' && saved.set[id]?.days?.[n] || saved.results[id]?.on?.[n] || ''; };
 function setDay(c, s, n, day) {
   const id = slot(c, s);
@@ -554,9 +569,22 @@ function setDay(c, s, n, day) {
 // Every group of every round, in the order of the festival's report.
 function* everyGroup() {
   for (const kind of ['tala', 'dawo', 'saluki', 'hadad']) for (const c of DATA.comps.filter(x => x.kind === kind)) for (const s of stagesOf(c)) {
-    const groups = drawOf(c, s)?.groups || (s === 'main' && c.kind !== 'hadad' || pool(c, s).length ? [pool(c, s).map(r => r.k)] : []), label = drawOf(c, s)?.label || 'المجموعة';
+    const groups = drawOf(c, s) ? orderOf(c, s) : (s === 'main' && c.kind !== 'hadad' || pool(c, s).length ? [pool(c, s).map(r => r.k)] : []), label = drawOf(c, s)?.label || 'المجموعة';
     for (const [i, g] of groups.entries()) { const keys = g.filter(k => byKey.get(c.name).has(k)); if (keys.length) yield { c, s, n: i + 1, keys, name: stageWord(s) + nice(c) + (groups.length > 1 ? ` ${label} ${i + 1}` : '') }; }
   }
+}
+// Every change in the groups: repeats, birds swapped by hand, late additions, removals and new draws.
+const placeIn = (groups, k) => { const g = groups.findIndex(x => x.includes(k)); return g < 0 ? null : [g + 1, groups[g].indexOf(k) + 1, drawOf()?.label]; };
+function shift(s, why, k = '', from = null, to = null) { (s.shifts ||= []).push({ at: new Date().toISOString(), slot: slot(), why, k, from, to }); }
+function movements(day) {
+  const out = [], full = (c, k) => c.full.find(r => r.k === birdOf(k)), at = id => DATA.comps.find(c => c.name === id.split('|')[0]);
+  for (const x of saved.shifts || []) { const c = at(x.slot); if (c) out.push({ ...x, c, r: x.k && full(c, x.k) }); }
+  for (const [id, x] of Object.entries(sealed.gone)) { const [name, k] = id.split('|'), c = DATA.comps.find(y => y.name === name); if (c) out.push({ at: x.at, c, r: full(c, k), why: 'حذف', from: x.from, to: null }); }
+  for (const c of DATA.comps.filter(x => x.kind === 'hadad')) for (const s of stagesOf(c)) {
+    const groups = orderOf(c, s), marks = marksOf(c, s);
+    groups.forEach((g, i) => numbers(c, g).forEach((n, j) => { const m = marks[g[j]]; if (m?.s === 'ع' && m.to && m.at) out.push({ at: m.at, c, r: full(c, g[j]), why: 'إعادة', from: [i + 1, n], to: [m.to, `${String(n).split(' ')[0]} مكرر`] }); }));
+  }
+  return out.filter(x => !day || workday(x.at) === day).sort((a, b) => a.at < b.at ? -1 : 1);
 }
 function dayRows(day) {
   return [...everyGroup()].filter(x => dayOf(x.c, x.s, x.n) === day).map(x => {
@@ -566,26 +594,29 @@ function dayRows(day) {
   });
 }
 function daySheet(day, rows) {
-  const add = f => rows.reduce((n, r) => n + f(r), 0), all = { t: Object.fromEntries(['all', 'here', 'away', 'out', 'blank'].map(k => [k, add(r => r.t[k])])), went: add(r => r.went), won: add(r => r.won) };
+  const add = f => rows.reduce((n, r) => n + f(r), 0), all = { t: Object.fromEntries(['all', 'here', 'away', 'out', 'again', 'blank'].map(k => [k, add(r => r.t[k])])), went: add(r => r.went), won: add(r => r.won) };
   const no = n => n || '--', tel = p => String(p || '').replace(/^\+?974(?=\d{8}$)/, ''), small = { headSize: 9.5 }, share = r => r.t.all ? (r.t.here + r.t.out) / r.t.all : 0, pct = r => Math.round(share(r) * 100) + '%', n = (head, get, w = 11) => ({ head, w, size: 13, ...small, get: r => no(get(r)) });
-  const cols = [{ head: 'م', w: 6, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, { head: 'اسم المسابقة', w: 38, size: 12.5, align: 'r', pad: 7, get: r => r.name }, n('حضور', r => r.t.here), n('غياب', r => r.t.away), ...all.t.out ? [n('مستبعد', r => r.t.out)] : [], n('الإجمالي', r => r.t.all), { head: 'نسبة الحضور', w: 21, size: 11, draw: 'bar', share, get: pct }, n('متأهل', r => r.went), n('فائز', r => r.won)];
+  const cols = [{ head: 'م', w: 6, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, { head: 'اسم المسابقة', w: 38, size: 12.5, align: 'r', pad: 7, get: r => r.name }, n('حضور', r => r.t.here), n('غياب', r => r.t.away), ...all.t.out ? [n('مستبعد', r => r.t.out)] : [], ...all.t.again ? [n('يعاد', r => r.t.again, 9)] : [], n('الإجمالي', r => r.t.all), { head: 'نسبة الحضور', w: 21, size: 11, draw: 'bar', share, get: pct }, n('متأهل', r => r.went), n('فائز', r => r.won)];
   const sum = cols.map((c, i) => i === 0 ? '' : i === 1 ? 'المجموع' : c.draw ? pct(all) : c.get(all) === '--' ? 0 : c.get(all));
   const tiles = [['الإجمالي', all.t.all, '#2A1A1F'], ['الحضور', all.t.here, '#4C6B3C'], ['الغياب', all.t.away, '#8A1538'], ['نسبة الحضور', pct(all), '#8C6A2B'], ['المتأهلون', all.went, '#4C6B3C'], ...all.won ? [['الفائزون', all.won, '#8C6A2B']] : []];
-  const [, m, d] = day.split('-').map(Number), groups = [{ title: 'إحصائية الحضور والغياب اليومية', tab: `${d}-${m}`, badge: { label: dateText(day), n: '' }, tiles, rows, sum, foot: all.t.blank ? `لم يُسجل بعد: ${all.t.blank}` : '' }];
+  const [, m, d] = day.split('-').map(Number), groups = !rows.length ? [] : [{ title: 'إحصائية الحضور والغياب اليومية', tab: `${d}-${m}`, badge: { label: dateText(day), n: '' }, tiles, rows, sum, foot: all.t.blank ? `لم يُسجل بعد: ${all.t.blank}` : '' }];
   // The birds that went through or won, with the phones the committee calls them on.
   const called = rows.flatMap(r => { const m = byKey.get(r.c.name), at = k => m.get(k); return [...r.list.map(k => [r, at(k), 'متأهل']), ...r.places.map((k, i) => k && [r, at(k), ['الأول', 'الثاني', 'الثالث'][i]]).filter(Boolean)]; }).map(([r, x, state]) => ({ r, x, state }));
   if (called.length && ui.phones !== false) groups.push({ title: 'المتأهلون وأرقام الجوالات', tab: 'المتأهلون', badge: { label: dateText(day), n: '' }, rows: called, foot: `العدد: ${called.length}`, cols: [{ head: 'م', w: 6, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, { head: 'المسابقة', w: 27, size: 11, align: 'r', pad: 5, get: z => z.r.name }, { head: 'الاسم', w: 36, size: 12, align: 'r', pad: 5, get: z => z.x.n + (z.x.t && z.x.t !== z.x.n ? `\n${z.x.t}` : '') }, { head: 'الجوال', w: 16, size: 12.5, ltr: true, get: z => tel(z.x.p) || '--' }, { head: 'النتيجة', w: 12, size: 11.5, get: z => z.state }] });
+  const trail = ui.trail === false ? [] : movements(day), spot = p => p ? `${p[2] || 'المجموعة'} ${p[0]}\nالترتيب ${p[1]}` : '--';
+  if (trail.length) groups.push({ title: 'كشف الحركات والتغييرات', tab: 'الحركات', badge: { label: dateText(day), n: '' }, rows: trail, foot: `عدد الحركات: ${trail.length}`, cols: [{ head: 'م', w: 5, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, { head: 'المسابقة', w: 14, size: 11, get: x => nice(x.c) }, { head: 'الاسم', w: 28, size: 11.5, align: 'r', pad: 5, get: x => x.r ? x.r.n + (x.r.t && x.r.t !== x.r.n ? `\n${x.r.t}` : '') : 'كل المسابقة' }, { head: 'الشريحة أو الحجل', headSize: 10, w: 19, size: 10.5, ltr: true, get: x => x.r ? chips(x.r)[0] || x.r.r || '' : '' }, { head: 'الحركة', w: 13, size: 11, get: x => `${x.why}\n${new Date(x.at).toLocaleTimeString('ar-QA-u-nu-latn', { hour: 'numeric', minute: '2-digit' })}` }, { head: 'من', w: 17, size: 11, get: x => spot(x.from) }, { head: 'إلى', w: 17, size: 11, get: x => spot(x.to) }] });
   const o = { date: dateText(day), name: `إحصائية الحضور والغياب ${d}-${m} ${YEAR}`, noun: '', cols };
   return { groups, o, all, pages: sheetPages('tala', 'names', groups, o) };
 }
 function dayPage() {
-  const day = ui.day ||= workday(), rows = dayRows(day), x = rows.length && daySheet(day, rows);
-  const known = [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).filter(Boolean))].sort(), turn = d => { ui.day = d; render(); };
+  const day = ui.day ||= workday(), rows = dayRows(day), trail = movements(day), x = (rows.length || trail.length && ui.trail !== false) && daySheet(day, rows);
+  const known = [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).concat(movements().map(x => workday(x.at))).filter(Boolean))].sort(), turn = d => { ui.day = d; render(); };
   return [h('div', { class: 'head' }, h('h1', {}, 'التقرير اليومي')),
     h('section', { class: 'card' }, h('div', { class: 'fields' }, h('label', {}, 'اليوم', h('input', { type: 'date', value: day, onchange: e => e.target.value && turn(e.target.value) }), h('small', {}, dateText(day)))),
       known.length > 1 && h('div', { class: 'chips days' }, known.map(d => h('button', { type: 'button', 'aria-pressed': String(d === day), onclick: () => turn(d) }, d.split('-').reverse().slice(0, 2).map(Number).join('-')))),
       h('p', { class: 'muted' }, 'كل مجموعة تدخل نتائجها تنضاف هنا لوحدها في يومها.'),
       x && x.all.went + x.all.won > 0 && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ui.phones !== false, onchange: e => { ui.phones = e.target.checked; render(); } }), 'إضافة صفحة المتأهلين وأرقام جوالاتهم'),
+      trail.length > 0 && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ui.trail !== false, onchange: e => { ui.trail = e.target.checked; render(); } }), `إضافة كشف الحركات (${trail.length})`),
       x ? exportsRow('tala', 'names', x.groups, x.o, x.pages, x.o.name) : h('p', { class: 'note' }, 'ما في نتائج مسجلة في هذا اليوم. أدخل الحضور والغياب من «النتائج» في أي مسابقة، أو أضف مجموعة من تحت.'),
       x && x.all.t.blank > 0 && h('p', { class: 'note bad', role: 'alert' }, `باقي ${birdsText(x.all.t.blank)} بدون تسجيل: ${rows.filter(r => r.t.blank).map(r => `${r.name} (${r.t.blank})`).join('، ')}.`)),
     ...x ? preview(x.pages) : [],
@@ -667,7 +698,7 @@ function movesPage() {
 function homePage() {
   const all = DATA.comps.flatMap(c => c.rows.map(r => [c, r])), open = (c, tab) => { go(c); tabName = tab; render(); };
   const lateOf = c => { const d = drawOf(c, 'main'); if (!d) return 0; const a = new Set(d.groups.flat()), rows = pool(c, 'main'), b = new Set(rows.map(r => r.k)); return rows.filter(r => !a.has(r.k)).length + [...a].filter(k => !b.has(k)).length; };
-  const info = DATA.comps.map(c => { const d = drawOf(c, 'main'), t = tally(orderOf(c, 'main').flat(), marksOf(c, 'main')); return { c, d, t, done: t.all - t.blank, late: lateOf(c), warn: checks(c).length }; });
+  const info = DATA.comps.map(c => { const d = drawOf(c, 'main'), m = marksOf(c, 'main'), t = tally(once(orderOf(c, 'main').flat(), m), m); return { c, d, t, done: t.all - t.blank, late: lateOf(c), warn: checks(c).length }; });
   const owners = new Set(all.map(([, r]) => r.t || r.n)).size, fees = new Set(all.filter(([, r]) => r.fee).map(([, r]) => r.k)).size, birds = new Set(all.map(([, r]) => r.k)).size, day = workday(), now = dayRows(day), sum = f => now.reduce((n, r) => n + f(r), 0);
   const wait = info.filter(x => x.d && !x.d.approved), late = info.filter(x => x.late), warn = info.reduce((n, x) => n + x.warn, 0), last = [...sealed.log.map(x => x.at), ...Object.values(sealed.added).flat().map(x => x.at), ...Object.values(sealed.gone).map(x => x.at), ...Object.values(saved.results).map(x => x.at || ''), ...Object.values(saved.draws).map(x => x.edited || x.at || '')].sort().at(-1) || '';
   const todo = [...late.map(x => [`${nice(x.c)}: ${plural(x.late, 'تغيير واحد ما دخل', 'تغييرين ما دخلوا', 'تغييرات ما دخلت', 'تغيير ما دخل')} القرعة`, 'تحديث القرعة', () => open(x.c, 'draw')]),
@@ -706,14 +737,14 @@ function backup() {
     if (!good) return toast('هذا ليس ملف نسخة صحيح', true);
     const own = o => Object.entries(o || {}).filter(([k]) => names.has(k.split('|')[0])), count = [`${own(x.draws).length} قرعة`, `${own(x.results).length} نتيجة`, `${Object.keys(x.edits || {}).length} سجل معدل`].join('، ');
     if (!await ask({ title: 'استرجاع من ملف', body: `الملف فيه ${count}. يحل محل نفس القرعات والنتائج والتعديلات على هذا الجهاز، والباقي ما يتغير. القرعات القديمة تنحفظ في السجل.`, yes: 'استرجاع', danger: true })) return;
-    save(s => { for (const [k, d] of own(x.draws)) { if (s.draws[k]) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); s.draws[k] = { groups: d.groups, label: d.label === 'الشوط' ? 'الشوط' : 'المجموعة', at: String(d.at || ''), approved: !!d.approved, ...(d.edited ? { edited: String(d.edited) } : {}) }; } for (const [k, v] of own(x.finalists)) if (Array.isArray(v)) s.finalists[k] = v.filter(i => typeof i === 'string'); for (const [k, v] of own(x.results)) if (v?.marks) s.results[k] = v; for (const [k, v] of own(x.set)) s.set[k] = v; });
+    save(s => { for (const [k, d] of own(x.draws)) { if (s.draws[k]) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); s.draws[k] = { groups: d.groups, label: d.label === 'الشوط' ? 'الشوط' : 'المجموعة', at: String(d.at || ''), approved: !!d.approved, ...(d.edited ? { edited: String(d.edited) } : {}) }; } for (const [k, v] of own(x.finalists)) if (Array.isArray(v)) s.finalists[k] = v.filter(i => typeof i === 'string'); for (const [k, v] of own(x.results)) if (v?.marks) s.results[k] = v; for (const [k, v] of own(x.set)) s.set[k] = v; const seen = new Set((s.shifts || []).map(y => y.at + y.k)); s.shifts = [...s.shifts || [], ...(x.shifts || []).filter(y => !seen.has(y.at + y.k))]; });
     if (x.edits) await saveSealed(s => { for (const [k, v] of Object.entries(x.edits)) s.edits[k] = { ...s.edits[k], ...v }; const has = new Set(s.log.map(l => l.at + l.k + l.col)); s.log = [...s.log, ...(x.log || []).filter(l => !has.has(l.at + l.k + l.col))].sort((a, b) => a.at < b.at ? 1 : -1); Object.assign(s.kin, x.kin); Object.assign(s.gone, x.gone); for (const [c, list] of Object.entries(x.added || {})) s.added[c] = [...(s.added[c] || []).filter(a => !list.some(b => b.k === a.k)), ...list]; const seen = new Set(s.moves.map(m => m.at + m.k)); s.moves = [...s.moves, ...(x.moves || []).filter(m => !seen.has(m.at + m.k))].sort((a, b) => a.at < b.at ? 1 : -1); });
     render(); toast('رجعت البيانات من الملف');
   } });
   return h('section', { class: 'card' }, h('h2', {}, 'حفظ العمل ونقله لجهاز ثاني'),
     h('p', {}, 'القرعات والنتائج والتعديلات تنحفظ على هذا الجهاز وهذا المتصفح فقط. نزل نسخة كاملة بعد كل يوم عمل، وافتحها على أي جهاز مفعل، أو أرسلها لي لأنشرها على كل الأجهزة.'),
     h('p', { class: 'muted' }, 'الملف مشفر وما ينفتح إلا من دخول admin.'),
-    h('div', { class: 'row' }, button('تنزيل نسخة كاملة', async () => { if (!Object.keys(saved.draws).length && !Object.keys(saved.results).length && !sealed.log.length && !Object.keys(sealed.kin).length && !Object.values(sealed.added).flat().length && !Object.keys(sealed.gone).length) throw new Error('ما في قرعات أو نتائج أو تعديلات على هذا الجهاز بعد'); download(`نسخة إدارة ${YEAR} ${today()}.json`, JSON.stringify({ kind: VERSION, v: 2, at: new Date().toISOString(), box: await seal({ draws: saved.draws, finalists: saved.finalists, results: saved.results, set: saved.set, ...sealed }) }), 'application/json'); save(s => { s.kept = new Date().toISOString(); }); }), button('استرجاع من ملف', () => input.click(), 'btn ghost'), input));
+    h('div', { class: 'row' }, button('تنزيل نسخة كاملة', async () => { if (!Object.keys(saved.draws).length && !Object.keys(saved.results).length && !sealed.log.length && !Object.keys(sealed.kin).length && !Object.values(sealed.added).flat().length && !Object.keys(sealed.gone).length) throw new Error('ما في قرعات أو نتائج أو تعديلات على هذا الجهاز بعد'); download(`نسخة إدارة ${YEAR} ${today()}.json`, JSON.stringify({ kind: VERSION, v: 2, at: new Date().toISOString(), box: await seal({ draws: saved.draws, finalists: saved.finalists, results: saved.results, set: saved.set, shifts: saved.shifts || [], ...sealed }) }), 'application/json'); save(s => { s.kept = new Date().toISOString(); }); }), button('استرجاع من ملف', () => input.click(), 'btn ghost'), input));
 }
 
 // ---------- frame
@@ -742,7 +773,7 @@ async function open(data) {
   // A draw published after the one on this device takes its place; the older one stays in the log.
   const newer = Object.entries(DATA.draws).filter(([k, d]) => { const mine = saved.draws[k]; return mine && d.run && d.at >= (mine.edited || mine.at); });
   if (newer.length) save(s => { for (const [k, d] of newer) { if (JSON.stringify(d.groups) !== JSON.stringify(s.draws[k].groups)) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); delete s.draws[k]; } });
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225l').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225m').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];

@@ -1,4 +1,5 @@
 // One layout for every sheet. It produces positioned pages, which are shown and printed as SVG and written to PDF, so both always match.
+export const AGAIN = '#FBF1D9'; // a repeated turn
 export const GREEN = '#4C6B3C', LIGHT = '#EEF3E8';
 export const INK = '#222222', MAROON = '#8A1538', SAND = '#EFE4D2', ZEBRA = '#F7F3F4', GRID = '#D8C6CC', GREY = '#555555';
 const PORTRAIT = [595.28, 841.89], SIDE = 19.84, TOP = 28.35, FOOT = 34;
@@ -138,7 +139,7 @@ export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, foo
     let y = s.y;
     s.p.rowHeight = h; s.p.list = list;
     for (const i of list) {
-      const rh = Math.max(h, needs[i]), fill = i % 2 ? ZEBRA : '#FFFFFF';
+      const rh = Math.max(h, needs[i]), fill = rows[i].again ? AGAIN : i % 2 ? ZEBRA : '#FFFFFF';
       cols.forEach((c, j) => {
         s.p.cell(s.xs[j].x, y, s.xs[j].w, rh, lines[i][j], { ...c, fill });
         if (c.draw === 'bar') {
@@ -156,7 +157,7 @@ export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, foo
 
 // ---------- what each sheet holds
 const chipLines = r => (r.c || '').split(/\s*[\/-]\s*/).filter(Boolean).join('\n');
-const order = { head: 'الترتيب', w: 7.5, pad: 2, size: 11, bold: false, color: GREY, get: (r, i) => i + 1 };
+const order = { head: 'الترتيب', w: 7.5, pad: 2, size: 11, bold: false, color: GREY, get: (r, i) => r.pos ?? i + 1 };
 const person = (o, w, head) => ({ head, w, size: 12, align: 'r', pad: 5, get: r => (o.team && r.t || r.n) + (r.fee && o.fees ? ' (رسوم)' : '') });
 const ring = w => ({ head: 'الحجل', w, size: 11.5, ltr: true, get: r => r.r });
 const chip = (w, head = 'الشريحة') => ({ head, w, size: 10, pad: 2, ltr: true, get: chipLines });
@@ -167,8 +168,8 @@ export function sheetColumns(kind, type, o) {
   if (kind === 'saluki') return [order, person(o, 36, 'اسم المشارك'), ...saluki, chip(20, 'رقم الشريحة')];
   if (kind === 'hadad') {
     const no = { head: 'رقم الطلب', w: 11, size: 11.5, ltr: true, get: r => r.no };
-    if (type === 'taf' && special(kind, o)) return [{ ...order, head: 'م', w: 6, bold: true, color: MAROON }, person(o, 42, 'الاسم'), chip(20), { head: 'الحمام', w: 11, get: () => '' }, { head: 'الحكم 1', w: 11, get: () => '' }, { head: 'الجنسية', w: 10, size: 11, pad: 2, color: MAROON, get: r => r.nat }];
-    return type === 'taf' ? [order, person(o, 38, 'الاسم'), no, chip(19), { head: 'التوقيت', w: 14, draw: 'time' }, { head: 'ملاحظات', w: 12, get: () => '' }] : [order, person(o, 46, 'اسم المشارك'), chip(22), { head: 'ملاحظات', w: 25, size: 11, get: () => '' }];
+    if (type === 'taf' && special(kind, o)) return [{ ...order, head: 'م', w: 9, bold: true, color: MAROON }, person(o, 42, 'الاسم'), chip(20), { head: 'الحمام', w: 9.5, get: () => '' }, { head: 'الحكم 1', w: 9.5, get: () => '' }, { head: 'الجنسية', w: 10, size: 11, pad: 2, color: MAROON, get: r => r.nat }];
+    return type === 'taf' ? [order, person(o, 38, 'الاسم'), no, chip(19), { head: 'التوقيت', w: 14, draw: 'time' }, { head: 'ملاحظات', w: 12, get: () => '' }] : [order, person(o, 46, 'اسم المشارك'), chip(22), { head: 'ملاحظات', w: 25, size: 11, get: r => r.again ? `إعادة من المجموعة ${r.from}` : '' }];
   }
   const tala = kind === 'tala';
   if (type === 'taf') return [order, person(o, tala ? 38 : 36, 'الاسم'), ring(tala ? 13 : 22), chip(16), { head: 'التوقيت', w: 12, draw: 'time' }, { head: 'ملاحظات', w: tala ? 12 : 9, get: () => '' }];
@@ -213,8 +214,9 @@ export function tafTail(kind, o) {
     y += 36 + gap; p.cell(right - W, y, W, 25, 'ملاحظات اللجنة', { fill: MAROON, color: '#FFFFFF', size: 12 }); p.cell(right - W, y + 25, W, 80, '');
   } };
 }
+export const countText = (noun, g) => { const again = g.rows.filter(r => r.again).length; return `${noun}: ${g.rows.length - again}${again ? ` + إعادة ${again}` : ''}`; };
 // The number of birds stands in the footer of a هدد التحدي تفريغ sheet.
-export const totalOf = (kind, type, g, o) => type === 'taf' && special(kind, o) ? `المجموع: ${g.rows.length}` : '';
+export const totalOf = (kind, type, g, o) => type === 'taf' && special(kind, o) ? countText('المجموع', g) : '';
 export function sheetPages(kind, type, groups, o) {
   return groups.flatMap((g, at) => {
     // Groups of several competitions may share one file; each then brings its own kind and settings.
@@ -226,7 +228,7 @@ export function sheetPages(kind, type, groups, o) {
     // A last row with the totals, for the day's report.
     if (g.sum) return mark(listPages({ ...base, tail: 58, drawTail: (p, y, W, right) => { columns(cols, W, right).forEach((x, i) => p.cell(x.x, y, x.w, 34, g.sum[i], { fill: MAROON, color: '#FFFFFF', size: 13, align: cols[i].align, pad: cols[i].pad })); p.text(g.foot, right, y + 50, { size: 11, align: 'r' }); } }));
     // A هدد التحدي group of 35 or 36 names stays on one page.
-    return mark(listPages({ ...base, ...(kind === 'hadad' && !o.cols ? { onePage: 15.6 } : {}), tail: 20, drawTail: (p, y, W, right) => p.text(g.foot ?? `${o.noun}: ${g.rows.length}`, right, y + 15, { size: 11, align: 'r' }) }));
+    return mark(listPages({ ...base, ...(kind === 'hadad' && !o.cols ? { onePage: 15.6 } : {}), tail: 20, drawTail: (p, y, W, right) => p.text(g.foot ?? countText(o.noun, g), right, y + 15, { size: 11, align: 'r' }) }));
   });
 }
 export function dataPages(title, heads, rows, o) {
