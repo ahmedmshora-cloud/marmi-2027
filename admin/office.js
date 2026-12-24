@@ -1,5 +1,5 @@
 // Excel and Word versions of the same sheets, in the approved format.
-import { special, totalOf, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, FEST, EDITION, IMAGES, wrap } from './sheets.js?v=20261225h';
+import { special, totalOf, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, FEST, EDITION, IMAGES, wrap } from './sheets.js?v=20261225i';
 const RED = '8A1538', SAND = 'EFE4D2', ZEB = 'F7F3F4', GRID = 'D8C6CC', INK = '222222', GREY = '555555';
 const bytes = async id => (await fetch(new URL(IMAGES[id][0], document.baseURI))).arrayBuffer();
 const chipText = s => String(s ?? '');
@@ -27,8 +27,8 @@ function top({ img }, ws, r, title, heads) {
     if (n > 4) ws.mergeCells(r + i, 2, r + i, n - 2);
     Object.assign(ws.getCell(r + i, n > 4 ? 2 : 1), { value: t, font: font(s, true, c), alignment: mid });
   }
-  ws.addImage(img.gannas, { tl: { col: 0.1, row: r - 1 + 0.1 }, ext: { width: 92, height: 64 } });
-  ws.addImage(img.marmi, { tl: { col: n - 2 + 0.6, row: r - 1 + 0.1 }, ext: { width: 170, height: 62 } });
+  ws.addImage(img.gannas, { tl: { col: 0.1, row: r - 1 + 0.05 }, ext: { width: 111, height: 74 } });
+  ws.addImage(img.marmi, { tl: { col: n - 2 + 0.6, row: r - 1 + 0.2 }, ext: { width: 170, height: 62 } });
   ws.mergeCells(r + 3, 1, r + 3, n);
   Object.assign(ws.getCell(r + 3, 1), { value: title, font: font(14, true, 'FFFFFF'), fill: fill(RED), alignment: mid }); ws.getRow(r + 3).height = 30;
   heads.forEach((h, i) => Object.assign(ws.getCell(r + 4, i + 1), { value: h, font: font(11, true, RED), fill: fill(SAND), alignment: mid, border: box })); ws.getRow(r + 4).height = 26;
@@ -150,7 +150,7 @@ async function word(D, sections, o, landscape, feet = []) {
     sections: sections.map((draw, at) => ({
       properties: { page: { size: { width: 11906, height: 16838, orientation: landscape ? D.PageOrientation.LANDSCAPE : D.PageOrientation.PORTRAIT }, margin: { top: 500, bottom: 500, left: 400, right: 400, header: 300, footer: 300 } } },
       headers: { default: new D.Header({ children: [table([row([
-        cell('', W * .18, { nob: true, kids: [par([pic(g, 86, 60)], 'right')] }),
+        cell('', W * .18, { nob: true, kids: [par([pic(g, 100, 67)], 'right')] }),
         cell('', W * .5, { nob: true, kids: [par([run(FEST, { size: 16, color: RED })]), par([run(EDITION, { size: 11.5 })])] }),
         cell('', W * .32, { nob: true, kids: [par([pic(m, 165, 60)], 'left')] })], 50)], [W * .18, W * .5, W * .32]), new D.Paragraph({ children: [], border: { top: { style: D.BorderStyle.SINGLE, size: 8, color: RED, space: 1 } }, spacing: { before: 0, after: 60 } })] }) },
       footers: { default: new D.Footer({ children: [par(foot({ ...o, ...feet[at] }), 'right', { tabStops: [{ type: 'right', position: W }], border: { top: { style: D.BorderStyle.SINGLE, size: 8, color: RED, space: 4 } } })] }) },

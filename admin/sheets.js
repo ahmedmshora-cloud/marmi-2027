@@ -3,7 +3,7 @@ export const GREEN = '#4C6B3C', LIGHT = '#EEF3E8';
 export const INK = '#222222', MAROON = '#8A1538', SAND = '#EFE4D2', ZEBRA = '#F7F3F4', GRID = '#D8C6CC', GREY = '#555555';
 const PORTRAIT = [595.28, 841.89], SIDE = 19.84, TOP = 28.35, FOOT = 34;
 export const FEST = 'مهرجان قطر الدولي للصقور والصيد', EDITION = '«مرمي 2027» · «النسخة 18»';
-export const IMAGES = { gannas: ['admin/img/gannas.png', 327 / 228], marmi: ['admin/img/marmi.png', 1200 / 437] };
+export const IMAGES = { gannas: ['admin/img/gannas-mark.png', 301 / 201], marmi: ['admin/img/marmi.png', 1200 / 437] };
 
 const ctx = document.createElement('canvas').getContext('2d');
 const widths = new Map();
@@ -51,8 +51,8 @@ class Page {
 function start(size, title, cols, footer) {
   const p = new Page(size), W = p.w - SIDE * 2, right = p.w - SIDE;
   const [, gr] = IMAGES.gannas, [, mr] = IMAGES.marmi;
-  p.image('gannas', right - 54 * gr, TOP - 4, 54 * gr, 54);
-  p.image('marmi', SIDE, TOP - 2, 52 * mr, 52);
+  p.image('gannas', right - 62 * gr, TOP - 8, 62 * gr, 62);
+  p.image('marmi', SIDE, TOP - 3, 52 * mr, 52);
   p.text(FEST, p.w / 2 + 22, TOP + 21, { size: 16, color: MAROON });
   p.text(EDITION, p.w / 2 + 22, TOP + 41, { size: 11.5 });
   p.line(SIDE, TOP + 58, right, TOP + 58, MAROON, 0.8);
