@@ -1,5 +1,5 @@
 // Excel and Word versions of the same sheets, in the approved format.
-import { GOLD, BAR, badgeSpan, special, totalOf, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, FEST, EDITION, IMAGES, wrap } from './sheets.js?v=20261225j';
+import { GOLD, BAR, badgeSpan, special, totalOf, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, FEST, EDITION, IMAGES, wrap } from './sheets.js?v=20261225l';
 const RED = '8A1538', SAND = 'EFE4D2', ZEB = 'F7F3F4', GRID = 'D8C6CC', INK = '222222', GREY = '555555';
 const bytes = async id => (await fetch(new URL(IMAGES[id][0], document.baseURI))).arrayBuffer();
 const chipText = s => String(s ?? '');
@@ -31,7 +31,7 @@ function top({ img }, ws, r, title, heads, badge) {
   // The Marmi logo ends with the last column, whatever the widths of the columns are.
   let left = 172, c = n; const px = i => ws.getColumn(i).width * 7 + 5; while (c > 1 && left > px(c)) left -= px(c--);
   ws.addImage(img.marmi, { tl: { nativeCol: c - 1, nativeColOff: Math.round((px(c) - left) * 9525), nativeRow: r - 1, nativeRowOff: 80000 }, ext: { width: 170, height: 62 } });
-  const k = badge ? badgeSpan(heads.map((_, i) => ws.getColumn(i + 1).width)) : 0;
+  const k = badge ? badgeSpan(heads.map((_, i) => ws.getColumn(i + 1).width), badge) : 0;
   if (n - k > 1) ws.mergeCells(r + 3, 1, r + 3, n - k);
   Object.assign(ws.getCell(r + 3, 1), { value: title, font: font(14, true, 'FFFFFF'), fill: fill(RED), alignment: mid }); ws.getRow(r + 3).height = BAR;
   if (badge) {
@@ -72,8 +72,10 @@ function hadadXlsx(ws, r, n) {
   return r;
 }
 export async function sheetsXlsx(ExcelJS, kind, type, groups, o, plans) {
-  const b = await book(ExcelJS), cols = sheetColumns(kind, type, o), total = cols.reduce((n, c) => n + c.w, 0), n = cols.length;
+  const b = await book(ExcelJS);
   for (const [gi, g] of groups.entries()) {
+    if (g.o) ({ kind, o } = g);
+    const cols = g.cols || sheetColumns(kind, type, o), total = cols.reduce((n, c) => n + c.w, 0), n = cols.length;
     // Every printed page gets its own block with the logos, because Excel does not repeat pictures from page to page.
     const plan = plans[gi], breaks = new Map(plan.slice(1).map(p => [p.list[0], p])), widths = cols.map(c => c.w / total * 118), ws = begin(b, g.tab, g.title, cols.map(c => c.head), widths, { ...o, badge: g.badge, date: g.date ?? o.date, total: totalOf(kind, type, g, o) });
     let r = 6;
@@ -81,7 +83,7 @@ export async function sheetsXlsx(ExcelJS, kind, type, groups, o, plans) {
       if (breaks.has(i)) { ws.getRow(r - 1).addPageBreak(); r = top(b, ws, r, g.title, cols.map(c => c.head), g.badge); }
       let lines = 1;
       cols.forEach((c, j) => {
-        const v = c.draw ? '        :        :        ' : c.get(x, i), cell = ws.getCell(r, j + 1);
+        const v = c.draw === 'time' ? '        :        :        ' : c.get(x, i), cell = ws.getCell(r, j + 1);
         cell.value = v === '' || v == null ? null : v; cell.border = box;
         cell.font = font(c.size || 11, c.bold !== false, (c.color || (c.draw ? GREY : INK)).replace('#', ''));
         cell.alignment = { ...mid, horizontal: c.align === 'r' ? 'right' : 'center', ...(c.align === 'r' ? { indent: 1 } : {}), ...(c.ltr ? { readingOrder: 'ltr' } : {}) };
@@ -91,6 +93,7 @@ export async function sheetsXlsx(ExcelJS, kind, type, groups, o, plans) {
       });
       ws.getRow(r++).height = Math.max(plan[0].rowHeight, lines * 16 + 6);
     });
+    if (g.sum) { g.sum.forEach((v, j) => Object.assign(ws.getCell(r, j + 1), { value: v === '' ? null : v, font: font(12, true, 'FFFFFF'), fill: fill(RED), border: box, alignment: mid })); ws.getRow(r++).height = 32; }
     if (type === 'taf' && special(kind, o)) r = hadadXlsx(ws, r + 1, n);
     else if (type === 'taf') {
       const res = resultRows(o); r++;
@@ -166,13 +169,14 @@ async function word(D, sections, o, landscape, feet = []) {
   });
   return D.Packer.toBlob(doc);
 }
-const listTable = (k, title, cols, rows, heights, badge) => {
+const listTable = (k, title, cols, rows, heights, badge, last) => {
   const total = cols.reduce((n, c) => n + c.w, 0), ws = cols.map(c => c.w / total * k.W);
-  const at = cols.length - (badge ? badgeSpan(ws) : 0), sum = list => list.reduce((a, b) => a + b, 0);
+  const at = cols.length - (badge ? badgeSpan(ws, badge) : 0), sum = list => list.reduce((a, b) => a + b, 0);
   return k.table([
     k.row([k.cell(title, sum(ws.slice(0, at)), { span: at, fill: RED, color: 'FFFFFF', size: 14 }), ...badge ? [k.cell('', sum(ws.slice(at)), { span: cols.length - at, fill: GOLD.slice(1), kids: [k.par([k.run(badge.label + '  ', { size: 13, color: RED }), k.run(String(badge.n), { size: 19, color: RED })])] })] : []], BAR, true),
     k.row(cols.map((c, i) => k.cell(c.head, ws[i], { fill: SAND, color: RED, size: c.headSize || 11 })), 22.5, true),
-    ...rows.map((r, n) => k.row(cols.map((c, i) => k.cell(c.draw ? ':          :' : c.get(r, n), ws[i], { size: c.size || 11, bold: c.bold !== false, color: (c.color || INK).replace('#', ''), align: c.align === 'r' ? 'right' : 'center', ltr: c.ltr, fill: n % 2 ? ZEB : undefined })), heights)),
+    ...rows.map((r, n) => k.row(cols.map((c, i) => k.cell(c.draw === 'time' ? ':          :' : c.get(r, n), ws[i], { size: c.size || 11, bold: c.bold !== false, color: (c.color || INK).replace('#', ''), align: c.align === 'r' ? 'right' : 'center', ltr: c.ltr, fill: n % 2 ? ZEB : undefined })), heights)),
+    ...last ? [k.row(last.map((v, i) => k.cell(v, ws[i], { fill: RED, color: 'FFFFFF', size: 12 })), 32)] : [],
   ], ws);
 };
 function hadadDocx(k) {
@@ -182,9 +186,9 @@ function hadadDocx(k) {
     k.table([k.row([k.cell('ملاحظات', k.W, { fill: SAND, color: RED, size: 12 })], 21), k.row([k.cell('', k.W)], 42)], [k.W]), k.small(), k.table([k.row([k.cell('يعتمد رئيس لجنة هدد التحدي', k.W * .36, { fill: SAND }), k.cell('', k.W * .64)], 28)], [k.W * .36, k.W * .64]), k.small()];
 }
 export function sheetsDocx(D, kind, type, groups, o, plans) {
-  const cols = sheetColumns(kind, type, o);
   return word(D, groups.map((g, gi) => k => {
-    const out = [listTable(k, g.title, cols, g.rows, plans[gi][0].rowHeight - (type === 'taf' && special(kind, o) ? 1.5 : 0), g.badge)];
+    const cols = g.cols || sheetColumns(kind, type, o);
+    const out = [listTable(k, g.title, cols, g.rows, plans[gi][0].rowHeight - (type === 'taf' && special(kind, o) ? 1.5 : 0), g.badge, g.sum)];
     if (type !== 'taf') return [...out, k.par([k.run(g.foot ?? `${o.noun}: ${g.rows.length}`)], 'right', { spacing: { before: 80 } })];
     if (special(kind, o)) return [...out, ...hadadDocx(k)];
     const res = resultRows(o);

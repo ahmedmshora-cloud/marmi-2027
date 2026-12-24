@@ -1,5 +1,5 @@
 // Corrections made by the admin. The registration file stays as it came; corrections are laid over it, so both the old and the new value are always known.
-import { latin } from './ui.js?v=20261225j';
+import { latin } from './ui.js?v=20261225l';
 
 const FALCON = ['اسم المالك', 'اسم الفريق', 'الجوال', 'رقم الهوية', 'حجل القناص', 'حجل المزرعة', 'الشريحة 1', 'الشريحة 2', 'إسم الصقر', 'ملاحظات'];
 export const FIELDS = {
@@ -11,6 +11,21 @@ const NUMBER = /الجوال|الشريحة|الشخصي|الهوية/;
 export const isNumber = col => NUMBER.test(col);
 export const tidy = (col, s) => { const t = String(s ?? '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim(); return NUMBER.test(col) ? latin(t) : t; };
 export const isPhone = s => /^(974)?[3-7]\d{7}$/.test(s);
+
+// What a new participant needs beyond the fields that can be corrected later.
+export const NEW = { hadad: ['الكشف', 'رقم الطلب'], tala: ['رقم التسجيل', 'نوع الصقر'], dawo: ['رقم التسجيل', 'نوع الصقر'], saluki: ['رقم الطلب'] };
+// A change in one of these is a transfer to another owner or a corrected name.
+export const OWNER = ['الاسم', 'اسم الفريق', 'مالك الفريق', 'اسم المالك', 'الفريق'];
+const numberOf = c => Math.max(c.cols.indexOf('رقم الطلب'), c.cols.indexOf('رقم التسجيل'));
+export const personOf = (c, v) => { const x = derive(c.kind, c.cols, v), i = c.cols.findIndex(t => /الشخصي|الهوية/.test(t)); return { n: x.n, t: x.t || '', p: x.p || '', id: v[i] || '' }; };
+// Participants added here join the registration file, and removed ones are left out. Nothing is erased, so both can be undone.
+export function compose(comps, added, gone) {
+  for (const c of comps) {
+    c.source ||= c.rows; const has = new Set(c.source.map(r => r.k));
+    c.full = [...c.source, ...(added[c.name] || []).filter(x => !has.has(x.k)).map(x => ({ k: x.k, v: x.v, base: x.v, no: x.v[numberOf(c)] || '', added: x.at, ...(x.fee ? { fee: 1 } : {}), ...derive(c.kind, c.cols, x.v) }))];
+    c.rows = c.full.filter(r => !gone[`${c.name}|${r.k}`]);
+  }
+}
 
 // The short fields used by the draw and the sheets, worked out from the registration columns.
 export function derive(kind, cols, v) {

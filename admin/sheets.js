@@ -51,17 +51,27 @@ class Page {
 // The group stands in a gold badge at the end of the title bar, in the same place on every page.
 export const GOLD = '#EBD7A6', BAR = 34;
 // How many of the last columns the badge covers in Excel and Word.
-export const badgeSpan = ws => { const total = ws.reduce((a, b) => a + b, 0); let n = 0, w = 0; while (n < ws.length - 1 && w < total * .2) w += ws[ws.length - 1 - n++]; return n; };
+export const badgeSpan = (ws, badge) => { const total = ws.reduce((a, b) => a + b, 0), share = badge.n === '' ? .28 : .2; let n = 0, w = 0; while (n < ws.length - 1 && w < total * share) w += ws[ws.length - 1 - n++]; return n; };
 function titleBar(p, y, W, title, badge) {
   p.rect(SIDE, y, W, BAR, MAROON);
   const mid = y + BAR / 2; if (!badge) return p.text(title, SIDE + W / 2, mid + 4.6, { size: 15, color: '#FFFFFF' });
-  const label = measure(badge.label, 13, true), n = String(badge.n), bw = label + measure(n, 21, true) + 36, free = W - bw;
+  const label = measure(badge.label, 13, true), n = String(badge.n), bw = label + (n ? measure(n, 21, true) + 36 : 28), free = W - bw;
   p.rect(SIDE, y, bw, BAR, GOLD); p.rect(SIDE + bw, y, 2, BAR, '#FFFFFF');
   p.text(badge.label, SIDE + bw - 14, mid + 4.2, { size: 13, color: MAROON, align: 'r' });
   p.text(n, SIDE + bw - 14 - label - 8, mid + 6.8, { size: 21, color: MAROON, align: 'r' });
   // In the middle of the page while the badge leaves room for it, otherwise in the middle of what is left.
   const middle = measure(title, 15, true) / 2 < W / 2 - bw - 10;
   p.text(title, middle ? SIDE + W / 2 : SIDE + bw + free / 2, mid + 4.6, { size: 15, color: '#FFFFFF' });
+}
+// The figures of the day above the table: a number, its name and a coloured foot.
+const TILES = 78;
+function tiles(p, y, W, list) {
+  const gap = 8, w = (W - gap * (list.length - 1)) / list.length;
+  list.forEach(([name, n, color], i) => {
+    const x = SIDE + W - (i + 1) * w - i * gap;
+    p.rect(x, y + 10, w, 56, ZEBRA, GRID); p.rect(x, y + 63, w, 3, color);
+    p.text(n, x + w / 2, y + 36, { size: 22 }); p.text(name, x + w / 2, y + 54, { size: 11 });
+  });
 }
 function start(size, title, cols, footer) {
   const p = new Page(size), W = p.w - SIDE * 2, right = p.w - SIDE;
@@ -73,6 +83,7 @@ function start(size, title, cols, footer) {
   p.line(SIDE, TOP + 58, right, TOP + 58, MAROON, 0.8);
   let y = TOP + 72;
   titleBar(p, y, W, title, footer.badge); y += BAR;
+  if (footer.tiles) { tiles(p, y, W, footer.tiles); y += TILES; }
   const xs = columns(cols, W, right), hh = Math.max(22.5, ...cols.map((c, i) => wrap(c.head, xs[i].w - 4, c.headSize || 11, true).length * 13.5 + 8));
   cols.forEach((c, i) => p.cell(xs[i].x, y, xs[i].w, hh, c.head, { fill: SAND, color: MAROON, size: c.headSize || 11, pad: 2 }));
   const fy = p.h - 25.5;
@@ -108,10 +119,11 @@ function paginate(needs, h, room, tail) {
   return pages;
 }
 
+const p100 = (p, x, y, w, n) => { p.rect(x, y - 3.5, w, 7, '#E9DFE2'); if (n) p.rect(x + w * (1 - n), y - 3.5, w * n, 7, GREEN); };
 export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, footer, size = PORTRAIT, tight = 15.6, onePage = 20 }) {
   const W = size[0] - SIDE * 2, xs = columns(cols, W, size[0] - SIDE);
   const headH = Math.max(22.5, ...cols.map((c, i) => wrap(c.head, xs[i].w - 4, c.headSize || 11, true).length * 13.5 + 8));
-  const room = size[1] - FOOT - (TOP + 72 + BAR + headH);
+  const room = size[1] - FOOT - (TOP + 72 + BAR + headH + (footer.tiles ? TILES : 0));
   const lines = rows.map((r, n) => cols.map((c, i) => c.draw ? [] : wrap(c.get(r, n), xs[i].w - (c.pad ?? 4) * 2, c.size || 11, c.bold !== false)));
   const needs = lines.map(row => Math.max(...row.map((l, i) => l.length > 1 ? l.length * (cols[i].size || 11) * 1.22 + 2 : (cols[i].size || 11) * 1.3)));
   // One page while the rows stay easy to write in, then as few pages as the set font size allows, with the rows as tall as those pages take.
@@ -129,6 +141,10 @@ export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, foo
       const rh = Math.max(h, needs[i]), fill = i % 2 ? ZEBRA : '#FFFFFF';
       cols.forEach((c, j) => {
         s.p.cell(s.xs[j].x, y, s.xs[j].w, rh, lines[i][j], { ...c, fill });
+        if (c.draw === 'bar') {
+          const n = c.share(rows[i]), at = s.xs[j], full = at.w - 48;
+          p100(s.p, at.x + 6, y + rh / 2, full, n); s.p.text(c.get(rows[i], i), at.x + at.w - 6, y + rh / 2 + 3.6, { size: 11, align: 'r' });
+        }
         if (c.draw === 'time') for (const f of [1 / 3, 2 / 3]) s.p.text(':', s.xs[j].x + s.xs[j].w * f, y + rh / 2 + 4, { size: 12, color: GREY });
       });
       y += rh;
@@ -200,11 +216,15 @@ export function tafTail(kind, o) {
 // The number of birds stands in the footer of a هدد التحدي تفريغ sheet.
 export const totalOf = (kind, type, g, o) => type === 'taf' && special(kind, o) ? `المجموع: ${g.rows.length}` : '';
 export function sheetPages(kind, type, groups, o) {
-  const cols = sheetColumns(kind, type, o);
   return groups.flatMap((g, at) => {
+    // Groups of several competitions may share one file; each then brings its own kind and settings.
+    if (g.o) ({ kind, o } = g);
+    const cols = g.cols || sheetColumns(kind, type, o);
     const mark = pages => { for (const p of pages) p.group = at; return pages; };
-    const base = { title: g.title, cols, rows: g.rows, footer: { badge: g.badge, date: g.date ?? o.date, total: totalOf(kind, type, g, o) }, max: o.cols ? 34 : kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
+    const base = { title: g.title, cols, rows: g.rows, footer: { badge: g.badge, tiles: g.tiles, date: g.date ?? o.date, total: totalOf(kind, type, g, o) }, max: o.cols ? 34 : kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
     if (type === 'taf') { const t = tafTail(kind, o); return mark(listPages({ ...base, tail: t.height, drawTail: t.draw })); }
+    // A last row with the totals, for the day's report.
+    if (g.sum) return mark(listPages({ ...base, tail: 58, drawTail: (p, y, W, right) => { columns(cols, W, right).forEach((x, i) => p.cell(x.x, y, x.w, 34, g.sum[i], { fill: MAROON, color: '#FFFFFF', size: 13, align: cols[i].align, pad: cols[i].pad })); p.text(g.foot, right, y + 50, { size: 11, align: 'r' }); } }));
     // A هدد التحدي group of 35 or 36 names stays on one page.
     return mark(listPages({ ...base, ...(kind === 'hadad' && !o.cols ? { onePage: 15.6 } : {}), tail: 20, drawTail: (p, y, W, right) => p.text(g.foot ?? `${o.noun}: ${g.rows.length}`, right, y + 15, { size: 11, align: 'r' }) }));
   });
