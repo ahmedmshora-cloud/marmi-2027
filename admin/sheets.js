@@ -48,6 +48,21 @@ class Page {
   }
 }
 
+// The group stands in a gold badge at the end of the title bar, in the same place on every page.
+export const GOLD = '#EBD7A6', BAR = 34;
+// How many of the last columns the badge covers in Excel and Word.
+export const badgeSpan = ws => { const total = ws.reduce((a, b) => a + b, 0); let n = 0, w = 0; while (n < ws.length - 1 && w < total * .2) w += ws[ws.length - 1 - n++]; return n; };
+function titleBar(p, y, W, title, badge) {
+  p.rect(SIDE, y, W, BAR, MAROON);
+  const mid = y + BAR / 2; if (!badge) return p.text(title, SIDE + W / 2, mid + 4.6, { size: 15, color: '#FFFFFF' });
+  const label = measure(badge.label, 13, true), n = String(badge.n), bw = label + measure(n, 21, true) + 36, free = W - bw;
+  p.rect(SIDE, y, bw, BAR, GOLD); p.rect(SIDE + bw, y, 2, BAR, '#FFFFFF');
+  p.text(badge.label, SIDE + bw - 14, mid + 4.2, { size: 13, color: MAROON, align: 'r' });
+  p.text(n, SIDE + bw - 14 - label - 8, mid + 6.8, { size: 21, color: MAROON, align: 'r' });
+  // In the middle of the page while the badge leaves room for it, otherwise in the middle of what is left.
+  const middle = measure(title, 15, true) / 2 < W / 2 - bw - 10;
+  p.text(title, middle ? SIDE + W / 2 : SIDE + bw + free / 2, mid + 4.6, { size: 15, color: '#FFFFFF' });
+}
 function start(size, title, cols, footer) {
   const p = new Page(size), W = p.w - SIDE * 2, right = p.w - SIDE;
   const [, gr] = IMAGES.gannas, [, mr] = IMAGES.marmi;
@@ -57,7 +72,7 @@ function start(size, title, cols, footer) {
   p.text(EDITION, p.w / 2 + 22, TOP + 41, { size: 11.5 });
   p.line(SIDE, TOP + 58, right, TOP + 58, MAROON, 0.8);
   let y = TOP + 72;
-  p.cell(SIDE, y, W, 30, title, { fill: MAROON, color: '#FFFFFF', size: 14 }); y += 30;
+  titleBar(p, y, W, title, footer.badge); y += BAR;
   const xs = columns(cols, W, right), hh = Math.max(22.5, ...cols.map((c, i) => wrap(c.head, xs[i].w - 4, c.headSize || 11, true).length * 13.5 + 8));
   cols.forEach((c, i) => p.cell(xs[i].x, y, xs[i].w, hh, c.head, { fill: SAND, color: MAROON, size: c.headSize || 11, pad: 2 }));
   const fy = p.h - 25.5;
@@ -96,7 +111,7 @@ function paginate(needs, h, room, tail) {
 export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, footer, size = PORTRAIT, tight = 15.6, onePage = 20 }) {
   const W = size[0] - SIDE * 2, xs = columns(cols, W, size[0] - SIDE);
   const headH = Math.max(22.5, ...cols.map((c, i) => wrap(c.head, xs[i].w - 4, c.headSize || 11, true).length * 13.5 + 8));
-  const room = size[1] - FOOT - (TOP + 72 + 30 + headH);
+  const room = size[1] - FOOT - (TOP + 72 + BAR + headH);
   const lines = rows.map((r, n) => cols.map((c, i) => c.draw ? [] : wrap(c.get(r, n), xs[i].w - (c.pad ?? 4) * 2, c.size || 11, c.bold !== false)));
   const needs = lines.map(row => Math.max(...row.map((l, i) => l.length > 1 ? l.length * (cols[i].size || 11) * 1.22 + 2 : (cols[i].size || 11) * 1.3)));
   // One page while the rows stay easy to write in, then as few pages as the set font size allows, with the rows as tall as those pages take.
@@ -188,7 +203,7 @@ export function sheetPages(kind, type, groups, o) {
   const cols = sheetColumns(kind, type, o);
   return groups.flatMap((g, at) => {
     const mark = pages => { for (const p of pages) p.group = at; return pages; };
-    const base = { title: g.title, cols, rows: g.rows, footer: { date: g.date ?? o.date, total: totalOf(kind, type, g, o) }, max: o.cols ? 34 : kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
+    const base = { title: g.title, cols, rows: g.rows, footer: { badge: g.badge, date: g.date ?? o.date, total: totalOf(kind, type, g, o) }, max: o.cols ? 34 : kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
     if (type === 'taf') { const t = tafTail(kind, o); return mark(listPages({ ...base, tail: t.height, drawTail: t.draw })); }
     // A هدد التحدي group of 35 or 36 names stays on one page.
     return mark(listPages({ ...base, ...(kind === 'hadad' && !o.cols ? { onePage: 15.6 } : {}), tail: 20, drawTail: (p, y, W, right) => p.text(g.foot ?? `${o.noun}: ${g.rows.length}`, right, y + 15, { size: 11, align: 'r' }) }));

@@ -106,7 +106,7 @@ async function open(secret){
 document.getElementById('out').onclick=()=>{try{sessionStorage.removeItem('marmi');sessionStorage.removeItem('marmi-admin')}catch{}location.reload()};
 const saved=()=>{try{return sessionStorage.getItem('marmi')}catch{}};
 // The admin login opens its own encrypted file (admin/data.json) with the password plus the key saved on an activated device.
-const code=document.getElementById('code'),area=()=>import('./admin/app.js?v=20261225i');
+const code=document.getElementById('code'),area=()=>import('./admin/app.js?v=20261225j');
 async function admin(){
  const a=await area();
  if(f.code.value.trim()&&!a.activate(f.code.value))return 'رمز التفعيل غير صحيح';
