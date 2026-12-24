@@ -93,3 +93,16 @@ export function review(groups, P, { feesLast = false } = {}) {
   const many = [...total].filter(([, n]) => n > G * 2).map(([p, n]) => ({ p, n, most: Math.max(...groups.map(g => g.filter(r => P.of.get(r.k) === p).length)) }));
   return { sizes: groups.map(g => g.length), gaps, family, near, crowded, many, feeGroups, feesOk, twice: [...total].filter(([, n]) => n > G && G > 1).map(([p, n]) => ({ p, n })) };
 }
+
+// Late birds join a finished draw without moving the others: a group free of the same participant and relatives, then the smallest, then the first.
+export function insert(groups, added, P, { feesLast = false } = {}) {
+  const out = groups.map(g => [...g]);
+  for (const r of shuffle(added)) {
+    const p = P.of.get(r.k), near = x => { const q = P.of.get(x.k); return q === p || P.kin[p].has(q); };
+    const clash = g => g.reduce((n, x) => n + (P.of.get(x.k) === p ? 1000 : near(x) ? 1 : 0), 0);
+    const at = out.map((_, i) => i).sort((a, b) => (feesLast && r.fee ? out[b].some(x => x.fee) - out[a].some(x => x.fee) : 0) || clash(out[a]) - clash(out[b]) || out[a].length - out[b].length || a - b)[0], g = out[at];
+    const room = Array.from({ length: g.length + 1 }, (_, i) => { let d = Infinity; g.forEach((x, j) => { if (near(x)) d = Math.min(d, j < i ? i - j : j - i + 1); }); return d; }), best = Math.max(...room), spots = room.flatMap((d, i) => d === best ? [i] : []);
+    g.splice(spots[below(spots.length)], 0, r);
+  }
+  return out;
+}

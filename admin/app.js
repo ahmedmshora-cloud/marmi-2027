@@ -1,10 +1,10 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225d';
-import { runDraw, groupSizes, review, BETWEEN } from './draw.js?v=20261225d';
-import { people, pairKey } from './kin.js?v=20261225d';
-import { FIELDS, applyEdits, warnings, tidy, isNumber, chips } from './records.js?v=20261225d';
-import { RULES, readTime, byTime, through, winners, tally } from './outcome.js?v=20261225d';
-import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225d';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225e';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225e';
+import { people, pairKey } from './kin.js?v=20261225e';
+import { FIELDS, applyEdits, warnings, tidy, isNumber, chips } from './records.js?v=20261225e';
+import { RULES, readTime, byTime, through, winners, tally } from './outcome.js?v=20261225e';
+import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225e';
 
 const YEAR = 'مرمي 2027', STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed', DEVICE = 'marmi-device', SESSION = 'marmi-admin';
 const url = p => new URL(p, document.baseURI);
@@ -182,7 +182,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261225d');
+const office = () => import('./office.js?v=20261225e');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([, i]) => c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -308,12 +308,36 @@ function drawTab() {
   const cfg = setting(), groups = Math.min(n, cfg.groups || d?.groups.length || usual(n)), auto = usual(n), sizes = groupSizes(n, cfg.groups ? groups : auto), label = cfg.label ?? d?.label ?? 'المجموعة', fees = list.filter(r => r.fee).length, spread = cfg.spread !== false;
   const locked = d?.approved;
   const go = async () => {
+    if (!locked && d?.run && !await ask({ title: 'إعادة القرعة', body: 'القرعة المنشورة تنحفظ في سجل القرعات وتقدر ترجعها، وتحل محلها قرعة جديدة على هذا الجهاز.', yes: 'إعادة القرعة' })) return;
     if (locked && !await ask({ title: 'هذه القرعة معتمدة', body: [`لو عملت قرعة جديدة، ترتيب ${nice(comp)} يتغير وأي كشوف مطبوعة من القرعة القديمة ما عادت صحيحة.`, 'القرعة القديمة تنحفظ في سجل القرعات وتقدر ترجعها.'], yes: 'اعمل قرعة جديدة', danger: true, check: 'فاهم، وأبغى أستبدل القرعة المعتمدة' })) return;
     await new Promise(ok => setTimeout(ok, 30));
     const result = runDraw(list, { sizes, people: crowdOf(), feesLast: feesLast(), spread });
     save(s => { if (d) archive(s, d); s.draws[slot()] = { groups: result.map(g => g.map(r => r.k)), label, at: new Date().toISOString() }; });
     if (ui.only) delete ui.only[slot()];
-    ui.fresh = true; render(); navigator.storage?.persist?.().catch(() => {});
+    ui.fix = null; ui.fresh = true; render(); navigator.storage?.persist?.().catch(() => {});
+  };
+  // Changes by hand: the draw as it was goes to the log first, and a changed draw needs approval again.
+  const rewrite = fn => save(s => { const x = structuredClone(drawOf()); fn(x); delete x.official; delete x.run; x.approved = false; x.edited = new Date().toISOString(); s.draws[slot()] = x; });
+  const startFix = async () => {
+    if (locked && !await ask({ title: 'هذه القرعة معتمدة', body: ['أي تبديل يغير الترتيب، والكشوف المطبوعة منها ما عادت صحيحة.', 'القرعة الحالية تنحفظ في سجل القرعات وتقدر ترجعها.'], yes: 'تعديل القرعة', danger: true, check: 'فاهم، وأبغى أعدل القرعة المعتمدة' })) return;
+    save(s => archive(s, d)); ui.fix = slot(); ui.held = null; ui.seek = ''; render(); view.querySelector('.result').scrollIntoView({ block: 'start' });
+  };
+  const tapBird = k => {
+    if (!ui.held || ui.held === k) { ui.held = ui.held === k ? null : k; return paintFix(); }
+    const a = ui.held, y = scrollY; ui.held = null;
+    rewrite(x => { x.groups = x.groups.map(g => g.map(z => z === a ? k : z === k ? a : z)); });
+    render(); scrollTo(0, y); toast(`تبدل ${map.get(a)?.n} مع ${map.get(k)?.n}`);
+  };
+  const paintFix = () => {
+    const q = fold(ui.seek || ''), say = view.querySelector('.fixbar b'); if (!say) return;
+    say.textContent = ui.held ? `اضغط الطير اللي يتبدل مع ${map.get(ui.held)?.n}` : 'اضغط الطير اللي تبي تنقله';
+    for (const g of view.querySelectorAll('.result article')) { let any = false; for (const b of g.querySelectorAll('.bird')) { const r = map.get(b.dataset.k), hit = !q || fold(`${r?.n} ${r?.t} ${r?.r} ${r?.c} ${r?.no}`).includes(q) || b.dataset.k === ui.held; b.closest('li').hidden = !hit; any ||= hit; b.setAttribute('aria-pressed', String(b.dataset.k === ui.held)); } g.hidden = !any; }
+  };
+  const late = d && drift(), catchUp = async () => {
+    if (!await ask({ title: 'تحديث القرعة بدون إعادتها', body: [late.added.length ? `ينضاف ${birdsText(late.added.length)} في مجموعات مناسبة حسب الشروط، وباقي الترتيب ما يتغير.` : '', late.gone.length ? `ينشال من القرعة ${birdsText(late.gone.length)} ما عاد في القائمة.` : ''].filter(Boolean), yes: 'تحديث القرعة', ...(locked ? { danger: true, check: 'فاهم إن هذه القرعة معتمدة' } : {}) })) return;
+    save(s => archive(s, d)); const gone = new Set(late.gone);
+    rewrite(x => { const rows = x.groups.map(g => known(comp, g.filter(k => !gone.has(k)))); x.groups = insert(rows, late.added, crowdOf(), { feesLast: feesLast() }).map(g => g.map(z => z.k)); });
+    render(); toast('تحدثت القرعة');
   };
   const G = sizes.length;
   out.push(step(1, 'المشاركون', !!d, h('p', {}, fees ? `${birdsText(n)}: ${n - fees} معتمد و${fees} رسوم` : birdsText(n)),
@@ -329,13 +353,15 @@ function drawTab() {
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: spread, onchange: e => setSetting('spread', e.target.checked) }), 'تطبيق شروط الأقارب والمسافات'),
       comp.kind === 'dawo' && stage === 'main' && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: direct(), onchange: e => setSetting('direct', e.target.checked, comp.name) }), 'نهائي مباشر بدون تصفيات'))));
   if (d) {
-    const fresh = ui.fresh; ui.fresh = false;
-    out.push(driftNote(), editNote(), step(3, 'المراجعة والاعتماد', locked, h('span', { class: 'tag' + (locked ? ' ok' : '') }, d.official && locked ? `القرعة الرسمية ${dateText(d.at.slice(0, 10))}` : locked ? 'معتمدة' : 'غير معتمدة'), !d.official && verdict(d),
-      h('div', { class: 'row' }, !locked && button('اعتماد القرعة', async () => { if (await ask({ title: 'اعتماد القرعة', body: 'بعد الاعتماد تنقفل القرعة، ولا تتغير إلا بتأكيد منك.', yes: 'اعتماد' })) { save(s => { s.draws[slot()].approved = true; }); render(); toast('اعتمدت القرعة'); } }, 'btn gold'), button('طباعة الكشوف', () => { tabName = 'sheets'; render(); scrollTo(0, 0); }, locked ? 'btn' : 'btn ghost'))),
-      h('section', { class: 'card' }, h('h2', {}, 'نتيجة القرعة'),
-      h('div', { class: 'groups' + (fresh ? ' fresh' : '') }, d.groups.map((g, i) => h('article', { style: `--i:${Math.min(i, 24)}` }, h('h3', {}, d.groups.length > 1 ? `${d.label} ${i + 1}` : nice(comp), h('span', {}, g.length)), h('ol', {}, g.map(k => { const r = map.get(k); return h('li', {}, r ? [h('span', {}, r.t || r.n, fee(r), r.t && r.t !== r.n && h('small', {}, r.n)), h('bdi', {}, comp.kind === 'saluki' ? r.b : r.r || r.no)] : h('em', {}, 'لم يعد مسجلًا')); })))))));
+    const fresh = ui.fresh, fixing = ui.fix === slot(); ui.fresh = false;
+    out.push(driftNote(), late.added.length || late.gone.length ? h('div', { class: 'row' }, button('تحديث القرعة بدون إعادتها', catchUp)) : null, editNote(), step(3, 'المراجعة والاعتماد', locked, h('span', { class: 'tag' + (locked ? ' ok' : '') }, d.official && locked ? `القرعة الرسمية ${dateText(d.at.slice(0, 10))}` : locked ? 'معتمدة' : d.edited ? 'معدلة يدويًا، غير معتمدة' : d.run ? `نفذت ${dateText(d.at.slice(0, 10))}` : 'غير معتمدة'), !d.official && verdict(d),
+      h('div', { class: 'row' }, !locked && button('اعتماد القرعة', async () => { if (await ask({ title: 'اعتماد القرعة', body: 'بعد الاعتماد تنقفل القرعة، ولا تتغير إلا بتأكيد منك.', yes: 'اعتماد' })) { save(s => { s.draws[slot()] = { ...structuredClone(drawOf()), approved: true }; }); ui.fix = null; render(); toast('اعتمدت القرعة'); } }, 'btn gold'), button('طباعة الكشوف', () => { tabName = 'sheets'; render(); scrollTo(0, 0); }, locked ? 'btn' : 'btn ghost'))),
+      h('section', { class: 'card result' }, h('div', { class: 'row between' }, h('h2', {}, 'نتيجة القرعة'), !fixing && button('تعديل القرعة يدويًا', startFix, 'btn ghost')),
+      fixing && h('div', { class: 'fixbar' }, h('b', {}), h('div', { class: 'row' }, h('input', { type: 'search', placeholder: 'ابحث بالاسم أو الشريحة أو الحجل', 'aria-label': 'بحث في القرعة', value: ui.seek || '', oninput: e => { ui.seek = e.target.value; paintFix(); } }), button('خلصت', () => { ui.fix = null; ui.held = null; render(); }))),
+      h('div', { class: 'groups' + (fresh ? ' fresh' : '') }, d.groups.map((g, i) => h('article', { style: `--i:${Math.min(i, 24)}` }, h('h3', {}, d.groups.length > 1 ? `${d.label} ${i + 1}` : nice(comp), h('span', {}, g.length)), h('ol', {}, g.map((k, n) => { const r = map.get(k), bird = fixing && r; return h('li', { 'data-n': n + 1 }, r ? [bird ? h('button', { type: 'button', class: 'bird', 'data-k': k, onclick: () => tapBird(k) }, 'تبديل') : '', h('span', {}, r.t || r.n, fee(r), r.t && r.t !== r.n && h('small', {}, r.n)), h('bdi', {}, comp.kind === 'saluki' ? r.b : r.r || r.no)] : h('em', {}, 'لم يعد مسجلًا')); })))))));
   }
   out.push(oldDraws());
+  if (ui.fix === slot()) queueMicrotask(paintFix);
   return out;
 }
 const archive = (s, d) => { s.archive.unshift({ ...d, slot: slot(), closed: new Date().toISOString() }); s.archive.length = Math.min(s.archive.length, 60); };
@@ -477,7 +503,7 @@ function backup() {
     if (!good) return toast('هذا ليس ملف نسخة صحيح', true);
     const own = o => Object.entries(o || {}).filter(([k]) => names.has(k.split('|')[0])), count = [`${own(x.draws).length} قرعة`, `${own(x.results).length} نتيجة`, `${Object.keys(x.edits || {}).length} سجل معدل`].join('، ');
     if (!await ask({ title: 'استرجاع من ملف', body: `الملف فيه ${count}. يحل محل نفس القرعات والنتائج والتعديلات على هذا الجهاز، والباقي ما يتغير. القرعات القديمة تنحفظ في السجل.`, yes: 'استرجاع', danger: true })) return;
-    save(s => { for (const [k, d] of own(x.draws)) { if (s.draws[k]) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); s.draws[k] = { groups: d.groups, label: d.label === 'الشوط' ? 'الشوط' : 'المجموعة', at: String(d.at || ''), approved: !!d.approved }; } for (const [k, v] of own(x.finalists)) if (Array.isArray(v)) s.finalists[k] = v.filter(i => typeof i === 'string'); for (const [k, v] of own(x.results)) if (v?.marks) s.results[k] = v; for (const [k, v] of own(x.set)) s.set[k] = v; });
+    save(s => { for (const [k, d] of own(x.draws)) { if (s.draws[k]) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); s.draws[k] = { groups: d.groups, label: d.label === 'الشوط' ? 'الشوط' : 'المجموعة', at: String(d.at || ''), approved: !!d.approved, ...(d.edited ? { edited: String(d.edited) } : {}) }; } for (const [k, v] of own(x.finalists)) if (Array.isArray(v)) s.finalists[k] = v.filter(i => typeof i === 'string'); for (const [k, v] of own(x.results)) if (v?.marks) s.results[k] = v; for (const [k, v] of own(x.set)) s.set[k] = v; });
     if (x.edits) await saveSealed(s => { for (const [k, v] of Object.entries(x.edits)) s.edits[k] = { ...s.edits[k], ...v }; const has = new Set(s.log.map(l => l.at + l.k + l.col)); s.log = [...s.log, ...(x.log || []).filter(l => !has.has(l.at + l.k + l.col))].sort((a, b) => a.at < b.at ? 1 : -1); Object.assign(s.kin, x.kin); });
     render(); toast('رجعت البيانات من الملف');
   } });
@@ -497,7 +523,7 @@ function render() {
   for (const b of root.querySelectorAll('nav button')) b.setAttribute('aria-current', String(b.dataset.c === comp.name));
   root.querySelector('.phone select').value = comp.name;
   view.replaceChildren(...[
-    h('div', { class: 'head' }, h('h1', {}, nice(comp)), h('div', { class: 'stats' }, [[comp.kind === 'saluki' ? 'سلوقي' : 'طير', comp.rows.length], fees && ['منها رسوم', fees], ['مالك وفريق', owners], ['القرعة', d ? d.approved ? 'معتمدة' : 'غير معتمدة' : 'لم تُعمل']].filter(Boolean).map(([t, v]) => h('div', {}, h('b', {}, v), h('span', {}, t))))),
+    h('div', { class: 'head' }, h('h1', {}, nice(comp)), h('div', { class: 'stats' }, [[comp.kind === 'saluki' ? 'سلوقي' : 'طير', comp.rows.length], fees && ['منها رسوم', fees], ['مالك وفريق', owners], ['القرعة', d ? d.approved ? 'معتمدة' : 'منفذة' : 'لم تُعمل']].filter(Boolean).map(([t, v]) => h('div', {}, h('b', {}, v), h('span', {}, t))))),
     h('div', { class: 'tabs', role: 'tablist' }, TABS.map(([k, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tabName), onclick: () => { tabName = k; render(); } }, t))),
     ...TABS.find(([k]) => k === tabName)[2](),
   ].filter(Boolean));
@@ -506,7 +532,10 @@ async function open(data) {
   DATA = data; saved = load(); comp = DATA.comps[0]; await loadSealed();
   for (const c of DATA.comps) byKey.set(c.name, new Map(c.rows.map(r => [r.k, r])));
   setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225d').href, onload: ok, onerror: no })));
+  // A draw published after the one on this device takes its place; the older one stays in the log.
+  const newer = Object.entries(DATA.draws).filter(([k, d]) => { const mine = saved.draws[k]; return mine && d.run && d.at >= (mine.edited || mine.at); });
+  if (newer.length) save(s => { for (const [k, d] of newer) { if (JSON.stringify(d.groups) !== JSON.stringify(s.draws[k].groups)) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); delete s.draws[k]; } });
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225e').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const total = DATA.comps.reduce((n, c) => n + c.rows.length, 0), sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
