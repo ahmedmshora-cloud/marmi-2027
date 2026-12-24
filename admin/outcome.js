@@ -1,5 +1,5 @@
 // Results: times, attendance, who goes through and who wins. The rounds follow the Katara 2026 results.
-import { latin } from './ui.js?v=20261225a';
+import { latin } from './ui.js?v=20261225b';
 
 // timed: the fastest go through by themselves. Otherwise the committee names them.
 export const RULES = {
