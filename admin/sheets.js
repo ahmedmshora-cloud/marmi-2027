@@ -1,0 +1,236 @@
+// One layout for every sheet. It produces positioned pages, which are shown and printed as SVG and written to PDF, so both always match.
+export const INK = '#222222', MAROON = '#8A1538', SAND = '#EFE4D2', ZEBRA = '#F7F3F4', GRID = '#D8C6CC', GREY = '#555555';
+const PORTRAIT = [595.28, 841.89], SIDE = 19.84, TOP = 28.35, FOOT = 34;
+const FEST = 'مهرجان قطر الدولي للصقور والصيد', EDITION = '«مرمي 2027» · «النسخة 18»';
+export const IMAGES = { gannas: ['admin/img/gannas.png', 327 / 228], marmi: ['admin/img/marmi.png', 1200 / 437] };
+
+const ctx = document.createElement('canvas').getContext('2d');
+const widths = new Map();
+export function measure(text, size, bold) {
+  const key = (bold ? 'b' : 'r') + text;
+  if (!widths.has(key)) { ctx.font = `${bold ? 700 : 400} 100px Tajawal`; widths.set(key, ctx.measureText(text).width / 100); }
+  return widths.get(key) * size;
+}
+export function wrap(text, width, size, bold) {
+  const lines = [];
+  for (const part of String(text ?? '').split('\n')) {
+    let line = '';
+    for (let word of part.split(' ').filter(Boolean)) {
+      const next = line ? line + ' ' + word : word;
+      if (measure(next, size, bold) <= width) { line = next; continue; }
+      if (line) lines.push(line);
+      while (measure(word, size, bold) > width) {
+        let n = word.length - 1;
+        while (n > 1 && measure(word.slice(0, n), size, bold) > width) n--;
+        lines.push(word.slice(0, n)); word = word.slice(n);
+      }
+      line = word;
+    }
+    if (line) lines.push(line);
+  }
+  return lines;
+}
+
+class Page {
+  constructor([w, h]) { this.w = w; this.h = h; this.ops = []; }
+  rect(x, y, w, h, fill, stroke) { this.ops.push({ t: 'rect', x, y, w, h, fill, stroke }); }
+  line(x1, y1, x2, y2, color, width) { this.ops.push({ t: 'line', x1, y1, x2, y2, color, width }); }
+  image(id, x, y, w, h) { this.ops.push({ t: 'img', id, x, y, w, h }); }
+  text(s, x, y, o = {}) { if (s) this.ops.push({ t: 'txt', s: String(s), x, y, size: 11, bold: true, color: INK, align: 'c', ...o }); }
+  // Text is centred vertically in the cell and wraps at its set size; it is never shrunk.
+  cell(x, y, w, h, s, o = {}) {
+    this.rect(x, y, w, h, o.fill, o.border === false ? null : GRID);
+    const size = o.size || 11, bold = o.bold !== false, pad = o.pad ?? 4;
+    const lines = Array.isArray(s) ? s : wrap(s, w - pad * 2, size, bold), lh = size * 1.22;
+    let ty = y + h / 2 - (lines.length - 1) * lh / 2 + size * 0.31;
+    for (const l of lines) { this.text(l, o.align === 'r' ? x + w - pad : o.align === 'l' ? x + pad : x + w / 2, ty, { size, bold, color: o.color || INK, align: o.align || 'c', ltr: o.ltr }); ty += lh; }
+  }
+}
+
+function start(size, title, cols, footer) {
+  const p = new Page(size), W = p.w - SIDE * 2, right = p.w - SIDE;
+  const [, gr] = IMAGES.gannas, [, mr] = IMAGES.marmi;
+  p.image('gannas', right - 54 * gr, TOP - 4, 54 * gr, 54);
+  p.image('marmi', SIDE, TOP, 46 * mr, 46);
+  p.text(FEST, p.w / 2, TOP + 21, { size: 16, color: MAROON });
+  p.text(EDITION, p.w / 2, TOP + 41, { size: 11.5 });
+  p.line(SIDE, TOP + 58, right, TOP + 58, MAROON, 0.8);
+  let y = TOP + 72;
+  p.cell(SIDE, y, W, 30, title, { fill: MAROON, color: '#FFFFFF', size: 14 }); y += 30;
+  const xs = columns(cols, W, right), hh = Math.max(22.5, ...cols.map((c, i) => wrap(c.head, xs[i].w - 4, c.headSize || 11, true).length * 13.5 + 8));
+  cols.forEach((c, i) => p.cell(xs[i].x, y, xs[i].w, hh, c.head, { fill: SAND, color: MAROON, size: c.headSize || 11, pad: 2 }));
+  const fy = p.h - 25.5;
+  p.line(SIDE, fy, right, fy, MAROON, 0.8);
+  if (footer.date) { p.text('التاريخ:', right, fy + 13, { size: 9.5, color: MAROON, align: 'r' }); p.text(footer.date, right - measure('التاريخ: ', 9.5, true) - 2, fy + 13, { size: 9.5, bold: false, align: 'r' }); }
+  p.text(footer.name, SIDE, fy + 13, { size: 9.5, bold: false, align: 'l' });
+  if (footer.page) p.text(footer.page, p.w / 2, fy + 13, { size: 9.5, bold: false });
+  return { p, y: y + hh, xs };
+}
+function columns(cols, W, right) {
+  const total = cols.reduce((n, c) => n + c.w, 0); let x = right;
+  return cols.map(c => { const w = c.w / total * W; x -= w; return { x, w }; });
+}
+
+// Splits the rows over pages. The closing block stays with the last rows.
+function paginate(needs, h, room, tail) {
+  const pages = [[]]; let used = 0;
+  needs.forEach((n, i) => { const rh = Math.max(h, n); if (used + rh > room && pages.at(-1).length) { pages.push([]); used = 0; } pages.at(-1).push(i); used += rh; });
+  const sum = list => list.reduce((n, i) => n + Math.max(h, needs[i]), 0);
+  if (sum(pages.at(-1)) + tail > room) {
+    const last = pages.at(-1), moved = [];
+    while (last.length > 1 && sum(last) + tail > room) moved.unshift(last.pop());
+    if (!moved.length && last.length) moved.unshift(last.pop());
+    if (!last.length) pages.pop();
+    // Keep the pages even instead of leaving a stray row beside the closing block.
+    pages.push(moved);
+  }
+  if (pages.length > 1) {
+    const each = Math.ceil(needs.length / pages.length), even = [];
+    for (let i = 0; i < needs.length; i += each) even.push(needs.map((_, k) => k).slice(i, i + each));
+    if (even.length === pages.length && even.every((l, i) => sum(l) + (i === even.length - 1 ? tail : 0) <= room)) return even;
+  }
+  return pages;
+}
+
+export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, footer, size = PORTRAIT, tight = 15.6 }) {
+  const W = size[0] - SIDE * 2, xs = columns(cols, W, size[0] - SIDE);
+  const headH = Math.max(22.5, ...cols.map((c, i) => wrap(c.head, xs[i].w - 4, c.headSize || 11, true).length * 13.5 + 8));
+  const room = size[1] - FOOT - (TOP + 72 + 30 + headH);
+  const lines = rows.map((r, n) => cols.map((c, i) => c.draw ? [] : wrap(c.get(r, n), xs[i].w - (c.pad ?? 4) * 2, c.size || 11, c.bold !== false)));
+  const needs = lines.map(row => Math.max(...row.map((l, i) => l.length > 1 ? l.length * (cols[i].size || 11) * 1.22 + 2 : (cols[i].size || 11) * 1.3)));
+  // One page while the rows stay easy to write in, then two pages, and only a list too long for two gets more.
+  const easy = Math.min(max, 20);
+  let low = easy, count = paginate(needs, low, room, tail).length;
+  if (count > 2) { low = tight; count = paginate(needs, low, room, tail).length; }
+  // A list too long for two pages gets comfortable rows instead.
+  if (count > 2) { low = Math.min(max, 21); count = paginate(needs, low, room, tail).length; }
+  let h = max;
+  while (h > low && paginate(needs, h, room, tail).length > count) h -= 0.5;
+  const plan = paginate(needs, h, room, tail);
+  return plan.map((list, k) => {
+    const s = start(size, title, cols, { ...footer, page: plan.length > 1 ? `صفحة ${k + 1} من ${plan.length}` : '' });
+    let y = s.y;
+    s.p.rowHeight = h;
+    for (const i of list) {
+      const rh = Math.max(h, needs[i]), fill = i % 2 ? ZEBRA : '#FFFFFF';
+      cols.forEach((c, j) => {
+        s.p.cell(s.xs[j].x, y, s.xs[j].w, rh, lines[i][j], { ...c, fill });
+        if (c.draw === 'time') for (const f of [1 / 3, 2 / 3]) s.p.text(':', s.xs[j].x + s.xs[j].w * f, y + rh / 2 + 4, { size: 12, color: GREY });
+      });
+      y += rh;
+    }
+    if (k === plan.length - 1 && drawTail) drawTail(s.p, y, W, size[0] - SIDE);
+    return s.p;
+  });
+}
+
+// ---------- what each sheet holds
+const chipLines = r => (r.c || '').split(/\s*[\/-]\s*/).filter(Boolean).join('\n');
+const order = { head: 'الترتيب', w: 7.5, pad: 2, size: 11, bold: false, color: GREY, get: (r, i) => i + 1 };
+const person = (o, w, head) => ({ head, w, size: 12, align: 'r', pad: 5, get: r => o.team && r.t || r.n });
+const ring = w => ({ head: 'الحجل', w, size: 11.5, ltr: true, get: r => r.r });
+const chip = (w, head = 'الشريحة') => ({ head, w, size: 10, pad: 2, ltr: true, get: chipLines });
+const saluki = [{ head: 'اسم السلوقي', w: 14, size: 12, get: r => r.b }, { head: 'الجنس', w: 8, size: 11, bold: false, get: r => r.x }, { head: 'اللون', w: 10, size: 11, bold: false, get: r => r.l }];
+
+export function sheetColumns(kind, type, o) {
+  if (kind === 'saluki') return [order, person(o, 36, 'اسم المشارك'), ...saluki, chip(20, 'رقم الشريحة')];
+  if (kind === 'hadad') {
+    const no = { head: 'رقم الطلب', w: 11, size: 11.5, ltr: true, get: r => r.no };
+    return type === 'taf' ? [order, person(o, 38, 'الاسم'), no, chip(19), { head: 'التوقيت', w: 14, draw: 'time' }, { head: 'ملاحظات', w: 12, get: () => '' }] : [order, person(o, 40, 'اسم المشارك'), no, chip(21), { head: 'وقت التسجيل', w: 20, size: 11, bold: false, get: r => r.b }];
+  }
+  const tala = kind === 'tala';
+  if (type === 'taf') return [order, person(o, tala ? 38 : 36, 'الاسم'), ring(tala ? 13 : 22), chip(16), { head: 'التوقيت', w: 12, draw: 'time' }, { head: 'ملاحظات', w: tala ? 12 : 9, get: () => '' }];
+  return [order, person(o, tala ? 39 : 36, 'اسم المشارك'), ring(tala ? 14 : 25), chip(17), { head: 'اسم الطير', w: tala ? 20 : 15, size: 11.5, get: r => r.b }];
+}
+export const COMMITTEE = { tala: 'الطلع', dawo: 'الدعو', saluki: 'السلوقي', hadad: 'هدد التحدي' };
+const PLACES = ['المركز الأول', 'المركز الثاني', 'المركز الثالث'];
+export function resultRows(o) {
+  if (o.stage === 'final') return { head: 'الفائزون', rows: PLACES, first: 'المركز' };
+  if (!o.qualify) return null;
+  return o.qualify === 1 ? { head: 'نتيجة المجموعة', rows: ['المتأهل'], first: '' } : { head: 'المتأهلون إلى النهائي', rows: Array.from({ length: o.qualify }, (_, i) => String(i + 1)), first: 'م' };
+}
+export const resultSecond = kind => ({ saluki: 'اسم السلوقي', hadad: 'الشريحة' })[kind] || 'الحجل';
+
+export function tafTail(kind, o) {
+  const res = resultRows(o), rh = res && res.rows.length > 4 ? 26 : res && res.rows.length === 4 ? 30 : 42, gap = 12;
+  const height = (res ? gap + 25 + 23 + rh * res.rows.length : 0) + gap + 36 + gap + 25 + 80;
+  return { height, draw(p, y, W, right) {
+    if (res) {
+      y += gap; p.cell(right - W, y, W, 25, res.head, { fill: MAROON, color: '#FFFFFF', size: 12 }); y += 25;
+      const w = [W * .18, W * .5, W * .32], x = [right - w[0], right - w[0] - w[1], right - W];
+      [res.first, 'الاسم', resultSecond(kind)].forEach((t, i) => p.cell(x[i], y, w[i], 23, t, { fill: SAND })); y += 23;
+      for (const r of res.rows) { p.cell(x[0], y, w[0], rh, r, { fill: SAND }); p.cell(x[1], y, w[1], rh, ''); p.cell(x[2], y, w[2], rh, ''); y += rh; }
+    }
+    y += gap; let x = right;
+    for (const [t, f] of [['عدد الحضور', .12], ['', .1], ['عدد الغياب', .12], ['', .1], [`اعتماد رئيس لجنة ${COMMITTEE[kind]}`, .26], ['', .3]]) { const w = W * f; x -= w; p.cell(x, y, w, 36, t, { fill: t ? SAND : '#FFFFFF', pad: 2 }); }
+    y += 36 + gap; p.cell(right - W, y, W, 25, 'ملاحظات اللجنة', { fill: MAROON, color: '#FFFFFF', size: 12 }); p.cell(right - W, y + 25, W, 80, '');
+  } };
+}
+export function sheetPages(kind, type, groups, o) {
+  const cols = sheetColumns(kind, type, o);
+  return groups.flatMap((g, at) => {
+    const mark = pages => { for (const p of pages) p.group = at; return pages; };
+    const base = { title: g.title, cols, rows: g.rows, footer: { date: o.date, name: o.name }, max: kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
+    if (type === 'taf') { const t = tafTail(kind, o); return mark(listPages({ ...base, tail: t.height, drawTail: t.draw })); }
+    return mark(listPages({ ...base, tail: 20, drawTail: (p, y, W, right) => p.text(`${o.noun}: ${g.rows.length}`, right, y + 15, { size: 11, align: 'r' }) }));
+  });
+}
+export function dataPages(title, heads, rows, o) {
+  const size = [PORTRAIT[1], PORTRAIT[0]];
+  const cols = heads.map((head, i) => {
+    const longest = Math.max(6, ...rows.map(r => Math.min(String(r[i] ?? '').length, 26)));
+    return { head, headSize: 8, w: longest + 1.5, size: 8, pad: 2, bold: false, ltr: /^[\x00-\x7f\s]*$/.test(rows.map(r => r[i]).join('')), get: r => r[i] };
+  });
+  return listPages({ title, cols, rows, max: 18, tight: 13, size, footer: { date: o.date, name: o.name } });
+}
+
+// ---------- screen and print
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const f = n => +n.toFixed(2);
+export function toSvg(p) {
+  const out = p.ops.map(o => {
+    if (o.t === 'rect') return `<rect x="${f(o.x)}" y="${f(o.y)}" width="${f(o.w)}" height="${f(o.h)}" fill="${o.fill || 'none'}"${o.stroke ? ` stroke="${o.stroke}" stroke-width=".6"` : ''}/>`;
+    if (o.t === 'line') return `<path d="M${f(o.x1)} ${f(o.y1)}H${f(o.x2)}" stroke="${o.color}" stroke-width="${o.width}"/>`;
+    if (o.t === 'img') return `<image href="${IMAGES[o.id][0]}" x="${f(o.x)}" y="${f(o.y)}" width="${f(o.w)}" height="${f(o.h)}"/>`;
+    const dir = o.ltr ? 'ltr' : 'rtl', anchor = o.align === 'c' ? 'middle' : (o.align === 'r') === (dir === 'rtl') ? 'start' : 'end';
+    return `<text x="${f(o.x)}" y="${f(o.y)}" font-size="${o.size}" font-weight="${o.bold ? 700 : 400}" fill="${o.color}" direction="${dir}" text-anchor="${anchor}">${esc(o.s)}</text>`;
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${p.w} ${p.h}" font-family="Tajawal">${out.join('')}</svg>`;
+}
+
+// ---------- PDF
+const AR = /[\u0600-\u06ff\ufb50-\ufdff\ufe70-\ufeff]/, LAT = /[A-Za-z0-9\u00c0-\u024f]/, SWAP = { '(': ')', ')': '(', '[': ']', ']': '[', '«': '»', '»': '«', '<': '>', '>': '<' };
+export function visualRuns(text, ltr) {
+  const chars = [...text], base = ltr ? 'L' : 'R', kind = chars.map(c => AR.test(c) ? 'R' : LAT.test(c) ? 'L' : 'N');
+  for (let i = 0; i < kind.length; i++) if (kind[i] === 'N') {
+    let j = i; while (j < kind.length && kind[j] === 'N') j++;
+    const before = i ? kind[i - 1] : base, after = j < kind.length ? kind[j] : base;
+    kind.fill(before === after ? before : base, i, j); i = j - 1;
+  }
+  const runs = [];
+  chars.forEach((c, i) => { if (runs.length && runs.at(-1).k === kind[i]) runs.at(-1).s += c; else runs.push({ k: kind[i], s: c }); });
+  for (const r of runs) if (r.k === 'R') { r.s = r.s.replace(/[()[\]«»<>]/g, c => SWAP[c]); if (!AR.test(r.s)) r.s = [...r.s].reverse().join(''); }
+  return ltr ? runs : runs.reverse();
+}
+export async function toPdf(pages, { PDFLib, fontkit, title }) {
+  const { PDFDocument, rgb } = PDFLib, doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit); doc.setTitle(title); doc.setLanguage('ar');
+  const get = async u => (await fetch(new URL(u, document.baseURI))).arrayBuffer();
+  const [reg, bold, g, m] = await Promise.all([get('admin/fonts/Tajawal-Regular.ttf'), get('admin/fonts/Tajawal-Bold.ttf'), get(IMAGES.gannas[0]), get(IMAGES.marmi[0])]);
+  const fonts = { r: await doc.embedFont(reg), b: await doc.embedFont(bold) }, img = { gannas: await doc.embedPng(g), marmi: await doc.embedPng(m) };
+  const col = h => rgb(...[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255));
+  for (const p of pages) {
+    const page = doc.addPage([p.w, p.h]), Y = y => p.h - y;
+    for (const o of p.ops) {
+      if (o.t === 'rect') page.drawRectangle({ x: o.x, y: Y(o.y + o.h), width: o.w, height: o.h, ...(o.fill ? { color: col(o.fill) } : { opacity: 0 }), ...(o.stroke ? { borderColor: col(o.stroke), borderWidth: .6 } : {}) });
+      else if (o.t === 'line') page.drawLine({ start: { x: o.x1, y: Y(o.y1) }, end: { x: o.x2, y: Y(o.y2) }, color: col(o.color), thickness: o.width });
+      else if (o.t === 'img') page.drawImage(img[o.id], { x: o.x, y: Y(o.y + o.h), width: o.w, height: o.h });
+      else {
+        const font = fonts[o.bold ? 'b' : 'r'], runs = visualRuns(o.s, o.ltr).map(r => ({ ...r, w: font.widthOfTextAtSize(r.s, o.size) }));
+        const w = runs.reduce((n, r) => n + r.w, 0); let x = o.align === 'c' ? o.x - w / 2 : o.align === 'r' ? o.x - w : o.x;
+        for (const r of runs) { page.drawText(r.s, { x, y: Y(o.y), size: o.size, font, color: col(o.color) }); x += r.w; }
+      }
+    }
+  }
+  return doc.save();
+}
