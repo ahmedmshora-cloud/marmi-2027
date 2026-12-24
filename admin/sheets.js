@@ -48,9 +48,6 @@ class Page {
   }
 }
 
-// The strip under the title: group, number of birds and date, over the same columns as the table.
-const STRIP = 26, SPANS = [2, 1, 3];
-export const spans = SPANS;
 function start(size, title, cols, footer) {
   const p = new Page(size), W = p.w - SIDE * 2, right = p.w - SIDE;
   const [, gr] = IMAGES.gannas, [, mr] = IMAGES.marmi;
@@ -61,7 +58,6 @@ function start(size, title, cols, footer) {
   p.line(SIDE, TOP + 58, right, TOP + 58, MAROON, 0.8);
   let y = TOP + 72;
   p.cell(SIDE, y, W, 30, title, { fill: MAROON, color: '#FFFFFF', size: 14 }); y += 30;
-  if (footer.info) { const at = columns(cols, W, right); let i = 0; footer.info.forEach(([k, v], n) => { const part = at.slice(i, i += SPANS[n]), w = part.reduce((t, c) => t + c.w, 0); p.cell(part.at(-1).x, y, w, STRIP, `${k}: ${v}`, { size: n === 2 ? 11 : 12, pad: 2, color: MAROON }); }); y += STRIP; }
   const xs = columns(cols, W, right), hh = Math.max(22.5, ...cols.map((c, i) => wrap(c.head, xs[i].w - 4, c.headSize || 11, true).length * 13.5 + 8));
   cols.forEach((c, i) => p.cell(xs[i].x, y, xs[i].w, hh, c.head, { fill: SAND, color: MAROON, size: c.headSize || 11, pad: 2 }));
   const fy = p.h - 25.5;
@@ -99,7 +95,7 @@ function paginate(needs, h, room, tail) {
 export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, footer, size = PORTRAIT, tight = 15.6, onePage = 20 }) {
   const W = size[0] - SIDE * 2, xs = columns(cols, W, size[0] - SIDE);
   const headH = Math.max(22.5, ...cols.map((c, i) => wrap(c.head, xs[i].w - 4, c.headSize || 11, true).length * 13.5 + 8));
-  const room = size[1] - FOOT - (TOP + 72 + 30 + headH + (footer.info ? STRIP : 0));
+  const room = size[1] - FOOT - (TOP + 72 + 30 + headH);
   const lines = rows.map((r, n) => cols.map((c, i) => c.draw ? [] : wrap(c.get(r, n), xs[i].w - (c.pad ?? 4) * 2, c.size || 11, c.bold !== false)));
   const needs = lines.map(row => Math.max(...row.map((l, i) => l.length > 1 ? l.length * (cols[i].size || 11) * 1.22 + 2 : (cols[i].size || 11) * 1.3)));
   // One page while the rows stay easy to write in, then as few pages as the set font size allows, with the rows as tall as those pages take.
@@ -185,12 +181,11 @@ export function tafTail(kind, o) {
     y += 36 + gap; p.cell(right - W, y, W, 25, 'ملاحظات اللجنة', { fill: MAROON, color: '#FFFFFF', size: 12 }); p.cell(right - W, y + 25, W, 80, '');
   } };
 }
-export const infoOf = (kind, type, g, o) => type === 'taf' && special(kind, o) ? [['المجموعة', g.n || 1], ['المجموع', g.rows.length], ['التاريخ', o.date || '        /        / 2027']] : null;
 export function sheetPages(kind, type, groups, o) {
   const cols = sheetColumns(kind, type, o);
   return groups.flatMap((g, at) => {
     const mark = pages => { for (const p of pages) p.group = at; return pages; };
-    const base = { title: g.title, cols, rows: g.rows, footer: { date: o.date, info: infoOf(kind, type, g, o) }, max: o.cols ? 34 : kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
+    const base = { title: g.title, cols, rows: g.rows, footer: { date: o.date }, max: o.cols ? 34 : kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
     if (type === 'taf') { const t = tafTail(kind, o); return mark(listPages({ ...base, tail: t.height, drawTail: t.draw })); }
     // A هدد التحدي group of 35 or 36 names stays on one page.
     return mark(listPages({ ...base, ...(kind === 'hadad' && !o.cols ? { onePage: 15.6 } : {}), tail: 20, drawTail: (p, y, W, right) => p.text(g.foot ?? `${o.noun}: ${g.rows.length}`, right, y + 15, { size: 11, align: 'r' }) }));
