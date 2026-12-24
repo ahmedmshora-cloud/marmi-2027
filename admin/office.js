@@ -1,5 +1,5 @@
 // Excel and Word versions of the same sheets, in the approved format.
-import { sheetColumns, resultRows, resultSecond, COMMITTEE, FEST, EDITION, IMAGES, wrap } from './sheets.js?v=20261225e';
+import { spans, infoOf, special, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, FEST, EDITION, IMAGES, wrap } from './sheets.js?v=20261225f';
 const RED = '8A1538', SAND = 'EFE4D2', ZEB = 'F7F3F4', GRID = 'D8C6CC', INK = '222222', GREY = '555555';
 const bytes = async id => (await fetch(new URL(IMAGES[id][0], document.baseURI))).arrayBuffer();
 const chipText = s => String(s ?? '');
@@ -19,7 +19,7 @@ async function book(ExcelJS) {
   return { wb, img, used: new Set() };
 }
 // The logos, the title and the column heads at the top of a printed page. Returns the next free row.
-function top({ img }, ws, r, title, heads) {
+function top({ img }, ws, r, title, heads, info) {
   const n = heads.length;
   [34, 24, 8].forEach((h, i) => { ws.getRow(r + i).height = h; });
   for (let i = 1; i <= n; i++) ws.getCell(r + 2, i).border = { bottom: { style: 'medium', color: { argb: 'FF' + RED } } };
@@ -31,13 +31,16 @@ function top({ img }, ws, r, title, heads) {
   ws.addImage(img.marmi, { tl: { col: n - 2 + 0.6, row: r - 1 + 0.1 }, ext: { width: 170, height: 62 } });
   ws.mergeCells(r + 3, 1, r + 3, n);
   Object.assign(ws.getCell(r + 3, 1), { value: title, font: font(14, true, 'FFFFFF'), fill: fill(RED), alignment: mid }); ws.getRow(r + 3).height = 30;
+  if (info) {
+    let c = 1; info.forEach(([k, v], i) => { band(ws, r + 4, c, c + spans[i] - 1, `${k}: ${v}`, { h: 26 }); Object.assign(ws.getCell(r + 4, c), { fill: fill('FFFFFF'), font: font(12, true, RED) }); c += spans[i]; }); r++;
+  }
   heads.forEach((h, i) => Object.assign(ws.getCell(r + 4, i + 1), { value: h, font: font(11, true, RED), fill: fill(SAND), alignment: mid, border: box })); ws.getRow(r + 4).height = 26;
   return r + 5;
 }
-function begin(b, name, title, heads, widths, o, landscape) {
-  const ws = b.wb.addWorksheet(tab(b.used, name), { views: [{ rightToLeft: true, showGridLines: false, state: 'frozen', ySplit: 5 }] });
+function begin(b, name, title, heads, widths, o, landscape, info) {
+  const ws = b.wb.addWorksheet(tab(b.used, name), { views: [{ rightToLeft: true, showGridLines: false, state: 'frozen', ySplit: info ? 6 : 5 }] });
   widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
-  top(b, ws, 1, title, heads);
+  top(b, ws, 1, title, heads, info);
   ws.pageSetup = { paperSize: 9, orientation: landscape ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: { left: .3, right: .3, top: .4, bottom: .6, header: .2, footer: .3 }, ...(landscape ? { printTitlesRow: '1:5' } : {}) };
   ws.headerFooter.oddFooter = `&C&"Tajawal,Regular"&9${landscape ? '&P' : ''}&R&"Tajawal,Bold"&10${o.date ? 'التاريخ: ' + o.date : ''}`;
   return ws;
@@ -48,14 +51,30 @@ function band(ws, r, c1, c2, text, { red, h, plain } = {}) {
   if (!plain) Object.assign(ws.getCell(r, c1), { value: text, font: font(red ? 12 : 11, true, red ? 'FFFFFF' : INK), fill: fill(red ? RED : SAND), alignment: mid });
   ws.getRow(r).height = Math.max(ws.getRow(r).height || 0, h || 25);
 }
+function hadadXlsx(ws, r, n) {
+  const paint = (c, color, ink) => Object.assign(ws.getCell(r, c), { fill: fill(color.replace('#', '')), font: font(12, true, ink) });
+  ['عدد الحضور', '', 'عدد الغياب', '', 'الإجمالي', ''].forEach((t, i) => band(ws, r, i + 1, i + 1, t, { plain: !t, h: 28 })); r += 2;
+  for (const [title, count, head, body] of [['المتأهلون', HADAD.through, '#' + RED, null], ['الإعادات', HADAD.again, GREEN, LIGHT]]) {
+    band(ws, r, 1, n, title, { h: 23 }); paint(1, head, 'FFFFFF'); r++;
+    for (let i = 0; i < count; i += 2) {
+      band(ws, r, 1, 1, i + 1, { h: 27 }); band(ws, r, 2, 2, '', { plain: true }); band(ws, r, 3, 3, i + 2); band(ws, r, 4, n, '', { plain: true });
+      if (body) for (const c of [2, 4]) ws.getCell(r, c).fill = fill(body.slice(1));
+      r++;
+    }
+    r++; ws.getRow(r - 1).height = 6;
+  }
+  band(ws, r++, 1, n, 'ملاحظات', { h: 23 }); band(ws, r, 1, n, '', { plain: true, h: 46 }); r += 1; ws.getRow(r++).height = 6;
+  band(ws, r, 1, 2, 'يعتمد رئيس لجنة هدد التحدي', { h: 32 }); band(ws, r, 3, n, '', { plain: true });
+  return r;
+}
 export async function sheetsXlsx(ExcelJS, kind, type, groups, o, plans) {
   const b = await book(ExcelJS), cols = sheetColumns(kind, type, o), total = cols.reduce((n, c) => n + c.w, 0), n = cols.length;
   for (const [gi, g] of groups.entries()) {
     // Every printed page gets its own block with the logos, because Excel does not repeat pictures from page to page.
-    const plan = plans[gi], breaks = new Map(plan.slice(1).map(p => [p.list[0], p])), widths = cols.map(c => c.w / total * 118), ws = begin(b, g.tab, g.title, cols.map(c => c.head), widths, o);
-    let r = 6;
+    const plan = plans[gi], breaks = new Map(plan.slice(1).map(p => [p.list[0], p])), widths = cols.map(c => c.w / total * 118), info = infoOf(kind, type, g, o), ws = begin(b, g.tab, g.title, cols.map(c => c.head), widths, o, false, info);
+    let r = info ? 7 : 6;
     g.rows.forEach((x, i) => {
-      if (breaks.has(i)) { ws.getRow(r - 1).addPageBreak(); r = top(b, ws, r, g.title, cols.map(c => c.head)); }
+      if (breaks.has(i)) { ws.getRow(r - 1).addPageBreak(); r = top(b, ws, r, g.title, cols.map(c => c.head), info); }
       let lines = 1;
       cols.forEach((c, j) => {
         const v = c.draw ? '        :        :        ' : c.get(x, i), cell = ws.getCell(r, j + 1);
@@ -68,7 +87,8 @@ export async function sheetsXlsx(ExcelJS, kind, type, groups, o, plans) {
       });
       ws.getRow(r++).height = Math.max(plan[0].rowHeight, lines * 16 + 6);
     });
-    if (type === 'taf') {
+    if (type === 'taf' && special(kind, o)) r = hadadXlsx(ws, r + 1, n);
+    else if (type === 'taf') {
       const res = resultRows(o); r++;
       if (res) {
         band(ws, r++, 1, n, res.head, { red: true });
@@ -141,19 +161,27 @@ async function word(D, sections, o, landscape) {
   });
   return D.Packer.toBlob(doc);
 }
-const listTable = (k, title, cols, rows, heights) => {
+const listTable = (k, title, cols, rows, heights, info) => {
   const total = cols.reduce((n, c) => n + c.w, 0), ws = cols.map(c => c.w / total * k.W);
   return k.table([
     k.row([k.cell(title, k.W, { span: cols.length, fill: RED, color: 'FFFFFF', size: 14 })], 30, true),
+    ...info ? [k.row(info.map(([t, v], i) => { const from = spans.slice(0, i).reduce((a, b) => a + b, 0); return k.cell(`${t}: ${v}`, ws.slice(from, from + spans[i]).reduce((a, b) => a + b, 0), { span: spans[i], size: 12, color: RED }); }), 24, true)] : [],
     k.row(cols.map((c, i) => k.cell(c.head, ws[i], { fill: SAND, color: RED, size: c.headSize || 11 })), 22.5, true),
     ...rows.map((r, n) => k.row(cols.map((c, i) => k.cell(c.draw ? ':          :' : c.get(r, n), ws[i], { size: c.size || 11, bold: c.bold !== false, color: (c.color || INK).replace('#', ''), align: c.align === 'r' ? 'right' : 'center', ltr: c.ltr, fill: n % 2 ? ZEB : undefined })), heights)),
   ], ws);
 };
+function hadadDocx(k) {
+  const share = [.06, .44, .06, .44].map(x => x * k.W), six = [.16, .14, .16, .14, .16, .24].map(x => x * k.W);
+  const slots = (title, count, head, body) => k.table([k.row([k.cell(title, k.W, { span: 4, fill: head, color: 'FFFFFF', size: 12 })], 21), ...Array.from({ length: count / 2 }, (_, i) => k.row([k.cell(i * 2 + 1, share[0], { fill: SAND, color: RED }), k.cell('', share[1], { fill: body }), k.cell(i * 2 + 2, share[2], { fill: SAND, color: RED }), k.cell('', share[3], { fill: body })], 25))], share);
+  return [k.small(), k.table([k.row(['عدد الحضور', '', 'عدد الغياب', '', 'الإجمالي', ''].map((t, i) => k.cell(t, six[i], t ? { fill: SAND } : {})), 25)], six), k.small(), slots('المتأهلون', HADAD.through, RED), k.small(), slots('الإعادات', HADAD.again, GREEN.slice(1), LIGHT.slice(1)), k.small(),
+    k.table([k.row([k.cell('ملاحظات', k.W, { fill: SAND, color: RED, size: 12 })], 21), k.row([k.cell('', k.W)], 42)], [k.W]), k.small(), k.table([k.row([k.cell('يعتمد رئيس لجنة هدد التحدي', k.W * .36, { fill: SAND }), k.cell('', k.W * .64)], 28)], [k.W * .36, k.W * .64]), k.small()];
+}
 export function sheetsDocx(D, kind, type, groups, o, plans) {
   const cols = sheetColumns(kind, type, o);
   return word(D, groups.map((g, gi) => k => {
-    const out = [listTable(k, g.title, cols, g.rows, plans[gi][0].rowHeight)];
+    const out = [listTable(k, g.title, cols, g.rows, plans[gi][0].rowHeight, infoOf(kind, type, g, o))];
     if (type !== 'taf') return [...out, k.par([k.run(g.foot ?? `${o.noun}: ${g.rows.length}`)], 'right', { spacing: { before: 80 } })];
+    if (special(kind, o)) return [...out, ...hadadDocx(k)];
     const res = resultRows(o);
     if (res) {
       const w = [k.W * .18, k.W * .5, k.W * .32], h = res.rows.length > 4 ? 26 : res.rows.length === 4 ? 30 : 42;

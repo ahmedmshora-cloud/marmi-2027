@@ -1,4 +1,5 @@
 // One layout for every sheet. It produces positioned pages, which are shown and printed as SVG and written to PDF, so both always match.
+export const GREEN = '#4C6B3C', LIGHT = '#EEF3E8';
 export const INK = '#222222', MAROON = '#8A1538', SAND = '#EFE4D2', ZEBRA = '#F7F3F4', GRID = '#D8C6CC', GREY = '#555555';
 const PORTRAIT = [595.28, 841.89], SIDE = 19.84, TOP = 28.35, FOOT = 34;
 export const FEST = 'مهرجان قطر الدولي للصقور والصيد', EDITION = '«مرمي 2027» · «النسخة 18»';
@@ -47,6 +48,9 @@ class Page {
   }
 }
 
+// The strip under the title: group, number of birds and date, over the same columns as the table.
+const STRIP = 26, SPANS = [2, 1, 3];
+export const spans = SPANS;
 function start(size, title, cols, footer) {
   const p = new Page(size), W = p.w - SIDE * 2, right = p.w - SIDE;
   const [, gr] = IMAGES.gannas, [, mr] = IMAGES.marmi;
@@ -57,6 +61,7 @@ function start(size, title, cols, footer) {
   p.line(SIDE, TOP + 58, right, TOP + 58, MAROON, 0.8);
   let y = TOP + 72;
   p.cell(SIDE, y, W, 30, title, { fill: MAROON, color: '#FFFFFF', size: 14 }); y += 30;
+  if (footer.info) { const at = columns(cols, W, right); let i = 0; footer.info.forEach(([k, v], n) => { const part = at.slice(i, i += SPANS[n]), w = part.reduce((t, c) => t + c.w, 0); p.cell(part.at(-1).x, y, w, STRIP, `${k}: ${v}`, { size: n === 2 ? 11 : 12, pad: 2, color: MAROON }); }); y += STRIP; }
   const xs = columns(cols, W, right), hh = Math.max(22.5, ...cols.map((c, i) => wrap(c.head, xs[i].w - 4, c.headSize || 11, true).length * 13.5 + 8));
   cols.forEach((c, i) => p.cell(xs[i].x, y, xs[i].w, hh, c.head, { fill: SAND, color: MAROON, size: c.headSize || 11, pad: 2 }));
   const fy = p.h - 25.5;
@@ -94,7 +99,7 @@ function paginate(needs, h, room, tail) {
 export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, footer, size = PORTRAIT, tight = 15.6, onePage = 20 }) {
   const W = size[0] - SIDE * 2, xs = columns(cols, W, size[0] - SIDE);
   const headH = Math.max(22.5, ...cols.map((c, i) => wrap(c.head, xs[i].w - 4, c.headSize || 11, true).length * 13.5 + 8));
-  const room = size[1] - FOOT - (TOP + 72 + 30 + headH);
+  const room = size[1] - FOOT - (TOP + 72 + 30 + headH + (footer.info ? STRIP : 0));
   const lines = rows.map((r, n) => cols.map((c, i) => c.draw ? [] : wrap(c.get(r, n), xs[i].w - (c.pad ?? 4) * 2, c.size || 11, c.bold !== false)));
   const needs = lines.map(row => Math.max(...row.map((l, i) => l.length > 1 ? l.length * (cols[i].size || 11) * 1.22 + 2 : (cols[i].size || 11) * 1.3)));
   // One page while the rows stay easy to write in, then as few pages as the set font size allows, with the rows as tall as those pages take.
@@ -134,6 +139,7 @@ export function sheetColumns(kind, type, o) {
   if (kind === 'saluki') return [order, person(o, 36, 'اسم المشارك'), ...saluki, chip(20, 'رقم الشريحة')];
   if (kind === 'hadad') {
     const no = { head: 'رقم الطلب', w: 11, size: 11.5, ltr: true, get: r => r.no };
+    if (type === 'taf' && special(kind, o)) return [{ ...order, head: 'م', w: 6, bold: true, color: MAROON }, person(o, 42, 'الاسم'), chip(20), { head: 'الحمام', w: 11, get: () => '' }, { head: 'الحكم 1', w: 11, get: () => '' }, { head: 'الجنسية', w: 10, size: 11, pad: 2, color: MAROON, get: r => r.nat }];
     return type === 'taf' ? [order, person(o, 38, 'الاسم'), no, chip(19), { head: 'التوقيت', w: 14, draw: 'time' }, { head: 'ملاحظات', w: 12, get: () => '' }] : [order, person(o, 46, 'اسم المشارك'), chip(22), { head: 'ملاحظات', w: 25, size: 11, get: () => '' }];
   }
   const tala = kind === 'tala';
@@ -149,7 +155,22 @@ export function resultRows(o) {
 }
 export const resultSecond = kind => ({ saluki: 'اسم السلوقي', hadad: 'الشريحة' })[kind] || 'الحجل';
 
+// The closing block of a هدد التحدي تفريغ sheet, after the form the user supplied.
+export const HADAD = { through: 8, again: 4 };
+export const special = (kind, o) => kind === 'hadad' && o.stage !== 'final';
+function hadadTail(p, y, W, right) {
+  const half = (W - 8) / 2, bar = (t, fill, color) => { p.cell(right - W, y, W, 21, t, { fill, color, size: 12 }); y += 21 + 4; };
+  const slots = (n, fill) => { for (let i = 0; i < n; i++) { const x = i % 2 ? right - W : right - half; p.rect(x, y, half, 25, fill, GRID); p.cell(x + half - 24, y, 24, 25, i + 1, { fill: SAND, size: 11, color: MAROON, pad: 1 }); if (i % 2 || i === n - 1) y += 25 + 3; } y += 3; };
+  y += 7; let x = right;
+  for (const [t, f] of [['عدد الحضور', .16], ['', .14], ['عدد الغياب', .16], ['', .14], ['الإجمالي', .16], ['', .24]]) { const w = W * f; x -= w; p.cell(x, y, w, 25, t, { fill: t ? SAND : '#FFFFFF', pad: 2 }); }
+  y += 25 + 6; bar('المتأهلون', MAROON, '#FFFFFF'); slots(HADAD.through, '#FFFFFF');
+  bar('الإعادات', GREEN, '#FFFFFF'); slots(HADAD.again, LIGHT);
+  bar('ملاحظات', SAND, MAROON); y -= 4; p.cell(right - W, y, W, 42, ''); y += 42 + 6;
+  p.cell(right - W * .36, y, W * .36, 28, 'يعتمد رئيس لجنة هدد التحدي', { fill: SAND }); p.cell(right - W, y, W * .64, 28, '');
+}
+const HADAD_TAIL = 7 + 31 + 25 + 115 + 25 + 59 + 21 + 48 + 28;
 export function tafTail(kind, o) {
+  if (special(kind, o)) return { height: HADAD_TAIL, draw: hadadTail };
   const res = resultRows(o), rh = res && res.rows.length > 4 ? 26 : res && res.rows.length === 4 ? 30 : 42, gap = 12;
   const height = (res ? gap + 25 + 23 + rh * res.rows.length : 0) + gap + 36 + gap + 25 + 80;
   return { height, draw(p, y, W, right) {
@@ -164,11 +185,12 @@ export function tafTail(kind, o) {
     y += 36 + gap; p.cell(right - W, y, W, 25, 'ملاحظات اللجنة', { fill: MAROON, color: '#FFFFFF', size: 12 }); p.cell(right - W, y + 25, W, 80, '');
   } };
 }
+export const infoOf = (kind, type, g, o) => type === 'taf' && special(kind, o) ? [['المجموعة', g.n || 1], ['المجموع', g.rows.length], ['التاريخ', o.date || '        /        / 2027']] : null;
 export function sheetPages(kind, type, groups, o) {
   const cols = sheetColumns(kind, type, o);
   return groups.flatMap((g, at) => {
     const mark = pages => { for (const p of pages) p.group = at; return pages; };
-    const base = { title: g.title, cols, rows: g.rows, footer: { date: o.date }, max: o.cols ? 34 : kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
+    const base = { title: g.title, cols, rows: g.rows, footer: { date: o.date, info: infoOf(kind, type, g, o) }, max: o.cols ? 34 : kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
     if (type === 'taf') { const t = tafTail(kind, o); return mark(listPages({ ...base, tail: t.height, drawTail: t.draw })); }
     // A هدد التحدي group of 35 or 36 names stays on one page.
     return mark(listPages({ ...base, ...(kind === 'hadad' && !o.cols ? { onePage: 15.6 } : {}), tail: 20, drawTail: (p, y, W, right) => p.text(g.foot ?? `${o.noun}: ${g.rows.length}`, right, y + 15, { size: 11, align: 'r' }) }));
