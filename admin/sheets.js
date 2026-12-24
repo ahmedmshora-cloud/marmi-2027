@@ -63,6 +63,7 @@ function start(size, title, cols, footer) {
   const fy = p.h - 25.5;
   p.line(SIDE, fy, right, fy, MAROON, 0.8);
   if (footer.date) { p.text('التاريخ:', right, fy + 13, { size: 9.5, color: MAROON, align: 'r' }); p.text(footer.date, right - measure('التاريخ: ', 9.5, true) - 2, fy + 13, { size: 9.5, bold: false, align: 'r' }); }
+  if (footer.total) p.text(footer.total, SIDE, fy + 13, { size: 11, color: MAROON, align: 'l' });
   if (footer.page) p.text(footer.page, p.w / 2, fy + 13, { size: 9.5, bold: false });
   return { p, y: y + hh, xs };
 }
@@ -181,11 +182,13 @@ export function tafTail(kind, o) {
     y += 36 + gap; p.cell(right - W, y, W, 25, 'ملاحظات اللجنة', { fill: MAROON, color: '#FFFFFF', size: 12 }); p.cell(right - W, y + 25, W, 80, '');
   } };
 }
+// The number of birds stands in the footer of a هدد التحدي تفريغ sheet.
+export const totalOf = (kind, type, g, o) => type === 'taf' && special(kind, o) ? `المجموع: ${g.rows.length}` : '';
 export function sheetPages(kind, type, groups, o) {
   const cols = sheetColumns(kind, type, o);
   return groups.flatMap((g, at) => {
     const mark = pages => { for (const p of pages) p.group = at; return pages; };
-    const base = { title: g.title, cols, rows: g.rows, footer: { date: o.date }, max: o.cols ? 34 : kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
+    const base = { title: g.title, cols, rows: g.rows, footer: { date: g.date ?? o.date, total: totalOf(kind, type, g, o) }, max: o.cols ? 34 : kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
     if (type === 'taf') { const t = tafTail(kind, o); return mark(listPages({ ...base, tail: t.height, drawTail: t.draw })); }
     // A هدد التحدي group of 35 or 36 names stays on one page.
     return mark(listPages({ ...base, ...(kind === 'hadad' && !o.cols ? { onePage: 15.6 } : {}), tail: 20, drawTail: (p, y, W, right) => p.text(g.foot ?? `${o.noun}: ${g.rows.length}`, right, y + 15, { size: 11, align: 'r' }) }));

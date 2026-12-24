@@ -1,5 +1,5 @@
 // Excel and Word versions of the same sheets, in the approved format.
-import { special, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, FEST, EDITION, IMAGES, wrap } from './sheets.js?v=20261225g';
+import { special, totalOf, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, FEST, EDITION, IMAGES, wrap } from './sheets.js?v=20261225h';
 const RED = '8A1538', SAND = 'EFE4D2', ZEB = 'F7F3F4', GRID = 'D8C6CC', INK = '222222', GREY = '555555';
 const bytes = async id => (await fetch(new URL(IMAGES[id][0], document.baseURI))).arrayBuffer();
 const chipText = s => String(s ?? '');
@@ -39,7 +39,7 @@ function begin(b, name, title, heads, widths, o, landscape) {
   widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
   top(b, ws, 1, title, heads);
   ws.pageSetup = { paperSize: 9, orientation: landscape ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: { left: .3, right: .3, top: .4, bottom: .6, header: .2, footer: .3 }, ...(landscape ? { printTitlesRow: '1:5' } : {}) };
-  ws.headerFooter.oddFooter = `&C&"Tajawal,Regular"&9${landscape ? '&P' : ''}&R&"Tajawal,Bold"&10${o.date ? 'التاريخ: ' + o.date : ''}`;
+  ws.headerFooter.oddFooter = `&C&"Tajawal,Regular"&9${landscape ? '&P' : ''}${o.total ? `&L&"Tajawal,Bold"&11${o.total}` : ''}&R&"Tajawal,Bold"&10${o.date ? 'التاريخ: ' + o.date : ''}`;
   return ws;
 }
 function band(ws, r, c1, c2, text, { red, h, plain } = {}) {
@@ -68,7 +68,7 @@ export async function sheetsXlsx(ExcelJS, kind, type, groups, o, plans) {
   const b = await book(ExcelJS), cols = sheetColumns(kind, type, o), total = cols.reduce((n, c) => n + c.w, 0), n = cols.length;
   for (const [gi, g] of groups.entries()) {
     // Every printed page gets its own block with the logos, because Excel does not repeat pictures from page to page.
-    const plan = plans[gi], breaks = new Map(plan.slice(1).map(p => [p.list[0], p])), widths = cols.map(c => c.w / total * 118), ws = begin(b, g.tab, g.title, cols.map(c => c.head), widths, o);
+    const plan = plans[gi], breaks = new Map(plan.slice(1).map(p => [p.list[0], p])), widths = cols.map(c => c.w / total * 118), ws = begin(b, g.tab, g.title, cols.map(c => c.head), widths, { ...o, date: g.date ?? o.date, total: totalOf(kind, type, g, o) });
     let r = 6;
     g.rows.forEach((x, i) => {
       if (breaks.has(i)) { ws.getRow(r - 1).addPageBreak(); r = top(b, ws, r, g.title, cols.map(c => c.head)); }
@@ -131,7 +131,7 @@ export async function sensorXlsx(ExcelJS, groups, o) {
 }
 
 // ---------- Word
-async function word(D, sections, o, landscape) {
+async function word(D, sections, o, landscape, feet = []) {
   const [g, m, reg] = [await bytes('gannas'), await bytes('marmi'), await (await fetch(new URL('admin/fonts/Tajawal-Regular.ttf', document.baseURI))).arrayBuffer()];
   const W = Math.round((landscape ? 841.89 : 595.28) * 20 - 800), line = { style: D.BorderStyle.SINGLE, size: 4, color: GRID }, borders = { top: line, bottom: line, left: line, right: line }, none = { style: D.BorderStyle.NONE, size: 0, color: 'FFFFFF' };
   const nob = { top: none, bottom: none, left: none, right: none };
@@ -143,16 +143,17 @@ async function word(D, sections, o, landscape) {
   const pic = (data, w, h) => new D.ImageRun({ type: 'png', data, transformation: { width: w, height: h } });
   const small = () => new D.Paragraph({ children: [new D.TextRun({ text: '', size: 8 })], spacing: { before: 0, after: 0 } });
   const kit = { D, W, run, par, cell, row, table, small };
+  const foot = f => [...(f.date ? [run('التاريخ: ', { size: 9.5, color: RED }), run(f.date, { size: 9.5, bold: false })] : [run('')]), ...(f.total ? [run('\t'), run(f.total, { size: 11, color: RED })] : [])];
   const doc = new D.Document({
     creator: 'جمعية القناص القطرية', title: o.name, fonts: [{ name: 'Tajawal', data: new Uint8Array(reg) }],
     styles: { default: { document: { run: { font: 'Tajawal', size: 22 } } } },
-    sections: sections.map(draw => ({
+    sections: sections.map((draw, at) => ({
       properties: { page: { size: { width: 11906, height: 16838, orientation: landscape ? D.PageOrientation.LANDSCAPE : D.PageOrientation.PORTRAIT }, margin: { top: 500, bottom: 500, left: 400, right: 400, header: 300, footer: 300 } } },
       headers: { default: new D.Header({ children: [table([row([
         cell('', W * .18, { nob: true, kids: [par([pic(g, 86, 60)], 'right')] }),
         cell('', W * .5, { nob: true, kids: [par([run(FEST, { size: 16, color: RED })]), par([run(EDITION, { size: 11.5 })])] }),
         cell('', W * .32, { nob: true, kids: [par([pic(m, 165, 60)], 'left')] })], 50)], [W * .18, W * .5, W * .32]), new D.Paragraph({ children: [], border: { top: { style: D.BorderStyle.SINGLE, size: 8, color: RED, space: 1 } }, spacing: { before: 0, after: 60 } })] }) },
-      footers: { default: new D.Footer({ children: [par([...(o.date ? [run('التاريخ: ', { size: 9.5, color: RED }), run(o.date, { size: 9.5, bold: false })] : [run('')])], 'right', { tabStops: [{ type: 'right', position: W }], border: { top: { style: D.BorderStyle.SINGLE, size: 8, color: RED, space: 4 } } })] }) },
+      footers: { default: new D.Footer({ children: [par(foot({ ...o, ...feet[at] }), 'right', { tabStops: [{ type: 'right', position: W }], border: { top: { style: D.BorderStyle.SINGLE, size: 8, color: RED, space: 4 } } })] }) },
       children: draw(kit),
     })),
   });
@@ -187,7 +188,7 @@ export function sheetsDocx(D, kind, type, groups, o, plans) {
     out.push(k.small(), k.table([k.row(['عدد الحضور', '', 'عدد الغياب', '', `اعتماد رئيس لجنة ${COMMITTEE[kind]}`, ''].map((t, i) => k.cell(t, w[i], t ? { fill: SAND } : {})), 36)], w));
     out.push(k.small(), k.table([k.row([k.cell('ملاحظات اللجنة', k.W, { fill: RED, color: 'FFFFFF', size: 12 })], 25), k.row([k.cell('', k.W)], 78)], [k.W]), k.small());
     return out;
-  }), o);
+  }), o, false, groups.map(g => ({ date: g.date ?? o.date, total: totalOf(kind, type, g, o) })));
 }
 export function dataDocx(D, title, heads, rows, o) {
   const cols = heads.map((head, i) => ({ head, headSize: 8, size: 8, bold: false, w: Math.max(6, ...rows.map(r => Math.min(26, String(r[i] ?? '').length))) + 1.5, get: r => r[i] }));

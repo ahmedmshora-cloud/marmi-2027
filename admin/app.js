@@ -1,10 +1,10 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225g';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225g';
-import { people, pairKey } from './kin.js?v=20261225g';
-import { FIELDS, applyEdits, warnings, tidy, isNumber, chips } from './records.js?v=20261225g';
-import { RULES, readTime, byTime, through, winners, tally } from './outcome.js?v=20261225g';
-import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225g';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225h';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225h';
+import { people, pairKey } from './kin.js?v=20261225h';
+import { FIELDS, applyEdits, warnings, tidy, isNumber, chips } from './records.js?v=20261225h';
+import { RULES, readTime, byTime, through, winners, tally } from './outcome.js?v=20261225h';
+import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225h';
 
 const YEAR = 'مرمي 2027', STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed', DEVICE = 'marmi-device', SESSION = 'marmi-admin';
 const url = p => new URL(p, document.baseURI);
@@ -150,7 +150,7 @@ function sheetGroups(type = ui.type) {
   const base = `${kind} ${stageWord()}${nice(comp)}`;
   if (!d) return [{ title: base, tab: nice(comp), rows: pool() }];
   const many = d.groups.length > 1;
-  return d.groups.map((g, i) => ({ n: i + 1, title: many ? `${base} “${d.label} ${i + 1}”` : base, tab: many ? `${d.label} ${i + 1}` : nice(comp), rows: g.map(k => rows.get(k)).filter(Boolean) })).filter(g => g.rows.length);
+  return d.groups.map((g, i) => ({ n: i + 1, title: many ? `${base} “${d.label} ${i + 1}”` : base, tab: many ? `${d.label} ${i + 1}` : nice(comp), rows: g.map(k => rows.get(k)).filter(Boolean), ...(comp.kind === 'hadad' ? { date: hadadDate(i + 1) } : {}) })).filter(g => g.rows.length);
 }
 // The groups to print or export. هدد التحدي starts with its first group, the others with every group.
 const wanted = () => { const n = drawOf()?.groups.length || 1; return n < 2 ? [1] : ui.only?.[slot()] || (comp.kind === 'hadad' ? [1] : Array.from({ length: n }, (_, i) => i + 1)); };
@@ -161,6 +161,9 @@ const wantedText = () => {
   for (const n of on) runs.at(-1)?.[1] === n - 1 ? runs.at(-1)[1] = n : runs.push([n, n]);
   return on.length === 1 ? `${d.label} ${on[0]}` : runs.length > 6 ? `${groupsText(on.length)}` : `${many} ${runs.map(([a, b]) => a === b ? a : `${a}-${b}`).join('، ')}`;
 };
+// The day a هدد التحدي group runs, kept for each group. Until it is set the sheet leaves room to write it.
+const hadadDay = n => setting().days?.[n] || '';
+const hadadDate = n => dateText(hadadDay(n)) || '.......... / .......... / 2027';
 const qualify = () => comp.kind === 'hadad' && setting().through == null ? 0 : comp.kind === 'dawo' && setting().box == null ? 0 : comp.kind === 'dawo' ? setting().box : passCount();
 const options = () => ({ team: ui.team, date: dateText(ui.date), fees: ui.fees, name: `${stageWord()}${nice(comp)} ${YEAR}`, noun: noun(comp), stage: isFinal() ? 'final' : 'main', qualify: isFinal() ? 0 : qualify(), birdHead: { saluki: 'اسم السلوقي', hadad: 'ملاحظات' }[comp.kind] || 'اسم الطير', ringHead: comp.kind === 'hadad' ? 'رقم الطلب' : 'الحجل' });
 const fileName = (what = ui.type === 'names' ? 'كشف أسماء' : 'كشف تفريغ') => `${what} ${stageWord()}${nice(comp)} ${YEAR}${wantedText() && ' ' + wantedText()}`;
@@ -182,7 +185,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261225g');
+const office = () => import('./office.js?v=20261225h');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([, i]) => c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -387,6 +390,11 @@ function preview(pages) {
   return [h('p', { class: 'muted center' }, 'معاينة ' + plural(pages.length, 'صفحة واحدة', 'صفحتين', 'صفحات', 'صفحة')), shown, rest];
 }
 const dateField = o => h('label', {}, 'التاريخ', h('input', { type: 'date', value: ui.date, onchange: e => { ui.date = e.target.value; render(); } }), h('small', {}, o.date));
+// One date for all the chosen groups.
+function hadadField(on) {
+  const days = [...new Set(on.map(hadadDay))], day = days.length === 1 ? days[0] : '';
+  return h('label', {}, 'تاريخ الهدد', h('input', { type: 'date', value: day, onchange: e => setSetting('days', { ...setting().days, ...Object.fromEntries(on.map(n => [n, e.target.value])) }) }), h('small', {}, days.length > 1 ? 'للمجموعات المختارة تواريخ مختلفة. اختيار تاريخ هنا يوحدها.' : day ? `${dateText(day)}، ${on.length > 1 ? 'لكل المجموعات المختارة' : 'لهذه المجموعة'}` : 'بدون تاريخ تبقى الخانة فاضية للكتابة باليد.'));
+}
 function sheetsTab() {
   const d = drawOf(), out = [stageBar()];
   if (!pool().length && !d) return [...out, noPool()];
@@ -401,7 +409,7 @@ function sheetsTab() {
     h('div', { class: 'row between' }, pick('نوع الكشف', [['names', 'كشف الأسماء'], ['taf', 'كشف التفريغ']], ui.type, v => set('type', v)), h('span', { class: 'tag' + (d?.approved ? ' ok' : '') }, !d ? 'بترتيب التسجيل، بدون قرعة' : d.approved ? 'من القرعة المعتمدة' : 'من قرعة غير معتمدة')),
     all.length > 1 && h('fieldset', { class: 'choose' }, h('legend', {}, 'اختر مجموعة أو أكثر'), h('div', { class: 'chips' }, h('button', { type: 'button', 'aria-pressed': String(on.length === all.length), onclick: () => show(on.length === all.length ? [1] : all.map(g => g.n)) }, 'الكل'), all.map(g => h('button', { type: 'button', 'aria-label': `${d.label} ${g.n}`, 'aria-pressed': String(on.length < all.length && on.includes(g.n)), onclick: () => tap(g.n) }, g.n))),
       h('p', { class: 'muted' }, `المختار: ${wantedText() || `كل المجموعات (${all.length})`}`)),
-    h('div', { class: 'fields' }, dateField(o),
+    h('div', { class: 'fields' }, comp.kind === 'hadad' ? hadadField(on) : dateField(o),
       ui.type === 'taf' && !isFinal() && ['tala', 'saluki'].includes(comp.kind) && h('label', {}, 'عدد المتأهلين', h('input', { type: 'number', min: 0, max: 8, value: qualify(), inputMode: 'numeric', onchange: e => setSetting('through', Math.max(0, Math.min(8, Math.round(+e.target.value) || 0))) }), h('small', {}, 'صفر يخفي الخانة'))),
     comp.rows.some(r => r.t) && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ui.team, onchange: e => set('team', e.target.checked) }), 'إظهار اسم الفريق بدل اسم المالك لمن له فريق'),
     groups.some(g => g.rows.some(r => r.fee)) && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ui.fees, onchange: e => set('fees', e.target.checked) }), 'كتابة «رسوم» بجانب الأسماء اللي عليها رسوم'),
@@ -535,7 +543,7 @@ async function open(data) {
   // A draw published after the one on this device takes its place; the older one stays in the log.
   const newer = Object.entries(DATA.draws).filter(([k, d]) => { const mine = saved.draws[k]; return mine && d.run && d.at >= (mine.edited || mine.at); });
   if (newer.length) save(s => { for (const [k, d] of newer) { if (JSON.stringify(d.groups) !== JSON.stringify(s.draws[k].groups)) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); delete s.draws[k]; } });
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225g').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225h').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const total = DATA.comps.reduce((n, c) => n + c.rows.length, 0), sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
