@@ -167,9 +167,8 @@ export function sheetColumns(kind, type, o) {
   if (o.cols) return o.cols;
   if (kind === 'saluki') return [order, person(o, 36, 'اسم المشارك'), ...saluki, chip(20, 'رقم الشريحة')];
   if (kind === 'hadad') {
-    const no = { head: 'رقم الطلب', w: 11, size: 11.5, ltr: true, get: r => r.no };
     if (type === 'taf' && special(kind, o)) return [{ ...order, head: 'م', w: 9, bold: true, color: MAROON }, person(o, 42, 'الاسم'), chip(20), { head: 'الحمام', w: 9.5, get: () => '' }, { head: 'الحكم 1', w: 9.5, get: () => '' }, { head: 'الجنسية', w: 10, size: 11, pad: 2, color: MAROON, get: r => r.nat }];
-    return type === 'taf' ? [order, person(o, 38, 'الاسم'), no, chip(19), { head: 'التوقيت', w: 14, draw: 'time' }, { head: 'ملاحظات', w: 12, get: () => '' }] : [order, person(o, 46, 'اسم المشارك'), chip(22), { head: 'ملاحظات', w: 25, size: 11, get: r => r.again ? `إعادة من المجموعة ${r.from}` : '' }];
+    return type === 'taf' ? [order, person(o, 46, 'الاسم'), chip(22), { head: 'التوقيت', w: 14, draw: 'time' }, { head: 'ملاحظات', w: 12, get: () => '' }] : [order, person(o, 46, 'اسم المشارك'), chip(22), { head: 'ملاحظات', w: 25, size: 11, get: r => r.again ? `إعادة من المجموعة ${r.from}` : '' }];
   }
   const tala = kind === 'tala';
   if (type === 'taf') return [order, person(o, tala ? 38 : 36, 'الاسم'), ring(tala ? 13 : 22), chip(16), { head: 'التوقيت', w: 12, draw: 'time' }, { head: 'ملاحظات', w: tala ? 12 : 9, get: () => '' }];
