@@ -49,17 +49,17 @@ class Page {
   }
 }
 
-// The group stands in a gold badge at the start of the title bar, on the right, in the same place on every page.
-export const GOLD = '#EBD7A6', BAR = 34;
+// The group stands in a dark badge with a gold number at the start of the title bar, on the right, in the same place on every page.
+export const BADGE = '#4E0B20', BADGE_TEXT = '#F3E3BD', BADGE_NO = '#E9C46A', BAR = 34;
 // How many of the first columns the badge covers in Excel: a group fits over the first one, a date needs more.
 export const badgeSpan = (ws, badge) => { if (badge.n !== '') return 1; const total = ws.reduce((a, b) => a + b, 0); let n = 0, w = 0; while (n < ws.length - 1 && w < total * .24) w += ws[n++]; return n; };
 function titleBar(p, y, W, title, badge) {
   p.rect(SIDE, y, W, BAR, MAROON);
   const mid = y + BAR / 2; if (!badge) return p.text(title, SIDE + W / 2, mid + 4.6, { size: 15, color: '#FFFFFF' });
   const label = measure(badge.label, 13, true), n = String(badge.n), bw = label + (n ? measure(n, 21, true) + 36 : 28), free = W - bw;
-  const right = SIDE + W; p.rect(right - bw, y, bw, BAR, GOLD); p.rect(right - bw - 2, y, 2, BAR, '#FFFFFF');
-  p.text(badge.label, right - 14, mid + 4.2, { size: 13, color: MAROON, align: 'r' });
-  p.text(n, right - 14 - label - 8, mid + 6.8, { size: 21, color: MAROON, align: 'r' });
+  const right = SIDE + W; p.rect(right - bw, y, bw, BAR, BADGE); p.rect(right - bw - 2, y, 2, BAR, '#FFFFFF');
+  p.text(badge.label, right - 14, mid + 4.2, { size: 13, color: BADGE_TEXT, align: 'r' });
+  p.text(n, right - 14 - label - 8, mid + 6.8, { size: 21, color: BADGE_NO, align: 'r' });
   // In the middle of the page while the badge leaves room for it, otherwise in the middle of what is left.
   const middle = measure(title, 15, true) / 2 < W / 2 - bw - 10;
   p.text(title, middle ? SIDE + W / 2 : SIDE + free / 2, mid + 4.6, { size: 15, color: '#FFFFFF' });

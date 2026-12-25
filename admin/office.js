@@ -1,5 +1,5 @@
 // Excel and Word versions of the same sheets, in the approved format.
-import { GOLD, BAR, badgeSpan, special, totalOf, countText, AGAIN, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, FEST, EDITION, IMAGES, wrap } from './sheets.js?v=20261225q';
+import { BADGE, BADGE_TEXT, BADGE_NO, BAR, badgeSpan, special, totalOf, countText, AGAIN, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, FEST, EDITION, IMAGES, wrap } from './sheets.js?v=20261225r';
 const RED = '8A1538', SAND = 'EFE4D2', ZEB = 'F7F3F4', GRID = 'D8C6CC', INK = '222222', GREY = '555555';
 const bytes = async id => (await fetch(new URL(IMAGES[id][0], document.baseURI))).arrayBuffer();
 const chipText = s => String(s ?? '');
@@ -36,7 +36,7 @@ function top({ img }, ws, r, title, heads, badge) {
   Object.assign(ws.getCell(r + 3, k + 1), { value: title, font: font(14, true, 'FFFFFF'), fill: fill(RED), alignment: mid }); ws.getRow(r + 3).height = BAR;
   if (badge) {
     if (k > 1) ws.mergeCells(r + 3, 1, r + 3, k);
-    Object.assign(ws.getCell(r + 3, 1), { value: badge.n === '' ? badge.label : { richText: [{ font: font(10, true, RED), text: badge.label + '\n' }, { font: font(15, true, RED), text: String(badge.n) }] }, fill: fill(GOLD.slice(1)), font: font(13, true, RED), alignment: { ...mid, wrapText: badge.n !== '' }, border: { left: { style: 'medium', color: { argb: 'FFFFFFFF' } }, right: { style: 'medium', color: { argb: 'FFFFFFFF' } } } });
+    Object.assign(ws.getCell(r + 3, 1), { value: badge.n === '' ? badge.label : { richText: [{ font: font(10, true, BADGE_TEXT.slice(1)), text: badge.label + '\n' }, { font: font(15, true, BADGE_NO.slice(1)), text: String(badge.n) }] }, fill: fill(BADGE.slice(1)), font: font(13, true, BADGE_TEXT.slice(1)), alignment: { ...mid, wrapText: badge.n !== '' }, border: { left: { style: 'medium', color: { argb: 'FFFFFFFF' } }, right: { style: 'medium', color: { argb: 'FFFFFFFF' } } } });
   }
   heads.forEach((h, i) => Object.assign(ws.getCell(r + 4, i + 1), { value: h, font: font(11, true, RED), fill: fill(SAND), alignment: mid, border: box })); ws.getRow(r + 4).height = 26;
   return r + 5;
@@ -178,7 +178,7 @@ const listTable = (k, title, cols, rows, heights, badge, last) => {
   if (badge) { let before = 0; while (before + ws[at] < wide) before += ws[at++]; spans[at] = 2; grid = [...ws.slice(0, at), wide - before, before + ws[at] - wide, ...ws.slice(at + 1)]; at++; }
   const line = (cells, ...rest) => k.row(cells.map(([text, st], i) => k.cell(text, ws[i], spans[i] > 1 ? { ...st, span: spans[i] } : st)), ...rest);
   return k.table([
-    k.row([...badge ? [k.cell('', wide, { span: at, fill: GOLD.slice(1), kids: [k.par([k.run(badge.label + (badge.n === '' ? '' : '  '), { size: 13, color: RED }), k.run(String(badge.n), { size: 19, color: RED })])] })] : [], k.cell(title, badge ? k.W - wide : k.W, { span: grid.length - at, fill: RED, color: 'FFFFFF', size: 14 })], BAR, true),
+    k.row([...badge ? [k.cell('', wide, { span: at, fill: BADGE.slice(1), kids: [k.par([k.run(badge.label + (badge.n === '' ? '' : '  '), { size: 13, color: BADGE_TEXT.slice(1) }), k.run(String(badge.n), { size: 19, color: BADGE_NO.slice(1) })])] })] : [], k.cell(title, badge ? k.W - wide : k.W, { span: grid.length - at, fill: RED, color: 'FFFFFF', size: 14 })], BAR, true),
     line(cols.map(c => [c.head, { fill: SAND, color: RED, size: c.headSize || 11 }]), 22.5, true),
     ...rows.map((r, n) => line(cols.map(c => [c.draw === 'time' ? ':          :' : c.get(r, n), { size: c.size || 11, bold: c.bold !== false, color: (c.color || INK).replace('#', ''), align: c.align === 'r' ? 'right' : 'center', ltr: c.ltr, fill: r.again ? AGAIN.slice(1) : n % 2 ? ZEB : undefined }]), heights)),
     ...last ? [line(last.map(v => [v, { fill: RED, color: 'FFFFFF', size: 12 }]), 32)] : [],
