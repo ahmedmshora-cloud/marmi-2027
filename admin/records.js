@@ -1,5 +1,5 @@
 // Corrections made by the admin. The registration file stays as it came; corrections are laid over it, so both the old and the new value are always known.
-import { latin } from './ui.js?v=20261225z';
+import { latin } from './ui.js?v=20261225za';
 
 const FALCON = ['اسم المالك', 'اسم الفريق', 'الجوال', 'رقم الهوية', 'حجل القناص', 'حجل المزرعة', 'الشريحة 1', 'الشريحة 2', 'إسم الصقر', 'ملاحظات'];
 export const FIELDS = {
@@ -17,7 +17,7 @@ export const NEW = { hadad: ['الكشف', 'رقم الطلب'], tala: ['رقم 
 // A change in one of these is a transfer to another owner or a corrected name.
 export const OWNER = ['الاسم', 'اسم الفريق', 'مالك الفريق', 'اسم المالك', 'الفريق'];
 const numberOf = c => Math.max(c.cols.indexOf('رقم الطلب'), c.cols.indexOf('رقم التسجيل'));
-export const personOf = (c, v) => { const x = derive(c.kind, c.cols, v), i = c.cols.findIndex(t => /الشخصي|الهوية/.test(t)); return { n: x.n, t: x.t || '', p: x.p || '', id: v[i] || '' }; };
+export const personOf = (c, v) => { const x = derive(c.kind, c.cols, v), i = c.cols.findIndex(t => /الشخصي|الهوية/.test(t)); return { n: x.n, t: x.t || '', p: x.p || '', id: v[i] || '', o: x.o || '', nat: v[c.cols.indexOf('الجنسية')] || '' }; };
 // Participants added here join the registration file, and removed ones are left out. Nothing is erased, so both can be undone.
 export function compose(comps, added, gone) {
   for (const c of comps) {

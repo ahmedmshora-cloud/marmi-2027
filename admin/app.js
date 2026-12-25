@@ -1,11 +1,12 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225z';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225z';
-import { people, pairKey } from './kin.js?v=20261225z';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog } from './records.js?v=20261225z';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225z';
-import { SPACE, join, same, full, zip, unzip, space, Refused } from './sync.js?v=20261225z';
-import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225z';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225za';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225za';
+import { people, pairKey } from './kin.js?v=20261225za';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261225za';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261225za';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225za';
+import { SPACE, join, same, full, zip, unzip, space, Refused } from './sync.js?v=20261225za';
+import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225za';
 
 const YEAR = 'مرمي 2027', STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed', DEVICE = 'marmi-device', SESSION = 'marmi-admin';
 const url = p => new URL(p, document.baseURI);
@@ -213,11 +214,12 @@ function setUp() {
   for (const c of DATA.comps) if (c.kind === 'hadad') for (const r of c.rows) { r.b = r.v[0]; r.nat = r.v[c.cols.indexOf('الجنسية')]; }
 }
 // Participants of a competition and who is related to whom.
-function crowdOf(c = comp) {
-  if (!crowd.has(c.name)) {
+function crowdWith(c, rows) {
     const id = c.cols.indexOf({ tala: 'رقم الهوية', dawo: 'رقم الهوية', hadad: 'الرقم الشخصي' }[c.kind]), owner = c.cols.indexOf('مالك الفريق'), k = sealed.kin[c.name] || {};
-    crowd.set(c.name, people(c.rows.map(r => ({ k: r.k, n: r.o, t: r.t, owner: owner < 0 ? '' : r.v[owner], pid: id < 0 ? '' : r.v[id] })), { links: k.links, off: new Set(k.off) }));
-  }
+    return people(rows.map(r => ({ k: r.k, n: r.o, t: r.t, owner: owner < 0 ? '' : r.v[owner], pid: id < 0 ? '' : r.v[id] })), { links: k.links, off: new Set(k.off) });
+}
+function crowdOf(c = comp) {
+  if (!crowd.has(c.name)) crowd.set(c.name, crowdWith(c, c.rows));
   return crowd.get(c.name);
 }
 
@@ -325,7 +327,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261225z');
+const office = () => import('./office.js?v=20261225za');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -851,26 +853,108 @@ function kassPage() {
 // ---------- transfers of ownership: those recorded before the site, then those made here
 const dayMonth = s => s.slice(0, 10).split('-').reverse().map(Number).join('-');
 function transfers() {
-  const mine = sealed.moves.map(m => ({ ...m, day: new Date(new Date(m.at) - new Date().getTimezoneOffset() * 6e4).toISOString(), own: m }));
+  const mine = sealed.moves.map(m => ({ ...m, day: m.day || new Date(new Date(m.at) - new Date().getTimezoneOffset() * 6e4).toISOString(), own: m }));
   return [...DATA.transfers || [], ...mine.reverse()].filter(m => !ui.moves || DATA.comps.find(c => c.name === m.comp).kind === ui.moves);
 }
 // Where the bird of a transfer stands in the draw. The transfers made before the site name the bird by its chip or ring.
 function drawPlace(m) {
+  const both = m.k ? DATA.comps.filter(x => x.full.some(r => r.k === m.k)) : []; if (both.length > 1 && !m.one) return both.map(x => drawPlace({ ...m, comp: x.name, one: true })).join('\n');
   const c = DATA.comps.find(x => x.name === m.comp), r = c.full.find(x => m.k ? x.k === m.k : m.chip ? chips(x).includes(m.chip) : x.r === m.ring), d = drawOf(c, 'main'), at = r && d && placeIn(orderOf(c, 'main'), r.k);
   return nice(c) + (at ? `\n${d.groups.length > 1 ? `${d.label} ${at[0]}\n` : ''}الترتيب ${numbers(c, orderOf(c, 'main')[at[0] - 1])[at[1] - 1]}` : '');
 }
+// A request to move a bird to a buyer: the bird by its chip, then the buyer by name or personal number, or as someone new.
+const placeOf = (c, k) => { const at = drawOf(c, 'main') && placeIn(orderOf(c, 'main'), k), d = drawOf(c, 'main'); return at ? `${d.groups.length > 1 ? `${d.label} ${at[0]}، ` : ''}الترتيب ${numbers(c, orderOf(c, 'main')[at[0] - 1])[at[1] - 1]}` : 'بدون ترتيب في القرعة'; };
+const facts = (c, r) => usedCols(c).map(([t, i]) => [t, visible(r, t, r.v[i])]).filter(([t, v]) => v && !(t === 'اسم الفريق' && v === r.n));
+function dealCard() {
+  const st = ui.deal ||= { q: '', keys: [] }, box = h('div', { class: 'deal' }), list = directory(DATA.comps, transfersAll());
+  const again = () => { ui.deal = { q: '', keys: [] }; render(); }, paint = () => box.replaceChildren(...parts().flat().filter(Boolean));
+  const find = (props, look) => { const out = h('div', { class: 'cards' }), input = h('input', { type: 'search', autocomplete: 'off', ...props, oninput: e => look(e.target.value, out), onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); look(e.target.value, out, true); } } }); look(props.value || '', out); return [input, out]; };
+  const birds = () => st.keys.map(k => { const [c, r] = recordOf(k) || []; return r && { k, r, c, comps: compsOf(k) }; }).filter(Boolean);
+  const chooseBird = () => {
+    const [input, out] = find({ value: st.q, placeholder: 'رقم الشريحة، أو آخر 5 أرقام منها، أو الحجل', 'aria-label': 'بحث عن الطير', dir: 'auto' }, (q, out, enter) => {
+      st.q = q; const hits = findBirds(DATA.comps, q), whole = hits.length === 1 && (enter || hits[0].rank === 0);
+      if (whole) { st.keys = [hits[0].k]; return queueMicrotask(paint); }
+      const picked = new Set(st.many || []), next = h('button', { type: 'button', class: 'btn', disabled: !picked.size, onclick: () => { st.keys = [...picked]; st.many = null; paint(); } }, 'متابعة');
+      out.replaceChildren(...hits.length > 1 ? [h('p', { class: 'note' }, `لقيت ${birdsText(hits.length)}. اختر الطير، أو أكثر من واحد لو ينتقلون كلهم لنفس المشتري.`)] : [],
+        ...hits.slice(0, 20).map(x => h('button', { type: 'button', class: 'record', 'aria-pressed': hits.length > 1 ? String(picked.has(x.k)) : null, onclick: e => { if (hits.length === 1) { st.keys = [x.k]; return paint(); } picked.has(x.k) ? picked.delete(x.k) : picked.add(x.k); st.many = [...picked]; e.currentTarget.setAttribute('aria-pressed', String(picked.has(x.k))); next.disabled = !picked.size; } },
+          h('b', {}, x.r.n), h('span', {}, x.comps.map(c => `${nice(c)}، ${placeOf(c, x.k)}`).join(' · ')), h('small', {}, [x.r.c, x.r.r].filter(Boolean).map((t, i) => [i ? ' · ' : '', h('bdi', {}, t)])), h('i', {}, 'اختيار'))),
+        ...hits.length > 1 ? [h('div', { class: 'row' }, next)] : hits.length ? [] : [h('p', { class: 'muted' }, q.trim().length < 4 ? 'اكتب 4 أرقام على الأقل' : 'ما لقيت طير بهذا الرقم. تأكد من الشريحة أو جرب الحجل.')]);
+    });
+    return step(1, 'الطير', false, input, out);
+  };
+  const theBird = () => step(1, 'الطير وبيانات المالك الحالي', true, ...birds().map(x => h('div', { class: 'deal-side' }, h('b', {}, x.r.n), h('p', { class: 'muted' }, x.comps.map(c => `${nice(c)}، ${placeOf(c, x.k)}`).join(' · ')), h('dl', {}, facts(x.c, x.r).map(([t, v]) => [h('dt', {}, t), h('dd', {}, h('bdi', {}, v))])))),
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn ghost small', onclick: () => { st.keys = []; paint(); } }, 'تغيير الطير')));
+  const take = x => { st.to = x ? { key: x.key, team: x.team, name: x.name, owner: x.owner[0] || '', id: x.id[0] || '', p: x.p[0] || '', nat: x.nat[0] || '', born: x.born[0] || '', no: x.no[0] || '' } : fresh(st.who || ''); paint(); };
+  const fresh = q => { const d = q.replace(/\s/g, ''), digits = /^[\d٠-٩]+$/.test(d); return { key: '', team: !digits && q.trim().startsWith('فريق'), name: digits ? '' : q.trim(), owner: '', id: digits && d.length > 8 ? tidy('الشخصي', d) : '', p: digits && d.length === 8 ? tidy('الجوال', d) : '', nat: '', born: '', no: '' }; };
+  const chooseBuyer = () => {
+    const [input, out] = find({ value: st.who || '', placeholder: 'الاسم أو الفريق أو الرقم الشخصي', 'aria-label': 'بحث عن المشتري', dir: 'auto' }, (q, out) => {
+      st.who = q; const hits = findPeople(list, q);
+      out.replaceChildren(...hits.slice(0, 12).map(x => h('button', { type: 'button', class: 'record', onclick: () => take(x) }, h('b', {}, x.name), h('span', {}, x.birds.length ? `${birdsText(x.birds.length)} باسمه` : 'من كشف نقل الملكية'), h('small', {}, [x.id[0], x.p[0], x.nat[0]].filter(Boolean).map((t, i) => [i ? ' · ' : '', h('bdi', {}, t)])), h('i', {}, 'اختيار'))),
+        hits.length > 12 ? h('p', { class: 'muted' }, `أول 12 من ${hits.length}، اكتب أكثر لتضييق البحث`) : '', q.trim().length > 1 ? h('p', { class: hits.length ? 'muted' : 'note' }, hits.length ? 'مو موجود في القائمة؟' : 'ما لقيته مسجل. أضفه كمشارك جديد.') : '',
+        q.trim().length > 1 ? h('div', { class: 'row' }, h('button', { type: 'button', class: hits.length ? 'btn ghost' : 'btn gold', onclick: () => take(null) }, 'إضافة مشارك جديد')) : '');
+    });
+    return step(2, 'المشتري', false, input, out);
+  };
+  const theBuyer = () => {
+    const x = st.to, known = list.find(y => y.key === x.key), warn = h('div', {}), inputs = {};
+    const field = (k, label, props = {}, more = []) => h('label', {}, label, inputs[k] = h('input', { value: x[k], autocomplete: 'off', dir: 'auto', ...props, oninput: e => { x[k] = tidy(props.inputMode ? 'الجوال' : '', e.target.value); check(); } }), more.length > 1 && h('small', {}, 'مسجل له أيضًا: ', more.slice(0, 4).filter(v => v !== x[k]).map((v, i) => [i ? '، ' : '', h('button', { type: 'button', class: 'link', onclick: () => { x[k] = v; paint(); } }, h('bdi', {}, v))])));
+    const check = () => { const twin = x.key ? null : samePerson(list, x)[0]; warn.replaceChildren(...twin ? [h('div', { class: 'note' }, h('p', {}, twin.name === x.name || !x.id || !twin.id.includes(x.id) ? `${twin.name} مسجل من قبل.` : `الرقم الشخصي هذا مسجل باسم ${twin.name}.`), h('button', { type: 'button', class: 'btn small', onclick: () => take(twin) }, 'خذ بياناته'))] : []); };
+    const card = step(2, known ? 'المشتري' : 'المشتري، مشارك جديد', !!known, known ? '' : pick('نوع المشارك', [['', 'شخص'], ['team', 'فريق']], x.team ? 'team' : '', v => { x.team = !!v; paint(); }),
+      h('div', { class: 'fields' }, known ? h('div', { class: 'deal-name' }, h('span', {}, x.team ? 'اسم الفريق' : 'الاسم'), h('b', {}, x.name)) : field('name', x.team ? 'اسم الفريق' : 'الاسم الكامل'), !known && x.team && field('owner', 'مالك الفريق (ما يظهر في الكشوف)'),
+        field('id', 'الرقم الشخصي', { inputMode: 'numeric', dir: 'ltr' }, known?.id), field('p', 'الجوال', { inputMode: 'numeric', dir: 'ltr' }, known?.p), field('nat', 'الجنسية', { list: 'nats' }), h('datalist', { id: 'nats' }, [...new Set(list.flatMap(y => y.nat))].sort().map(v => h('option', { value: v })))), warn,
+      known?.birds.length ? h('details', {}, h('summary', {}, `طيوره المسجلة (${known.birds.length})`), h('ul', { class: 'log' }, known.birds.slice(0, 40).map(([c, r]) => h('li', {}, h('span', {}, `${nice(c)}، ${placeOf(c, r.k)} `, h('small', {}, h('bdi', {}, chips(r)[0] || r.r || ''))))))) : '',
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn ghost small', onclick: () => { st.to = null; paint(); } }, 'تغيير المشتري')));
+    check(); return card;
+  };
+  const finish = () => step(3, 'المراجعة والتسجيل', false, h('div', { class: 'fields' }, h('label', {}, 'تاريخ النقل', h('input', { type: 'date', value: st.day ||= today(), max: today(), onchange: e => { st.day = e.target.value || today(); } }))), h('div', { class: 'row' }, button('مراجعة وتسجيل النقل', async () => { await sell(birds(), st); }, 'btn gold big')));
+  const done = () => [h('section', { class: 'card' }, h('h2', {}, 'انسجل نقل الملكية'), ...st.done.map(m => h('p', {}, h('bdi', {}, m.chip || m.ring), ': من ', h('b', {}, m.from.n), ' إلى ', h('b', {}, m.to.n))), h('p', { class: 'muted' }, 'دخل في كشف نقل الملكية تحت، وفي كشوف المسابقة بنفس مكانه في القرعة.'),
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn gold', onclick: again }, 'طلب نقل ثاني'), button('مشاركة نصًا', () => shareText(st.done.map(m => [`نقل ملكية ${YEAR}`, `التاريخ: ${dayMonth(m.day)}`, `المسابقة: ${drawPlace(m).replace(/\n/g, '، ')}`, `الشريحة أو الحجل: ${m.chip || m.ring}`, `من: ${m.from.n}`, `إلى: ${m.to.n}`].join('\n')).join('\n\n')), 'btn ghost'), button('تراجع عن النقل', () => undoDeal(...st.done), 'btn ghost')))];
+  const parts = () => st.done ? done() : [h('div', { class: 'row between' }, h('h2', {}, 'طلب نقل ملكية'), st.keys.length ? h('button', { type: 'button', class: 'btn ghost small', onclick: again }, 'من جديد') : ''), birds().length ? theBird() : chooseBird(), birds().length ? st.to ? theBuyer() : chooseBuyer() : null, birds().length && st.to ? finish() : null];
+  paint(); return box;
+}
+const transfersAll = () => [...DATA.transfers || [], ...sealed.moves];
+// What the buyer already has near the bird in every draw it stands in.
+function meets(c, k, v) {
+  const rows = c.rows.map(r => r.k === k ? { ...r, v, ...derive(c.kind, c.cols, v) } : r), P = crowdWith(c, rows), me = P.of.get(k), name = new Map(rows.map(r => [r.k, r.n])), out = [];
+  for (const s of stagesOf(c)) {
+    const d = drawOf(c, s); if (!d) continue; const g = d.groups.findIndex(x => x.includes(k)); if (g < 0) continue;
+    const near = d.groups[g].map((x, i) => [x, i]).filter(([x]) => x !== k && P.of.has(x) && (P.of.get(x) === me || P.kin[me].has(P.of.get(x)))), at = d.groups[g].indexOf(k), where = `${nice(c)}${s === 'main' ? '' : ` (${STAGE[s]})`}`;
+    for (const [x, i] of near) { const gap = Math.abs(i - at) - 1; if (d.groups.length < 2 && gap >= BETWEEN) continue; const who = P.of.get(x) === me ? 'للمشتري طير ثاني' : `قريب للمشتري، ${name.get(x)}،`; out.push(d.groups.length > 1 ? `${where}: ${who} في نفس المجموعة ${g + 1}، الترتيب ${i + 1}` : `${where}: ${who} قريب منه في الترتيب ${i + 1}، وبينهم ${gap ? birdsText(gap) : 'صفر'}`); }
+  }
+  return out;
+}
+async function sell(list, st) {
+  const x = st.to; if (!x.name.trim()) throw new Error(x.team ? 'اكتب اسم الفريق' : 'اكتب اسم المشتري');
+  const jobs = list.map(b => { const v = [...b.r.v], cols = boughtBy(b.c, x).filter(([, i, to]) => (b.r.v[i] || '') !== to); for (const [, i, to] of cols) v[i] = to;
+    const from = personOf(b.c, b.r.v), n = b.c.cols.findIndex(t => /^(ال)?ملاحظات$/.test(t)); if (n >= 0) { const note = [`نقل ملكية من ${from.n} بتاريخ ${dateText(st.day || today())}`, b.r.v[n]].filter(Boolean).join('. '); v[n] = note; cols.push([b.c.cols[n], n, note]); }
+    return { ...b, v, cols, from, to: personOf(b.c, v) }; });
+  const own = jobs.filter(j => j.from.n === j.to.n); if (own.length) throw new Error(`الطير مسجل باسم ${own[0].to.n} من الأساس`);
+  const soft = [!x.id && 'الرقم الشخصي للمشتري فاضي', x.id && /^\d+$/.test(x.id) && x.id.length !== 11 && 'الرقم الشخصي ليس 11 رقمًا', !x.p && 'جوال المشتري فاضي'].filter(Boolean), close = jobs.flatMap(j => j.comps.flatMap(c => meets(c, j.k, j.v)));
+  const locked = jobs.some(j => j.comps.some(c => drawOf(c, 'main')?.approved));
+  const lines = jobs.map(j => h('div', { class: 'deal-sum' }, h('p', {}, h('b', {}, j.from.n), ' ← ', h('b', {}, j.to.n)), h('small', {}, h('bdi', {}, j.r.c || j.r.r || ''), ' · ', j.comps.map(c => `${nice(c)}، ${placeOf(c, j.k)}`).join(' · '))));
+  if (!await ask({ title: 'تسجيل نقل الملكية', body: [...lines, h('p', { class: 'muted' }, `مكان الطير في القرعة ${locked ? 'المعتمدة ' : ''}ما يتغير. الكشوف المطبوعة قبل النقل تحتاج إعادة طباعة.`), ...[...close, ...soft].length ? [h('ul', { class: 'found' }, [...close, ...soft].map(t => h('li', {}, t)))] : []], yes: close.length || soft.length ? 'تسجيل رغم التنبيه' : 'تسجيل النقل' })) return;
+  const at = new Date().toISOString(), moves = jobs.map(j => ({ at, day: st.day || today(), comp: j.c.name, k: j.k, no: j.r.no, chip: chips(j.r).join(' / '), ring: j.r.r || '', from: j.from, to: j.to, was: Object.fromEntries(j.cols.map(([col, i]) => [col, j.r.v[i] || ''])), now: Object.fromEntries(j.cols.map(([col,, to]) => [col, to])) }));
+  await saveSealed(s => { for (const j of jobs) for (const [col, i, to] of j.cols) change(s, j.r, col, i, to, at); s.moves.unshift(...moves); });
+  ui.deal = { q: '', keys: [], done: moves }; render(); scrollTo(0, 0); toast('انسجل نقل الملكية');
+}
+async function undoDeal(...list) {
+  const jobs = list.map(m => { const [c, r] = recordOf(m.k) || []; if (!r || Object.entries(m.now).some(([col, v]) => (r.v[c.cols.indexOf(col)] || '') !== v)) throw new Error('بيانات الطير تغيرت بعد النقل. عدلها من «البيانات»'); return { m, c, r }; });
+  if (!await ask({ title: 'التراجع عن نقل الملكية', body: jobs.map(j => `يرجع الطير باسم ${j.m.from.n} بكل بياناته السابقة، وينشال من كشف نقل الملكية.`), yes: 'تراجع' })) return;
+  const at = new Date().toISOString();
+  await saveSealed(s => { for (const { m, c, r } of jobs) { for (const [col, v] of Object.entries(m.was)) change(s, r, col, c.cols.indexOf(col), v, at); s.moves = s.moves.filter(y => y.at !== m.at || y.k !== m.k); } });
+  ui.deal = null; render(); toast('رجع الطير لمالكه السابق');
+}
 function movesPage() {
   const rows = transfers(), kinds = [['', 'الكل'], ['hadad', 'هدد التحدي'], ['tala', 'الطلع'], ['dawo', 'الدعو'], ['saluki', 'السلوقي']], label = kinds.find(([k]) => k === (ui.moves || ''))[1];
-  const who = x => [x.t || x.n, [ui.ids !== false && x.id, x.p.replace(/^974(?=\d{8}$)/, '')].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
+  const who = x => [x.t || x.n, [ui.ids !== false && x.id, x.p.replace(/^\+?(974(?=\d{8}$))?/, '')].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
   const cols = [{ head: 'م', w: 5, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, { head: 'المسابقة والترتيب في القرعة', headSize: 10, w: 20, size: 11, get: r => drawPlace(r) }, { head: 'الشريحة أو الحجل', w: 19, size: 10.5, ltr: true, get: r => r.chip || r.ring }, { head: 'المالك السابق', w: 26, size: 11, get: r => who(r.from) }, { head: 'المالك الجديد', w: 26, size: 11, get: r => who(r.to) }, { head: 'تاريخ النقل', headSize: 9.5, w: 12, size: 10.5, get: r => dayMonth(r.day) }];
   const o = { date: dateText(today()), name: '', noun: '', cols }, groups = [{ title: 'كشف نقل الملكية', tab: 'نقل الملكية', ...(ui.moves ? { badge: { label, n: '' } } : {}), rows, foot: `الإجمالي: ${rows.length}` }], name = `كشف نقل الملكية${ui.moves ? ' ' + label : ''} ${YEAR}`, pages = rows.length && sheetPages('tala', 'names', groups, o);
-  return [h('div', { class: 'head' }, h('h1', {}, 'نقل الملكية')),
-    h('section', { class: 'card' }, pick('المسابقة', kinds, ui.moves || '', v => { ui.moves = v; render(); }),
-      h('p', { class: 'muted' }, 'لنقل طير، ابحث عنه في اللوحة الرئيسية وغير اسم المالك، واختر «نقل ملكية». ينضاف هنا لوحده.'),
+  return [h('div', { class: 'head' }, h('h1', {}, 'نقل الملكية')), dealCard(),
+    h('section', { class: 'card' }, h('h2', {}, 'كشف نقل الملكية'), pick('المسابقة', kinds, ui.moves || '', v => { ui.moves = v; render(); }),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ui.ids !== false, onchange: e => { ui.ids = e.target.checked; render(); } }), 'إظهار الرقم الشخصي'),
       rows.length ? exportsRow('tala', 'names', groups, o, pages, name) : h('p', { class: 'note' }, 'ما في نقل ملكية مسجل هنا.')),
     ...rows.length ? preview(pages) : [],
-    rows.some(r => r.own) && h('section', { class: 'card' }, h('h2', {}, 'المسجل من هذا الجهاز'), h('ul', { class: 'log' }, rows.filter(r => r.own).map(r => h('li', {}, h('span', {}, h('b', {}, r.from.t || r.from.n), ' إلى ', h('b', {}, r.to.t || r.to.n), h('small', {}, ` ${when(r.at)}`)), button('شيله من الكشف', async () => { if (await ask({ title: 'شيل النقل من الكشف', body: 'ينشال السطر من كشف نقل الملكية فقط، واسم المالك الحالي ما يتغير.', yes: 'شيله' })) { await saveSealed(s => { s.moves = s.moves.filter(m => m.at !== r.at || m.k !== r.k); }); render(); } }, 'btn ghost small')))))];
+    rows.some(r => r.own) && h('section', { class: 'card' }, h('h2', {}, 'المسجل من الموقع'), h('ul', { class: 'log' }, rows.filter(r => r.own).map(r => h('li', {}, h('span', {}, h('b', {}, r.from.t || r.from.n), ' إلى ', h('b', {}, r.to.t || r.to.n), h('small', {}, ` ${[r.chip || r.ring, when(r.at)].join('، ')}`)), r.now ? button('تراجع عن النقل', () => undoDeal(r.own), 'btn ghost small') : button('شيله من الكشف', async () => { if (await ask({ title: 'شيل النقل من الكشف', body: 'ينشال السطر من كشف نقل الملكية فقط، واسم المالك الحالي ما يتغير.', yes: 'شيله' })) { await saveSealed(s => { s.moves = s.moves.filter(m => m.at !== r.at || m.k !== r.k); }); render(); } }, 'btn ghost small')))))];
 }
 
 // ---------- quick search, open from any page
@@ -888,7 +972,7 @@ function finder() {
   const look = q => {
     const hits = matches(all, q), cache = new Map(); if (!hits) return list.replaceChildren(h('p', { class: 'muted center' }, 'آخر 5 أرقام من الشريحة تكفي'));
     list.replaceChildren(...hits.slice(0, 20).map(([c, r]) => { const at = standing(c, r, cache); return h('div', { class: 'hit' }, h('b', {}, r.n, fee(r)), h('span', {}, `${nice(c)}${at ? ` · ${at.text}` : ''}`), h('small', {}, [r.r, r.c, r.p].filter(Boolean).map((x, i) => [i ? ' · ' : '', h('bdi', {}, x)])),
-      h('div', { class: 'row' }, at && h('button', { type: 'button', class: 'btn small', onclick: () => to(c, r, at) }, 'تسجيل النتيجة'), h('button', { type: 'button', class: 'btn ghost small', onclick: () => { d.close(); editRecord(r, c); } }, 'تعديل البيانات'))); }),
+      h('div', { class: 'row' }, at && h('button', { type: 'button', class: 'btn small', onclick: () => to(c, r, at) }, 'تسجيل النتيجة'), h('button', { type: 'button', class: 'btn ghost small', onclick: () => { d.close(); editRecord(r, c); } }, 'تعديل البيانات'), h('button', { type: 'button', class: 'btn ghost small', onclick: () => { d.close(); ui.deal = { q: chips(r)[0] || r.r, keys: [r.k] }; visit('moves'); } }, 'نقل ملكية'))); }),
       h('p', { class: 'muted center' }, !hits.length ? 'لا توجد نتائج' : hits.length > 20 ? `أول 20 من ${hits.length}، اكتب أكثر لتضييق البحث` : `${hits.length} نتيجة`));
   };
   d.addEventListener('close', () => d.remove()); document.body.append(d); look(''); d.showModal(); input.focus();
@@ -1008,7 +1092,7 @@ async function open(data) {
   // A draw published after the one on this device takes its place (approving the published draw keeps its time, so that one stays); the older one stays in the log.
   const newer = Object.entries(DATA.draws).filter(([k, d]) => { const mine = saved.draws[k]; return mine && d.run && d.at > (mine.edited || mine.at); });
   if (newer.length) save(s => { for (const [k, d] of newer) { if (JSON.stringify(d.groups) !== JSON.stringify(s.draws[k].groups)) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); delete s.draws[k]; } });
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225z').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225za').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
