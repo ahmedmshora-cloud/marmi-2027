@@ -240,7 +240,7 @@ export function sheetPages(kind, type, groups, o) {
     // A last row with the totals, for the day's report.
     if (g.sum) return mark(listPages({ ...base, tail: 58, drawTail: (p, y, W, right) => { columns(cols, W, right).forEach((x, i) => p.cell(x.x, y, x.w, 34, g.sum[i], { fill: MAROON, color: '#FFFFFF', size: 13, align: cols[i].align, pad: cols[i].pad })); p.text(g.foot, right, y + 50, { size: 11, align: 'r' }); } }));
     // A هدد التحدي group of 35 or 36 names stays on one page.
-    return mark(listPages({ ...base, ...(kind === 'hadad' && !o.cols ? { onePage: 15.6 } : {}), tail: 20, drawTail: (p, y, W, right) => p.text(g.foot ?? countText(o.noun, g), right, y + 15, { size: 11, align: 'r' }) }));
+    return mark(listPages({ ...base, ...(g.onePage || kind === 'hadad' && !o.cols ? { onePage: g.onePage || 15.6 } : {}), tail: 20, drawTail: (p, y, W, right) => p.text(g.foot ?? countText(o.noun, g), right, y + 15, { size: 11, align: 'r' }) }));
   });
 }
 export function dataPages(title, heads, rows, o) {

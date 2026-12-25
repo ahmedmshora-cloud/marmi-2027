@@ -1,12 +1,12 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225za';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225za';
-import { people, pairKey } from './kin.js?v=20261225za';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261225za';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261225za';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225za';
-import { SPACE, join, same, full, zip, unzip, space, Refused } from './sync.js?v=20261225za';
-import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225za';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225zb';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225zb';
+import { people, pairKey } from './kin.js?v=20261225zb';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261225zb';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261225zb';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225zb';
+import { SPACE, join, same, full, zip, unzip, space, Refused } from './sync.js?v=20261225zb';
+import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225zb';
 
 const YEAR = 'مرمي 2027', STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed', DEVICE = 'marmi-device', SESSION = 'marmi-admin';
 const url = p => new URL(p, document.baseURI);
@@ -54,7 +54,7 @@ export async function resume() {
 
 // ---------- state
 let DATA, comp, tabName = 'draw', stage = 'main', root, view, saved;
-const ui = { type: 'names', fees: true, date: today(), search: '', group: {}, report: 'main' };
+const ui = { type: 'names', fees: true, date: '', search: '', group: {}, report: 'main' };
 const byKey = new Map();
 function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
 const DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
@@ -226,7 +226,7 @@ function crowdOf(c = comp) {
 // Rounds. A small دعو competition is decided in one round, as in Katara 2026.
 const setting = (s = slot()) => saved.set[s] || {};
 const setSetting = (k, v, s = slot()) => { save(x => { x.set[s] = { ...x.set[s], [k]: v }; }); render(); };
-const direct = (c = comp) => c.kind === 'dawo' && (setting(c.name).direct ?? c.rows.length <= 20);
+const direct = (c = comp) => c.kind === 'dawo' && (setting(c.name).direct ?? (c.rows.length <= 20 && !DATA.schedule?.plan[`${c.name}|final`]));
 const stagesOf = (c = comp) => direct(c) ? ['main'] : c.kind === 'tala' ? ['main', 'semi', 'final'] : ['main', 'final'];
 const STAGE = { main: 'التصفيات', semi: 'نصف النهائي', final: 'النهائي' };
 const slot = (c = comp, s = stage) => s === 'main' ? c.name : `${c.name}|${s}`;
@@ -290,9 +290,9 @@ function checks(c) {
 function sheetGroups(type = ui.type) {
   const d = drawOf(), rows = byKey.get(comp.name), kind = type === 'names' ? 'كشف أسماء' : 'كشف تفريغ';
   const base = `${kind} ${stageWord()}${nice(comp)}`;
-  if (!d) return [{ title: base, tab: nice(comp), rows: pool() }];
+  if (!d) return [{ title: base, tab: nice(comp), rows: pool(), date: groupDate(1) }];
   const many = d.groups.length > 1;
-  return orderOf().map((g, i) => ({ n: i + 1, title: base, badge: { label: d.label, n: i + 1 }, tab: many ? `${d.label} ${i + 1}` : nice(comp), rows: g.map((k, j) => ({ ...rows.get(k), pos: numbers(comp, g)[j] })), ...(comp.kind === 'hadad' ? { date: hadadDate(i + 1) } : {}) })).filter(g => g.rows.length);
+  return orderOf().map((g, i) => ({ n: i + 1, title: base, badge: { label: d.label, n: i + 1 }, tab: many ? `${d.label} ${i + 1}` : nice(comp), rows: g.map((k, j) => ({ ...rows.get(k), pos: numbers(comp, g)[j] })), date: groupDate(i + 1) })).filter(g => g.rows.length);
 }
 // The groups to print or export. هدد التحدي starts with its first group, the others with every group.
 const wanted = () => { const n = drawOf()?.groups.length || 1; return n < 2 ? [1] : ui.only?.[slot()] || (comp.kind === 'hadad' ? [1] : Array.from({ length: n }, (_, i) => i + 1)); };
@@ -303,11 +303,18 @@ const wantedText = () => {
   for (const n of on) runs.at(-1)?.[1] === n - 1 ? runs.at(-1)[1] = n : runs.push([n, n]);
   return on.length === 1 ? `${d.label} ${on[0]}` : runs.length > 6 ? `${groupsText(on.length)}` : `${many} ${runs.map(([a, b]) => a === b ? a : `${a}-${b}`).join('، ')}`;
 };
-// The day a هدد التحدي group runs, kept for each group. Until it is set the sheet leaves room to write it.
-const hadadDay = n => setting().days?.[n] || '';
-const hadadDate = n => dateText(hadadDay(n)) || '.......... / .......... / 2027';
+// The day and period of each group: the festival's approved schedule, unless the admin moved the group. Without a day the sheet leaves room to write it.
+const PERIOD = { am: 'الفترة الصباحية', pm: 'الفترة المسائية' };
+const planned = (c, s, n) => { const p = DATA.schedule?.plan[slot(c, s)]; return p?.[n] || p?.['*'] || ['', '']; };
+const dayOf = (c, s, n) => { const id = slot(c, s); return saved.set[id]?.days?.[n] ?? (planned(c, s, n)[0] || saved.results[id]?.on?.[n] || ''); };
+const periodOf = (c, s, n) => saved.set[slot(c, s)]?.periods?.[n] ?? planned(c, s, n)[1];
+const dayLine = (day, period) => [dateText(day), PERIOD[period]].filter(Boolean).join('، ');
+const groupDate = n => { const day = dayOf(comp, stage, n); return day ? dayLine(day, periodOf(comp, stage, n)) : '.......... / .......... / 2027'; };
+// One line for several groups when they all run together, otherwise nothing.
+const sharedDate = keys => { const all = [...new Set(keys.map(n => dayOf(comp, stage, n) && groupDate(n)))]; return all.length === 1 ? all[0] : ''; };
+const moveTo = (x, id, ns, day, period) => { const z = x.set[id] = { ...x.set[id] }; z.days = { ...z.days, ...Object.fromEntries(ns.map(n => [n, day])) }; if (period !== undefined) z.periods = { ...z.periods, ...Object.fromEntries(ns.map(n => [n, period])) }; };
 const qualify = () => comp.kind === 'hadad' && setting().through == null ? 0 : comp.kind === 'dawo' && setting().box == null ? 0 : comp.kind === 'dawo' ? setting().box : passCount();
-const options = () => ({ date: dateText(ui.date), fees: ui.fees, name: `${stageWord()}${nice(comp)} ${YEAR}`, noun: noun(comp), stage: isFinal() ? 'final' : 'main', qualify: isFinal() ? 0 : qualify(), birdHead: { saluki: 'اسم السلوقي', hadad: 'ملاحظات' }[comp.kind] || 'اسم الطير', ringHead: comp.kind === 'hadad' ? 'الشريحة' : 'الحجل' });
+const options = () => ({ date: dateText(ui.date || today()), fees: ui.fees, name: `${stageWord()}${nice(comp)} ${YEAR}`, noun: noun(comp), stage: isFinal() ? 'final' : 'main', qualify: isFinal() ? 0 : qualify(), birdHead: { saluki: 'اسم السلوقي', hadad: 'ملاحظات' }[comp.kind] || 'اسم الطير', ringHead: comp.kind === 'hadad' ? 'الشريحة' : 'الحجل' });
 const fileName = (what = ui.type === 'names' ? 'كشف أسماء' : 'كشف تفريغ') => `${what} ${stageWord()}${nice(comp)} ${YEAR}${wantedText() && ' ' + wantedText()}`;
 const drift = () => {
   const d = drawOf(); if (!d) return null;
@@ -327,7 +334,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261225za');
+const office = () => import('./office.js?v=20261225zb');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -580,11 +587,13 @@ function preview(pages) {
   rest.onclick = () => add(40); add(phone.matches ? 2 : 6);
   return [h('p', { class: 'muted center' }, 'معاينة ' + plural(pages.length, 'صفحة واحدة', 'صفحتين', 'صفحات', 'صفحة')), shown, rest];
 }
-const dateField = o => h('label', {}, 'التاريخ', h('input', { type: 'date', value: ui.date, onchange: e => { ui.date = e.target.value; render(); } }), h('small', {}, o.date));
+const dateField = o => h('label', {}, 'التاريخ في الكشف', h('input', { type: 'date', value: ui.date || (o.day ?? today()), onchange: e => { ui.date = e.target.value; render(); } }), h('small', {}, o.date));
 // One date for all the chosen groups.
-function hadadField(on) {
-  const days = [...new Set(on.map(hadadDay))], day = days.length === 1 ? days[0] : '';
-  return h('label', {}, 'تاريخ الهدد', h('input', { type: 'date', value: day, onchange: e => setSetting('days', { ...setting().days, ...Object.fromEntries(on.map(n => [n, e.target.value])) }) }), h('small', {}, days.length > 1 ? 'للمجموعات المختارة تواريخ مختلفة. اختيار تاريخ هنا يوحدها.' : day ? `${dateText(day)}، ${on.length > 1 ? 'لكل المجموعات المختارة' : 'لهذه المجموعة'}` : 'بدون تاريخ تبقى الخانة فاضية للكتابة باليد.'));
+function whenField(on) {
+  const days = [...new Set(on.map(n => dayOf(comp, stage, n)))], periods = [...new Set(on.map(n => periodOf(comp, stage, n)))], day = days.length === 1 ? days[0] : '', all = on.length > 1 ? 'لكل المجموعات المختارة' : '';
+  const keep = (d, p) => { save(x => { for (const n of on) moveTo(x, slot(), [n], d ?? dayOf(comp, stage, n), p); }); render(); };
+  return [h('label', {}, 'تاريخ المنافسة', h('input', { type: 'date', value: day, onchange: e => keep(e.target.value) }), h('small', {}, days.length > 1 ? 'للمجموعات المختارة تواريخ مختلفة، وكل كشف عليه تاريخه. اختيار تاريخ هنا يوحدها.' : day ? [dateText(day), all].filter(Boolean).join('، ') : 'ما لها موعد في الجدول. تبقى الخانة فاضية للكتابة باليد.')),
+    h('label', {}, 'الفترة', h('select', { onchange: e => keep(null, e.target.value) }, periods.length > 1 && h('option', { selected: true, disabled: true, value: '' }, 'فترات مختلفة'), [['', 'بدون'], ['am', 'الصباحية'], ['pm', 'المسائية']].map(([v, t]) => h('option', { value: v, selected: periods.length === 1 && (periods[0] || '') === v }, t))))];
 }
 function sheetsTab() {
   const d = drawOf(), out = [stageBar()];
@@ -600,7 +609,7 @@ function sheetsTab() {
     h('div', { class: 'row between' }, pick('نوع الكشف', [['names', 'كشف الأسماء'], ['taf', 'كشف التفريغ']], ui.type, v => set('type', v)), h('span', { class: 'tag' + (d?.approved ? ' ok' : '') }, !d ? 'بترتيب التسجيل، بدون قرعة' : d.approved ? 'من القرعة المعتمدة' : 'من قرعة غير معتمدة')),
     all.length > 1 && h('fieldset', { class: 'choose' }, h('legend', {}, 'اختر مجموعة أو أكثر'), h('div', { class: 'chips' }, h('button', { type: 'button', 'aria-pressed': String(on.length === all.length), onclick: () => show(on.length === all.length ? [1] : all.map(g => g.n)) }, 'الكل'), all.map(g => h('button', { type: 'button', 'aria-label': `${d.label} ${g.n}`, 'aria-pressed': String(on.length < all.length && on.includes(g.n)), onclick: () => tap(g.n) }, g.n))),
       h('p', { class: 'muted' }, `المختار: ${wantedText() || `كل المجموعات (${all.length})`}`)),
-    h('div', { class: 'fields' }, comp.kind === 'hadad' ? hadadField(on) : dateField(o),
+    h('div', { class: 'fields' }, whenField(on),
       ui.type === 'taf' && !isFinal() && ['tala', 'saluki'].includes(comp.kind) && h('label', {}, 'عدد المتأهلين', h('input', { type: 'number', min: 0, max: 8, value: qualify(), inputMode: 'numeric', onchange: e => setSetting('through', Math.max(0, Math.min(8, Math.round(+e.target.value) || 0))) }), h('small', {}, 'صفر يخفي الخانة'))),
     groups.some(g => g.rows.some(r => r.fee)) && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ui.fees, onchange: e => set('fees', e.target.checked) }), 'كتابة «رسوم» بجانب الأسماء اللي عليها رسوم'),
     h('div', { class: 'row exports' }, button('طباعة الأسماء والتفريغ', () => print(both()), 'btn gold'), button('PDF للأسماء والتفريغ', () => pdf(both(), fileName('كشف أسماء وتفريغ')), 'btn ghost')),
@@ -623,7 +632,7 @@ function resultTable(type) {
   const foot = `إجمالي المشاركين: ${t.all}     الحضور: ${t.here}     الغياب: ${t.away}     المستبعد: ${t.out}${t.blank ? `     لم يُسجل: ${t.blank}` : ''}`;
   if (type === 'win') return { title: `الفائزون في مسابقة ${nice(comp)}`, rows: rows(winners(comp.kind, groups, marks).keys), foot: '', cols: [{ head: 'المركز', w: 12, size: 12, get: r => ['الأول', 'الثاني', 'الثالث'][r.at] }, ...who, ...time, turn] };
   if (type === 'main') { const next = nextStage(); return { title: `المتأهلون إلى ${next === 'semi' ? 'تصفيات' : next === 'final' ? 'نهائي' : ''} ${nice(comp)}`, rows: rows(passed(comp, stage).keys), foot, cols: [num, ...who, ...time, ...many ? [from] : [], turn] }; }
-  if (type === 'groups') return { title: `ملخص نتائج ${stageWord()}${nice(comp)}`, foot, rows: groups.map((g, i) => ({ i, t: tally(g, marks), win: g.filter(k => marks[k]?.s === 'ت') })), cols: [{ head: label, w: 12, size: 12, get: r => r.i + 1 }, ...[['المشاركون', 'all'], ['الحضور', 'here'], ['الغياب', 'away'], ['المستبعد', 'out']].map(([head, k]) => ({ head, w: 11, size: 12, get: r => r.t[k] })), ...comp.kind === 'hadad' ? [{ head: 'المتأهلون', w: 14, size: 12, get: r => r.win.length }] : [{ head: 'النتيجة / اسم المتأهل', w: 44, size: 12, get: r => r.win.map(k => map.get(k)).filter(Boolean).map(shownName).join('\n') || 'لم يتأهل' }]] };
+  if (type === 'groups') return { title: `ملخص نتائج ${stageWord()}${nice(comp)}`, foot, rows: groups.map((g, i) => ({ i, t: tally(g, marks), win: g.filter(k => marks[k]?.s === 'ت') })), cols: [{ head: label, w: 12, size: 12, get: r => r.i + 1 }, ...groups.some((_, i) => dayOf(comp, stage, i + 1)) ? [{ head: 'التاريخ', w: 13, size: 11, get: r => { const d = dayOf(comp, stage, r.i + 1); return d ? short(d) : '--'; } }] : [], ...[['المشاركون', 'all'], ['الحضور', 'here'], ['الغياب', 'away'], ['المستبعد', 'out']].map(([head, k]) => ({ head, w: 11, size: 12, get: r => r.t[k] })), ...comp.kind === 'hadad' ? [{ head: 'المتأهلون', w: 14, size: 12, get: r => r.win.length }] : [{ head: 'النتيجة / اسم المتأهل', w: 44, size: 12, get: r => r.win.map(k => map.get(k)).filter(Boolean).map(shownName).join('\n') || 'لم يتأهل' }]] };
   const say = k => { const m = marks[k] || {}; return m.s === 'غ' ? 'غائب' : m.s === 'م' ? 'مستبعد' : m.s === 'ع' ? m.to ? `يعاد في ${label} ${m.to}` : 'يعاد' : passes.has(k) ? 'متأهل' : m.s || m.t || m.w ? 'حضر' : ''; }, passes = new Set(isFinal() ? [] : passed(comp, stage).keys);
   const sorted = rule.timed ? byTime(groups.flat(), marks) : [], rest = groups.flat().filter(k => !sorted.includes(k));
   return { title: `نتائج ${stageWord()}${nice(comp)}`, rows: rows([...sorted, ...rest]), foot, cols: [...rule.timed ? [num] : [], ...many ? [{ head: label, w: 11, size: 11, get: r => place.get(r.key)[0] }] : [], turn, ...who, ...time, { head: 'الحالة', w: comp.kind === 'hadad' ? 17 : 11, size: 11.5, get: r => say(r.key) }] };
@@ -651,7 +660,7 @@ function resultsTab() {
   if (!groups.flat().length) return [...out, noPool()];
   if (comp.kind === 'dawo' && stage === 'main' && !direct()) out[0] ||= null;
   const shut = !!saved.results[slot()]?.done, G = groups.length, at = Math.min(ui.group[slot()] ?? 0, G - 1), g = groups[at].filter(k => map.has(k));
-  const put = (k, x) => save(s => { const r = s.results[slot()] ||= { marks: {} }, m = { ...r.marks[k], ...x }; for (const z of Object.keys(m)) if (m[z] === '' || m[z] == null) delete m[z]; if (Object.keys(m).length) r.marks[k] = m; else delete r.marks[k]; r.at = new Date().toISOString(); (r.on ||= {})[at + 1] ??= comp.kind === 'hadad' && hadadDay(at + 1) || workday(); });
+  const put = (k, x) => save(s => { const r = s.results[slot()] ||= { marks: {} }, m = { ...r.marks[k], ...x }; for (const z of Object.keys(m)) if (m[z] === '' || m[z] == null) delete m[z]; if (Object.keys(m).length) r.marks[k] = m; else delete r.marks[k]; r.at = new Date().toISOString(); (r.on ||= {})[at + 1] ??= workday(); });
   const total = h('div', { class: 'tally' }), here = h('div', { class: 'tally small' }), outcome = h('div'), lines = h('ol', { class: 'marks' });
   const counts = t => [['المشاركون', t.all], ['الحضور', t.here], ...rule.timed || final ? [] : [['المتأهلون', t.through]], ...comp.kind === 'hadad' && !final ? [['يعاد', t.again]] : [], ['الغياب', t.away], ['المستبعد', t.out], ['لم يُسجل', t.blank]].map(([x, n]) => h('div', {}, h('b', {}, n), h('span', {}, x)));
   // A result cleared before the draw changed belongs to other birds, so it is not offered.
@@ -671,7 +680,7 @@ function resultsTab() {
     follow.hidden = !!left[at] || next == null; follow.replaceChildren(follow.hidden ? '' : button(`التالي: ${label} ${next + 1}`, () => move(next)));
   };
   const asText = () => {
-    const M = marksOf(), whole = G < 2 || rule.timed || final, keys = whole ? final ? winners(comp.kind, groups, M).keys : passed(comp, stage).keys : g.filter(k => M[k]?.s === 'ت'), t = tally(whole ? once(groups.flat(), M) : g, M), day = whole ? '' : dayOf(comp, stage, at + 1);
+    const M = marksOf(), whole = G < 2 || rule.timed || final, keys = whole ? final ? winners(comp.kind, groups, M).keys : passed(comp, stage).keys : g.filter(k => M[k]?.s === 'ت'), t = tally(whole ? once(groups.flat(), M) : g, M), day = whole ? (new Set(groups.map((_, i) => dayOf(comp, stage, i + 1))).size === 1 ? dayOf(comp, stage, 1) : '') : dayOf(comp, stage, at + 1);
     if (!keys.some(Boolean)) throw new Error('ما تسجل متأهل أو فائز بعد');
     const row = (k, i) => k && map.has(k) ? `${final ? ['الأول', 'الثاني', 'الثالث'][i] + ':' : `${i + 1}.`} ${shownName(map.get(k))}${M[k]?.t ? ` (${M[k].t})` : comp.kind === 'saluki' && map.get(k).b ? ` (${map.get(k).b})` : ''}` : '';
     return [`*${stageWord()}${nice(comp)}${whole ? '' : ` · ${label} ${at + 1}`}*`, dateText(day), '', final ? 'الفائزون:' : keys.length === 1 ? 'المتأهل:' : `المتأهلون (${keys.length}):`, ...keys.map(row), '', `الحضور ${t.here} · الغياب ${t.away}${t.out ? ` · المستبعد ${t.out}` : ''}`, `مهرجان ${YEAR}`].filter((x, i, a) => x || a[i - 1]).join('\n');
@@ -708,7 +717,7 @@ function resultsTab() {
   if (!d) out.push(h('p', { class: 'note' }, 'هذه المرحلة ما لها قرعة بعد، والأسماء بترتيب التسجيل. الأفضل تعمل القرعة قبل النتائج.'));
   else if (!d.approved) out.push(h('p', { class: 'note' }, 'القرعة غير معتمدة. لو عدتها بعد إدخال النتائج، النتائج تبقى مع الطيور لكن المجموعات تتغير.'));
   out.push(h('section', { class: 'card' }, total, outcome),
-    h('section', { class: 'card entry' }, G > 1 && h('div', { class: 'row between' }, h('b', {}, 'المجموعات'), done1), G > 1 && map1, G > 1 && h('div', { class: 'row between pager' }, h('button', { type: 'button', class: 'btn ghost', disabled: !at, onclick: () => move(at - 1) }, 'السابقة'), h('select', { 'aria-label': 'المجموعة', onchange: e => move(+e.target.value) }, groups.map((_, i) => h('option', { value: i, selected: i === at }, `${label} ${i + 1}`))), h('button', { type: 'button', class: 'btn ghost', disabled: at === G - 1, onclick: () => move(at + 1) }, 'التالية')), G > 1 && here,
+    h('section', { class: 'card entry' }, G > 1 && h('div', { class: 'row between' }, h('b', {}, 'المجموعات'), done1), G > 1 && map1, h('p', { class: 'when' }, dayOf(comp, stage, at + 1) ? groupDate(at + 1) : 'بدون موعد في الجدول', ' ', button('تغيير الموعد', () => reschedule(comp, stage, [at + 1]), 'btn ghost small')), G > 1 && h('div', { class: 'row between pager' }, h('button', { type: 'button', class: 'btn ghost', disabled: !at, onclick: () => move(at - 1) }, 'السابقة'), h('select', { 'aria-label': 'المجموعة', onchange: e => move(+e.target.value) }, groups.map((_, i) => h('option', { value: i, selected: i === at }, `${label} ${i + 1}`))), h('button', { type: 'button', class: 'btn ghost', disabled: at === G - 1, onclick: () => move(at + 1) }, 'التالية')), G > 1 && here,
       shut && h('p', { class: 'note' }, 'النتيجة معتمدة ومقفلة. اضغط «فتح للتعديل» لو تحتاج تصحيح.'), undo && h('div', { class: 'note undo' }, h('span', {}, `انمسحت ${word} ${when(undo.at)}.`), button('ترجيع النتيجة الممسوحة', putBack, 'btn ghost small')), lines,
       h('div', { class: 'row' }, !shut && button('الباقي حضر', () => { for (const k of g) { const m = marksOf()[k] || {}; if (!m.s && !m.t && !m.w) put(k, { s: 'ح' }); } render(); }, 'btn ghost'),
         shut ? button('فتح للتعديل', () => { save(s => { s.results[slot()].done = false; }); render(); }, 'btn ghost') : button('اعتماد النتيجة', async () => { const M = marksOf(), t = tally(groups.flat(), M), lost = groups.flat().filter(k => M[k]?.s === 'ع' && !M[k].to).length; if (lost) return toast(`باقي ${birdsText(lost)} «يعاد» بدون مجموعة، اختر المجموعة أولًا`, true); if (await ask({ title: 'اعتماد النتيجة', body: t.blank ? `باقي ${birdsText(t.blank)} بدون تسجيل. تعتمد النتيجة بدونهم؟` : 'تنقفل النتيجة ولا تتغير إلا لو فتحتها للتعديل.', yes: 'اعتماد' })) { save(s => { (s.results[slot()] ||= { marks: {} }).done = true; }); render(); toast('اعتمدت النتيجة'); } }, 'btn gold'), follow, button('مشاركة النتيجة نصًا', () => shareText(asText()), 'btn ghost'), redo),
@@ -716,7 +725,7 @@ function resultsTab() {
   const kinds = final ? ['win', 'full'] : G > 1 ? ['main', 'groups', 'full'] : ['main', 'full'], type = kinds.includes(ui.report) ? ui.report : kinds[0], x = resultTable(type), box = h('section', { class: 'card' }, h('h2', {}, 'طباعة النتائج'), pick('نوع التقرير', kinds.map(k => [k, REPORTS[k]]), type, v => { ui.report = v; render(); view.querySelector('.reports').scrollIntoView({ block: 'start' }); }));
   box.classList.add('reports');
   // The report is worked out when it is opened or printed, so that it always holds the last entries.
-  const o = { ...options(), noun: '' }, make = () => { const y = resultTable(type), groups = [{ title: y.title, tab: 'النتائج', rows: y.rows, foot: y.foot }], opts = { ...o, cols: y.cols }; return { groups, opts, pages: sheetPages(comp.kind, 'names', groups, opts), name: `${y.title} ${YEAR}` }; };
+  const together = sharedDate(groups.map((_, i) => i + 1)), o = { ...options(), noun: '', ...(together && !ui.date ? { date: together, day: dayOf(comp, stage, 1) } : {}) }, make = () => { const y = resultTable(type), groups = [{ title: y.title, tab: 'النتائج', rows: y.rows, foot: y.foot }], opts = { ...o, cols: y.cols }; return { groups, opts, pages: sheetPages(comp.kind, 'names', groups, opts), name: `${y.title} ${YEAR}` }; };
   const see = h('div', { class: 'previews' }), act = (t, fn, cls) => button(t, () => { const m = make(); if (!m.groups[0].rows.length) throw new Error('ما في نتائج مسجلة لهذا التقرير بعد'); return fn(m); }, cls);
   box.append(h('div', { class: 'fields' }, dateField(o)), h('div', { class: 'row exports' }, act('طباعة', m => print(m.pages), 'btn big'), act('PDF', m => pdf(m.pages, m.name)),
     act('إكسل', async m => download(m.name + '.xlsx', await (await office()).sheetsXlsx(await lib('exceljs.min.js', 'ExcelJS'), comp.kind, 'names', m.groups, m.opts, planOf(m.groups, m.pages)), XLSX)), act('Word', async m => download(m.name + '.docx', await (await office()).sheetsDocx(await lib('docx.min.js', 'docx'), comp.kind, 'names', m.groups, m.opts, planOf(m.groups, m.pages)))),
@@ -737,11 +746,7 @@ async function allWinners() {
 // ---------- the day's report: attendance of every group that ran on one day
 // Results entered after midnight still belong to the day before.
 const workday = (at = Date.now()) => { const d = new Date(new Date(at) - 5 * 36e5); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
-const dayOf = (c, s, n) => { const id = slot(c, s); return c.kind === 'hadad' && saved.set[id]?.days?.[n] || saved.results[id]?.on?.[n] || ''; };
-function setDay(c, s, n, day) {
-  const id = slot(c, s);
-  save(x => { ((x.results[id] ||= { marks: {} }).on ||= {})[n] = day; if (c.kind === 'hadad' && (day || x.set[id]?.days?.[n])) x.set[id] = { ...x.set[id], days: { ...x.set[id]?.days, [n]: day } }; });
-}
+const setDay = (c, s, n, day) => save(x => moveTo(x, slot(c, s), [n], day));
 // Every group of every round, in the order of the festival's report.
 function* everyGroup() {
   for (const kind of ['tala', 'dawo', 'saluki', 'hadad']) for (const c of DATA.comps.filter(x => x.kind === kind)) for (const s of stagesOf(c)) {
@@ -752,18 +757,25 @@ function* everyGroup() {
 // Every change in the groups: repeats, birds swapped by hand, late additions, removals and new draws.
 const placeIn = (groups, k) => { const g = groups.findIndex(x => x.includes(k)); return g < 0 ? null : [g + 1, groups[g].indexOf(k) + 1, drawOf()?.label]; };
 function shift(s, why, k = '', from = null, to = null) { (s.shifts ||= []).push({ at: new Date().toISOString(), slot: slot(), why, k, from, to }); }
+// A repeat belongs to the day its group runs; every other change to the day it was made.
+const movedOn = x => x.day || workday(x.at);
 function movements(day) {
   const out = [], full = (c, k) => c.full.find(r => r.k === birdOf(k)), at = id => DATA.comps.find(c => c.name === id.split('|')[0]);
   for (const x of saved.shifts || []) { const c = at(x.slot); if (c) out.push({ ...x, c, r: x.k && full(c, x.k) }); }
   for (const [id, x] of Object.entries(sealed.gone)) { const [name, k] = id.split('|'), c = DATA.comps.find(y => y.name === name); if (c) out.push({ at: x.at, c, r: full(c, k), why: 'حذف', from: x.from, to: null }); }
   for (const c of DATA.comps.filter(x => x.kind === 'hadad')) for (const s of stagesOf(c)) {
     const groups = orderOf(c, s), marks = marksOf(c, s);
-    groups.forEach((g, i) => numbers(c, g).forEach((n, j) => { const m = marks[g[j]]; if (m?.s === 'ع' && m.to && m.at) out.push({ at: m.at, c, r: full(c, g[j]), why: 'إعادة', from: [i + 1, n], to: [m.to, `${String(n).split(' ')[0]} مكرر`] }); }));
+    groups.forEach((g, i) => numbers(c, g).forEach((n, j) => { const m = marks[g[j]]; if (m?.s === 'ع' && m.to && m.at) out.push({ at: m.at, day: dayOf(c, s, i + 1), c, r: full(c, g[j]), why: 'إعادة', from: [i + 1, n], to: [m.to, `${String(n).split(' ')[0]} مكرر`] }); }));
   }
-  return out.filter(x => !day || workday(x.at) === day).sort((a, b) => a.at < b.at ? -1 : 1);
+  return out.filter(x => !day || movedOn(x) === day).sort((a, b) => a.at < b.at ? -1 : 1);
 }
+// The groups of one day, the morning ones first.
+const onDay = day => { const at = g => ({ am: 0, pm: 2 })[periodOf(g.c, g.s, g.n)] ?? 1; return [...everyGroup()].filter(g => dayOf(g.c, g.s, g.n) === day).map(g => ({ ...g, period: periodOf(g.c, g.s, g.n) })).sort((a, b) => at(a) - at(b)); };
+const extras = day => (DATA.schedule?.events || []).filter(e => e[0] === day);
+// Before the festival opens, the day pages open on its first day.
+const inFestival = day => DATA.schedule && day < DATA.schedule.first ? DATA.schedule.first : day;
 function dayRows(day) {
-  return [...everyGroup()].filter(x => dayOf(x.c, x.s, x.n) === day).map(x => {
+  return onDay(day).map(x => {
     const marks = marksOf(x.c, x.s), t = tally(x.keys, marks), last = isFinal(x.c, x.s), mine = new Set(x.keys);
     const list = last ? [] : passed(x.c, x.s).keys.filter(k => mine.has(k)), places = last ? winners(x.c.kind, [x.keys], marks).keys : [];
     return { ...x, t, list, places, went: list.length, won: places.filter(Boolean).length };
@@ -772,7 +784,7 @@ function dayRows(day) {
 function daySheet(day, rows) {
   const add = f => rows.reduce((n, r) => n + f(r), 0), all = { t: Object.fromEntries(['all', 'here', 'away', 'out', 'again', 'blank'].map(k => [k, add(r => r.t[k])])), went: add(r => r.went), won: add(r => r.won) };
   const no = n => n || '--', tel = p => String(p || '').replace(/^\+?974(?=\d{8}$)/, ''), small = { headSize: 9.5 }, share = r => r.t.all ? (r.t.here + r.t.out) / r.t.all : 0, pct = r => Math.round(share(r) * 100) + '%', n = (head, get, w = 11) => ({ head, w, size: 13, ...small, get: r => no(get(r)) });
-  const cols = [{ head: 'م', w: 6, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, { head: 'اسم المسابقة', w: 38, size: 12.5, align: 'r', pad: 7, get: r => r.name }, n('حضور', r => r.t.here), n('غياب', r => r.t.away), ...all.t.out ? [n('مستبعد', r => r.t.out)] : [], ...all.t.again ? [n('يعاد', r => r.t.again, 9)] : [], n('الإجمالي', r => r.t.all), { head: 'نسبة الحضور', w: 21, size: 11, draw: 'bar', share, get: pct }, n('متأهل', r => r.went), n('فائز', r => r.won)];
+  const cols = [{ head: 'م', w: 6, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, { head: 'اسم المسابقة', w: 38, size: 12.5, align: 'r', pad: 7, get: r => r.name }, ...new Set(rows.map(r => r.period || '')).size > 1 ? [{ head: 'الفترة', w: 14, size: 11, get: r => ({ am: 'الصباحية', pm: 'المسائية' })[r.period] || '--' }] : [], n('حضور', r => r.t.here), n('غياب', r => r.t.away), ...all.t.out ? [n('مستبعد', r => r.t.out)] : [], ...all.t.again ? [n('يعاد', r => r.t.again, 9)] : [], n('الإجمالي', r => r.t.all), { head: 'نسبة الحضور', w: 21, size: 11, draw: 'bar', share, get: pct }, n('متأهل', r => r.went), n('فائز', r => r.won)];
   const sum = cols.map((c, i) => i === 0 ? '' : i === 1 ? 'المجموع' : c.draw ? pct(all) : c.get(all) === '--' ? 0 : c.get(all));
   const tiles = [['الإجمالي', all.t.all, '#2A1A1F'], ['الحضور', all.t.here, '#4C6B3C'], ['الغياب', all.t.away, '#8A1538'], ['نسبة الحضور', pct(all), '#8C6A2B'], ['المتأهلون', all.went, '#4C6B3C'], ...all.won ? [['الفائزون', all.won, '#8C6A2B']] : []];
   const [, m, d] = day.split('-').map(Number), groups = !rows.length ? [] : [{ title: 'إحصائية الحضور والغياب اليومية', tab: `${d}-${m}`, badge: { label: dateText(day), n: '' }, tiles, rows, sum, foot: all.t.blank ? `لم يُسجل بعد: ${all.t.blank}` : '' }];
@@ -785,26 +797,27 @@ function daySheet(day, rows) {
   return { groups, o, all, pages: sheetPages('tala', 'names', groups, o) };
 }
 function dayPage() {
-  const day = ui.day ||= workday(), rows = dayRows(day), trail = movements(day), x = (rows.length || trail.length && ui.trail !== false) && daySheet(day, rows);
-  const known = [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).concat(movements().map(x => workday(x.at))).filter(Boolean))].sort(), turn = d => { ui.day = d; render(); };
+  const day = ui.day ||= inFestival(workday()), rows = dayRows(day), trail = movements(day), x = (rows.length || trail.length && ui.trail !== false) && daySheet(day, rows);
+  const known = [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).concat(movements().map(movedOn)).filter(Boolean))].sort(), turn = d => { ui.day = d; render(); };
   return [h('div', { class: 'head' }, h('h1', {}, 'التقرير اليومي')),
     h('section', { class: 'card' }, h('div', { class: 'fields' }, h('label', {}, 'اليوم', h('input', { type: 'date', value: day, onchange: e => e.target.value && turn(e.target.value) }), h('small', {}, dateText(day)))),
       known.length > 1 && h('div', { class: 'chips days' }, known.map(d => h('button', { type: 'button', 'aria-pressed': String(d === day), onclick: () => turn(d) }, d.split('-').reverse().slice(0, 2).map(Number).join('-')))),
-      h('p', { class: 'muted' }, 'كل مجموعة تدخل نتائجها تنضاف هنا لوحدها في يومها.'),
+      h('p', { class: 'muted' }, 'المسابقات هنا حسب الجدول المعتمد، ونتائجها تنضاف لوحدها أول ما تدخلها.'),
       x && x.all.went + x.all.won > 0 && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ui.phones !== false, onchange: e => { ui.phones = e.target.checked; render(); } }), 'إضافة صفحة المتأهلين وأرقام جوالاتهم'),
       trail.length > 0 && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ui.trail !== false, onchange: e => { ui.trail = e.target.checked; render(); } }), `إضافة كشف الحركات (${trail.length})`),
-      x ? exportsRow('tala', 'names', x.groups, x.o, x.pages, x.o.name) : h('p', { class: 'note' }, 'ما في نتائج مسجلة في هذا اليوم. أدخل الحضور والغياب من «النتائج» في أي مسابقة، أو أضف مجموعة من تحت.'),
-      x && x.all.t.blank > 0 && h('p', { class: 'note bad', role: 'alert' }, `باقي ${birdsText(x.all.t.blank)} بدون تسجيل: ${rows.filter(r => r.t.blank).map(r => `${r.name} (${r.t.blank})`).join('، ')}.`)),
+      x ? exportsRow('tala', 'names', x.groups, x.o, x.pages, x.o.name) : h('p', { class: 'note' }, 'ما في مسابقات في هذا اليوم حسب الجدول. تقدر تضيف مجموعة من تحت.'),
+      x && day <= workday() && x.all.t.blank > 0 && h('p', { class: 'note bad', role: 'alert' }, `باقي ${birdsText(x.all.t.blank)} بدون تسجيل: ${rows.filter(r => r.t.blank).map(r => `${r.name} (${r.t.blank})`).join('، ')}.`)),
     ...x ? preview(x.pages) : [],
     daySchedule(day, 'مسابقات اليوم')];
 }
 // Which groups run on a day: shared by the day's report and the files for the channel.
 function daySchedule(day, title) {
-  const every = [...everyGroup()], rows = every.filter(g => dayOf(g.c, g.s, g.n) === day), rounds = [...new Map(every.map(g => [slot(g.c, g.s), g])).entries()];
+  const every = [...everyGroup()], rows = onDay(day), rounds = [...new Map(every.map(g => [slot(g.c, g.s), g])).entries()];
   const size = id => every.filter(g => slot(g.c, g.s) === id).length, spin = (label, on) => h('input', { type: 'number', min: 1, value: 1, inputMode: 'numeric', 'aria-label': label, onchange: on });
   const from = spin('من مجموعة', () => { if (+to.value < +from.value) to.value = from.value; }), to = spin('إلى مجموعة'), range = h('div', { class: 'fields', hidden: true }, h('label', {}, 'من مجموعة', from), h('label', {}, 'إلى مجموعة', to));
   const which = h('select', { onchange: () => { const n = size(which.value), next = every.find(g => slot(g.c, g.s) === which.value && !dayOf(g.c, g.s, g.n))?.n || 1; range.hidden = n < 2; from.max = to.max = n; from.value = to.value = next; } }, h('option', { value: '' }, 'اختر المسابقة'), rounds.map(([id, g]) => h('option', { value: id }, `${stageWord(g.s)}${nice(g.c)}`)));
-  return h('section', { class: 'card' }, h('h2', {}, title), rows.length > 0 && h('ul', { class: 'moves' }, rows.map(r => h('li', {}, h('button', { type: 'button', class: 'link', onclick: () => { go(r.c); stage = r.s; tabName = 'results'; ui.group[slot()] = r.n - 1; render(); } }, r.name), h('label', {}, h('span', { class: 'sr' }, `يوم ${r.name}`), h('input', { type: 'date', value: day, onchange: e => { setDay(r.c, r.s, r.n, e.target.value); render(); } }))))),
+  return h('section', { class: 'card' }, h('h2', {}, title), rows.length > 0 && h('ul', { class: 'moves' }, rows.map(r => h('li', {}, h('button', { type: 'button', class: 'link', onclick: () => { go(r.c); stage = r.s; tabName = 'results'; ui.group[slot()] = r.n - 1; render(); } }, r.name), r.period && h('small', { class: 'muted' }, PERIOD[r.period]), h('label', {}, h('span', { class: 'sr' }, `يوم ${r.name}`), h('input', { type: 'date', value: day, onchange: e => { setDay(r.c, r.s, r.n, e.target.value); render(); } }))))),
+    extras(day).length > 0 && h('p', { class: 'note' }, `في الجدول أيضًا: ${extras(day).map(([, p, t]) => `${t} (${PERIOD[p]})`).join('، ')}`),
     rows.length > 0 && h('p', { class: 'muted' }, 'غير التاريخ لنقل المجموعة ليوم ثاني، أو امسحه لتشيلها من هذا اليوم.'),
     h('div', { class: 'fields' }, h('label', {}, 'إضافة إلى هذا اليوم', which)), range,
     h('div', { class: 'row' }, button('إضافة', () => {
@@ -814,14 +827,55 @@ function daySchedule(day, title) {
     }, 'btn ghost')));
 }
 
+// ---------- the festival's schedule: every day with its two periods, and moving what is put off
+function agenda() {
+  const days = new Map(), none = [], every = [...everyGroup()], add = (day, period, x) => { if (!days.has(day)) days.set(day, { am: [], pm: [], '': [] }); days.get(day)[period || ''].push(x); };
+  for (const kind of ['tala', 'dawo', 'saluki', 'hadad']) for (const c of DATA.comps.filter(x => x.kind === kind)) for (const s of stagesOf(c)) {
+    const plan = DATA.schedule?.plan[slot(c, s)] || {}, d = drawOf(c, s), count = d?.groups.length || Math.max(1, ...Object.keys(plan).map(Number).filter(Boolean)), label = d?.label || 'المجموعة', runs = [];
+    for (let n = 1; n <= count; n++) { const day = dayOf(c, s, n), period = periodOf(c, s, n), last = runs.at(-1); if (last && last.day === day && last.period === period) last.ns.push(n); else runs.push({ day, period, ns: [n] }); }
+    for (const r of runs) {
+      const { ns, day, period } = r, was = ns.map(n => planned(c, s, n)), text = stageWord(s) + nice(c) + (count < 2 || ns.length === count ? '' : ns.length === 1 ? ` ${label} ${ns[0]}` : ` المجموعات ${ns[0]} إلى ${ns.at(-1)}`);
+      const marks = marksOf(c, s), t = tally(every.filter(g => g.c === c && g.s === s && ns.includes(g.n)).flatMap(g => g.keys), marks);
+      const x = { c, s, ns, day, period, text, was, moved: was.some(w => w[0] && (w[0] !== day || w[1] !== period)), done: t.all > 0 && !t.blank, some: t.all > t.blank };
+      if (day) add(day, period, x); else none.push(x);
+    }
+  }
+  for (const [day, period, text] of DATA.schedule?.events || []) add(day, period, { text });
+  const { first, last } = DATA.schedule || {}; if (first) for (let d = first; d <= last; d = nextDay(d)) if (!days.has(d)) days.set(d, { am: [], pm: [], '': [] });
+  return { days: [...days].sort(([a], [b]) => a < b ? -1 : 1), none };
+}
+const openGroup = x => { go(x.c); stage = x.s; tabName = 'results'; ui.group[slot()] = x.ns[0] - 1; render(); scrollTo(0, 0); };
+function planPage() {
+  const { days, none } = agenda(), now = workday(), next = days.find(([d, x]) => d >= now && x.am.length + x.pm.length + x[''].length)?.[0], changed = days.flatMap(([, x]) => [...x.am, ...x.pm, ...x['']]).filter(x => x.moved);
+  const item = x => h('li', { class: x.done ? 'ok' : '' }, x.c ? h('button', { type: 'button', class: 'link', onclick: () => openGroup(x) }, x.text) : h('span', {}, x.text), x.done && h('small', {}, 'خلصت'), x.moved && h('small', { class: 'moved' }, `كان ${dayLine(...x.was[0])}`), x.c && h('button', { type: 'button', class: 'btn ghost small', 'aria-label': `تغيير موعد ${x.text}`, onclick: () => reschedule(x.c, x.s, x.ns) }, x.day ? 'تغيير الموعد' : 'تحديد الموعد'));
+  const part = (t, list) => h('div', {}, h('small', {}, t), list.length ? h('ul', {}, list.map(item)) : h('p', { class: 'muted' }, '--'));
+  const names = l => l.map(x => x.text).join('\n') || '--', cols = [{ head: 'م', w: 6, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, { head: 'اليوم', w: 12, size: 11.5, get: r => DAYS[new Date(...r.day.split('-').map((v, i) => i === 1 ? v - 1 : +v)).getDay()] }, { head: 'التاريخ', w: 14, size: 11.5, get: r => dayMonth(r.day) }, { head: 'الفترة الصباحية\nالتواجد 5:00 فجرًا', headSize: 10.5, w: 38, size: 10.5, get: r => names([...r.am, ...r['']]) }, { head: 'الفترة المسائية\nالتواجد 11:00 صباحًا', headSize: 10.5, w: 30, size: 10.5, get: r => names(r.pm) }];
+  const o = { date: dateText(today()), name: '', noun: '', cols }, title = 'جدول المهرجان', groups = [{ title, tab: title, rows: days.map(([day, x]) => ({ day, ...x })), foot: none.length ? `بدون موعد: ${none.map(x => x.text).join('، ')}` : '', onePage: 20 }], pages = sheetPages('tala', 'names', groups, o);
+  return [h('div', { class: 'head' }, h('h1', {}, 'جدول المهرجان')),
+    h('section', { class: 'card' }, h('p', {}, 'الجدول المعتمد. الكشوف والنتائج والتقرير اليومي وملفات قناة الكأس تاخذ التاريخ والفترة منه.'), h('p', { class: 'muted' }, 'التواجد: الفترة الصباحية 5:00 فجرًا، والفترة المسائية 11:00 صباحًا.'), exportsRow('tala', 'names', groups, o, pages, `جدول المهرجان ${YEAR}`),
+      changed.length > 0 && h('div', { class: 'note undo' }, h('span', {}, `${plural(changed.length, 'موعد واحد متغير', 'موعدين متغيرين', 'مواعيد متغيرة', 'موعد متغير')} عن الجدول المعتمد.`), button('رجوع للجدول المعتمد', async () => { if (!await ask({ title: 'رجوع للجدول المعتمد', body: 'كل المواعيد اللي غيرتها ترجع مثل الجدول المعتمد. النتائج والقرعات ما تتغير.', yes: 'رجوع' })) return; save(x => { for (const [id, z] of Object.entries(x.set)) if (z.days || z.periods) { const { days: _, periods: __, ...rest } = z; x.set[id] = rest; } }); render(); toast('رجع الجدول المعتمد'); }, 'btn ghost small'))),
+    none.length > 0 && h('section', { class: 'card' }, h('h2', {}, 'بدون موعد في الجدول'), h('ul', { class: 'plan-list' }, none.map(item))),
+    h('section', { class: 'card plan' }, days.map(([day, x]) => h('article', { class: day === next ? 'next' : '' }, h('header', {}, h('b', {}, dateText(day)), day === next && h('span', { class: 'tag ok' }, day === now ? 'اليوم' : 'القادم'), x.am.length + x.pm.length + x[''].length > 0 && h('button', { type: 'button', class: 'link', onclick: () => { visit('day'); ui.day = day; render(); } }, 'تقرير اليوم')), h('div', { class: 'parts' }, part(PERIOD.am, x.am), part(PERIOD.pm, x.pm), x[''].length ? part('بدون فترة', x['']) : ''))))];
+}
+// Moving one group, or several that run together, and if wanted everything after it in the same competition by as many days.
+function reschedule(c, s, ns) {
+  const id = slot(c, s), was = dayOf(c, s, ns[0]), total = Math.max(drawOf(c, s)?.groups.length || 1, ns.at(-1)), after = Array.from({ length: total }, (_, i) => i + 1).filter(n => !ns.includes(n) && was && (dayOf(c, s, n) > was || dayOf(c, s, n) === was && periodOf(c, s, n) > periodOf(c, s, ns[0])));
+  const day = h('input', { type: 'date', value: was }), period = h('select', {}, [['', 'بدون'], ['am', 'الصباحية'], ['pm', 'المسائية']].map(([v, t]) => h('option', { value: v, selected: v === (periodOf(c, s, ns[0]) || '') }, t))), rest = h('input', { type: 'checkbox' });
+  const name = stageWord(s) + nice(c) + (total > 1 ? ns.length === total ? '' : ` ${ns.length > 1 ? `المجموعات ${ns[0]} إلى ${ns.at(-1)}` : `المجموعة ${ns[0]}`}` : '');
+  return ask({ title: `موعد ${name}`, body: [h('div', { class: 'fields' }, h('label', {}, 'التاريخ', day), h('label', {}, 'الفترة', period)), after.length && was ? h('label', { class: 'check' }, rest, `أجل المجموعات اللي بعدها بنفس عدد الأيام (${groupsText(after.length)})`) : '', h('p', { class: 'muted' }, 'التاريخ يتغير في الكشوف والتقارير. أي كشف مطبوع قبلها يحتاج إعادة طباعة.')], yes: 'حفظ الموعد' }).then(ok => {
+    if (!ok) return; const gap = was && day.value ? Math.round((new Date(day.value) - new Date(was)) / 864e5) : 0, later = rest.checked && gap ? after.map(n => [n, nextDay(dayOf(c, s, n), gap)]) : [];
+    save(x => { moveTo(x, id, ns, day.value, period.value); for (const [n, d] of later) moveTo(x, id, [n], d); }); render(); toast('انحفظ الموعد');
+  });
+}
+
 // ---------- the files Al Kass channel gets every day: tomorrow's names and the phones of the هدد التحدي birds that went through
 const nextDay = (day, n = 1) => { const [y, m, d] = day.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 const short = day => day.split('-').slice(1).reverse().map(Number).join('-');
 function kassSheets(day) {
   const was = [comp, stage, ui.fees], out = [];
-  for (const g of [...everyGroup()].filter(g => dayOf(g.c, g.s, g.n) === day)) {
+  for (const g of onDay(day)) {
     comp = g.c; stage = g.s; ui.fees = false;
-    const sheet = sheetGroups('names').find(x => (x.n || 1) === g.n); if (sheet) out.push({ ...sheet, tab: g.name, date: dateText(day), kind: g.c.kind, o: { ...options(), date: dateText(day) } });
+    const sheet = sheetGroups('names').find(x => (x.n || 1) === g.n); if (sheet) out.push({ ...sheet, tab: g.name, kind: g.c.kind, o: { ...options(), date: dayLine(day, g.period) } });
   }
   [comp, stage, ui.fees] = was; return out;
 }
@@ -834,7 +888,7 @@ function kassPhones(day) {
 }
 let ready = null; // the files made for sharing; a phone only shares files that exist when the button is tapped
 function kassPage() {
-  const day = ui.kass ||= nextDay(workday()), before = nextDay(day, -1), sheets = kassSheets(day), pages = sheets.length ? sheetPages('tala', 'names', sheets, {}) : [], phones = kassPhones(before);
+  const day = ui.kass ||= inFestival(nextDay(workday())), before = nextDay(day, -1), sheets = kassSheets(day), pages = sheets.length ? sheetPages('tala', 'names', sheets, {}) : [], phones = kassPhones(before);
   const a = `كشوف المسابقات ${short(day)} ${YEAR}`, b = `جوالات متأهلي هدد التحدي ${ui.every ? '' : short(before) + ' '}${YEAR}`, phonePages = phones.rows.length ? sheetPages('hadad', 'names', phones.groups, phones.o) : [];
   const makePdf = async (p, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); return new File([await toPdf(p, { PDFLib, fontkit, title: name })], name + '.pdf', { type: 'application/pdf' }); };
   const makeXlsx = async (groups, o, p, name) => new File([await (await office()).sheetsXlsx(await lib('exceljs.min.js', 'ExcelJS'), 'hadad', 'names', groups, o, planOf(groups, p))], name + '.xlsx', { type: XLSX });
@@ -979,6 +1033,11 @@ function finder() {
 }
 
 // ---------- home: the whole festival at a glance
+function nextCard() {
+  if (!DATA.schedule) return null; const now = workday(), found = agenda().days.find(([d, x]) => d >= now && x.am.length + x.pm.length); if (!found) return null;
+  const [day, x] = found, line = (t, l) => l.length ? h('p', {}, h('b', {}, `${t}: `), l.map((y, i) => [i ? '، ' : '', y.c ? h('button', { type: 'button', class: 'link', onclick: () => openGroup(y) }, y.text) : y.text])) : null;
+  return h('section', { class: 'card next-day' }, h('div', { class: 'row between' }, h('h2', {}, day === now ? 'مسابقات اليوم' : 'القادم في الجدول'), h('small', {}, dateText(day))), line(PERIOD.am, x.am), line(PERIOD.pm, x.pm), h('div', { class: 'row' }, button('جدول المهرجان', () => visit('plan'), 'btn ghost')));
+}
 function homePage() {
   const all = allRows(), open = (c, tab) => { go(c); tabName = tab; render(); };
   const lateOf = c => { const d = drawOf(c, 'main'); if (!d) return 0; const a = new Set(d.groups.flat()), rows = pool(c, 'main'), b = new Set(rows.map(r => r.k)); return rows.filter(r => !a.has(r.k)).length + [...a].filter(k => !b.has(k)).length; };
@@ -1002,8 +1061,9 @@ function homePage() {
   return [h('div', { class: 'head' }, h('h1', {}, 'اللوحة الرئيسية'), button('إضافة مشارك', () => addRecord(DATA.comps[0]), 'btn big')),
     h('div', { class: 'tiles' }, [['التسجيلات', birds], ['المشاركون والفرق', owners], ['المسابقات', DATA.comps.length], ['عليها رسوم', fees]].map(([t, v]) => h('div', {}, h('span', {}, t), h('b', {}, v.toLocaleString('en'))))),
     h('section', { class: 'card' }, h('label', { class: 'field' }, 'بحث في كل المسابقات', h('input', { type: 'search', value: ui.find || '', placeholder: 'الاسم أو الجوال أو الشريحة أو الحجل', oninput: e => { ui.find = e.target.value; look(ui.find); } })), found),
+    nextCard(),
     h('div', { class: 'duo' },
-      h('section', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'اليوم'), h('small', {}, dateText(day))), now.length ? h('div', { class: 'tally' }, [['مسابقات', now.length], ['حضور', sum(r => r.t.here)], ['غياب', sum(r => r.t.away)], ['متأهل', sum(r => r.went)], ['فائز', sum(r => r.won)]].map(([t, v]) => h('div', {}, h('b', {}, v), h('span', {}, t)))) : h('p', { class: 'muted' }, 'ما تسجلت نتائج اليوم بعد.'), h('div', { class: 'row' }, button('التقرير اليومي', openDay, 'btn ghost'), button('ملفات قناة الكأس', () => visit('kass'), 'btn ghost'), button('نقل الملكية', () => visit('moves'), 'btn ghost'))),
+      h('section', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, 'اليوم'), h('small', {}, dateText(day))), now.some(r => r.t.all > r.t.blank) ? h('div', { class: 'tally' }, [['مسابقات', now.length], ['حضور', sum(r => r.t.here)], ['غياب', sum(r => r.t.away)], ['متأهل', sum(r => r.went)], ['فائز', sum(r => r.won)]].map(([t, v]) => h('div', {}, h('b', {}, v), h('span', {}, t)))) : h('p', { class: 'muted' }, 'ما تسجلت نتائج اليوم بعد.'), h('div', { class: 'row' }, button('التقرير اليومي', openDay, 'btn ghost'), button('ملفات قناة الكأس', () => visit('kass'), 'btn ghost'), button('نقل الملكية', () => visit('moves'), 'btn ghost'))),
       h('section', { class: 'card' }, h('h2', {}, 'يحتاج انتباهك'), todo.length ? h('ul', { class: 'log' }, todo.map(([t, b, f]) => h('li', {}, h('span', {}, t), button(b, f, 'btn ghost small')))) : h('p', { class: 'muted' }, 'كل شيء تمام.'))),
     ...[['هدد التحدي والطلع', ['hadad', 'tala']], ['الدعو', ['dawo']], ['السلوقي', ['saluki']]].map(([t, k]) => h('section', { class: 'block' }, h('h2', {}, t), h('div', { class: 'comps' }, info.filter(x => k.includes(x.c.kind)).map(card)))),
     h('section', { class: 'card' }, h('h2', {}, 'هدد التحدي حسب الجنسية'), h('div', { class: 'bars' }, nats.map(([t, n]) => h('div', { title: `${t}: ${n} من ${h1.rows.length}` }, h('span', {}, t), h('i', {}, h('u', { style: `width:${n / nats[0][1] * 100}%` })), h('b', {}, n)))))];
@@ -1066,10 +1126,10 @@ function trials() {
 const TABS = [['draw', 'القرعة', drawTab], ['sheets', 'الكشوف', sheetsTab], ['results', 'النتائج', resultsTab], ['data', 'البيانات', dataTab], ['keep', 'الحفظ', () => [linkCard(), crossCard(), backup(), trials()]]];
 let page = 'home';
 function go(c) { page = ''; comp = c; stage = 'main'; ui.search = ''; render(); scrollTo(0, 0); }
-const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], keep: ['حفظ وإرسال', () => [h('div', { class: 'head' }, h('h1', {}, 'حفظ الشغل وإرساله')), linkCard(), crossCard(), backup(), trials()]] };
+const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], keep: ['حفظ وإرسال', () => [h('div', { class: 'head' }, h('h1', {}, 'حفظ الشغل وإرساله')), linkCard(), crossCard(), backup(), trials()]] };
 const ICON = { home: '<path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/>', find: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>', day: '<path d="M5 20V11M12 20V4M19 20v-6"/>', kass: '<path d="M3 11.500L21 4l-6 17-4-7z"/>', keep: '<path d="M12 15V4M7.500 8.500L12 4l4.500 4.500M4 14v6h16v-6"/>' };
 const icon = k => { const s = h('span', { class: 'ic', 'aria-hidden': 'true' }); s.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`; return s; };
-const visit = p => { page = p; ui.day = ui.kass = ''; ui.find = ''; render(); scrollTo(0, 0); }, openDay = () => visit('day');
+const visit = p => { page = p; ui.day = ui.kass = ui.date = ''; ui.find = ''; render(); scrollTo(0, 0); }, openDay = () => visit('day');
 function render() {
   for (const b of root.querySelectorAll('nav button')) b.setAttribute('aria-current', String(b.dataset.c === (page || comp.name)));
   for (const b of dock.querySelectorAll('[data-p]')) b.setAttribute('aria-current', String(b.dataset.p === page));
@@ -1092,7 +1152,7 @@ async function open(data) {
   // A draw published after the one on this device takes its place (approving the published draw keeps its time, so that one stays); the older one stays in the log.
   const newer = Object.entries(DATA.draws).filter(([k, d]) => { const mine = saved.draws[k]; return mine && d.run && d.at > (mine.edited || mine.at); });
   if (newer.length) save(s => { for (const [k, d] of newer) { if (JSON.stringify(d.groups) !== JSON.stringify(s.draws[k].groups)) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); delete s.draws[k]; } });
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225za').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225zb').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
