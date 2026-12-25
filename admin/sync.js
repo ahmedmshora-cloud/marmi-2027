@@ -39,7 +39,7 @@ function three(base, mine, theirs, path, clash) {
   clash.push({ path, mine, theirs }); return mine;
 }
 // Trials that were cleared on one device do not come back from another one that had not heard of it yet.
-function forget(doc, w, base) {
+export function forget(doc, w, base) {
   const x = structuredClone(doc), had = x.wiped || {};
   if ((w.results || '') > (had.results || '')) { const old = v => (v || '') <= w.results; for (const [id, r] of Object.entries(x.results)) { if (old(r.at)) delete x.results[id]; else for (const [k, m] of Object.entries(r.marks || {})) if (same(m, base.results[id]?.marks?.[k])) delete r.marks[k]; } for (const [id, d] of Object.entries(x.draws)) if (id.includes('|') && old(stampOf(d))) delete x.draws[id]; x.finalists = {}; }
   if ((w.data || '') > (had.data || '')) {
@@ -47,12 +47,14 @@ function forget(doc, w, base) {
     for (const [k, e] of Object.entries(x.edits)) { for (const col of Object.keys(e)) if (!late(e[col])) delete e[col]; if (!Object.keys(e).length) delete x.edits[k]; }
     for (const [c, l] of Object.entries(x.added)) { x.added[c] = l.filter(late); if (!x.added[c].length) delete x.added[c]; } for (const [k, g] of Object.entries(x.gone)) if (!late(g)) delete x.gone[k];
   }
+  // A fresh start of the whole site: also draws that were never approved, and days moved off the schedule.
+  if ((w.fresh || '') > (had.fresh || '')) { for (const [id, d] of Object.entries(x.draws)) if (!d.approved && stampOf(d) <= w.fresh) delete x.draws[id]; for (const z of Object.values(x.set)) { delete z.days; delete z.periods; } }
   return x;
 }
 const EMPTY = { draws: {}, finalists: {}, results: {}, set: {}, shifts: [], wiped: {}, edits: {}, log: [], kin: {}, added: {}, gone: {}, moves: [] };
 export const full = x => ({ ...structuredClone(EMPTY), ...x });
 export function join(base, mine, theirs) {
-  const clash = [], m = full(mine), t = full(theirs), b = full(base), w = {}; for (const k of ['results', 'data']) w[k] = [m.wiped[k], t.wiped[k]].filter(Boolean).sort().at(-1) || ''; const [B, M, T] = [b, m, t].map(x => forget(x, w, b)), out = {};
+  const clash = [], m = full(mine), t = full(theirs), b = full(base), w = {}; for (const k of ['results', 'data', 'fresh']) w[k] = [m.wiped[k], t.wiped[k]].filter(Boolean).sort().at(-1) || ''; const [B, M, T] = [b, m, t].map(x => forget(x, w, b)), out = {};
   for (const k of Object.keys(EMPTY)) out[k] = three(B[k], M[k], T[k], [k], clash) ?? structuredClone(EMPTY[k]);
   return { doc: out, clash };
 }
