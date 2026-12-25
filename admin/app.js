@@ -1,12 +1,12 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225zf';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225zf';
-import { people, pairKey } from './kin.js?v=20261225zf';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261225zf';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261225zf';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225zf';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261225zf';
-import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225zf';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225zg';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225zg';
+import { people, pairKey } from './kin.js?v=20261225zg';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261225zg';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261225zg';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225zg';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261225zg';
+import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225zg';
 
 const YEAR = 'مرمي 2027', STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed', DEVICE = 'marmi-device', SESSION = 'marmi-admin';
 const url = p => new URL(p, document.baseURI);
@@ -352,7 +352,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261225zf');
+const office = () => import('./office.js?v=20261225zg');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -817,7 +817,7 @@ function daySheet(day, rows) {
   const cols = [{ head: 'م', w: 6, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, { head: 'اسم المسابقة', w: 38, size: 12.5, align: 'r', pad: 7, get: r => r.name }, ...new Set(rows.map(r => r.period || '')).size > 1 ? [{ head: 'الفترة', w: 14, size: 11, get: r => ({ am: 'الصباحية', pm: 'المسائية' })[r.period] || '--' }] : [], n('حضور', r => r.t.here), n('غياب', r => r.t.away), ...all.t.out ? [n('مستبعد', r => r.t.out)] : [], ...all.t.again ? [n('يعاد', r => r.t.again, 9)] : [], n('الإجمالي', r => r.t.all), { head: 'نسبة الحضور', w: 21, size: 11, draw: 'bar', share, get: pct }, n('متأهل', r => r.went), n('فائز', r => r.won)];
   const sum = cols.map((c, i) => i === 0 ? '' : i === 1 ? 'المجموع' : c.head === 'الفترة' ? '' : c.draw ? pct(all) : c.get(all) === '--' ? 0 : c.get(all));
   const tiles = [['الإجمالي', all.t.all, '#2A1A1F'], ['الحضور', all.t.here, '#4C6B3C'], ['الغياب', all.t.away, '#8A1538'], ['نسبة الحضور', pct(all), '#8C6A2B'], ['المتأهلون', all.went, '#4C6B3C'], ...all.won ? [['الفائزون', all.won, '#8C6A2B']] : []].map(([t, v, c]) => [t, String(v), c]);
-  const [, m, d] = day.split('-').map(Number), groups = !rows.length ? [] : [{ title: 'إحصائية الحضور والغياب اليومية', tab: `${d}-${m}`, badge: { label: dateText(day), n: '' }, tiles, rows, sum, foot: all.t.blank ? `لم يُسجل بعد: ${all.t.blank}` : '' }];
+  const [, m, d] = day.split('-').map(Number), groups = !rows.length ? [] : [{ title: 'إحصائية الحضور والغياب اليومية', tab: `${d}-${m}`, badge: { label: dateText(day), n: '' }, tiles, rows, sum, chart: rows.map(r => ({ name: r.name, t: r.t, went: r.went, won: r.won, last: isFinal(r.c, r.s), when: ({ am: 'الصباحية', pm: 'المسائية' })[r.period] })), foot: all.t.blank ? `لم يُسجل بعد: ${all.t.blank}` : '' }];
   // The birds that went through or won, with the phones the committee calls them on.
   const called = rows.flatMap(r => { const m = byKey.get(r.c.name), at = k => m.get(k), turn = k => turnIn(r.c, r.s, r.keys, k); return [...r.list.map(k => [r, at(k), 'متأهل', turn(k)]), ...r.places.map((k, i) => k && [r, at(k), ['الأول', 'الثاني', 'الثالث'][i], turn(k)]).filter(Boolean)]; }).map(([r, x, state, turn]) => ({ r, x, state, turn }));
   if (called.length && ui.phones !== false) groups.push({ title: 'المتأهلون وأرقام الجوالات', tab: 'المتأهلون', badge: { label: dateText(day), n: '' }, rows: called, foot: `العدد: ${called.length}`, cols: [{ head: 'م', w: 6, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, { head: 'المسابقة', w: 25, size: 11, align: 'r', pad: 5, get: z => z.r.name }, { head: 'ترتيب القرعة', headSize: 9.5, w: 11, size: 12, get: z => z.turn }, { head: 'الاسم', w: 32, size: 12, align: 'r', pad: 5, get: z => z.x.n }, { head: 'الجوال', w: 21, size: 12.5, ltr: true, get: z => tel(z.x.p) || '--' }, { head: 'النتيجة', w: 12, size: 11.5, get: z => z.state }] });
@@ -1264,7 +1264,7 @@ async function open(data) {
   const newer = Object.entries(DATA.draws).filter(([k, d]) => { const mine = saved.draws[k]; return mine && d.run && d.at > (mine.edited || mine.at); });
   if (newer.length) save(s => { for (const [k, d] of newer) { if (JSON.stringify(d.groups) !== JSON.stringify(s.draws[k].groups)) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); delete s.draws[k]; } });
   await freshStart(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225zf').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225zg').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];

@@ -1,5 +1,5 @@
 // Excel and Word versions of the same sheets, in the approved format.
-import { LINE, RISE, barPicture, sectionPicture, BADGE, BADGE_NO, BAR, badgeSpan, special, totalOf, countText, AGAIN, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, FEST, EDITION, IMAGES, wrap } from './sheets.js?v=20261225zf';
+import { chartPictures, LINE, RISE, barPicture, sectionPicture, BADGE, BADGE_NO, BAR, badgeSpan, special, totalOf, countText, AGAIN, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, FEST, EDITION, IMAGES, wrap } from './sheets.js?v=20261225zg';
 const RED = '8A1538', SAND = 'EFE4D2', ZEB = 'F7F3F4', GRID = 'D8C6CC', INK = '222222', GREY = '555555';
 const bytes = async id => (await fetch(new URL(IMAGES[id][0], document.baseURI))).arrayBuffer();
 const chipText = s => String(s ?? '');
@@ -92,7 +92,7 @@ export async function sheetsXlsx(ExcelJS, kind, type, groups, o, plans) {
     await b.add(barKey(g.title, g.badge), () => barPicture(g.title, g.badge));
     for (const [t, look, h] of type === 'taf' ? headings(kind, o) : []) await b.add(`${t}|${look}`, () => sectionPicture(t, look, h));
     // Every printed page gets its own block with the logos, because Excel does not repeat pictures from page to page.
-    const plan = plans[gi], breaks = new Map(plan.slice(1).map(p => [p.list[0], p])), widths = firstWide(cols.map(c => c.w / total * 118), g.badge), ws = begin(b, g.tab, g.title, cols.map(c => c.head), widths, { ...o, badge: g.badge, date: g.date ?? o.date, total: totalOf(kind, type, g, o) });
+    const plan = plans[gi].filter(p => !p.chart), breaks = new Map(plan.slice(1).map(p => [p.list[0], p])), widths = firstWide(cols.map(c => c.w / total * 118), g.badge), ws = begin(b, g.tab, g.title, cols.map(c => c.head), widths, { ...o, badge: g.badge, date: g.date ?? o.date, total: totalOf(kind, type, g, o) });
     let r = 6;
     g.rows.forEach((x, i) => {
       if (breaks.has(i)) { ws.getRow(r - 1).addPageBreak(); r = top(b, ws, r, g.title, cols.map(c => c.head), g.badge); }
@@ -122,8 +122,16 @@ export async function sheetsXlsx(ExcelJS, kind, type, groups, o, plans) {
       band(ws, r, 5, 5, `اعتماد رئيس لجنة ${COMMITTEE[kind]}`, { h: 36 }); ws.getCell(r, 5).font = font(9); band(ws, r, 6, 6, '', { plain: true, h: 36 }); r += 2;
       heading(b, ws, r++, n, 'ملاحظات اللجنة', 'section', 25); band(ws, r, 1, n, '', { plain: true, h: 80 });
     } else { ws.getCell(r, 1).value = g.foot ?? countText(o.noun, g); ws.getCell(r, 1).font = font(11); ws.getCell(r, 1).alignment = { horizontal: 'right', readingOrder: 'rtl' }; }
+    // The day's chart stands under the table, or on pages of its own when the table fills one.
+    const apart = plans[gi].length > plan.length; let more = 0;
+    for (const x of g.chart ? await chartPictures(g.chart) : []) {
+      if (apart) { ws.getRow(r).addPageBreak(); more++; } r += 2;
+      const wide = widths.reduce((a, w) => a + w * 7 + 5, 0), high = wide * x.h / x.w, lines = Math.ceil(high * .75 / 20);
+      for (let i = 0; i < lines; i++) ws.getRow(r + i).height = 20;
+      ws.addImage(b.wb.addImage({ buffer: x.data, extension: 'png' }), { tl: { col: 0, row: r - 1 }, ext: { width: wide, height: high } }); r += lines;
+    }
     // Excel ignores page breaks while it fits to pages, so a sheet of several pages is printed at a fixed scale.
-    if (plan.length > 1) { ws.pageSetup.fitToPage = false; ws.pageSetup.scale = 82; } else ws.pageSetup.fitToHeight = 1;
+    if (plan.length + more > 1) { ws.pageSetup.fitToPage = false; ws.pageSetup.scale = 82; } else ws.pageSetup.fitToHeight = 1;
     ws.pageSetup.printArea = `A1:${letter(n)}${r}`;
   }
   return b.wb.xlsx.writeBuffer();
@@ -204,13 +212,14 @@ function hadadDocx(k) {
     k.table([head(k, 'ملاحظات', 'sand', 1, 21), k.row([k.cell('', k.W)], 42)], [k.W]), k.small(), k.table([k.row([k.cell('يعتمد رئيس لجنة هدد التحدي', k.W * .36, { fill: SAND, gold: true }), k.cell('', k.W * .64)], 28)], [k.W * .36, k.W * .64]), k.small()];
 }
 export async function sheetsDocx(D, kind, type, groups, o, plans) {
-  const art = new Map();
+  const art = new Map(), charts = new Map();
+  for (const g of groups) if (g.chart) charts.set(g, await chartPictures(g.chart));
   for (const g of groups) art.set(barKey(g.title, g.badge), await barPicture(g.title, g.badge));
   if (type === 'taf') for (const [t, look, h] of headings(kind, o)) art.set(`${t}|${look}`, await sectionPicture(t, look, h));
   return word(D, groups.map((g, gi) => k => {
     const cols = g.cols || sheetColumns(kind, type, o);
-    const out = [listTable(k, g.title, cols, g.rows, plans[gi][0].rowHeight - (type === 'taf' && special(kind, o) ? 1.5 : 0), g.badge, g.sum)];
-    if (type !== 'taf') return [...out, k.par([k.run(g.foot ?? countText(o.noun, g))], 'right', { spacing: { before: 80 } })];
+    const out = [listTable(k, g.title, cols, g.rows, plans[gi].find(p => !p.chart).rowHeight - (type === 'taf' && special(kind, o) ? 1.5 : 0), g.badge, g.sum)];
+    if (type !== 'taf') return [...out, k.par([k.run(g.foot ?? countText(o.noun, g))], 'right', { spacing: { before: 80 } }), ...(charts.get(g) || []).flatMap(x => [k.small(), k.table([k.row([k.wide(x, 'رسم الحضور والغياب والمتأهلين', 1)], x.h)], [k.W])])];
     if (special(kind, o)) return [...out, ...hadadDocx(k)];
     const res = resultRows(o);
     if (res) {

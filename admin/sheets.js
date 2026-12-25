@@ -97,8 +97,9 @@ function start(size, title, cols, footer) {
   let y = TOP + 72;
   titleBar(p, y, W, title, footer.badge); y += BAR;
   if (footer.tiles) { tiles(p, y, W, footer.tiles); y += TILES; }
+  if (!cols.length) cols = [{ w: 1, head: '', none: true }];
   const xs = columns(cols, W, right), hh = Math.max(22.5, ...cols.map((c, i) => wrap(c.head, xs[i].w - 4, c.headSize || 11, true).length * 13.5 + 8));
-  cols.forEach((c, i) => p.cell(xs[i].x, y, xs[i].w, hh, c.head, { fill: SAND, color: MAROON, size: c.headSize || 11, pad: 2 })); p.line(SIDE, y + hh, right, y + hh, LINE, 1.4);
+  if (!cols[0].none) { cols.forEach((c, i) => p.cell(xs[i].x, y, xs[i].w, hh, c.head, { fill: SAND, color: MAROON, size: c.headSize || 11, pad: 2 })); p.line(SIDE, y + hh, right, y + hh, LINE, 1.4); }
   const fy = p.h - 25.5;
   p.line(SIDE, fy, right, fy, MAROON, 0.8); p.line(right - 90, fy, right, fy, LINE, 2);
   if (footer.date) { p.text('التاريخ:', right, fy + 13, { size: 9.5, color: MAROON, align: 'r' }); p.text(footer.date, right - measure('التاريخ: ', 9.5, true) - 2, fy + 13, { size: 9.5, bold: false, align: 'r' }); }
@@ -130,6 +131,61 @@ function paginate(needs, h, room, tail) {
     if (even.length === pages.length && even.every((l, i) => sum(l) + (i === even.length - 1 ? tail : 0) <= room)) return even;
   }
   return pages;
+}
+
+// ---------- the chart of a day: one block for each competition; a full bar is everyone in it, so a group of 5 reads as easily as one of 70
+// Above, everyone who was entered: present, absent, excluded and not recorded yet. Below, those who went through or won. Every number is written with its name, so it also reads in black and white.
+const LOOK = { here: ['حضور', '#6F9C57'], away: ['غياب', '#8A1538'], out: ['مستبعد', '#A79FA2'], blank: ['لم يُسجل', '#FFFFFF'], went: ['متأهل', LINE] };
+const CHART = { row: 44, rows: [120, 100, 80, 64, 54, 44], head: 25 + 24 };
+const least = rows => Math.max(CHART.row, ...rows.map(r => wrap(r.name, (PORTRAIT[0] - SIDE * 2) * .3 - 12, 12, true).length * 15 + 20)); // a long name stands on two lines
+const chartHeight = (n, row = CHART.row) => CHART.head + n * row;
+function chart(p, right, y, W, all, rows, row) {
+  const left = right - W, names = W * .3, x0 = right - names - 6, big = Math.max(11, Math.min(15, row * .16)), title = Math.max(12, big), step = title * 1.25, full = W - names - 6 - 122 * big / 11;
+  section(p, left, y, W, 25, 'الحضور والغياب والمتأهلون في كل مسابقة'); y += 25;
+  p.rect(left, y, W, 24, SAND, GRID); let x = right - 8;
+  for (const [k, [t, c]] of Object.entries(LOOK)) {
+    if (k !== 'went' && k !== 'here' && k !== 'away' && !all.some(r => r.t[k])) continue;
+    const word = k === 'went' ? 'متأهل أو فائز' : t;
+    p.rect(x - 11, y + 6.5, 11, 11, c, k === 'blank' ? GREY : null); p.text(word, x - 16, y + 15.8, { size: 11, align: 'r' }); x -= 16 + measure(word, 11, true) + 20;
+  }
+  p.text('الشريط الكامل = كل طيور المسابقة', left + 8, y + 15.5, { size: 10, bold: false, align: 'l' }); y += 24;
+  rows.forEach((r, i) => {
+    p.rect(left, y, W, row, i % 2 ? ZEBRA : '#FFFFFF', GRID);
+    const mid = y + row / 2, lines = wrap(r.name, names - 12, title, true), base = mid - (lines.length * step - step + 14) / 2 + title * .31, scale = full / Math.max(1, r.t.all);
+    lines.forEach((l, k) => p.text(l, right - 7, base + k * step, { size: title, align: 'r' }));
+    p.text(`العدد ${r.t.all}${r.when ? ` · ${r.when}` : ''}`, right - 7, base + lines.length * step - 1, { size: title - 2, bold: false, align: 'r', color: GREY });
+    const thick = Math.min(34, row * .38), low = Math.min(22, row * .27), top = mid - (thick + low + 4) / 2, under = top + thick + 4;
+    const beside = (list, at, by) => p.text(list.join(' · '), at - 6, by + big * .35, { size: big, align: 'r' });
+    let at = x0; const out = [];
+    for (const k of ['here', 'away', 'out', 'blank']) {
+      const n = r.t[k], w = n * scale, text = `${LOOK[k][0]} ${n}`; if (!n && k !== 'away') continue;
+      if (n) p.rect(at - w + (w > 4 ? 1.5 : 0), top, w - (w > 4 ? 1.5 : 0), thick, LOOK[k][1], k === 'blank' ? GREY : null);
+      if (r.t.blank === r.t.all) { if (k === 'blank') out.push(w > 110 ? '' : 'لم تُسجل النتائج بعد'); if (w > 110) p.text('لم تُسجل النتائج بعد', at - w / 2, top + thick / 2 + big * .35, { size: big, color: GREY }); }
+      else if (w > measure(text, big, true) + 8) p.text(text, at - w / 2, top + thick / 2 + big * .35, { size: big, color: k === 'away' ? '#FFFFFF' : INK });
+      else out.push(text);
+      at -= w;
+    }
+    beside(out.filter(Boolean), at, top + thick / 2);
+    if (r.t.blank === r.t.all) return y += row;
+    const n = r.last ? r.won : r.went, w = n * scale;
+    if (n) p.rect(x0 - w, under, w, low, LOOK.went[1]);
+    beside([n ? `${r.last ? 'فائز' : 'متأهل'} ${n}` : r.last ? 'لم يُحدد الفائزون بعد' : 'لم يُحدد المتأهلون بعد'], x0 - w, under + low / 2);
+    y += row;
+  });
+  p.line(left, y, right, y, MAROON, 1.2);
+}
+// The chart by itself, for Excel and Word.
+const chartParts = (rows, room, row) => { const each = Math.max(1, Math.floor((room - CHART.head) / row)), n = Math.ceil(rows.length / each), size = Math.ceil(rows.length / n); return Array.from({ length: n }, (_, i) => rows.slice(i * size, (i + 1) * size)); };
+export const chartPictures = rows => { const W = PORTRAIT[0] - SIDE * 2; return Promise.all(chartParts(rows, 690, least(rows)).map(part => { const row = Math.max(least(rows), Math.min(100, 300 / part.length)), h = chartHeight(part.length, row) + 2, p = new Page([W, h]); chart(p, W, 0, W, rows, part, row); return picture(p, W, h); })); };
+// Under the table while both fit on one page, otherwise on pages of its own before the table.
+function withChart(g, base, cols, sums) {
+  const n = g.chart.length, make = (extra, below) => listPages({ ...base, tail: 58 + extra, drawTail: (p, y, W, right) => { sums(p, y, W, right); below?.(p, y + 58, W, right); } });
+  for (const row of CHART.rows.filter(x => x >= least(g.chart))) {
+    const pages = make(chartHeight(n, row) + 6, (p, y, W, right) => chart(p, right, y + 4, W, g.chart, g.chart, row));
+    if (pages.length === 1) return pages;
+  }
+  const size = PORTRAIT, W = size[0] - SIDE * 2, y = TOP + 72 + BAR + TILES, room = size[1] - FOOT - y - 6, parts = chartParts(g.chart, room, least(g.chart)), row = Math.min(CHART.rows[0], (room - CHART.head) / parts[0].length);
+  return [...parts.map((part, i) => { const s = start(size, g.title, [], { ...base.footer, page: parts.length > 1 ? `الرسم البياني ${i + 1} من ${parts.length}` : '' }); chart(s.p, size[0] - SIDE, y, W, g.chart, part, row); s.p.chart = true; return s.p; }), ...listPages({ ...base, footer: { ...base.footer, tiles: null }, tail: 58, drawTail: sums })];
 }
 
 const p100 = (p, x, y, w, n) => { p.rect(x, y - 3.5, w, 7, '#E9DFE2'); if (n) p.rect(x + w * (1 - n), y - 3.5, w * n, 7, GREEN); };
@@ -238,7 +294,7 @@ export function sheetPages(kind, type, groups, o) {
     const base = { title: g.title, cols, rows: g.rows, footer: { badge: g.badge, tiles: g.tiles, date: g.date ?? o.date, total: totalOf(kind, type, g, o) }, max: o.cols ? 34 : kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
     if (type === 'taf') { const t = tafTail(kind, o); return mark(listPages({ ...base, tail: t.height, drawTail: t.draw })); }
     // A last row with the totals, for the day's report.
-    if (g.sum) return mark(listPages({ ...base, tail: 58, drawTail: (p, y, W, right) => { columns(cols, W, right).forEach((x, i) => p.cell(x.x, y, x.w, 34, g.sum[i], { fill: MAROON, color: '#FFFFFF', size: 13, align: cols[i].align, pad: cols[i].pad })); p.text(g.foot, right, y + 50, { size: 11, align: 'r' }); } }));
+    if (g.sum) { const sums = (p, y, W, right) => { columns(cols, W, right).forEach((x, i) => p.cell(x.x, y, x.w, 34, g.sum[i], { fill: MAROON, color: '#FFFFFF', size: 13, align: cols[i].align, pad: cols[i].pad })); p.text(g.foot, right, y + 50, { size: 11, align: 'r' }); }; return mark(g.chart ? withChart(g, base, cols, sums) : listPages({ ...base, tail: 58, drawTail: sums })); }
     // A هدد التحدي group of 35 or 36 names stays on one page.
     return mark(listPages({ ...base, ...(g.onePage || kind === 'hadad' && !o.cols ? { onePage: g.onePage || 15.6 } : {}), tail: 20, drawTail: (p, y, W, right) => p.text(g.foot ?? countText(o.noun, g), right, y + 15, { size: 11, align: 'r' }) }));
   });
@@ -276,7 +332,9 @@ async function picture(p, w, h) {
       // The ends of a bar keep their shape and only the middle is stretched.
       if (o.id === 'badge' || o.id === 'wide') c.drawImage(i, o.x, o.y, o.w, o.h);
       else { const n = i.naturalWidth, e = cap * s; c.drawImage(i, 0, 0, e, i.naturalHeight, o.x, o.y, cap, o.h); c.drawImage(i, e, 0, n - 2 * e, i.naturalHeight, o.x + cap - .2, o.y, o.w - 2 * cap + .4, o.h); c.drawImage(i, n - e, 0, e, i.naturalHeight, o.x + o.w - cap, o.y, cap, o.h); }
-    } else if (o.t === 'txt') { c.font = `700 ${o.size}px Tajawal`; c.fillStyle = o.color; c.direction = 'rtl'; c.textAlign = o.align === 'r' ? 'right' : 'center'; c.fillText(o.s, o.x, o.y); }
+    } else if (o.t === 'rect') { if (o.fill) { c.fillStyle = o.fill; c.fillRect(o.x, o.y, o.w, o.h); } if (o.stroke) { c.strokeStyle = o.stroke; c.lineWidth = .6; c.strokeRect(o.x, o.y, o.w, o.h); } }
+    else if (o.t === 'line') { c.strokeStyle = o.color; c.lineWidth = o.width; c.beginPath(); c.moveTo(o.x1, o.y1); c.lineTo(o.x2, o.y2); c.stroke(); }
+    else if (o.t === 'txt') { c.font = `${o.bold ? 700 : 400} ${o.size}px Tajawal`; c.fillStyle = o.color; c.direction = 'rtl'; c.textAlign = o.align === 'r' ? 'right' : o.align === 'l' ? 'left' : 'center'; c.fillText(o.s, o.x, o.y); }
   }
   const blob = await new Promise(ok => canvas.toBlob(ok, 'image/png'));
   return { data: await blob.arrayBuffer(), w, h };
