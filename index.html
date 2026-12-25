@@ -106,7 +106,7 @@ async function open(secret){
 document.getElementById('out').onclick=()=>{try{sessionStorage.removeItem('marmi');sessionStorage.removeItem('marmi-admin')}catch{}location.reload()};
 const saved=()=>{try{return sessionStorage.getItem('marmi')}catch{}};
 // The admin login opens its own encrypted file (admin/data.json) with the password plus the key saved on an activated device.
-const code=document.getElementById('code'),area=()=>import('./admin/app.js?v=20261225x');
+const code=document.getElementById('code'),area=()=>import('./admin/app.js?v=20261225y');
 async function admin(){
  const a=await area();
  if(f.code.value.trim()&&!a.activate(f.code.value))return 'رمز التفعيل غير صحيح';
@@ -121,6 +121,7 @@ f.addEventListener('submit',async e=>{e.preventDefault();b.disabled=true;m.textC
 // The activation link may be opened in a tab that already shows the site.
 addEventListener('hashchange',()=>{if(location.hash.startsWith('#admin='))location.reload()});
 const link=location.hash.match(/^#admin=([\w-]{22})$/);
+if(location.hash.startsWith('#sync=')){f.user.value='admin';m.textContent='رابط ربط الأجهزة. اكتب كلمة مرور admin وينربط هذا الجهاز لوحده.'}
 if(link){let ok=false;try{localStorage.setItem('marmi-device',link[1]);ok=true}catch{}history.replaceState(null,'',location.pathname);f.user.value='admin';f.pass.focus();m.textContent=ok?'تم تفعيل هذا الجهاز لدخول admin. اكتب كلمة المرور.':'المتصفح منع حفظ التفعيل. افتح الرابط في متصفح عادي بدون الوضع الخاص.';return}
 try{if(sessionStorage.getItem('marmi-admin')){m.textContent='جاري الدخول...';area().then(a=>a.resume()).then(ok=>{if(!ok)m.textContent=''}).catch(()=>{m.textContent=''});return}}catch{}
 const s=saved();if(s)open(s).catch(()=>sessionStorage.removeItem('marmi'));

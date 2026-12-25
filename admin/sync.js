@@ -31,7 +31,8 @@ function three(base, mine, theirs, path, clash) {
   }
   // Changed on one device and removed on the other: the changed one stays.
   if (mine === undefined) return theirs; if (theirs === undefined) return mine;
-  if (path[0] === 'draws') { const [win, lose] = stampOf(theirs) > stampOf(mine) ? [theirs, mine] : [mine, theirs]; if (!same(win.groups, lose.groups)) clash.push({ path, draw: true, lose }); return win; }
+  // An approved draw is never replaced by one that is still a trial.
+  if (path[0] === 'draws') { const take = !mine.approved === !theirs.approved ? stampOf(theirs) > stampOf(mine) : !!theirs.approved, [win, lose] = take ? [theirs, mine] : [mine, theirs]; if (!same(win.groups, lose.groups)) clash.push({ path, draw: true, lose }); return win; }
   if (path[0] === 'wiped' || path[0] === 'results' && path[2] === 'at') return mine > theirs ? mine : theirs;
   if (path[0] === 'results' && path[2] === 'done') return false;
   if (path[0] === 'results' && path[2] !== 'marks') return mine;
