@@ -1,13 +1,13 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225zj';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225zj';
-import { people, pairKey } from './kin.js?v=20261225zj';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261225zj';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261225zj';
-import { scan, listen, refIn, digits } from './scan.js?v=20261225zj';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225zj';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261225zj';
-import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225zj';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225zk';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225zk';
+import { people, pairKey } from './kin.js?v=20261225zk';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261225zk';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261225zk';
+import { scan, listen, refIn, digits } from './scan.js?v=20261225zk';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225zk';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261225zk';
+import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225zk';
 
 const YEAR = 'مرمي 2027', STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed', DEVICE = 'marmi-device', SESSION = 'marmi-admin';
 const url = p => new URL(p, document.baseURI);
@@ -353,7 +353,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261225zj');
+const office = () => import('./office.js?v=20261225zk');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -498,7 +498,7 @@ function verdict(d) {
   if (G > 1) {
     if (!v.family.length) good.push('ما في إخوة أو أولاد عم في مجموعة واحدة');
     for (const [, list] of uniq(v.family, x => x.p + '-' + x.q)) { const { p, q } = list[0], big = [p, q].find(x => rows.every(g => g.some(r => P.of.get(r.k) === x))); bad.push(`${L(p)} و${L(q)} في مجموعة واحدة (${list.map(x => x.g + 1).join('، ')})${big != null ? `، لأن ${L(big)} عنده طير في كل المجموعات` : ''}`); }
-    for (const { p, n } of v.twice) { const c = rows.map(g => g.filter(r => P.of.get(r.k) === p).length), most = Math.max(...c); (most > 2 ? bad : good).push(`${L(p)} عنده ${birdsText(n)}: ${[...new Set(c)].sort((a, b) => b - a).map(x => `${birdsText(x)} في ${groupsText(c.filter(y => y === x).length)}`).join('، و')}`); }
+    for (const { p, n } of v.twice) { const c = rows.map(g => g.filter(r => P.of.get(r.k) === p).length), most = Math.max(...c); (most > Math.ceil(n / G) ? bad : good).push(`${L(p)} عنده ${birdsText(n)}: ${[...new Set(c)].sort((a, b) => b - a).map(x => `${birdsText(x)} في ${groupsText(c.filter(y => y === x).length)}`).join('، و')}`); }
     for (const [p, list] of uniq(v.crowded, x => x.p)) bad.push(`${L(p)} له طيرين في مجموعة واحدة (${list.map(x => x.g + 1).join('، ')})${feesLast() && rows.flat().filter(r => r.fee && P.of.get(r.k) === p).length > v.feeGroups.length ? '، لأن طيور الرسوم عنده أكثر من مجموعات الرسوم' : ''}`);
     if (!v.crowded.length && !v.twice.length) good.push('ما في مشارك له طيرين في مجموعة واحدة');
     if (v.gaps.length) good.push(`أقل مسافة بين طيرين لنفس المشارك في المجموعة: ${birdsText(Math.min(...v.gaps.map(x => x.min)))}`);
@@ -529,8 +529,9 @@ function drawTab() {
     if (!locked && d?.run && !await ask({ title: 'إعادة القرعة', body: 'القرعة المنشورة تنحفظ في سجل القرعات وتقدر ترجعها، وتحل محلها قرعة جديدة على هذا الجهاز.', yes: 'إعادة القرعة' })) return;
     if (locked && !await ask({ title: 'هذه القرعة معتمدة', body: [`لو عملت قرعة جديدة، ترتيب ${nice(comp)} يتغير وأي كشوف مطبوعة من القرعة القديمة ما عادت صحيحة.`, 'القرعة القديمة تنحفظ في سجل القرعات وتقدر ترجعها.'], yes: 'اعمل قرعة جديدة', danger: true, check: 'فاهم، وأبغى أستبدل القرعة المعتمدة' })) return;
     await new Promise(ok => setTimeout(ok, 30));
-    const result = runDraw(list, { sizes, people: crowdOf(), feesLast: feesLast(), spread });
-    save(s => { if (d) { archive(s, d); shift(s, 'إعادة القرعة'); } s.draws[slot()] = { groups: result.map(g => g.map(r => r.k)), label, at: new Date().toISOString() }; });
+    // هدد التحدي keeps the dates agreed with some participants, and at least 10 birds between two birds of one participant.
+    const pins = d?.pins, result = runDraw(list, { sizes, people: crowdOf(), feesLast: feesLast(), spread, ...(comp.kind === 'hadad' && stage === 'main' ? { apart: 11 } : {}), pins: new Map(Object.entries(pins || {}).filter(([, [g]]) => g <= sizes.length).map(([k, [g, n]]) => [k, [g - 1, n ? n - 1 : null]])) });
+    save(s => { if (d) { archive(s, d); shift(s, 'إعادة القرعة'); } s.draws[slot()] = { groups: result.map(g => g.map(r => r.k)), label, at: new Date().toISOString(), ...(pins ? { pins } : {}) }; });
     if (ui.only) delete ui.only[slot()];
     ui.fix = null; ui.fresh = true; render(); navigator.storage?.persist?.().catch(() => {});
   };
@@ -1279,7 +1280,7 @@ async function open(data) {
   const newer = Object.entries(DATA.draws).filter(([k, d]) => { const mine = saved.draws[k]; return mine && d.run && d.at > (mine.edited || mine.at); });
   if (newer.length) save(s => { for (const [k, d] of newer) { if (JSON.stringify(d.groups) !== JSON.stringify(s.draws[k].groups)) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); delete s.draws[k]; } });
   await freshStart(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225zj').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225zk').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
