@@ -1,12 +1,12 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225ze';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225ze';
-import { people, pairKey } from './kin.js?v=20261225ze';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261225ze';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261225ze';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225ze';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261225ze';
-import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225ze';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225zf';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225zf';
+import { people, pairKey } from './kin.js?v=20261225zf';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261225zf';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261225zf';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225zf';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261225zf';
+import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225zf';
 
 const YEAR = 'مرمي 2027', STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed', DEVICE = 'marmi-device', SESSION = 'marmi-admin';
 const url = p => new URL(p, document.baseURI);
@@ -352,7 +352,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261225ze');
+const office = () => import('./office.js?v=20261225zf');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -972,6 +972,8 @@ const facts = (c, r) => usedCols(c).map(([t, i]) => [t, visible(r, t, r.v[i])]).
 function dealCard() {
   const st = ui.deal ||= { q: '', keys: [] }, box = h('div', { class: 'deal' }), list = directory(DATA.comps, transfersAll());
   const again = () => { ui.deal = { q: '', keys: [] }; render(); }, paint = () => box.replaceChildren(...parts().flat().filter(Boolean));
+  // Leaves a request that isn't recorded yet. Nothing has been saved, so it only asks when a buyer was already filled in.
+  const cancel = async () => { if (st.to && !await ask({ title: 'إلغاء طلب نقل الملكية', body: 'ينشال الطلب اللي تعبيه الآن. ما انسجل شيء، والطير يبقى باسم مالكه الحالي.', yes: 'إلغاء الطلب', no: 'رجوع للطلب', danger: true })) return; again(); scrollTo(0, 0); toast('انلغى الطلب وما انسجل شيء'); };
   const find = (props, look) => { const out = h('div', { class: 'cards' }), input = h('input', { type: 'search', autocomplete: 'off', ...props, oninput: e => look(e.target.value, out), onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); look(e.target.value, out, true); } } }); look(props.value || '', out); return [input, out]; };
   const birds = () => st.keys.map(k => { const [c, r] = recordOf(k) || []; return r && { k, r, c, comps: compsOf(k) }; }).filter(Boolean);
   const chooseBird = () => {
@@ -1010,10 +1012,10 @@ function dealCard() {
       h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn ghost small', onclick: () => { st.to = null; paint(); } }, 'تغيير المشتري')));
     check(); return card;
   };
-  const finish = () => step(3, 'المراجعة والتسجيل', false, h('div', { class: 'fields' }, h('label', {}, 'تاريخ النقل', h('input', { type: 'date', value: st.day ||= today(), max: today(), onchange: e => { st.day = e.target.value || today(); } }))), h('div', { class: 'row' }, button('مراجعة وتسجيل النقل', async () => { await sell(birds(), st); }, 'btn gold big')));
+  const finish = () => step(3, 'المراجعة والتسجيل', false, h('div', { class: 'fields' }, h('label', {}, 'تاريخ النقل', h('input', { type: 'date', value: st.day ||= today(), max: today(), onchange: e => { st.day = e.target.value || today(); } }))), h('div', { class: 'row' }, button('مراجعة وتسجيل النقل', async () => { await sell(birds(), st); }, 'btn gold big'), button('إلغاء الطلب', cancel, 'btn stop')));
   const done = () => [h('section', { class: 'card' }, h('h2', {}, 'انسجل نقل الملكية'), ...st.done.map(m => h('p', {}, h('bdi', {}, m.chip || m.ring), ': من ', h('b', {}, m.from.n), ' إلى ', h('b', {}, m.to.n))), h('p', { class: 'muted' }, 'دخل في كشف نقل الملكية تحت، وفي كشوف المسابقة بنفس مكانه في القرعة.'),
     h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn gold', onclick: again }, 'طلب نقل ثاني'), button('مشاركة نصًا', () => shareText(st.done.map(m => [`نقل ملكية ${YEAR}`, `التاريخ: ${dayMonth(m.day)}`, `المسابقة: ${drawPlace(m).replace(/\n/g, '، ')}`, `الشريحة أو الحجل: ${m.chip || m.ring}`, `من: ${m.from.n}`, `إلى: ${m.to.n}`].join('\n')).join('\n\n')), 'btn ghost'), button('تراجع عن النقل', () => undoDeal(...st.done), 'btn ghost')))];
-  const parts = () => st.done ? done() : [h('div', { class: 'row between' }, h('h2', {}, 'طلب نقل ملكية'), st.keys.length ? h('button', { type: 'button', class: 'btn ghost small', onclick: again }, 'من جديد') : ''), birds().length ? theBird() : chooseBird(), birds().length ? st.to ? theBuyer() : chooseBuyer() : null, birds().length && st.to ? finish() : null];
+  const parts = () => st.done ? done() : [h('div', { class: 'row between' }, h('h2', {}, 'طلب نقل ملكية'), st.keys.length ? button('إلغاء الطلب', cancel, 'btn stop small') : ''), birds().length ? theBird() : chooseBird(), birds().length ? st.to ? theBuyer() : chooseBuyer() : null, birds().length && st.to ? finish() : null];
   paint(); return box;
 }
 const transfersAll = () => [...DATA.transfers || [], ...sealed.moves];
@@ -1207,20 +1209,27 @@ let page = 'home';
 function go(c) { page = ''; comp = c; stage = 'main'; ui.search = ''; render(); scrollTo(0, 0); }
 const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], enter: ['إدخال النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], keep: ['حفظ وإرسال', () => [h('div', { class: 'head' }, h('h1', {}, 'حفظ الشغل وإرساله')), linkCard(), crossCard(), freshNote(true), backup(), trials()]] };
 const MENU = [['شغل اليوم', ['home', 'enter', 'day', 'kass']], ['إدارة المهرجان', ['plan', 'moves', 'keep']]];
-const ICON = { enter: '<path d="M9 5h11v15H4V5h5zM9 3h6v4H9zM8 14l3 3 5-6"/>', home: '<path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/>', find: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>', day: '<path d="M5 20V11M12 20V4M19 20v-6"/>', kass: '<path d="M3 11.500L21 4l-6 17-4-7z"/>', keep: '<path d="M12 15V4M7.500 8.500L12 4l4.500 4.500M4 14v6h16v-6"/>' };
+const ICON = { back: '<path d="M5 12h14M13 6l6 6-6 6"/>', enter: '<path d="M9 5h11v15H4V5h5zM9 3h6v4H9zM8 14l3 3 5-6"/>', home: '<path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/>', find: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>', day: '<path d="M5 20V11M12 20V4M19 20v-6"/>', kass: '<path d="M3 11.500L21 4l-6 17-4-7z"/>', keep: '<path d="M12 15V4M7.500 8.500L12 4l4.500 4.500M4 14v6h16v-6"/>' };
 const icon = k => { const s = h('span', { class: 'ic', 'aria-hidden': 'true' }); s.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`; return s; };
+// The way back to the dashboard, on every page but the dashboard itself. The device's own back button does the same instead of leaving the site.
+const goHome = () => { document.activeElement?.blur(); visit('home'); };
+const back = cls => h('button', { type: 'button', class: `btn ghost back ${cls}`, 'aria-label': 'رجوع للوحة الرئيسية', onclick: goHome }, icon('back'), h('span', {}, cls ? 'رجوع' : 'اللوحة الرئيسية'));
+const onBack = () => { const d = document.querySelector('dialog[open]'); if (d) { d.close(); if (page !== 'home') history.pushState({ marmi: 1 }, ''); } else if (page !== 'home') goHome(); };
 const visit = p => { page = p; ui.day = ui.kass = ui.date = ui.enter = ''; ui.find = ''; render(); scrollTo(0, 0); }, openDay = () => visit('day');
 function render() {
   for (const b of root.querySelectorAll('nav button')) b.setAttribute('aria-current', String(b.dataset.c === (page || comp.name)));
   for (const b of dock.querySelectorAll('[data-p]')) b.setAttribute('aria-current', String(b.dataset.p === page));
   paintWork();
   root.querySelector('.phone select').value = page || comp.name;
+  root.querySelector('.phone .back').hidden = page === 'home';
+  if (page !== 'home' && !history.state?.marmi) history.pushState({ marmi: 1 }, '');
   for (const c of DATA.comps) { root.querySelector(`nav [data-c="${c.name}"] i`).textContent = c.rows.length; root.querySelector(`.phone option[value="${c.name}"]`).textContent = `${nice(c)} (${c.rows.length})`; }
-  if (page) { document.title = `${PAGES[page][0]} | إدارة ${YEAR}`; view.replaceChildren(...PAGES[page][1]().filter(Boolean)); return; }
+  if (page) { document.title = `${PAGES[page][0]} | إدارة ${YEAR}`; view.replaceChildren(...[page !== 'home' && back(''), ...PAGES[page][1]()].filter(Boolean)); return; }
   if (!stagesOf().includes(stage)) stage = 'main';
   const d = drawOf(comp, 'main'), owners = new Set(comp.rows.map(r => r.n)).size, fees = comp.rows.filter(r => r.fee).length;
   document.title = `${nice(comp)} | إدارة ${YEAR}`;
   view.replaceChildren(...[
+    back(''),
     h('div', { class: 'head' }, h('h1', {}, nice(comp)), h('div', { class: 'stats' }, [[comp.kind === 'saluki' ? 'سلوقي' : 'طير', comp.rows.length], fees && ['منها رسوم', fees], ['مالك وفريق', owners], ['القرعة', d ? d.approved ? 'معتمدة' : 'منفذة' : 'لم تُعمل']].filter(Boolean).map(([t, v]) => h('div', {}, h('b', {}, v), h('span', {}, t))))),
     h('div', { class: 'tabs', role: 'tablist' }, TABS.map(([k, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tabName), onclick: () => { tabName = k; render(); } }, t))),
     ...TABS.find(([k]) => k === tabName)[2](),
@@ -1255,7 +1264,7 @@ async function open(data) {
   const newer = Object.entries(DATA.draws).filter(([k, d]) => { const mine = saved.draws[k]; return mine && d.run && d.at > (mine.edited || mine.at); });
   if (newer.length) save(s => { for (const [k, d] of newer) { if (JSON.stringify(d.groups) !== JSON.stringify(s.draws[k].groups)) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); delete s.draws[k]; } });
   await freshStart(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225ze').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225zf').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
@@ -1263,7 +1272,7 @@ async function open(data) {
   view = h('main');
   root = h('div', { class: 'app' },
     h('header', { class: 'top' }, h('img', { src: url(IMAGES.gannas[0]).href, alt: 'جمعية القناص القطرية' }), h('div', {}, h('b', {}, `إدارة ${YEAR}`), h('span', { class: 'up' })), h('button', { type: 'button', class: 'btn light wide-only', onclick: finder }, 'بحث سريع'), h('button', { type: 'button', class: 'btn light wide-only', 'data-work': 'حفظ وإرسال', onclick: () => visit('keep') }, 'حفظ وإرسال ', h('i', { hidden: true })), h('button', { type: 'button', class: 'btn light', onclick: out }, 'تسجيل الخروج')),
-    h('div', { class: 'phone' }, h('label', {}, h('span', { class: 'sr' }, 'المسابقة'), h('select', { onchange: e => PAGES[e.target.value] ? visit(e.target.value) : go(DATA.comps.find(c => c.name === e.target.value)) }, MENU.map(([t, list]) => h('optgroup', { label: t }, list.map(k => h('option', { value: k }, PAGES[k][0])))), h('optgroup', { label: 'المسابقات' }, DATA.comps.map(c => h('option', { value: c.name }, `${nice(c)} (${c.rows.length})`)))))),
+    h('div', { class: 'phone' }, back('on-phone'), h('label', {}, h('span', { class: 'sr' }, 'المسابقة'), h('select', { onchange: e => PAGES[e.target.value] ? visit(e.target.value) : go(DATA.comps.find(c => c.name === e.target.value)) }, MENU.map(([t, list]) => h('optgroup', { label: t }, list.map(k => h('option', { value: k }, PAGES[k][0])))), h('optgroup', { label: 'المسابقات' }, DATA.comps.map(c => h('option', { value: c.name }, `${nice(c)} (${c.rows.length})`)))))),
     h('nav', { 'aria-label': 'المسابقات' }, MENU.map(([t, list]) => [h('h2', {}, t), list.map(k => h('button', { type: 'button', class: 'daily', 'data-c': k, onclick: () => visit(k) }, h('span', {}, PAGES[k][0])))]), sections.map(([t, k]) => [h('h2', {}, t), DATA.comps.filter(c => c.kind === k).map(c => h('button', { type: 'button', 'data-c': c.name, onclick: () => go(c) }, h('span', {}, k === 'dawo' ? c.name.replace('دعو ', '') : k === 'saluki' ? c.name.replace('السلوقي ', '') : c.name), h('i', {}, c.rows.length)))])), view);
   dock = h('div', { class: 'dock', role: 'navigation', 'aria-label': 'اختصارات' }, [['home', 'الرئيسية'], ['enter', 'النتائج'], ['find', 'بحث'], ['day', 'التقرير'], ['kass', 'الكأس'], ['keep', 'إرسال']].map(([k, t]) => h('button', { type: 'button', ...(k === 'find' ? {} : { 'data-p': k }), ...(k === 'keep' ? { 'data-work': 'حفظ وإرسال' } : {}), onclick: () => k === 'find' ? finder() : visit(k) }, icon(k), h('span', {}, t), k === 'keep' && h('i', { hidden: true }))));
   root.append(dock); document.body.replaceChildren(root);
@@ -1271,5 +1280,5 @@ async function open(data) {
   addEventListener('online', signal); addEventListener('offline', signal); signal();
   navigator.storage?.persist?.().catch(() => {}); navigator.serviceWorker?.register(url('sw.js')).catch(e => console.warn(e));
   addEventListener('storage', async e => { if (e.key !== STORE && e.key !== SEALED) return; saved = load(); if (e.key === SEALED) { await loadSealed(); setUp(); } if (!document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input'))) render(); });
-  render(); startSync();
+  addEventListener('popstate', onBack); render(); startSync();
 }

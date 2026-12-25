@@ -17,12 +17,12 @@ export const latin = s => String(s ?? '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥
 export const fold = s => latin(s).toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
 export const when = s => new Date(s).toLocaleString('ar-QA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' });
 export function toast(text, bad) { const t = h('div', { class: 'toast' + (bad ? ' bad' : ''), role: 'status' }, text); document.querySelector('.toast')?.remove(); (document.querySelector('dialog[open]') || document.body).append(t); setTimeout(() => t.remove(), bad ? 7000 : 3200); }
-export function ask({ title, body, yes, danger, check }) {
+export function ask({ title, body, yes, no, danger, check }) {
   return new Promise(done => {
     const ok = h('button', { class: danger ? 'btn danger' : 'btn', value: 'yes', disabled: !!check }, yes);
     const d = h('dialog', { class: 'ask' }, h('form', { method: 'dialog' }, h('h2', {}, title), ...[body].flat().map(b => typeof b === 'string' ? h('p', {}, b) : b),
       check && h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: e => { ok.disabled = !e.target.checked; } }), check),
-      h('div', { class: 'row end' }, yes && ok, h('button', { class: 'btn ghost', value: 'no', autofocus: true }, yes ? 'إلغاء' : 'إغلاق'))));
+      h('div', { class: 'row end' }, yes && ok, h('button', { class: 'btn ghost', value: 'no', autofocus: true }, no || (yes ? 'إلغاء' : 'إغلاق')))));
     d.addEventListener('close', () => { done(d.returnValue === 'yes'); d.remove(); });
     document.body.append(d); d.showModal();
   });
