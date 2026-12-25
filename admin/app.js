@@ -1,13 +1,14 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225zm';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225zm';
-import { people, pairKey } from './kin.js?v=20261225zm';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261225zm';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261225zm';
-import { scan, listen, refIn, digits } from './scan.js?v=20261225zm';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225zm';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261225zm';
-import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225zm';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225zn';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225zn';
+import { people, pairKey } from './kin.js?v=20261225zn';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261225zn';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261225zn';
+import { scan, listen, refIn, digits } from './scan.js?v=20261225zn';
+import { check, versionLine } from './fresh.js?v=20261225zn';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225zn';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261225zn';
+import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225zn';
 
 const YEAR = 'مرمي 2027', STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed', DEVICE = 'marmi-device', SESSION = 'marmi-admin';
 const url = p => new URL(p, document.baseURI);
@@ -353,7 +354,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261225zm');
+const office = () => import('./office.js?v=20261225zn');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -675,6 +676,25 @@ function swapGroup(n, g, back) {
   });
   render(); view.querySelector('.entry')?.scrollIntoView({ block: 'start' });
 }
+// The last cleared result of a group, for the birds that are still in it. After a new draw it belongs to other birds, so it is not offered.
+function clearedOf(c, s, n, g) {
+  const old = saved.results[slot(c, s)]?.undo?.[n], has = new Set(g.map(birdOf)); if (!old || old.group.filter(k => has.has(k)).length * 2 < old.group.length) return null;
+  const marks = Object.fromEntries(Object.entries(old.marks).filter(([k]) => has.has(birdOf(k))));
+  return Object.keys(marks).length ? { ...old, marks, lost: Object.keys(old.marks).length - Object.keys(marks).length } : null;
+}
+const CLEAR = 'مسح وإعادة الإدخال', RESTORE = 'ترجيع النتيجة الممسوحة', NOTHING = { redo: 'ما في نتيجة مسجلة عشان تنمسح', restore: 'ما في نتيجة ممسوحة عشان ترجع. الزر يشتغل بعد ما تمسح نتيجة.' };
+// Both buttons stay in sight on the entry page as well: they ask which group, open it and carry on there.
+function fixButtons(list) {
+  const start = (x, kind) => { openGroup({ c: x.c, s: x.s, ns: [x.n] }); view.querySelector(`.entry .${kind}`).click(); };
+  const one = (text, kind, title, some, line) => button(text, () => {
+    if (!some.length) return toast(NOTHING[kind], true);
+    if (some.length === 1) return start(some[0], kind);
+    const d = h('dialog', { class: 'ask finder' }, h('div', { class: 'row between' }, h('h2', {}, title), h('button', { type: 'button', class: 'btn ghost', onclick: () => d.close() }, 'إغلاق')), h('div', { class: 'cards' }, some.map(x => h('button', { type: 'button', class: 'record', onclick: () => { d.close(); start(x, kind); } }, h('b', {}, x.name), h('small', {}, line(x))))));
+    d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
+  }, `btn ghost ${kind}${some.length ? '' : ' idle'}`);
+  const at = x => clearedOf(x.c, x.s, x.n, x.keys);
+  return h('div', { class: 'row fix' }, one('مسح نتيجة وإعادة الإدخال', 'redo', 'أي نتيجة تنمسح؟', list.filter(x => stateOf(x).state), x => `مسجل ${birdsText(x.keys.length - stateOf(x).left)}`), one(RESTORE, 'restore', 'أي نتيجة ترجع؟', list.filter(at), x => `انمسحت ${when(at(x).at)}`));
+}
 function resultsTab() {
   const rule = RULES[comp.kind], groups = orderOf(), final = isFinal(), d = drawOf(), out = [stageBar()], map = byKey.get(comp.name);
   if (!groups.flat().length) return [...out, noPool()];
@@ -683,16 +703,19 @@ function resultsTab() {
   const put = (k, x) => save(s => { const r = s.results[slot()] ||= { marks: {} }, m = { ...r.marks[k], ...x }; for (const z of Object.keys(m)) if (m[z] === '' || m[z] == null) delete m[z]; if (Object.keys(m).length) r.marks[k] = m; else delete r.marks[k]; r.at = new Date().toISOString(); (r.on ||= {})[at + 1] ??= workday(); });
   const total = h('div', { class: 'tally' }), here = h('div', { class: 'tally small' }), outcome = h('div'), lines = h('ol', { class: 'marks' });
   const counts = t => [['المشاركون', t.all], ['الحضور', t.here], ...rule.timed || final ? [] : [['المتأهلون', t.through]], ...comp.kind === 'hadad' && !final ? [['يعاد', t.again]] : [], ['الغياب', t.away], ['المستبعد', t.out], ['لم يُسجل', t.blank]].map(([x, n]) => h('div', {}, h('b', {}, n), h('span', {}, x)));
-  // A result cleared before the draw changed belongs to other birds, so it is not offered.
-  const word = G > 1 ? `نتيجة ${d?.label || 'المجموعة'} ${at + 1}` : 'النتيجة', kept = saved.results[slot()]?.undo?.[at + 1], undo = kept?.group.length === g.filter(k => !k.includes('@')).length && kept.group.every(k => g.includes(k)) && kept;
+  const word = G > 1 ? `نتيجة ${d?.label || 'المجموعة'} ${at + 1}` : 'النتيجة', undo = clearedOf(comp, stage, at + 1, g);
   const later = () => { const next = nextStage(); return next && (drawOf(comp, next) || Object.keys(marksOf(comp, next)).length) ? `${STAGE[next]} له قرعة أو نتائج مسجلة. راجعه بعد التعديل لأن المتأهلين ممكن يتغيرون.` : ''; };
   // It stays in sight above the list, also while the group is still empty.
   const redo = button(`مسح ${word} وإعادة الإدخال`, async () => {
-    if (!g.some(k => marksOf()[k])) return toast(`ما في نتيجة مسجلة عشان تنمسح`, true);
+    if (!g.some(k => marksOf()[k])) return toast(NOTHING.redo, true);
     const M = marksOf(), keys = clearedKeys(g, M), away = keys.filter(k => !g.includes(k)).length;
-    if (await ask({ title: `إعادة إدخال ${word}`, body: [`ينمسح تسجيل ${birdsText(keys.length - away)}${G > 1 ? '، وباقي المجموعات ما تتغير' : ''}. تقدر ترجعه بعدها بزر «ترجيع النتيجة الممسوحة».`, away && `تنمسح معها نتيجة ${birdsText(away)} أعاد في مجموعة ثانية.`, shut && 'النتيجة معتمدة، وبتنفتح للتعديل وتحتاج اعتماد من جديد.', later()].filter(Boolean), yes: 'مسح وإعادة الإدخال', danger: true })) { swapGroup(at + 1, g); toast(`انمسحت ${word}، سجلها من جديد`); }
+    if (await ask({ title: `إعادة إدخال ${word}`, body: [`ينمسح تسجيل ${birdsText(keys.length - away)}${G > 1 ? '، وباقي المجموعات ما تتغير' : ''}. تقدر ترجعه بعدها بزر «${RESTORE}».`, away && `تنمسح معها نتيجة ${birdsText(away)} أعاد في مجموعة ثانية.`, shut && 'النتيجة معتمدة، وبتنفتح للتعديل وتحتاج اعتماد من جديد.', later()].filter(Boolean), yes: CLEAR, danger: true })) { swapGroup(at + 1, g); toast(`انمسحت ${word}، سجلها من جديد`); }
   }, 'btn ghost redo');
-  const putBack = async () => { if (!clearedKeys(g, marksOf()).length || await ask({ title: 'ترجيع النتيجة الممسوحة', body: 'النتيجة القديمة ترجع وتحل محل المسجل الحين، وتقدر تبدل بينهم مرة ثانية.', yes: 'ترجيع' })) { swapGroup(at + 1, g, undo); toast(`رجعت ${word}`); } };
+  const putBack = button(RESTORE, async () => {
+    if (!undo) return toast(saved.results[slot()]?.undo?.[at + 1] ? 'طيور المجموعة تغيرت بعد المسح، فالنتيجة القديمة ما تنطبق عليها.' : NOTHING.restore, true);
+    const over = clearedKeys(g, marksOf()).length, body = [over && 'النتيجة القديمة ترجع وتحل محل المسجل الحين، وتقدر تبدل بينهم مرة ثانية.', undo.lost && `ما ترجع نتيجة ${birdsText(undo.lost)} لأن مكانهم تغير بعد المسح.`, shut && 'النتيجة معتمدة، وبتنفتح للتعديل وتحتاج اعتماد من جديد.'].filter(Boolean);
+    if (!body.length || await ask({ title: RESTORE, body, yes: 'ترجيع' })) { swapGroup(at + 1, g, undo); toast(`رجعت ${word}`); }
+  }, `btn ghost restore${undo ? '' : ' idle'}`);
   // Every group at a glance: finished, started or still empty.
   const day = dayOf(comp, stage, at + 1), mates = day ? onDay(day) : [], strip = h('div', { class: 'strip', role: 'group', 'aria-label': 'مجموعات هذا اليوم' }), here1 = x => x.c === comp && x.s === stage && x.n === at + 1;
   const paintStrip = () => { if (mates.length < 2) return; strip.replaceChildren(...mates.map(x => { const { left, state } = stateOf(x); return h('button', { type: 'button', class: state, 'aria-current': String(here1(x)), 'aria-label': `${x.name}، ${left ? `باقي ${left}` : 'خلصت'}`, onclick: () => { openGroup({ c: x.c, s: x.s, ns: [x.n] }); } }, x.name); })); requestAnimationFrame(() => { const on = strip.querySelector('[aria-current=true]'); if (on) strip.scrollLeft += on.getBoundingClientRect().right - strip.getBoundingClientRect().right + 8; }); };
@@ -751,7 +774,7 @@ function resultsTab() {
   if (!d) out.push(h('p', { class: 'note' }, 'هذه المرحلة ما لها قرعة بعد، والأسماء بترتيب التسجيل. الأفضل تعمل القرعة قبل النتائج.'));
   else if (!d.approved) out.push(h('p', { class: 'note' }, 'القرعة غير معتمدة. لو عدتها بعد إدخال النتائج، النتائج تبقى مع الطيور لكن المجموعات تتغير.'));
   out.push(h('section', { class: 'card entry' }, day && h('div', { class: 'row between' }, h('b', {}, `مجموعات ${short(day)}`), button('كل اليوم', () => { visit('enter'); ui.enter = day; render(); }, 'btn ghost small')), mates.length > 1 && strip, h('p', { class: 'when' }, dayOf(comp, stage, at + 1) ? groupDate(at + 1) : 'بدون موعد في الجدول', ' ', button('تغيير الموعد', () => reschedule(comp, stage, [at + 1]), 'btn ghost small')), G > 1 && h('div', { class: 'row between pager' }, h('button', { type: 'button', class: 'btn ghost', disabled: !at, onclick: () => move(at - 1) }, 'السابقة'), h('select', { 'aria-label': 'المجموعة', onchange: e => move(+e.target.value) }, groups.map((_, i) => h('option', { value: i, selected: i === at }, `${label} ${i + 1}`))), h('button', { type: 'button', class: 'btn ghost', disabled: at === G - 1, onclick: () => move(at + 1) }, 'التالية')), G > 1 && here,
-      shut && h('p', { class: 'note' }, 'النتيجة معتمدة ومقفلة. اضغط «فتح للتعديل» لو تحتاج تصحيح.'), h('div', { class: 'row' }, redo), undo && h('div', { class: 'note undo' }, h('span', {}, `انمسحت ${word} ${when(undo.at)}.`), button('ترجيع النتيجة الممسوحة', putBack, 'btn ghost small')), g.length > 8 && h('div', { class: 'sift' }, seek, h('label', { class: 'check' }, only, 'الباقي فقط')), lines, none1,
+      shut && h('p', { class: 'note' }, 'النتيجة معتمدة ومقفلة. اضغط «فتح للتعديل» لو تحتاج تصحيح.'), h('div', { class: 'row fix' }, redo, putBack), undo && h('p', { class: 'note' }, `انمسحت ${word} ${when(undo.at)}، وتقدر ترجعها.`), g.length > 8 && h('div', { class: 'sift' }, seek, h('label', { class: 'check' }, only, 'الباقي فقط')), lines, none1,
       h('div', { class: 'row' }, !shut && button('الباقي حضر', () => { for (const k of g) { const m = marksOf()[k] || {}; if (!m.s && !m.t && !m.w) put(k, { s: 'ح' }); } render(); }, 'btn ghost'),
         shut ? button('فتح للتعديل', () => { save(s => { s.results[slot()].done = false; }); render(); }, 'btn ghost') : button('اعتماد النتيجة', async () => { const M = marksOf(), t = tally(groups.flat(), M), lost = groups.flat().filter(k => M[k]?.s === 'ع' && !M[k].to).length; if (lost) return toast(`باقي ${birdsText(lost)} «يعاد» بدون مجموعة، اختر المجموعة أولًا`, true); if (await ask({ title: 'اعتماد النتيجة', body: t.blank ? `باقي ${birdsText(t.blank)} بدون تسجيل. تعتمد النتيجة بدونهم؟` : 'تنقفل النتيجة ولا تتغير إلا لو فتحتها للتعديل.', yes: 'اعتماد' })) { save(s => { (s.results[slot()] ||= { marks: {} }).done = true; }); render(); toast('اعتمدت النتيجة'); } }, 'btn gold'), follow, button('مشاركة النتيجة نصًا', () => shareText(asText()), 'btn ghost')),
       G > 1 && h('div', { class: 'row between' }, h('b', {}, `كل مجموعات ${nice(comp)}`), done1), G > 1 && map1,
@@ -774,6 +797,9 @@ function trade(k, other, why) {
   save(s => {
     s.draws[slot()] = { ...structuredClone(d), groups: d.groups.map(g => g.map(swap)), edited: new Date().toISOString() };
     const M = s.results[slot()]?.marks; if (M?.[k]) { M[other] = M[k]; delete M[k]; s.results[slot()].at = new Date().toISOString(); }
+    // A cleared result stays with the turn too, so it can still be put back after the trade.
+    const swapKey = z => [swap(birdOf(z)), ...z.split('@').slice(1)].join('@');
+    for (const u of Object.values(s.results[slot()]?.undo || {})) if (u.group.some(z => z === k || z === other)) { u.group = u.group.map(swap); u.marks = Object.fromEntries(Object.entries(u.marks).map(([z, m]) => [swapKey(z), m])); }
     shift(s, why, other, was[1], was[0]); shift(s, why, k, was[0], was[1]);
   });
 }
@@ -1160,7 +1186,7 @@ function enterPage() {
       h('div', { class: 'tally' }, [['خلصت', `${full}/${list.length}`], ['طيور اليوم', sum(t => t.all)], ['حضور', sum(t => t.here)], ['غياب', sum(t => t.away)], ['لم يُسجل', sum(t => t.blank)]].map(([t, v]) => h('div', {}, h('b', {}, v), h('span', {}, t)))),
       next && h('div', { class: 'row' }, button(full || states.some(x => x.state) ? `متابعة: ${next.name}` : `ابدأ: ${next.name}`, () => openGroup({ c: next.c, s: next.s, ns: [next.n] }), 'btn gold big')),
       extras(day).length > 0 && h('p', { class: 'note' }, `في الجدول أيضًا: ${extras(day).map(([, p, t]) => `${t} (${PERIOD[p]})`).join('، ')}`),
-      old.length > 0 && h('div', { class: 'note bad' }, h('p', {}, 'أيام سابقة ما خلصت نتائجها:'), h('div', { class: 'row' }, old.map(([d, n]) => button(`${short(d)} (${groupsText(n)})`, () => turn(d), 'btn ghost small')))), ...daySections(day)),
+      old.length > 0 && h('div', { class: 'note bad' }, h('p', {}, 'أيام سابقة ما خلصت نتائجها:'), h('div', { class: 'row' }, old.map(([d, n]) => button(`${short(d)} (${groupsText(n)})`, () => turn(d), 'btn ghost small')))), fixButtons(list), ...daySections(day)),
     h('section', { class: 'card' }, h('h2', {}, 'خطوات اليوم'), h('ol', { class: 'steps' },
       step(1, 'اطبع الكشوف قبل البداية', h('div', { class: 'row' }, button('طباعة الأسماء والتفريغ', () => printDay(day, 'print'), 'btn ghost small'), button('PDF', () => printDay(day), 'btn ghost small'), list.some(g => g.c.kind === 'dawo') && button('إكسل جهاز الحساس للدعو', () => sensorDay(day), 'btn ghost small'))),
       step(2, 'أدخل النتائج', h('p', { class: 'muted' }, full === list.length ? 'كل المجموعات خلصت.' : `خلصت ${full} من ${list.length}.`)),
@@ -1310,7 +1336,7 @@ async function open(data) {
   const newer = Object.entries(DATA.draws).filter(([k, d]) => { const mine = saved.draws[k]; return mine && d.run && d.at > (mine.edited || mine.at); });
   if (newer.length) save(s => { for (const [k, d] of newer) { if (JSON.stringify(d.groups) !== JSON.stringify(s.draws[k].groups)) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); delete s.draws[k]; } });
   await freshStart(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225zm').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225zn').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
@@ -1324,7 +1350,7 @@ async function open(data) {
   root.append(dock); document.body.replaceChildren(root);
   const signal = () => { root.querySelector('.top').classList.toggle('off', !navigator.onLine); root.querySelector('.top .up').textContent = navigator.onLine ? `آخر تحديث ${DATA.updated}` : 'بدون إنترنت، شغلك ينحفظ'; };
   hearReader(); addEventListener('online', signal); addEventListener('offline', signal); signal();
-  navigator.storage?.persist?.().catch(() => {}); navigator.serviceWorker?.register(url('sw.js')).catch(e => console.warn(e));
+  navigator.storage?.persist?.().catch(() => {}); navigator.serviceWorker?.register(url('sw.js'), { updateViaCache: 'none' }).catch(e => console.warn(e));
   addEventListener('storage', async e => { if (e.key !== STORE && e.key !== SEALED) return; saved = load(); if (e.key === SEALED) { await loadSealed(); setUp(); } if (!document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input'))) render(); });
-  addEventListener('popstate', onBack); render(); startSync();
+  addEventListener('popstate', onBack); root.append(h('footer', {}, versionLine())); render(); startSync(); check(true);
 }

@@ -1,6 +1,6 @@
 // Keeps the admin area working where there is no signal. Everything stored here is what the site already serves; the data stays encrypted.
-const TAG = '20261225zm', CACHE = 'marmi-' + TAG, v = f => `admin/${f}?v=${TAG}`;
-const FILES = ['./', 'admin/data.json', ...['app.js', 'app.css', 'ui.js', 'draw.js', 'kin.js', 'records.js', 'outcome.js', 'sheets.js', 'office.js', 'sync.js', 'transfer.js', 'scan.js'].map(v),
+const TAG = '20261225zn', CACHE = 'marmi-' + TAG, v = f => `admin/${f}?v=${TAG}`;
+const FILES = ['./', 'admin/data.json', ...['app.js', 'app.css', 'ui.js', 'draw.js', 'kin.js', 'records.js', 'outcome.js', 'sheets.js', 'office.js', 'sync.js', 'transfer.js', 'scan.js', 'fresh.js'].map(v),
   'admin/lib/zxing.min.js?v=0.23.0', 'admin/fonts/Tajawal-Regular.ttf', 'admin/fonts/Tajawal-Bold.ttf', ...['gannas-mark', 'marmi', 'hero', 'hero-wide', 'feather', 'section', 'section-sand', 'section-green'].map(f => `admin/img/${f}.png`),
   ...['pdf-lib', 'fontkit.umd', 'exceljs', 'docx'].map(f => `admin/lib/${f}.min.js`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting())));
@@ -12,7 +12,7 @@ self.addEventListener('fetch', e => {
     const c = await caches.open(CACHE);
     if (u.searchParams.has('v')) return await c.match(r) || fetch(r);
     // The newest copy comes first; the stored one only when there is no signal or it is too slow.
-    const kept = () => c.match(r.mode === 'navigate' ? './' : r, { ignoreSearch: true }), net = fetch(r).then(x => { if (x.ok && !u.search) c.put(r.mode === 'navigate' ? './' : r, x.clone()); return x; });
+    const kept = () => c.match(r.mode === 'navigate' ? './' : r, { ignoreSearch: true }), net = fetch(r, r.mode === 'navigate' ? { cache: 'no-cache' } : undefined).then(x => { if (x.ok && !u.search) c.put(r.mode === 'navigate' ? './' : r, x.clone()); return x; });
     const slow = new Promise(ok => setTimeout(async () => { const k = await kept(); if (k) ok(k); }, 8000));
     try { return await Promise.race([net, slow]); } catch (x) { const k = await kept(); if (k) return k; throw x; }
   })());
