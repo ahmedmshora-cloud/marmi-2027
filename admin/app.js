@@ -1,10 +1,11 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225w';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225w';
-import { people, pairKey } from './kin.js?v=20261225w';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips } from './records.js?v=20261225w';
-import { RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225w';
-import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225w';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225x';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225x';
+import { people, pairKey } from './kin.js?v=20261225x';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips } from './records.js?v=20261225x';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225x';
+import { SPACE, join, same, full, zip, unzip, space, Refused } from './sync.js?v=20261225x';
+import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225x';
 
 const YEAR = 'مرمي 2027', STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed', DEVICE = 'marmi-device', SESSION = 'marmi-admin';
 const url = p => new URL(p, document.baseURI);
@@ -34,7 +35,8 @@ async function seal(value) {
   return { salt: vault.salt, iterations: vault.iterations, iv: text64(iv), box: text64(box) };
 }
 // The salt changes with every publication, so an older box needs its key worked out again from the same password and device key.
-const unseal = async box => opened(box.salt === vault.salt && box.iterations === vault.iterations ? vault.key : await keyFor(vault.secret, box), box);
+const oldKeys = new Map(), oldKey = box => { const id = box.salt + box.iterations; if (!oldKeys.has(id)) oldKeys.set(id, keyFor(vault.secret, box)); return oldKeys.get(id); };
+const unseal = async box => opened(box.salt === vault.salt && box.iterations === vault.iterations ? vault.key : await oldKey(box), box);
 export async function login(password) {
   const secret = `admin\n${clean(password)}\n${store(localStorage, DEVICE)}`, data = await unlock(secret);
   if (!data) return false;
@@ -64,13 +66,13 @@ function save(change) {
   // Read again first, so that two open tabs do not overwrite each other's draws.
   saved = load(); change(saved);
   try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch { toast('المتصفح رفض الحفظ. نزل ملف القرعة الآن حتى لا تضيع.', true); }
-  paintWork();
+  paintWork(); syncSoon();
 }
 // Corrections and family links carry names and phones, so they are kept encrypted on the device.
 async function saveSealed(change) {
   change(sealed); setUp();
   if (!store(localStorage, SEALED, JSON.stringify(await seal(sealed)))) toast('المتصفح رفض حفظ التعديل. نزل النسخة الاحتياطية الآن حتى لا يضيع.', true);
-  paintWork();
+  paintWork(); syncSoon();
 }
 async function loadSealed() {
   const box = store(localStorage, SEALED); if (!box) { sealed = none(); return; }
@@ -84,8 +86,8 @@ const hasWork = () => !!(Object.keys(saved.draws).length || Object.keys(saved.re
 const work = () => ({ draws: saved.draws, finalists: saved.finalists, results: saved.results, set: saved.set, shifts: saved.shifts || [], ...sealed });
 const print32 = () => { const t = JSON.stringify(work()); let n = 5381; for (let i = 0; i < t.length; i++) n = (n * 33 ^ t.charCodeAt(i)) | 0; return `${t.length}.${n}`; };
 function pending() {
-  if (!hasWork() || saved.print === print32()) return [];
-  const since = saved.kept || '', after = list => list.filter(x => (x.at || '') > since).length, out = [], title = id => { const [n, st] = id.split('|'), c = DATA.comps.find(x => x.name === n); return c ? nice(c) + (st ? ` (${STAGE[st]})` : '') : n; };
+  if (link ? baseDoc && same(full(snapshot()), baseDoc) : !hasWork() || saved.print === print32()) return [];
+  const since = (link ? cloud.at : saved.kept) || '', after = list => list.filter(x => (x.at || '') > since).length, out = [], title = id => { const [n, st] = id.split('|'), c = DATA.comps.find(x => x.name === n); return c ? nice(c) + (st ? ` (${STAGE[st]})` : '') : n; };
   for (const [id, x] of Object.entries(saved.results)) if ((x.at || '') > since) out.push(`نتائج ${title(id)}`);
   for (const [id, d] of Object.entries(saved.draws)) if ((d.edited || d.at || '') > since) out.push(`قرعة ${title(id)}`);
   const edits = after(sealed.log), added = after(Object.values(sealed.added).flat()), gone = after(Object.values(sealed.gone));
@@ -97,8 +99,100 @@ function pending() {
 let dock;
 function paintWork() {
   if (!root) return; const n = pending().length;
+  if (dock) dock.querySelector('[data-work] span:not(.ic)').textContent = !link ? 'إرسال' : cloud.bad ? 'مشكلة' : !navigator.onLine ? 'بدون نت' : n ? 'يتزامن' : 'متزامن';
   for (const b of root.querySelectorAll('[data-work]')) { b.classList.toggle('due', !!n); const i = b.querySelector('i'); i.textContent = n || ''; i.hidden = !n; b.setAttribute('aria-label', n ? `${b.dataset.work}، ${n} ما انرسلت` : b.dataset.work); }
 }
+// ---------- the same work on every device
+const LINK = 'marmi-admin-link', BASE = 'marmi-admin-base', CLASH = 'marmi-admin-clash', EVERY = 15000, HIDDEN = ['edits', 'log', 'kin', 'added', 'gone', 'moves'];
+let link = '', baseDoc = null, cloud = { at: '', bad: '' }, crossed = [], busy = false, quiet = false, timer = 0, stale = false;
+const snapshot = () => ({ draws: saved.draws, finalists: saved.finalists, results: saved.results, set: saved.set, shifts: saved.shifts || [], wiped: saved.wiped || {}, ...sealed });
+const keepSealed = async (k, v) => store(localStorage, k, v == null ? null : JSON.stringify(await seal(v))), readSealed = async k => { const x = store(localStorage, k); return x ? unseal(JSON.parse(x)).catch(() => null) : null; };
+function syncSoon(ms = 2500) { if (!link || quiet) return; clearTimeout(timer); timer = setTimeout(syncNow, ms); }
+async function syncNow() {
+  if (!link || !navigator.onLine) return paintWork();
+  if (busy || document.querySelector('dialog[open]')) return syncSoon(3000);
+  busy = true;
+  try { await (navigator.locks ? navigator.locks.request('marmi-sync', exchange) : exchange()); cloud = { at: new Date().toISOString(), bad: '' }; }
+  catch (e) { if (e instanceof Refused) cloud = { ...cloud, bad: e.message }; else { console.warn(e); syncSoon(20000); } }
+  finally { busy = false; paintWork(); const s = view.querySelector('.link-state'); if (s) s.textContent = linkState(); }
+}
+async function exchange() {
+  const far = space(link);
+  for (let i = 0; i < 6; i++) {
+    const { sha, box } = await far.read(), opened1 = box && await unseal(box), theirs = opened1 && full(opened1.z ? await unzip(raw(opened1.z)) : opened1.doc);
+    if (box && !theirs) throw new Refused('المحفوظ في المزامنة بكلمة مرور ثانية');
+    const base = await readSealed(BASE), undo = theirs && !base && hasWork() ? await seal({ saved, sealed }) : null;
+    // From here to the end of taking the other device's work in, nothing waits, so no tap is lost in between.
+    if (document.querySelector('dialog[open]')) { syncSoon(3000); return; }
+    saved = load(); const mine = full(snapshot()), { doc, clash: cross } = theirs ? join(base, mine, theirs) : { doc: mine, clash: [] };
+    if (theirs && !same(doc, mine)) { if (undo) store(localStorage, TRASH, JSON.stringify(undo)); await adopt(doc, cross); }
+    if (theirs) { await keepSealed(BASE, theirs); baseDoc = theirs; }
+    if (cross.length) await keepCrossed(cross);
+    if (theirs && same(doc, theirs)) return;
+    const next = typeof CompressionStream === 'function' ? { z: text64(await zip(doc)) } : { doc };
+    if (await far.write(await seal(next), sha)) { await keepSealed(BASE, doc); baseDoc = doc; return; }
+  }
+  throw new Error('busy');
+}
+async function adopt(doc, cross) {
+  quiet = true;
+  try {
+    const done = saveSealed(() => { sealed = Object.fromEntries(HIDDEN.map(k => [k, doc[k]])); });
+    save(s => { for (const k of ['draws', 'finalists', 'results', 'set', 'shifts', 'wiped']) s[k] = structuredClone(doc[k]); for (const x of cross) if (x.draw) s.archive.unshift({ ...x.lose, slot: x.path[1], closed: new Date().toISOString() }); });
+    await done;
+  } finally { quiet = false; }
+  if (view.contains(document.activeElement?.closest('input,select'))) stale = true; else { const y = scrollY; render(); scrollTo(0, y); }
+  toast('وصل جديد من جهازك الثاني');
+}
+// The same thing changed on both devices in different ways: this device's value stands until the user says otherwise.
+async function keepCrossed(list) {
+  const at = new Date().toISOString(); crossed = [...list.map(x => ({ at, path: x.path, mine: x.mine, theirs: x.theirs, draw: !!x.draw })), ...crossed.filter(o => !list.some(x => same(x.path, o.path)))].slice(0, 60);
+  await keepSealed(CLASH, crossed); if (!stale) render();
+}
+const dropCrossed = async x => { crossed = crossed.filter(o => o !== x); await keepSealed(CLASH, crossed.length ? crossed : null); render(); };
+function crossText(x) {
+  const [part, id, , k] = x.path, [name, st] = String(id).split('|'), c = DATA.comps.find(y => y.name === name), where = c ? nice(c) + (st ? ` (${STAGE[st]})` : '') : '', say = m => !m ? 'بدون تسجيل' : [m.s ? STATUS[m.s] + (m.to ? ` في المجموعة ${m.to}` : '') : '', m.t, m.w ? ['', 'الأول', 'الثاني', 'الثالث'][m.w] : ''].filter(Boolean).join('، ') || 'بدون تسجيل';
+  if (x.draw) return [`قرعة ${where} تغيرت على الجهازين`, 'اعتمدنا الأحدث، والثانية محفوظة في سجل القرعات السابقة', ''];
+  if (part === 'results') { const r = byKey.get(name)?.get(birdOf(k)); return [`نتيجة ${r ? shownName(r) : ''}، ${where}`, say(x.mine), say(x.theirs)]; }
+  if (part === 'edits') { const r = DATA.comps.map(y => byKey.get(y.name).get(id)).find(Boolean); return [`${x.path[2]}: ${r?.n || ''}`, x.mine?.to || 'فاضي', x.theirs?.to || 'فاضي']; }
+  return [where ? `إعدادات ${where}` : 'بيانات مشارك', 'قيمة هذا الجهاز', 'قيمة الجهاز الثاني'];
+}
+async function takeTheirs(x) {
+  const [part, ...rest] = x.path, set = o => { const last = rest.at(-1); let at = o[part]; for (const k of rest.slice(0, -1)) at = at[k] ||= {}; if (Array.isArray(at)) at.splice(at.findIndex(y => y.k === last), 1, x.theirs); else if (x.theirs === undefined) delete at[last]; else at[last] = x.theirs; };
+  if (HIDDEN.includes(part)) await saveSealed(set); else save(s => { set(s); if (part === 'results') s.results[rest[0]].at = new Date().toISOString(); });
+  await dropCrossed(x);
+}
+const crossCard = () => crossed.length > 0 && h('section', { class: 'card' }, h('h2', {}, `تغيرت على الجهازين (${crossed.length})`), h('p', { class: 'muted' }, 'نفس الشيء انكتب بشكل مختلف على الجهازين. اختر الصح.'),
+  h('ul', { class: 'log' }, crossed.map(x => { const [t, a, b] = crossText(x); return h('li', {}, h('span', {}, h('b', {}, t), x.draw && h('small', { class: 'lines' }, a)), h('div', { class: 'row' }, x.draw ? button('تمام', () => dropCrossed(x), 'btn ghost small') : [button(`هذا الجهاز: ${a}`, () => dropCrossed(x), 'btn small'), button(`الجهاز الثاني: ${b}`, () => takeTheirs(x), 'btn ghost small')])); })));
+const linkState = () => cloud.bad || (!navigator.onLine ? 'بدون إنترنت. شغلك محفوظ هنا وينتقل أول ما يرجع النت.' : !cloud.at ? 'جاري المزامنة...' : pending().length ? 'جاري إرسال آخر تعديل...' : `كل شيء متزامن، آخر مرة ${new Date(cloud.at).toLocaleTimeString('ar-QA-u-nu-latn', { hour: 'numeric', minute: '2-digit' })}`);
+async function connect(token) {
+  if (!/^(github_pat_|ghp_)\w{20,}$/.test(token)) throw new Error('المفتاح يبدأ بـ github_pat_، انسخه كامل من GitHub');
+  await space(token).read(); link = token; await keepSealed(LINK, token); cloud = { at: '', bad: '' }; await syncNow(); if (cloud.bad) throw new Error(cloud.bad); render(); toast('انربط هذا الجهاز');
+}
+function linkCard() {
+  if (link) return h('section', { class: 'card' }, h('h2', {}, 'أجهزتك المربوطة'), h('p', { class: 'note link-state', role: 'status' }, linkState()),
+    h('p', {}, 'أي قرعة أو نتيجة أو تعديل على جهاز يظهر على الثاني خلال ثواني. لازم يكون الموقع مفتوح والنت شغال.'),
+    h('div', { class: 'row' }, button('ربط جهاز ثاني', async () => { const code = btoa(JSON.stringify(await seal(link))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); await shareText(`${location.origin}${location.pathname}#sync=${code}`); }, 'btn gold big'), button('مزامنة الآن', async () => { await syncNow(); render(); }, 'btn ghost'),
+      button('فك ربط هذا الجهاز', async () => { if (await ask({ title: 'فك ربط هذا الجهاز', body: 'شغلك يبقى على الجهاز، لكن ما ينتقل منه ولا إليه شيء.', yes: 'فك الربط' })) { link = ''; baseDoc = null; cloud = { at: '', bad: '' }; store(localStorage, LINK, null); store(localStorage, BASE, null); render(); } }, 'btn ghost')),
+    h('p', { class: 'muted' }, 'رابط الجهاز الثاني مشفر، وما يشتغل إلا على جهاز مفعل وبكلمة مرور admin.'));
+  const input = h('input', { type: 'password', autocomplete: 'off', placeholder: 'github_pat_...', 'aria-label': 'مفتاح المزامنة', dir: 'ltr' });
+  return h('section', { class: 'card' }, h('h2', {}, 'ربط اللاب توب والموبايل'), h('p', {}, 'مرة وحدة فقط على جهاز واحد، والثاني ينربط برابط.'),
+    h('ol', { class: 'due' }, h('li', {}, h('a', { href: `https://github.com/settings/personal-access-tokens/new?name=marmi-sync&description=Marmi+devices&target_name=${SPACE.owner}&expires_in=366&contents=write`, target: '_blank', rel: 'noopener' }, 'افتح صفحة المفتاح في GitHub')), h('li', {}, 'تحت ', h('bdi', {}, 'Repository access'), ' اختر ', h('bdi', {}, 'Only select repositories'), '، وبعدها ', h('bdi', {}, 'marmi-sync')), h('li', {}, 'اضغط ', h('bdi', {}, 'Generate token'), ' وانسخ المفتاح'), h('li', {}, 'الصقه هنا واضغط «ربط»')),
+    h('div', { class: 'row' }, h('div', { class: 'grow' }, input), button('ربط', () => connect(input.value.trim()), 'btn gold')));
+}
+// A link made on a joined device carries the key, sealed under the admin password.
+async function acceptLink() {
+  const m = location.hash.match(/^#sync=([\w-]+)$/); if (!m) return; history.replaceState(null, '', location.pathname);
+  try { const token = await unseal(JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))); if (!token) throw 0; await connect(token); visit('keep'); } catch (e) { toast(e?.message?.match(/[\u0600-\u06ff]/) ? e.message : 'رابط الربط ما اشتغل. اعمل رابط جديد من الجهاز الأول.', true); }
+}
+async function startSync() {
+  link = await readSealed(LINK) || ''; baseDoc = link ? await readSealed(BASE) : null; crossed = await readSealed(CLASH) || [];
+  if (crossed.length) render(); await acceptLink(); syncNow();
+  setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, EVERY);
+  document.addEventListener('visibilitychange', () => syncNow()); addEventListener('online', () => syncNow()); addEventListener('hashchange', acceptLink);
+  view.addEventListener('focusout', () => setTimeout(() => { if (stale && !view.contains(document.activeElement?.closest('input,select')) && !document.querySelector('dialog[open]')) { stale = false; const y = scrollY; render(); scrollTo(0, y); } }, 300));
+}
+
 // One tap: the encrypted copy goes to the phone's share sheet, or is downloaded where files cannot be shared.
 async function sendWork(share = true) {
   if (!hasWork()) throw new Error('ما في قرعات أو نتائج أو تعديلات على هذا الجهاز بعد');
@@ -230,7 +324,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261225w');
+const office = () => import('./office.js?v=20261225x');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([, i]) => c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -806,7 +900,8 @@ function homePage() {
   const todo = [...late.map(x => [`${nice(x.c)}: ${plural(x.late, 'تغيير واحد ما دخل', 'تغييرين ما دخلوا', 'تغييرات ما دخلت', 'تغيير ما دخل')} القرعة`, 'تحديث القرعة', () => open(x.c, 'draw')]),
     wait.length && [`${plural(wait.length, 'قرعة واحدة تنتظر', 'قرعتين تنتظر', 'قرعات تنتظر', 'قرعة تنتظر')} اعتمادك`, 'مراجعة', () => open(wait[0].c, 'draw')],
     warn && [`${plural(warn, 'تنبيه واحد', 'تنبيهين', 'تنبيهات', 'تنبيه')} على الشرائح والحجول`, 'عرض', () => open(info.reduce((a, b) => b.warn > a.warn ? b : a).c, 'data')],
-    pending().length && ['عندك شغل على هذا الجهاز ما انرسل', 'حفظ وإرسال', () => visit('keep')]].filter(Boolean);
+    crossed.length && [`${plural(crossed.length, 'تغيير واحد مختلف', 'تغييرين مختلفين', 'تغييرات مختلفة', 'تغيير مختلف')} بين جهازيك`, 'اختيار', () => visit('keep')], cloud.bad && [`المزامنة واقفة: ${cloud.bad}`, 'حل المشكلة', () => visit('keep')],
+    !link && pending().length && ['عندك شغل على هذا الجهاز ما انرسل', 'حفظ وإرسال', () => visit('keep')]].filter(Boolean);
   // Search over every competition at once.
   const found = h('div', { class: 'cards' }), look = q => {
     const found1 = matches(all, q), hits = found1 || [], cache = new Map();
@@ -844,11 +939,11 @@ function backup() {
     render(); toast('رجعت البيانات من الملف');
   } });
   const due = pending();
-  return h('section', { class: 'card' }, h('h2', {}, 'شغلك على هذا الجهاز'),
-    due.length ? h('div', { class: 'note' }, h('b', {}, saved.kept ? `تغيرت بعد آخر نسخة (${when(saved.kept)}):` : 'على هذا الجهاز وما انرسل بعد:'), h('ul', { class: 'due' }, due.map(t => h('li', {}, t)))) : h('p', { class: 'note' }, hasWork() ? `كل شغلك محفوظ في آخر نسخة (${when(saved.kept)}).` : 'ما في شغل على هذا الجهاز بعد.'),
-    h('div', { class: 'row' }, button('إرسال الشغل', () => sendWork(), 'btn gold big'), button('تنزيل نسخة كاملة', () => sendWork(false), 'btn ghost'), button('استرجاع من ملف', () => input.click(), 'btn ghost'), input),
-    h('p', {}, 'اضغط «إرسال الشغل» وأرسل الملف لي في المحادثة، وأنا أحدث الملفات وأنشره على كل الأجهزة. نفس الملف يفتح على أي جهاز مفعل من «استرجاع من ملف».'),
-    h('p', { class: 'muted' }, 'القرعات والنتائج والتعديلات تنحفظ على هذا الجهاز وهذا المتصفح فقط لين ترسلها. الملف مشفر وما ينفتح إلا من دخول admin.'));
+  return h('section', { class: 'card' }, h('h2', {}, link ? 'نسخة احتياطية' : 'شغلك على هذا الجهاز'),
+    link ? null : due.length ? h('div', { class: 'note' }, h('b', {}, saved.kept ? `تغيرت بعد آخر نسخة (${when(saved.kept)}):` : 'على هذا الجهاز وما انرسل بعد:'), h('ul', { class: 'due' }, due.map(t => h('li', {}, t)))) : h('p', { class: 'note' }, hasWork() ? `كل شغلك محفوظ في آخر نسخة (${when(saved.kept)}).` : 'ما في شغل على هذا الجهاز بعد.'),
+    h('div', { class: 'row' }, !link && button('إرسال الشغل', () => sendWork(), 'btn gold big'), button('تنزيل نسخة كاملة', () => sendWork(false), 'btn ghost'), button('استرجاع من ملف', () => input.click(), 'btn ghost'), input),
+    h('p', {}, link ? 'شغلك ينحفظ ويوصل لأجهزتك المربوطة لوحده. نزل نسخة لو حبيت تحتفظ بها في مكان ثاني.' : 'اضغط «إرسال الشغل» وأرسل الملف لي في المحادثة، وأنا أحدث الملفات وأنشره على كل الأجهزة. نفس الملف يفتح على أي جهاز مفعل من «استرجاع من ملف».'),
+    h('p', { class: 'muted' }, link ? 'الملف مشفر وما ينفتح إلا من دخول admin.' : 'القرعات والنتائج والتعديلات تنحفظ على هذا الجهاز وهذا المتصفح فقط لين ترسلها. الملف مشفر وما ينفتح إلا من دخول admin.'));
 }
 
 // Clears what was tried on this device. The published data is never touched, and what was cleared can be put back.
@@ -863,27 +958,27 @@ function trials() {
   const hasA = marks > 0 || Object.keys(saved.results).length > 0 || rounds > 0, hasB = !!data, hasC = loose.length > 0, old = !!store(localStorage, TRASH);
   const wipe = async () => {
     const x = hasA && a.checked, y = hasB && b.checked, z = hasC && c.checked; if (!x && !y && !z) throw new Error('اختر وش تمسح أولًا');
-    if (!await ask({ title: 'مسح التجارب', body: [`ينمسح من هذا الجهاز: ${[x && 'النتائج', y && 'تعديلات البيانات', z && 'القرعات غير المعتمدة'].filter(Boolean).join('، ')}.`, kept.length ? `تبقى القرعة المعتمدة: ${names(kept)}.` : 'ما في قرعة معتمدة على هذا الجهاز.', 'البيانات المنشورة على الموقع ما تتغير.'], yes: 'مسح', danger: true })) return;
+    if (!await ask({ title: 'مسح التجارب', body: [`ينمسح من ${link ? 'كل أجهزتك المربوطة' : 'هذا الجهاز'}: ${[x && 'النتائج', y && 'تعديلات البيانات', z && 'القرعات غير المعتمدة'].filter(Boolean).join('، ')}.`, kept.length ? `تبقى القرعة المعتمدة: ${names(kept)}.` : 'ما في قرعة معتمدة على هذا الجهاز.', 'البيانات المنشورة على الموقع ما تتغير.'], yes: 'مسح', danger: true })) return;
     if (!store(localStorage, TRASH, JSON.stringify(await seal({ saved, sealed })))) throw new Error('المتصفح رفض حفظ نسخة للتراجع، فما مسحت شيء');
     if (y) await saveSealed(() => { sealed = none(); });
-    save(s => { if (x) { s.results = {}; s.finalists = {}; for (const id of Object.keys(s.draws)) if (!base(id)) delete s.draws[id]; } if (y) s.shifts = []; if (z) for (const [id] of loose) delete s.draws[id]; });
+    save(s => { if (x) { s.results = {}; s.finalists = {}; for (const id of Object.keys(s.draws)) if (!base(id)) delete s.draws[id]; } if (y) s.shifts = []; const at = new Date().toISOString(); s.wiped = { ...s.wiped, ...(x ? { results: at } : {}), ...(y ? { data: at } : {}) }; if (z) for (const [id] of loose) delete s.draws[id]; });
     ui.group = {}; render(); toast('انمسحت التجارب');
   };
   const back = async () => {
     const x = await unseal(JSON.parse(store(localStorage, TRASH))).catch(() => null); if (!x) throw new Error('ما قدرت أفتح النسخة الممسوحة');
     if (!await ask({ title: 'التراجع عن المسح', body: 'يرجع كل شيء على هذا الجهاز مثل ما كان قبل المسح، وأي شغل بعد المسح ينشال.', yes: 'ترجيع', danger: true })) return;
-    await saveSealed(() => { sealed = { ...none(), ...x.sealed }; }); save(s => { for (const k of Object.keys(s)) delete s[k]; Object.assign(s, blank(), x.saved); }); store(localStorage, TRASH, null); render(); toast('رجع كل شيء');
+    await saveSealed(() => { sealed = { ...none(), ...x.sealed }; }); save(s => { const w = s.wiped; for (const k of Object.keys(s)) delete s[k]; Object.assign(s, blank(), x.saved, w ? { wiped: w } : {}); }); store(localStorage, TRASH, null); render(); toast('رجع كل شيء');
   };
   if (!hasA && !hasB && !hasC && !old) return null;
-  return h('section', { class: 'card trials' }, h('h2', {}, 'مسح التجارب من هذا الجهاز'), hasA || hasB || hasC ? [hasA && A, hasB && B, hasC && C, h('p', { class: 'note' }, kept.length ? `القرعة المعتمدة تبقى مثل ما هي: ${names(kept)}.` : 'ما في قرعة معتمدة على هذا الجهاز. لو اعتمدتها على جهاز ثاني، امسح التجارب من هناك.')] : h('p', { class: 'muted' }, 'ما بقيت تجارب على هذا الجهاز.'),
+  return h('section', { class: 'card trials' }, h('h2', {}, link ? 'مسح التجارب من كل الأجهزة' : 'مسح التجارب من هذا الجهاز'), hasA || hasB || hasC ? [hasA && A, hasB && B, hasC && C, h('p', { class: 'note' }, kept.length ? `القرعة المعتمدة تبقى مثل ما هي: ${names(kept)}.` : 'ما في قرعة معتمدة على هذا الجهاز. لو اعتمدتها على جهاز ثاني، امسح التجارب من هناك.')] : h('p', { class: 'muted' }, 'ما بقيت تجارب على هذا الجهاز.'),
     h('div', { class: 'row' }, (hasA || hasB || hasC) && button('مسح التجارب', wipe, 'btn danger'), old && button('التراجع عن آخر مسح', back, 'btn ghost')));
 }
 
 // ---------- frame
-const TABS = [['draw', 'القرعة', drawTab], ['sheets', 'الكشوف', sheetsTab], ['results', 'النتائج', resultsTab], ['data', 'البيانات', dataTab], ['keep', 'الحفظ', () => [backup(), trials()]]];
+const TABS = [['draw', 'القرعة', drawTab], ['sheets', 'الكشوف', sheetsTab], ['results', 'النتائج', resultsTab], ['data', 'البيانات', dataTab], ['keep', 'الحفظ', () => [linkCard(), crossCard(), backup(), trials()]]];
 let page = 'home';
 function go(c) { page = ''; comp = c; stage = 'main'; ui.search = ''; render(); scrollTo(0, 0); }
-const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], keep: ['حفظ وإرسال', () => [h('div', { class: 'head' }, h('h1', {}, 'حفظ الشغل وإرساله')), backup(), trials()]] };
+const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], keep: ['حفظ وإرسال', () => [h('div', { class: 'head' }, h('h1', {}, 'حفظ الشغل وإرساله')), linkCard(), crossCard(), backup(), trials()]] };
 const ICON = { home: '<path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/>', find: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>', day: '<path d="M5 20V11M12 20V4M19 20v-6"/>', kass: '<path d="M3 11.500L21 4l-6 17-4-7z"/>', keep: '<path d="M12 15V4M7.500 8.500L12 4l4.500 4.500M4 14v6h16v-6"/>' };
 const icon = k => { const s = h('span', { class: 'ic', 'aria-hidden': 'true' }); s.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`; return s; };
 const visit = p => { page = p; ui.day = ui.kass = ''; ui.find = ''; render(); scrollTo(0, 0); }, openDay = () => visit('day');
@@ -909,7 +1004,7 @@ async function open(data) {
   // A draw published after the one on this device takes its place; the older one stays in the log.
   const newer = Object.entries(DATA.draws).filter(([k, d]) => { const mine = saved.draws[k]; return mine && d.run && d.at >= (mine.edited || mine.at); });
   if (newer.length) save(s => { for (const [k, d] of newer) { if (JSON.stringify(d.groups) !== JSON.stringify(s.draws[k].groups)) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); delete s.draws[k]; } });
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225w').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225x').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
@@ -925,5 +1020,5 @@ async function open(data) {
   addEventListener('online', signal); addEventListener('offline', signal); signal();
   navigator.storage?.persist?.().catch(() => {}); navigator.serviceWorker?.register(url('sw.js')).catch(e => console.warn(e));
   addEventListener('storage', async e => { if (e.key !== STORE && e.key !== SEALED) return; saved = load(); if (e.key === SEALED) { await loadSealed(); setUp(); } if (!document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input'))) render(); });
-  render();
+  render(); startSync();
 }

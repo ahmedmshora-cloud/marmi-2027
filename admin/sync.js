@@ -1,0 +1,78 @@
+// Keeps the admin devices equal: joins what each device changed, and stores the encrypted result in a private GitHub repository.
+export const SPACE = { owner: 'ahmedmshora-cloud', repo: 'marmi-sync', file: 'admin.json' };
+
+// ---------- joining two devices
+const isMap = x => !!x && typeof x === 'object' && !Array.isArray(x);
+export const same = (a, b) => {
+  if (a === b) return true; if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  const k = Object.keys(a).filter(x => a[x] !== undefined), n = Object.keys(b).filter(x => b[x] !== undefined); return k.length === n.length && k.every(x => same(a[x], b[x]));
+};
+export const stampOf = d => d?.edited || d?.at || '';
+const idOf = x => typeof x !== 'object' || !x ? JSON.stringify(x) : Array.isArray(x) ? JSON.stringify(x) : [x.at, x.slot, x.k, x.col, x.why].join('|');
+// Lists only grow or lose whole entries, so each entry is followed by itself.
+function lists(base = [], mine = [], theirs = [], path, clash) {
+  const id = path[0] === 'added' ? x => x.k : idOf, map = l => new Map(l.map(x => [id(x), x])), B = map(base), M = map(mine), T = map(theirs), out = [];
+  for (const k of new Set([...M.keys(), ...T.keys()])) {
+    const b = B.get(k), m = M.get(k), t = T.get(k);
+    if (m === undefined) { if (b === undefined || !same(b, t)) out.push(t); } else if (t === undefined) { if (b === undefined || !same(b, m)) out.push(m); }
+    else if (same(m, t) || same(b, t)) out.push(m); else if (same(b, m)) out.push(t); else { clash.push({ path: [...path, k], mine: m, theirs: t }); out.push(m); }
+  }
+  if (path[0] === 'log' || path[0] === 'moves') out.sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0); else if (path[0] === 'shifts') out.sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
+  return out;
+}
+// Values that only make sense whole: a draw, the marks of one bird, one corrected field.
+const whole = p => p[0] === 'draws' && p.length === 2 || p[0] === 'results' && (p[2] === 'marks' && p.length === 4 || p[2] === 'undo' && p.length === 4) || p[0] === 'edits' && p.length === 3 || p[0] === 'gone' && p.length === 2;
+function three(base, mine, theirs, path, clash) {
+  if (same(mine, theirs) || same(base, theirs)) return mine;
+  if (same(base, mine)) return theirs;
+  if (!whole(path)) {
+    if (Array.isArray(mine) && Array.isArray(theirs)) return lists(Array.isArray(base) ? base : [], mine, theirs, path, clash);
+    if (isMap(mine) && isMap(theirs)) { const out = {}; for (const k of new Set([...Object.keys(mine), ...Object.keys(theirs)])) { const v = three(isMap(base) ? base[k] : undefined, mine[k], theirs[k], [...path, k], clash); if (v !== undefined) out[k] = v; } return out; }
+  }
+  // Changed on one device and removed on the other: the changed one stays.
+  if (mine === undefined) return theirs; if (theirs === undefined) return mine;
+  if (path[0] === 'draws') { const [win, lose] = stampOf(theirs) > stampOf(mine) ? [theirs, mine] : [mine, theirs]; if (!same(win.groups, lose.groups)) clash.push({ path, draw: true, lose }); return win; }
+  if (path[0] === 'wiped' || path[0] === 'results' && path[2] === 'at') return mine > theirs ? mine : theirs;
+  if (path[0] === 'results' && path[2] === 'done') return false;
+  if (path[0] === 'results' && path[2] !== 'marks') return mine;
+  clash.push({ path, mine, theirs }); return mine;
+}
+// Trials that were cleared on one device do not come back from another one that had not heard of it yet.
+function forget(doc, w, base) {
+  const x = structuredClone(doc), had = x.wiped || {};
+  if ((w.results || '') > (had.results || '')) { const old = v => (v || '') <= w.results; for (const [id, r] of Object.entries(x.results)) { if (old(r.at)) delete x.results[id]; else for (const [k, m] of Object.entries(r.marks || {})) if (same(m, base.results[id]?.marks?.[k])) delete r.marks[k]; } for (const [id, d] of Object.entries(x.draws)) if (id.includes('|') && old(stampOf(d))) delete x.draws[id]; x.finalists = {}; }
+  if ((w.data || '') > (had.data || '')) {
+    const late = v => (v.at || '') > w.data; x.log = x.log.filter(late); x.moves = x.moves.filter(late); x.shifts = x.shifts.filter(late); x.kin = {};
+    for (const [k, e] of Object.entries(x.edits)) { for (const col of Object.keys(e)) if (!late(e[col])) delete e[col]; if (!Object.keys(e).length) delete x.edits[k]; }
+    for (const [c, l] of Object.entries(x.added)) { x.added[c] = l.filter(late); if (!x.added[c].length) delete x.added[c]; } for (const [k, g] of Object.entries(x.gone)) if (!late(g)) delete x.gone[k];
+  }
+  return x;
+}
+const EMPTY = { draws: {}, finalists: {}, results: {}, set: {}, shifts: [], wiped: {}, edits: {}, log: [], kin: {}, added: {}, gone: {}, moves: [] };
+export const full = x => ({ ...structuredClone(EMPTY), ...x });
+export function join(base, mine, theirs) {
+  const clash = [], m = full(mine), t = full(theirs), b = full(base), w = {}; for (const k of ['results', 'data']) w[k] = [m.wiped[k], t.wiped[k]].filter(Boolean).sort().at(-1) || ''; const [B, M, T] = [b, m, t].map(x => forget(x, w, b)), out = {};
+  for (const k of Object.keys(EMPTY)) out[k] = three(B[k], M[k], T[k], [k], clash) ?? structuredClone(EMPTY[k]);
+  return { doc: out, clash };
+}
+
+// ---------- the private repository
+const pack = async (text, way) => new Response(new Blob([text]).stream().pipeThrough(way)).arrayBuffer();
+export const zip = async value => pack(JSON.stringify(value), new CompressionStream('gzip'));
+export const unzip = async bytes => JSON.parse(new TextDecoder().decode(await pack(bytes, new DecompressionStream('gzip'))));
+export class Refused extends Error {}
+export function space(token) {
+  const at = `https://api.github.com/repos/${SPACE.owner}/${SPACE.repo}/contents/${SPACE.file}`, call = (url, o = {}) => fetch(url, { cache: 'no-store', ...o, headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}` } });
+  const check = r => { if (r.status === 401) throw new Refused('المفتاح غير صحيح أو انتهت مدته'); if (r.status === 403 && r.headers.get('x-ratelimit-remaining') !== '0') throw new Refused('المفتاح ما عنده صلاحية الكتابة'); if (!r.ok) throw new Error(`GitHub ${r.status}`); };
+  return {
+    async read() {
+      const r = await call(at); if (r.status === 404) { const home = await call(`https://api.github.com/repos/${SPACE.owner}/${SPACE.repo}`); if (home.status === 404) throw new Refused('المفتاح ما يوصل لمساحة المزامنة. تأكد إنك اخترت marmi-sync'); check(home); return { sha: null, box: null }; }
+      check(r); const x = await r.json(); return { sha: x.sha, box: JSON.parse(atob(x.content.replace(/\s/g, ''))) };
+    },
+    // False when another device wrote first: read again and join.
+    async write(box, sha) {
+      const r = await call(at, { method: 'PUT', body: JSON.stringify({ message: 'sync', content: btoa(JSON.stringify(box)), ...(sha ? { sha } : {}) }) });
+      if (r.status === 409 || r.status === 422) return false; check(r); return (await r.json()).content.sha;
+    },
+  };
+}

@@ -16,7 +16,7 @@ export const birdsText = n => plural(n, 'طير واحد', 'طيرين', 'طيو
 export const latin = s => String(s ?? '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 export const fold = s => latin(s).toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
 export const when = s => new Date(s).toLocaleString('ar-QA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' });
-export function toast(text, bad) { const t = h('div', { class: 'toast' + (bad ? ' bad' : ''), role: 'status' }, text); (document.querySelector('dialog[open]') || document.body).append(t); setTimeout(() => t.remove(), bad ? 7000 : 3200); }
+export function toast(text, bad) { const t = h('div', { class: 'toast' + (bad ? ' bad' : ''), role: 'status' }, text); document.querySelector('.toast')?.remove(); (document.querySelector('dialog[open]') || document.body).append(t); setTimeout(() => t.remove(), bad ? 7000 : 3200); }
 export function ask({ title, body, yes, danger, check }) {
   return new Promise(done => {
     const ok = h('button', { class: danger ? 'btn danger' : 'btn', value: 'yes', disabled: !!check }, yes);

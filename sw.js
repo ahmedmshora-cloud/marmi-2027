@@ -1,6 +1,6 @@
 // Keeps the admin area working where there is no signal. Everything stored here is what the site already serves; the data stays encrypted.
-const TAG = '20261225w', CACHE = 'marmi-' + TAG, v = f => `admin/${f}?v=${TAG}`;
-const FILES = ['./', 'admin/data.json', ...['app.js', 'app.css', 'ui.js', 'draw.js', 'kin.js', 'records.js', 'outcome.js', 'sheets.js', 'office.js'].map(v),
+const TAG = '20261225x', CACHE = 'marmi-' + TAG, v = f => `admin/${f}?v=${TAG}`;
+const FILES = ['./', 'admin/data.json', ...['app.js', 'app.css', 'ui.js', 'draw.js', 'kin.js', 'records.js', 'outcome.js', 'sheets.js', 'office.js', 'sync.js'].map(v),
   'admin/fonts/Tajawal-Regular.ttf', 'admin/fonts/Tajawal-Bold.ttf', ...['gannas-mark', 'marmi', 'badge', 'badge-wide', 'bar', 'bar-landscape', 'section', 'section-sand', 'section-green'].map(f => `admin/img/${f}.png`),
   ...['pdf-lib', 'fontkit.umd', 'exceljs', 'docx'].map(f => `admin/lib/${f}.min.js`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting())));
