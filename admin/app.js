@@ -1,12 +1,12 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225zc';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225zc';
-import { people, pairKey } from './kin.js?v=20261225zc';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261225zc';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261225zc';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225zc';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261225zc';
-import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225zc';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225zd';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225zd';
+import { people, pairKey } from './kin.js?v=20261225zd';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261225zd';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261225zd';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225zd';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261225zd';
+import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225zd';
 
 const YEAR = 'مرمي 2027', STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed', DEVICE = 'marmi-device', SESSION = 'marmi-admin';
 const url = p => new URL(p, document.baseURI);
@@ -264,6 +264,17 @@ const lib = (file, name) => libs[file] ||= new Promise((ok, no) => { const s = h
 // A phone has a share menu with WhatsApp and mail in it. On a computer that menu refuses Excel files, so there the files are downloaded.
 const handheld = navigator.userAgentData?.mobile ?? (/Android|iPhone|iPad|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 async function downloadAll(files) { for (const [i, f] of files.entries()) { if (i) await new Promise(ok => setTimeout(ok, 400)); download(f.name, f); } }
+// On a computer no page may attach files to a WhatsApp chat. The files are downloaded and the WhatsApp app opens with the text ready, so that they only need to be dragged in.
+function laptopSend(jobs, title) {
+  const make = async () => { const files = []; for (const [, one] of jobs) files.push(await one()); return files; }, open = (href, text) => h('a', { href, ...(href.startsWith('http') ? { target: '_blank', rel: 'noopener' } : {}) }, text);
+  const note = h('div', { class: 'note', hidden: true }), app = `whatsapp://send?text=${encodeURIComponent(`${title}\nمهرجان ${YEAR}`)}`, both = jobs.length === 2 ? 'PDF وإكسل مع بعض' : `كل الملفات مع بعض (${jobs.length})`;
+  const alone = navigator.canShare?.({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] });
+  return [h('div', { class: 'row' }, button('إرسال لواتساب', async () => {
+    const files = await make(); await downloadAll(files);
+    note.replaceChildren(h('b', {}, 'الملفات نزلت وواتساب يفتح الحين'), h('ol', {}, h('li', {}, 'اختر المحادثة في واتساب.'), h('li', {}, `اسحب ${files.length === 2 ? 'الملفين' : 'الملفات'} من مجلد التنزيلات وأفلتها في المحادثة.`)), h('p', {}, 'ما فتح واتساب؟ ', open(app, 'افتح التطبيق'), ' أو ', open('https://web.whatsapp.com/', 'واتساب ويب'), '.')); note.hidden = false;
+    note.querySelector('a').click();
+  }, 'btn gold big'), button(`تنزيل ${both}`, async () => { const files = await make(); await downloadAll(files); toast(`نزلت الملفات (${files.length}) في مجلد التنزيلات`); }, 'btn big'), alone && jobs[0][0] === 'PDF' && button('مشاركة PDF فقط من قائمة ويندوز', async () => sendFiles([await jobs[0][1]()]), 'btn ghost')), note];
+}
 async function sendFiles(files) {
   if (navigator.canShare?.({ files })) { try { await navigator.share({ files }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   await downloadAll(files); toast('نزلت الملفات على جهازك، أرفقها من هناك');
@@ -341,7 +352,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261225zc');
+const office = () => import('./office.js?v=20261225zd');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -934,7 +945,7 @@ function kassPage() {
   const save1 = async make => { const f = await make(); download(f.name, f); }, stamp = JSON.stringify([day, ui.every, sheets.map(g => [g.tab, g.rows.map(r => r.v || [r.day, r.am.map(x => x.text), r.pm.map(x => x.text)])]), phones.rows.map(x => x.r.v)]), done = ready?.stamp === stamp && ready.files;
   return [h('div', { class: 'head' }, h('h1', {}, 'ملفات قناة الكأس')),
     h('section', { class: 'card' }, h('div', { class: 'fields' }, h('label', {}, 'كشوف يوم', h('input', { type: 'date', value: day, onchange: e => { if (e.target.value) { ui.kass = e.target.value; render(); } } }), h('small', {}, dateText(day)))),
-      jobs.length > 0 && !handheld ? h('div', { class: 'row' }, button(`تنزيل كل الملفات (${jobs.length})`, async () => { const files = []; for (const [, make] of jobs) files.push(await make()); await downloadAll(files); toast(`نزلت الملفات (${files.length}) في مجلد التنزيلات`); }, 'btn gold big'), h('small', { class: 'muted' }, 'تنزل في مجلد التنزيلات، وبعدها أرفقها في الإيميل أو واتساب ويب. لو سألك المتصفح عن تنزيل أكثر من ملف، اضغط «سماح».'))
+      jobs.length > 0 && !handheld ? laptopSend(jobs, `كشوف مسابقات ${dateText(day)}`)
         : h('div', { class: 'row' }, !done ? button('تجهيز كل الملفات للإرسال', async () => { const files = []; for (const [, make] of jobs) files.push(await make()); ready = { stamp, files }; render(); }, 'btn gold big')
         : button(`إرسال ${plural(done.length, 'ملف واحد', 'ملفين', 'ملفات', 'ملف')}`, () => sendFiles(done), 'btn gold big')),
       h('h3', {}, 'كشوف المسابقات'), sheets.length ? [h('p', {}, sheets.map(g => g.tab).join('، ')), planCheck(), h('div', { class: 'row exports' }, jobs.slice(0, 2).map(([t, make]) => button(t, () => save1(make))))] : h('p', { class: 'note' }, 'ما في مجموعات محددة لهذا اليوم. أضفها من تحت مرة واحدة، والكشوف تطلع لوحدها.'),
@@ -1244,7 +1255,7 @@ async function open(data) {
   const newer = Object.entries(DATA.draws).filter(([k, d]) => { const mine = saved.draws[k]; return mine && d.run && d.at > (mine.edited || mine.at); });
   if (newer.length) save(s => { for (const [k, d] of newer) { if (JSON.stringify(d.groups) !== JSON.stringify(s.draws[k].groups)) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); delete s.draws[k]; } });
   await freshStart(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225zc').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225zd').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
