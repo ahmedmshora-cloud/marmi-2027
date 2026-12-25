@@ -1,5 +1,5 @@
 // Keeps the admin area working where there is no signal. Everything stored here is what the site already serves; the data stays encrypted.
-const TAG = '20261225zk', CACHE = 'marmi-' + TAG, v = f => `admin/${f}?v=${TAG}`;
+const TAG = '20261225zl', CACHE = 'marmi-' + TAG, v = f => `admin/${f}?v=${TAG}`;
 const FILES = ['./', 'admin/data.json', ...['app.js', 'app.css', 'ui.js', 'draw.js', 'kin.js', 'records.js', 'outcome.js', 'sheets.js', 'office.js', 'sync.js', 'transfer.js', 'scan.js'].map(v),
   'admin/lib/zxing.min.js?v=0.23.0', 'admin/fonts/Tajawal-Regular.ttf', 'admin/fonts/Tajawal-Bold.ttf', ...['gannas-mark', 'marmi', 'hero', 'hero-wide', 'feather', 'section', 'section-sand', 'section-green'].map(f => `admin/img/${f}.png`),
   ...['pdf-lib', 'fontkit.umd', 'exceljs', 'docx'].map(f => `admin/lib/${f}.min.js`)];
