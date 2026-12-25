@@ -1,5 +1,5 @@
 // Corrections made by the admin. The registration file stays as it came; corrections are laid over it, so both the old and the new value are always known.
-import { latin } from './ui.js?v=20261225y';
+import { latin } from './ui.js?v=20261225z';
 
 const FALCON = ['اسم المالك', 'اسم الفريق', 'الجوال', 'رقم الهوية', 'حجل القناص', 'حجل المزرعة', 'الشريحة 1', 'الشريحة 2', 'إسم الصقر', 'ملاحظات'];
 export const FIELDS = {
@@ -27,16 +27,36 @@ export function compose(comps, added, gone) {
   }
 }
 
+// A team takes part under its own name. Its owner (o) only serves the draw, to keep relatives apart, and is not shown.
+const shown = (person, team) => ({ n: team || person, t: team, o: person });
+export const teamFirst = r => { if (r.o === undefined) Object.assign(r, shown(r.n, r.t || '')); };
+const PERSON = ['الاسم', 'اسم المالك'], TEAMOWNER = 'مالك الفريق';
+export const holdsOwner = (r, col, value) => !!value && (col === TEAMOWNER || !!r.t && PERSON.includes(col) && value !== r.t && !value.startsWith('فريق'));
+// Notes name the owners too, in more than one spelling.
+const spelled = name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[اأإآ]/g, '[اأإآ]').replace(/[يى]/g, '[يى]').replace(/[هة]/g, '[هة]').replace(/ /g, '\\s+');
+let owners = null, short = new Map();
+export function learnOwners(comps) {
+  const names = new Set(), of = new Map();
+  for (const c of comps) for (const r of c.full || c.rows) if (r.t && r.o && r.o !== r.t && !r.o.startsWith('فريق')) { names.add(r.o); of.set(r.t, (of.get(r.t) || new Set()).add(r.o.split(' ').slice(0, 2).join(' '))); }
+  owners = names.size ? new RegExp([...names].sort((a, b) => b.length - a.length).map(spelled).join('|'), 'g') : null;
+  short = new Map([...of].map(([t, s]) => [t, new RegExp(`(?:${[...s].map(spelled).join('|')})(?=[»)،.]|$)`, 'g')]));
+}
+const HID = '(مخفي)';
+const quiet = (text, team) => { let s = owners ? text.replace(owners, HID) : text; if (short.has(team)) s = s.replace(short.get(team), HID); return s; };
+// What a registration column shows on the screen and in the files.
+export const visible = (r, col, value = '') => { value = String(value ?? ''); return col === TEAMOWNER ? '' : holdsOwner(r, col, value) ? r.t : /ملاحظات/.test(col) ? quiet(value, r.t) : value; };
+export const inLog = (r, col, value) => !value ? 'فاضي' : holdsOwner(r, col, value) ? HID : visible(r, col, value);
+
 // The short fields used by the draw and the sheets, worked out from the registration columns.
 export function derive(kind, cols, v) {
   const at = c => v[cols.indexOf(c)] || '';
   if (kind === 'hadad') {
     const name = at('الاسم'), team = at('اسم الفريق'), owner = at('مالك الفريق'), isTeam = name.startsWith('فريق');
-    return { n: owner || name, t: team || (isTeam ? name : ''), c: at('رقم الشريحة'), p: at('الجوال') };
+    return { ...shown(owner || name, team || (isTeam ? name : '')), c: at('رقم الشريحة'), p: at('الجوال') };
   }
-  if (kind === 'saluki') return { n: at('اسم المالك'), t: at('الفريق'), c: at('رقم الشريحة'), b: at('اسم السلوقي'), x: at('الجنس'), l: at('اللون'), p: at('رقم الجوال') };
+  if (kind === 'saluki') return { ...shown(at('اسم المالك'), at('الفريق')), c: at('رقم الشريحة'), b: at('اسم السلوقي'), x: at('الجنس'), l: at('اللون'), p: at('رقم الجوال') };
   const a = at('حجل القناص'), farm = at('حجل المزرعة'), r = farm && (isPhone(a) || !/\d/.test(a)) ? farm : a;
-  return { n: at('اسم المالك'), t: at('اسم الفريق'), r, hr: a && a !== r ? a : '', c: [at('الشريحة 1'), at('الشريحة 2')].filter(Boolean).join(' / '), b: at('إسم الصقر'), p: at('الجوال') };
+  return { ...shown(at('اسم المالك'), at('اسم الفريق')), r, hr: a && a !== r ? a : '', c: [at('الشريحة 1'), at('الشريحة 2')].filter(Boolean).join(' / '), b: at('إسم الصقر'), p: at('الجوال') };
 }
 
 // Lays the corrections over the rows. A correction whose starting value no longer matches a newer registration file is not applied; it is returned for review.

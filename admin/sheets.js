@@ -171,7 +171,7 @@ export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, foo
 // ---------- what each sheet holds
 const chipLines = r => (r.c || '').split(/\s*[\/-]\s*/).filter(Boolean).join('\n');
 const order = { head: 'الترتيب', w: 7.5, pad: 2, size: 11, bold: false, color: GREY, get: (r, i) => r.pos ?? i + 1 };
-const person = (o, w, head) => ({ head, w, size: 12, align: 'r', pad: 5, get: r => (o.team && r.t || r.n) + (r.fee && o.fees ? ' (رسوم)' : '') });
+const person = (o, w, head) => ({ head, w, size: 12, align: 'r', pad: 5, get: r => r.n + (r.fee && o.fees ? ' (رسوم)' : '') });
 const ring = w => ({ head: 'الحجل', w, size: 11.5, ltr: true, get: r => r.r });
 const chip = (w, head = 'الشريحة') => ({ head, w, size: 10, pad: 2, ltr: true, get: chipLines });
 const saluki = [{ head: 'اسم السلوقي', w: 14, size: 12, get: r => r.b }, { head: 'الجنس', w: 8, size: 11, bold: false, get: r => r.x }, { head: 'اللون', w: 10, size: 11, bold: false, get: r => r.l }];

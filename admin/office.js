@@ -1,5 +1,5 @@
 // Excel and Word versions of the same sheets, in the approved format.
-import { LINE, RISE, barPicture, sectionPicture, BADGE, BADGE_NO, BAR, badgeSpan, special, totalOf, countText, AGAIN, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, FEST, EDITION, IMAGES, wrap } from './sheets.js?v=20261225y';
+import { LINE, RISE, barPicture, sectionPicture, BADGE, BADGE_NO, BAR, badgeSpan, special, totalOf, countText, AGAIN, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, FEST, EDITION, IMAGES, wrap } from './sheets.js?v=20261225z';
 const RED = '8A1538', SAND = 'EFE4D2', ZEB = 'F7F3F4', GRID = 'D8C6CC', INK = '222222', GREY = '555555';
 const bytes = async id => (await fetch(new URL(IMAGES[id][0], document.baseURI))).arrayBuffer();
 const chipText = s => String(s ?? '');
@@ -148,7 +148,7 @@ export async function sensorXlsx(ExcelJS, groups, o) {
   for (const g of groups) {
     const ws = wb.addWorksheet(tab(used, g.tab), { views: [{ rightToLeft: true }] });
     const hadad = o.ringHead !== 'الحجل'; // these birds have no ring and no name
-    const cols = [['الترتيب', 9, (r, i) => r.pos ?? i + 1], ['الاسم', 42, r => o.team && r.t || r.n], !hadad && ['الحجل', 30, r => r.r], ['الشريحة', 34, r => chipText(r.c)], [o.birdHead, 20, r => hadad ? '' : r.b]].filter(Boolean);
+    const cols = [['الترتيب', 9, (r, i) => r.pos ?? i + 1], ['الاسم', 42, r => r.n], !hadad && ['الحجل', 30, r => r.r], ['الشريحة', 34, r => chipText(r.c)], [o.birdHead, 20, r => hadad ? '' : r.b]].filter(Boolean);
     ws.addRow(cols.map(c => c[0]));
     g.rows.forEach((r, i) => ws.addRow(cols.map(c => c[2](r, i))));
     cols.forEach((c, i) => { const x = ws.getColumn(i + 1); x.width = c[1]; if (/الحجل|الشريحة/.test(c[0])) x.numFmt = '@'; });
