@@ -1,5 +1,5 @@
 // Excel and Word versions of the same sheets, in the approved format.
-import { BADGE, BADGE_TEXT, BADGE_NO, BAR, badgeSpan, special, totalOf, countText, AGAIN, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, FEST, EDITION, IMAGES, wrap } from './sheets.js?v=20261225r';
+import { BADGE, BADGE_TEXT, BADGE_NO, BAR, badgeSpan, special, totalOf, countText, AGAIN, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, FEST, EDITION, IMAGES, wrap } from './sheets.js?v=20261225s';
 const RED = '8A1538', SAND = 'EFE4D2', ZEB = 'F7F3F4', GRID = 'D8C6CC', INK = '222222', GREY = '555555';
 const bytes = async id => (await fetch(new URL(IMAGES[id][0], document.baseURI))).arrayBuffer();
 const chipText = s => String(s ?? '');

@@ -4,7 +4,7 @@ export const GREEN = '#4C6B3C', LIGHT = '#EEF3E8';
 export const INK = '#222222', MAROON = '#8A1538', SAND = '#EFE4D2', ZEBRA = '#F7F3F4', GRID = '#D8C6CC', GREY = '#555555';
 const PORTRAIT = [595.28, 841.89], SIDE = 19.84, TOP = 28.35, FOOT = 34;
 export const FEST = 'مهرجان قطر الدولي للصقور والصيد', EDITION = '«مرمي 2027» · «النسخة 18»';
-export const IMAGES = { gannas: ['admin/img/gannas-mark.png', 301 / 201], marmi: ['admin/img/marmi.png', 1200 / 437] };
+export const IMAGES = { gannas: ['admin/img/gannas-mark.png', 301 / 201], marmi: ['admin/img/marmi.png', 1200 / 437], bar: ['admin/img/bar.png', 1697 / 103], badge: ['admin/img/badge.png', 470 / 125], wide: ['admin/img/badge-wide.png', 710 / 125], section: ['admin/img/section.png', 1697 / 74], green: ['admin/img/section-green.png', 1697 / 74], sand: ['admin/img/section-sand.png', 1697 / 74] };
 
 const ctx = document.createElement('canvas').getContext('2d');
 const widths = new Map();
@@ -49,21 +49,33 @@ class Page {
   }
 }
 
-// The group stands in a dark badge with a gold number at the start of the title bar, on the right, in the same place on every page.
+// The group stands in a dark badge with a gold wing at the start of the title bar, on the right, in the same place on every page.
+const LINE = '#C99A3F'; // gold lines
 export const BADGE = '#4E0B20', BADGE_TEXT = '#F3E3BD', BADGE_NO = '#E9C46A', BAR = 34;
 // How many of the first columns the badge covers in Excel: a group fits over the first one, a date needs more.
 export const badgeSpan = (ws, badge) => { if (badge.n !== '') return 1; const total = ws.reduce((a, b) => a + b, 0); let n = 0, w = 0; while (n < ws.length - 1 && w < total * .24) w += ws[n++]; return n; };
 function titleBar(p, y, W, title, badge) {
-  p.rect(SIDE, y, W, BAR, MAROON);
-  const mid = y + BAR / 2; if (!badge) return p.text(title, SIDE + W / 2, mid + 4.6, { size: 15, color: '#FFFFFF' });
-  const label = measure(badge.label, 13, true), n = String(badge.n), bw = label + (n ? measure(n, 21, true) + 36 : 28), free = W - bw;
-  const right = SIDE + W; p.rect(right - bw, y, bw, BAR, BADGE); p.rect(right - bw - 2, y, 2, BAR, '#FFFFFF');
-  p.text(badge.label, right - 14, mid + 4.2, { size: 13, color: BADGE_TEXT, align: 'r' });
-  p.text(n, right - 14 - label - 8, mid + 6.8, { size: 21, color: BADGE_NO, align: 'r' });
-  // In the middle of the page while the badge leaves room for it, otherwise in the middle of what is left.
-  const middle = measure(title, 15, true) / 2 < W / 2 - bw - 10;
-  p.text(title, middle ? SIDE + W / 2 : SIDE + free / 2, mid + 4.6, { size: 15, color: '#FFFFFF' });
+  const mid = y + BAR / 2, right = SIDE + W, raised = (t, x, by, o) => { p.text(t, x, by + .9, { ...o, color: '#2A0410' }); p.text(t, x, by, o); };
+  if (W > PORTRAIT[0]) { p.rect(SIDE, y, W, BAR, MAROON); return p.text(title, SIDE + W / 2, mid + 4.6, { size: 15, color: '#FFFFFF' }); }
+  const unit = W / 1697; p.image('bar', SIDE, y, W, BAR);
+  if (!badge) return raised(title, SIDE + W / 2, mid + 4.6, { size: 15, color: '#FFFFFF' });
+  // The picture of the badge rises a little above the bar. A date needs the wide one.
+  const label = measure(badge.label, 13, true), n = String(badge.n), wide = label + (n ? 8 + measure(n, 21, true) : 0) > 78, w = wide ? 710 : 470, free = W - (w - 16) * unit;
+  p.image(wide ? 'wide' : 'badge', right - w * unit, y + BAR - 125 * unit, w * unit, 125 * unit);
+  raised(badge.label, right - 11, mid + 2.6, { size: 13, color: BADGE_TEXT, align: 'r' });
+  if (n) raised(n, right - 11 - label - 8, mid + 5.4, { size: 21, color: BADGE_NO, align: 'r' });
+  // In the middle of the page while the badge leaves room for it, otherwise in the middle of what is left beside the gold lines.
+  const half = measure(title, 15, true) / 2, middle = W / 2 + half + 8 < free;
+  raised(title, SIDE + (middle ? W / 2 : (34 + free) / 2), mid + 4.6, { size: 15, color: '#FFFFFF' });
 }
+// The heading of a block under the table, in the same style as the title bar.
+function section(p, x, y, w, h, title, look = 'section') {
+  p.image(look, x, y, w, h);
+  if (look !== 'sand') p.text(title, x + w / 2, y + h / 2 + 4.4, { size: 12, color: '#2A0410' });
+  p.text(title, x + w / 2, y + h / 2 + 3.7, { size: 12, color: look === 'sand' ? MAROON : '#FFFFFF' });
+}
+// A label beside an empty field, with a gold line under it.
+function label(p, x, y, w, h, t, o) { p.cell(x, y, w, h, t, { fill: SAND, ...o }); p.line(x, y + h - .6, x + w, y + h - .6, LINE, 1.2); }
 // The figures of the day above the table: a number, its name and a coloured foot.
 const TILES = 78;
 function tiles(p, y, W, list) {
@@ -81,14 +93,14 @@ function start(size, title, cols, footer) {
   p.image('marmi', SIDE, TOP - 3, 52 * mr, 52);
   p.text(FEST, p.w / 2 + 22, TOP + 21, { size: 16, color: MAROON });
   p.text(EDITION, p.w / 2 + 22, TOP + 41, { size: 11.5 });
-  p.line(SIDE, TOP + 58, right, TOP + 58, MAROON, 0.8);
+  p.line(SIDE, TOP + 58, right, TOP + 58, MAROON, 0.8); p.line(p.w / 2 - 45, TOP + 58, p.w / 2 + 45, TOP + 58, LINE, 2);
   let y = TOP + 72;
   titleBar(p, y, W, title, footer.badge); y += BAR;
   if (footer.tiles) { tiles(p, y, W, footer.tiles); y += TILES; }
   const xs = columns(cols, W, right), hh = Math.max(22.5, ...cols.map((c, i) => wrap(c.head, xs[i].w - 4, c.headSize || 11, true).length * 13.5 + 8));
-  cols.forEach((c, i) => p.cell(xs[i].x, y, xs[i].w, hh, c.head, { fill: SAND, color: MAROON, size: c.headSize || 11, pad: 2 }));
+  cols.forEach((c, i) => p.cell(xs[i].x, y, xs[i].w, hh, c.head, { fill: SAND, color: MAROON, size: c.headSize || 11, pad: 2 })); p.line(SIDE, y + hh, right, y + hh, LINE, 1.4);
   const fy = p.h - 25.5;
-  p.line(SIDE, fy, right, fy, MAROON, 0.8);
+  p.line(SIDE, fy, right, fy, MAROON, 0.8); p.line(right - 90, fy, right, fy, LINE, 2);
   if (footer.date) { p.text('التاريخ:', right, fy + 13, { size: 9.5, color: MAROON, align: 'r' }); p.text(footer.date, right - measure('التاريخ: ', 9.5, true) - 2, fy + 13, { size: 9.5, bold: false, align: 'r' }); }
   if (footer.total) p.text(footer.total, SIDE, fy + 13, { size: 11, color: MAROON, align: 'l' });
   if (footer.page) p.text(footer.page, p.w / 2, fy + 13, { size: 9.5, bold: false });
@@ -150,6 +162,7 @@ export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, foo
       });
       y += rh;
     }
+    s.p.line(SIDE, s.y, size[0] - SIDE, s.y, LINE, 1.4); if (list.length) s.p.line(SIDE, y, size[0] - SIDE, y, MAROON, 1.2);
     if (k === plan.length - 1 && drawTail) drawTail(s.p, y, W, size[0] - SIDE);
     return s.p;
   });
@@ -187,14 +200,14 @@ export const resultSecond = kind => ({ saluki: 'اسم السلوقي', hadad: '
 export const HADAD = { through: 8, again: 4 };
 export const special = (kind, o) => kind === 'hadad' && o.stage !== 'final';
 function hadadTail(p, y, W, right) {
-  const half = (W - 8) / 2, bar = (t, fill, color) => { p.cell(right - W, y, W, 21, t, { fill, color, size: 12 }); y += 21 + 4; };
-  const slots = (n, fill) => { for (let i = 0; i < n; i++) { const x = i % 2 ? right - W : right - half; p.rect(x, y, half, 25, fill, GRID); p.cell(x + half - 24, y, 24, 25, i + 1, { fill: SAND, size: 11, color: MAROON, pad: 1 }); if (i % 2 || i === n - 1) y += 25 + 3; } y += 3; };
+  const half = (W - 8) / 2, bar = (t, look) => { section(p, right - W, y, W, 21, t, look); y += 21 + 4; };
+  const slots = (n, fill, dark, light) => { for (let i = 0; i < n; i++) { const x = i % 2 ? right - W : right - half; p.rect(x, y, half, 25, fill, GRID); p.cell(x + half - 24, y, 24, 25, i + 1, { fill: dark, size: 12, color: light, pad: 1 }); if (i % 2 || i === n - 1) y += 25 + 3; } y += 3; };
   y += 7; let x = right;
-  for (const [t, f] of [['عدد الحضور', .16], ['', .14], ['عدد الغياب', .16], ['', .14], ['الإجمالي', .16], ['', .24]]) { const w = W * f; x -= w; p.cell(x, y, w, 25, t, { fill: t ? SAND : '#FFFFFF', pad: 2 }); }
-  y += 25 + 6; bar('المتأهلون', MAROON, '#FFFFFF'); slots(HADAD.through, '#FFFFFF');
-  bar('الإعادات', GREEN, '#FFFFFF'); slots(HADAD.again, LIGHT);
-  bar('ملاحظات', SAND, MAROON); y -= 4; p.cell(right - W, y, W, 42, ''); y += 42 + 6;
-  p.cell(right - W * .36, y, W * .36, 28, 'يعتمد رئيس لجنة هدد التحدي', { fill: SAND }); p.cell(right - W, y, W * .64, 28, '');
+  for (const [t, f] of [['عدد الحضور', .16], ['', .14], ['عدد الغياب', .16], ['', .14], ['الإجمالي', .16], ['', .24]]) { const w = W * f; x -= w; if (t) label(p, x, y, w, 25, t, { pad: 2 }); else p.cell(x, y, w, 25, '', { fill: '#FFFFFF' }); }
+  y += 25 + 6; bar('المتأهلون'); slots(HADAD.through, '#FFFFFF', BADGE, BADGE_NO);
+  bar('الإعادات', 'green'); slots(HADAD.again, LIGHT, '#33491F', '#FFFFFF');
+  bar('ملاحظات', 'sand'); y -= 4; p.cell(right - W, y, W, 42, ''); y += 42 + 6;
+  label(p, right - W * .36, y, W * .36, 28, 'يعتمد رئيس لجنة هدد التحدي'); p.cell(right - W, y, W * .64, 28, '');
 }
 const HADAD_TAIL = 7 + 31 + 25 + 115 + 25 + 59 + 21 + 48 + 28;
 export function tafTail(kind, o) {
@@ -203,14 +216,14 @@ export function tafTail(kind, o) {
   const height = (res ? gap + 25 + 23 + rh * res.rows.length : 0) + gap + 36 + gap + 25 + 80;
   return { height, draw(p, y, W, right) {
     if (res) {
-      y += gap; p.cell(right - W, y, W, 25, res.head, { fill: MAROON, color: '#FFFFFF', size: 12 }); y += 25;
+      y += gap; section(p, right - W, y, W, 25, res.head); y += 25;
       const w = [W * .18, W * .5, W * .32], x = [right - w[0], right - w[0] - w[1], right - W];
       [res.first, 'الاسم', resultSecond(kind)].forEach((t, i) => p.cell(x[i], y, w[i], 23, t, { fill: SAND })); y += 23;
-      for (const r of res.rows) { p.cell(x[0], y, w[0], rh, r, { fill: SAND }); p.cell(x[1], y, w[1], rh, ''); p.cell(x[2], y, w[2], rh, ''); y += rh; }
+      for (const r of res.rows) { p.cell(x[0], y, w[0], rh, r, { fill: BADGE, color: BADGE_NO, size: 12 }); p.cell(x[1], y, w[1], rh, ''); p.cell(x[2], y, w[2], rh, ''); y += rh; }
     }
     y += gap; let x = right;
-    for (const [t, f] of [['عدد الحضور', .12], ['', .1], ['عدد الغياب', .12], ['', .1], [`اعتماد رئيس لجنة ${COMMITTEE[kind]}`, .26], ['', .3]]) { const w = W * f; x -= w; p.cell(x, y, w, 36, t, { fill: t ? SAND : '#FFFFFF', pad: 2 }); }
-    y += 36 + gap; p.cell(right - W, y, W, 25, 'ملاحظات اللجنة', { fill: MAROON, color: '#FFFFFF', size: 12 }); p.cell(right - W, y + 25, W, 80, '');
+    for (const [t, f] of [['عدد الحضور', .12], ['', .1], ['عدد الغياب', .12], ['', .1], [`اعتماد رئيس لجنة ${COMMITTEE[kind]}`, .26], ['', .3]]) { const w = W * f; x -= w; if (t) label(p, x, y, w, 36, t, { pad: 2 }); else p.cell(x, y, w, 36, '', { fill: '#FFFFFF' }); }
+    y += 36 + gap; section(p, right - W, y, W, 25, 'ملاحظات اللجنة'); p.cell(right - W, y + 25, W, 80, '');
   } };
 }
 export const countText = (noun, g) => { const again = g.rows.filter(r => r.again).length; return `${noun}: ${g.rows.length - again}${again ? ` + إعادة ${again}` : ''}`; };
@@ -271,8 +284,8 @@ export async function toPdf(pages, { PDFLib, fontkit, title }) {
   const { PDFDocument, rgb } = PDFLib, doc = await PDFDocument.create();
   doc.registerFontkit(fontkit); doc.setTitle(title); doc.setLanguage('ar'); doc.catalog.getOrCreateViewerPreferences().setReadingDirection('R2L'); // pages side by side start from the right
   const get = async u => (await fetch(new URL(u, document.baseURI))).arrayBuffer();
-  const [reg, bold, g, m] = await Promise.all([get('admin/fonts/Tajawal-Regular.ttf'), get('admin/fonts/Tajawal-Bold.ttf'), get(IMAGES.gannas[0]), get(IMAGES.marmi[0])]);
-  const fonts = { r: await doc.embedFont(reg), b: await doc.embedFont(bold) }, img = { gannas: await doc.embedPng(g), marmi: await doc.embedPng(m) };
+  const used = [...new Set(pages.flatMap(p => p.ops.filter(o => o.t === 'img').map(o => o.id)))], [reg, bold, ...files] = await Promise.all([get('admin/fonts/Tajawal-Regular.ttf'), get('admin/fonts/Tajawal-Bold.ttf'), ...used.map(id => get(IMAGES[id][0]))]);
+  const fonts = { r: await doc.embedFont(reg), b: await doc.embedFont(bold) }, img = {}; for (const [i, id] of used.entries()) img[id] = await doc.embedPng(files[i]);
   const col = h => rgb(...[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255));
   for (const p of pages) {
     const page = doc.addPage([p.w, p.h]), Y = y => p.h - y;
