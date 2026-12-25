@@ -1,10 +1,10 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225u';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225u';
-import { people, pairKey } from './kin.js?v=20261225u';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips } from './records.js?v=20261225u';
-import { RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225u';
-import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225u';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225v';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225v';
+import { people, pairKey } from './kin.js?v=20261225v';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips } from './records.js?v=20261225v';
+import { RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225v';
+import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225v';
 
 const YEAR = 'مرمي 2027', STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed', DEVICE = 'marmi-device', SESSION = 'marmi-admin';
 const url = p => new URL(p, document.baseURI);
@@ -64,11 +64,13 @@ function save(change) {
   // Read again first, so that two open tabs do not overwrite each other's draws.
   saved = load(); change(saved);
   try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch { toast('المتصفح رفض الحفظ. نزل ملف القرعة الآن حتى لا تضيع.', true); }
+  paintWork();
 }
 // Corrections and family links carry names and phones, so they are kept encrypted on the device.
 async function saveSealed(change) {
   change(sealed); setUp();
   if (!store(localStorage, SEALED, JSON.stringify(await seal(sealed)))) toast('المتصفح رفض حفظ التعديل. نزل النسخة الاحتياطية الآن حتى لا يضيع.', true);
+  paintWork();
 }
 async function loadSealed() {
   const box = store(localStorage, SEALED); if (!box) { sealed = none(); return; }
@@ -77,6 +79,38 @@ async function loadSealed() {
   else { store(localStorage, SEALED + '-' + Date.now(), box); toast('ما قدرت أفتح التعديلات المحفوظة على هذا الجهاز. احتفظت بنسخة منها.', true); }
 }
 const crowd = new Map();
+// ---------- work on this device that was not sent yet
+const hasWork = () => !!(Object.keys(saved.draws).length || Object.keys(saved.results).length || sealed.log.length || Object.keys(sealed.kin).length || Object.values(sealed.added).flat().length || Object.keys(sealed.gone).length);
+const work = () => ({ draws: saved.draws, finalists: saved.finalists, results: saved.results, set: saved.set, shifts: saved.shifts || [], ...sealed });
+const print32 = () => { const t = JSON.stringify(work()); let n = 5381; for (let i = 0; i < t.length; i++) n = (n * 33 ^ t.charCodeAt(i)) | 0; return `${t.length}.${n}`; };
+function pending() {
+  if (!hasWork() || saved.print === print32()) return [];
+  const since = saved.kept || '', after = list => list.filter(x => (x.at || '') > since).length, out = [], title = id => { const [n, st] = id.split('|'), c = DATA.comps.find(x => x.name === n); return c ? nice(c) + (st ? ` (${STAGE[st]})` : '') : n; };
+  for (const [id, x] of Object.entries(saved.results)) if ((x.at || '') > since) out.push(`نتائج ${title(id)}`);
+  for (const [id, d] of Object.entries(saved.draws)) if ((d.edited || d.at || '') > since) out.push(`قرعة ${title(id)}`);
+  const edits = after(sealed.log), added = after(Object.values(sealed.added).flat()), gone = after(Object.values(sealed.gone));
+  if (edits) out.push(`تعديل البيانات: ${plural(edits, 'تعديل واحد', 'تعديلين', 'تعديلات', 'تعديل')}`);
+  if (added) out.push(`مشاركين جدد: ${added}`);
+  if (gone) out.push(`سجلات محذوفة: ${gone}`);
+  return out.length || (since && !saved.print) ? out : ['اعتماد أو إعدادات'];
+}
+let dock;
+function paintWork() {
+  if (!root) return; const n = pending().length;
+  for (const b of root.querySelectorAll('[data-work]')) { b.classList.toggle('due', !!n); const i = b.querySelector('i'); i.textContent = n || ''; i.hidden = !n; b.setAttribute('aria-label', n ? `${b.dataset.work}، ${n} ما انرسلت` : b.dataset.work); }
+}
+// One tap: the encrypted copy goes to the phone's share sheet, or is downloaded where files cannot be shared.
+async function sendWork(share = true) {
+  if (!hasWork()) throw new Error('ما في قرعات أو نتائج أو تعديلات على هذا الجهاز بعد');
+  const at = new Date(), print = print32(), text = JSON.stringify({ kind: VERSION, v: 2, at: at.toISOString(), box: await seal(work()) }), name = `نسخة إدارة ${YEAR} ${today()} ${String(at.getHours()).padStart(2, '0')}${String(at.getMinutes()).padStart(2, '0')}`;
+  const files = share ? [['.json', 'application/json'], ['.txt', 'text/plain']].map(([e, type]) => [new File([text], name + e, { type })]).find(x => navigator.canShare?.({ files: x })) : null;
+  if (files) { try { await navigator.share({ files }); } catch (e) { if (e.name === 'AbortError') return; download(files[0].name, files[0]); } } else download(name + '.json', text, 'application/json');
+  save(s => { s.kept = at.toISOString(); s.print = print; }); render(); toast(files ? 'انحفظت النسخة' : 'نزلت النسخة على الجهاز');
+}
+async function shareText(text) {
+  if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  await navigator.clipboard.writeText(text).catch(() => { throw new Error('المتصفح منع النسخ'); }); toast('انتسخ النص، الصقه في الواتساب');
+}
 function setUp() {
   compose(DATA.comps, sealed.added, sealed.gone);
   for (const c of DATA.comps) byKey.set(c.name, new Map(c.rows.map(r => [r.k, r])));
@@ -196,7 +230,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261225u');
+const office = () => import('./office.js?v=20261225v');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([, i]) => c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -528,8 +562,22 @@ function resultsTab() {
     if (await ask({ title: `إعادة إدخال ${word}`, body: [`ينمسح تسجيل ${birdsText(keys.length - away)}${G > 1 ? '، وباقي المجموعات ما تتغير' : ''}. تقدر ترجعه بعدها بزر «ترجيع النتيجة الممسوحة».`, away && `تنمسح معها نتيجة ${birdsText(away)} أعاد في مجموعة ثانية.`, shut && 'النتيجة معتمدة، وبتنفتح للتعديل وتحتاج اعتماد من جديد.', later()].filter(Boolean), yes: 'مسح وإعادة الإدخال', danger: true })) { swapGroup(at + 1, g); toast(`انمسحت ${word}، سجلها من جديد`); }
   }, 'btn ghost redo');
   const putBack = async () => { if (!clearedKeys(g, marksOf()).length || await ask({ title: 'ترجيع النتيجة الممسوحة', body: 'النتيجة القديمة ترجع وتحل محل المسجل الحين، وتقدر تبدل بينهم مرة ثانية.', yes: 'ترجيع' })) { swapGroup(at + 1, g, undo); toast(`رجعت ${word}`); } };
+  // Every group at a glance: finished, started or still empty.
+  const map1 = h('div', { class: 'gmap', role: 'group', 'aria-label': 'حالة المجموعات' }), follow = h('span', { hidden: true }), done1 = h('small');
+  const paintMap = () => {
+    if (G < 2) return; const M = marksOf(), left = groups.map(x => tally(x, M).blank), state = left.map((n, i) => !n ? 'full' : n < groups[i].length ? 'some' : ''), next = [...left.keys()].map(i => (at + 1 + i) % G).find(i => left[i]);
+    done1.textContent = `خلصت ${left.filter(n => !n).length} من ${G}`;
+    map1.replaceChildren(...left.map((n, i) => h('button', { type: 'button', class: state[i], 'aria-current': String(i === at), 'aria-label': `${label} ${i + 1}، ${!n ? 'خلصت' : `باقي ${n}`}`, onclick: () => move(i) }, i + 1)));
+    follow.hidden = !!left[at] || next == null; follow.replaceChildren(follow.hidden ? '' : button(`التالي: ${label} ${next + 1}`, () => move(next)));
+  };
+  const asText = () => {
+    const M = marksOf(), whole = G < 2 || rule.timed || final, keys = whole ? final ? winners(comp.kind, groups, M).keys : passed(comp, stage).keys : g.filter(k => M[k]?.s === 'ت'), t = tally(whole ? once(groups.flat(), M) : g, M), day = whole ? '' : dayOf(comp, stage, at + 1);
+    if (!keys.some(Boolean)) throw new Error('ما تسجل متأهل أو فائز بعد');
+    const row = (k, i) => k && map.has(k) ? `${final ? ['الأول', 'الثاني', 'الثالث'][i] + ':' : `${i + 1}.`} ${shownName(map.get(k))}${M[k]?.t ? ` (${M[k].t})` : comp.kind === 'saluki' && map.get(k).b ? ` (${map.get(k).b})` : ''}` : '';
+    return [`*${stageWord()}${nice(comp)}${whole ? '' : ` · ${label} ${at + 1}`}*`, dateText(day), '', final ? 'الفائزون:' : keys.length === 1 ? 'المتأهل:' : `المتأهلون (${keys.length}):`, ...keys.map(row), '', `الحضور ${t.here} · الغياب ${t.away}${t.out ? ` · المستبعد ${t.out}` : ''}`, `مهرجان ${YEAR}`].filter((x, i, a) => x || a[i - 1]).join('\n');
+  };
   const paint = () => {
-    redo.hidden = !g.some(k => marksOf()[k]);
+    redo.hidden = !g.some(k => marksOf()[k]); paintMap();
     const marks = marksOf(), all = groups.flat().filter(k => map.has(k));
     total.replaceChildren(...counts({ ...tally(once(all, marks), marks), again: all.filter(k => marks[k]?.s === 'ع').length })); here.replaceChildren(...G > 1 ? counts(tally(g, marks)) : []);
     const w = final ? winners(comp.kind, groups, marks) : passed(comp, stage), names = w.keys.map((k, i) => k && map.has(k) && h('li', { value: i + 1 }, h('span', {}, map.get(k).t || map.get(k).n), h('bdi', {}, marks[k]?.t || (comp.kind === 'saluki' ? map.get(k).b : map.get(k).r || chips(map.get(k))[0] || '')))).filter(Boolean);
@@ -537,7 +585,7 @@ function resultsTab() {
   };
   // The three places are given by hand where the clock does not decide.
   const row = (k, i) => {
-    const r = map.get(k), li = h('li'), draw = () => {
+    const r = map.get(k), li = h('li', { 'data-k': k }), draw = () => {
       const m = marksOf()[k] || {}, now = m.s || (m.t || m.w ? 'ح' : '');
       const tap = (v, t) => h('button', { type: 'button', 'data-s': v, 'aria-pressed': String(now === v), disabled: shut, onclick: () => {
         const on = now !== v; if (on && v === 'ت' && rule.each) { const has = g.filter(x => x !== k && marksOf()[x]?.s === 'ت'), max = passCount(); if (max === 1 && has.length) { for (const x of has) put(x, { s: 'ح' }); put(k, { s: v }); lines.replaceChildren(...g.map(row)); paint(); return; } if (max > 1 && has.length >= max) return toast(`عدد المتأهلين في المجموعة ${max}، شيل واحد أولًا`, true); }
@@ -560,10 +608,10 @@ function resultsTab() {
   if (!d) out.push(h('p', { class: 'note' }, 'هذه المرحلة ما لها قرعة بعد، والأسماء بترتيب التسجيل. الأفضل تعمل القرعة قبل النتائج.'));
   else if (!d.approved) out.push(h('p', { class: 'note' }, 'القرعة غير معتمدة. لو عدتها بعد إدخال النتائج، النتائج تبقى مع الطيور لكن المجموعات تتغير.'));
   out.push(h('section', { class: 'card' }, total, outcome),
-    h('section', { class: 'card entry' }, G > 1 && h('div', { class: 'row between pager' }, h('button', { type: 'button', class: 'btn ghost', disabled: !at, onclick: () => move(at - 1) }, 'السابقة'), h('select', { 'aria-label': 'المجموعة', onchange: e => move(+e.target.value) }, groups.map((_, i) => h('option', { value: i, selected: i === at }, `${label} ${i + 1}`))), h('button', { type: 'button', class: 'btn ghost', disabled: at === G - 1, onclick: () => move(at + 1) }, 'التالية')), G > 1 && here,
+    h('section', { class: 'card entry' }, G > 1 && h('div', { class: 'row between' }, h('b', {}, 'المجموعات'), done1), G > 1 && map1, G > 1 && h('div', { class: 'row between pager' }, h('button', { type: 'button', class: 'btn ghost', disabled: !at, onclick: () => move(at - 1) }, 'السابقة'), h('select', { 'aria-label': 'المجموعة', onchange: e => move(+e.target.value) }, groups.map((_, i) => h('option', { value: i, selected: i === at }, `${label} ${i + 1}`))), h('button', { type: 'button', class: 'btn ghost', disabled: at === G - 1, onclick: () => move(at + 1) }, 'التالية')), G > 1 && here,
       shut && h('p', { class: 'note' }, 'النتيجة معتمدة ومقفلة. اضغط «فتح للتعديل» لو تحتاج تصحيح.'), undo && h('div', { class: 'note undo' }, h('span', {}, `انمسحت ${word} ${when(undo.at)}.`), button('ترجيع النتيجة الممسوحة', putBack, 'btn ghost small')), lines,
       h('div', { class: 'row' }, !shut && button('الباقي حضر', () => { for (const k of g) { const m = marksOf()[k] || {}; if (!m.s && !m.t && !m.w) put(k, { s: 'ح' }); } render(); }, 'btn ghost'),
-        shut ? button('فتح للتعديل', () => { save(s => { s.results[slot()].done = false; }); render(); }, 'btn ghost') : button('اعتماد النتيجة', async () => { const M = marksOf(), t = tally(groups.flat(), M), lost = groups.flat().filter(k => M[k]?.s === 'ع' && !M[k].to).length; if (lost) return toast(`باقي ${birdsText(lost)} «يعاد» بدون مجموعة، اختر المجموعة أولًا`, true); if (await ask({ title: 'اعتماد النتيجة', body: t.blank ? `باقي ${birdsText(t.blank)} بدون تسجيل. تعتمد النتيجة بدونهم؟` : 'تنقفل النتيجة ولا تتغير إلا لو فتحتها للتعديل.', yes: 'اعتماد' })) { save(s => { (s.results[slot()] ||= { marks: {} }).done = true; }); render(); toast('اعتمدت النتيجة'); } }, 'btn gold'), redo),
+        shut ? button('فتح للتعديل', () => { save(s => { s.results[slot()].done = false; }); render(); }, 'btn ghost') : button('اعتماد النتيجة', async () => { const M = marksOf(), t = tally(groups.flat(), M), lost = groups.flat().filter(k => M[k]?.s === 'ع' && !M[k].to).length; if (lost) return toast(`باقي ${birdsText(lost)} «يعاد» بدون مجموعة، اختر المجموعة أولًا`, true); if (await ask({ title: 'اعتماد النتيجة', body: t.blank ? `باقي ${birdsText(t.blank)} بدون تسجيل. تعتمد النتيجة بدونهم؟` : 'تنقفل النتيجة ولا تتغير إلا لو فتحتها للتعديل.', yes: 'اعتماد' })) { save(s => { (s.results[slot()] ||= { marks: {} }).done = true; }); render(); toast('اعتمدت النتيجة'); } }, 'btn gold'), follow, button('مشاركة النتيجة نصًا', () => shareText(asText()), 'btn ghost'), redo),
       rule.timed && !final && h('details', {}, h('summary', {}, 'تغيير الإعدادات'), h('div', { class: 'fields' }, h('label', {}, 'عدد المتأهلين إلى النهائي', h('input', { type: 'number', min: 1, max: 30, value: passCount(), inputMode: 'numeric', onchange: e => setSetting('through', Math.max(1, Math.min(30, Math.round(+e.target.value) || 10))) }), h('small', {}, 'الأسرع توقيتًا'))))));
   const kinds = final ? ['win', 'full'] : G > 1 ? ['main', 'groups', 'full'] : ['main', 'full'], type = kinds.includes(ui.report) ? ui.report : kinds[0], x = resultTable(type), box = h('section', { class: 'card' }, h('h2', {}, 'طباعة النتائج'), pick('نوع التقرير', kinds.map(k => [k, REPORTS[k]]), type, v => { ui.report = v; render(); view.querySelector('.reports').scrollIntoView({ block: 'start' }); }));
   box.classList.add('reports');
@@ -727,21 +775,42 @@ function movesPage() {
     rows.some(r => r.own) && h('section', { class: 'card' }, h('h2', {}, 'المسجل من هذا الجهاز'), h('ul', { class: 'log' }, rows.filter(r => r.own).map(r => h('li', {}, h('span', {}, h('b', {}, r.from.n), ' إلى ', h('b', {}, r.to.n), h('small', {}, ` ${when(r.at)}`)), button('شيله من الكشف', async () => { if (await ask({ title: 'شيل النقل من الكشف', body: 'ينشال السطر من كشف نقل الملكية فقط، واسم المالك الحالي ما يتغير.', yes: 'شيله' })) { await saveSealed(s => { s.moves = s.moves.filter(m => m.at !== r.at || m.k !== r.k); }); render(); } }, 'btn ghost small')))))];
 }
 
+// ---------- quick search, open from any page
+function standing(c, r, cache) {
+  const d = drawOf(c, 'main'); if (!d) return null;
+  if (!cache.has(c)) cache.set(c, orderOf(c, 'main'));
+  const g = cache.get(c), i = g.findIndex(x => x.includes(r.k)); return i < 0 ? null : { group: i, text: `${g.length > 1 ? `${d.label} ${i + 1} · ` : ''}الترتيب ${numbers(c, g[i])[g[i].indexOf(r.k)]}` };
+}
+const allRows = () => DATA.comps.flatMap(c => c.rows.map(r => [c, r]));
+const matches = (all, q) => { const w = fold(q).split(/\s+/).filter(Boolean); return w.length ? all.filter(([, r]) => { const t = fold(r.v.join(' ')); return w.every(x => t.includes(x)); }) : null; };
+function finder() {
+  const all = allRows(), list = h('div', { class: 'cards' }), input = h('input', { type: 'search', placeholder: 'الاسم أو الجوال أو الشريحة أو الحجل', 'aria-label': 'بحث في كل المسابقات', autofocus: true, oninput: e => look(e.target.value) });
+  const d = h('dialog', { class: 'ask finder' }, h('div', { class: 'row' }, input, h('button', { type: 'button', class: 'btn ghost', onclick: () => d.close() }, 'إغلاق')), list);
+  const to = (c, r, at) => { d.close(); go(c); tabName = 'results'; ui.group[slot(c, 'main')] = at.group; render(); const li = [...view.querySelectorAll('.marks li')].find(x => x.dataset.k === r.k); li?.scrollIntoView({ block: 'center' }); li?.classList.add('flash'); };
+  const look = q => {
+    const hits = matches(all, q), cache = new Map(); if (!hits) return list.replaceChildren(h('p', { class: 'muted center' }, 'آخر 5 أرقام من الشريحة تكفي'));
+    list.replaceChildren(...hits.slice(0, 20).map(([c, r]) => { const at = standing(c, r, cache); return h('div', { class: 'hit' }, h('b', {}, r.t || r.n, fee(r)), h('span', {}, `${nice(c)}${at ? ` · ${at.text}` : ''}`), h('small', {}, [r.r, r.c, r.p].filter(Boolean).map((x, i) => [i ? ' · ' : '', h('bdi', {}, x)])),
+      h('div', { class: 'row' }, at && h('button', { type: 'button', class: 'btn small', onclick: () => to(c, r, at) }, 'تسجيل النتيجة'), h('button', { type: 'button', class: 'btn ghost small', onclick: () => { d.close(); editRecord(r, c); } }, 'تعديل البيانات'))); }),
+      h('p', { class: 'muted center' }, !hits.length ? 'لا توجد نتائج' : hits.length > 20 ? `أول 20 من ${hits.length}، اكتب أكثر لتضييق البحث` : `${hits.length} نتيجة`));
+  };
+  d.addEventListener('close', () => d.remove()); document.body.append(d); look(''); d.showModal(); input.focus();
+}
+
 // ---------- home: the whole festival at a glance
 function homePage() {
-  const all = DATA.comps.flatMap(c => c.rows.map(r => [c, r])), open = (c, tab) => { go(c); tabName = tab; render(); };
+  const all = allRows(), open = (c, tab) => { go(c); tabName = tab; render(); };
   const lateOf = c => { const d = drawOf(c, 'main'); if (!d) return 0; const a = new Set(d.groups.flat()), rows = pool(c, 'main'), b = new Set(rows.map(r => r.k)); return rows.filter(r => !a.has(r.k)).length + [...a].filter(k => !b.has(k)).length; };
   const info = DATA.comps.map(c => { const d = drawOf(c, 'main'), m = marksOf(c, 'main'), t = tally(once(orderOf(c, 'main').flat(), m), m); return { c, d, t, done: t.all - t.blank, late: lateOf(c), warn: checks(c).length }; });
   const owners = new Set(all.map(([, r]) => r.t || r.n)).size, fees = new Set(all.filter(([, r]) => r.fee).map(([, r]) => r.k)).size, birds = new Set(all.map(([, r]) => r.k)).size, day = workday(), now = dayRows(day), sum = f => now.reduce((n, r) => n + f(r), 0);
-  const wait = info.filter(x => x.d && !x.d.approved), late = info.filter(x => x.late), warn = info.reduce((n, x) => n + x.warn, 0), last = [...sealed.log.map(x => x.at), ...Object.values(sealed.added).flat().map(x => x.at), ...Object.values(sealed.gone).map(x => x.at), ...Object.values(saved.results).map(x => x.at || ''), ...Object.values(saved.draws).map(x => x.edited || x.at || '')].sort().at(-1) || '';
+  const wait = info.filter(x => x.d && !x.d.approved), late = info.filter(x => x.late), warn = info.reduce((n, x) => n + x.warn, 0);
   const todo = [...late.map(x => [`${nice(x.c)}: ${plural(x.late, 'تغيير واحد ما دخل', 'تغييرين ما دخلوا', 'تغييرات ما دخلت', 'تغيير ما دخل')} القرعة`, 'تحديث القرعة', () => open(x.c, 'draw')]),
     wait.length && [`${plural(wait.length, 'قرعة واحدة تنتظر', 'قرعتين تنتظر', 'قرعات تنتظر', 'قرعة تنتظر')} اعتمادك`, 'مراجعة', () => open(wait[0].c, 'draw')],
     warn && [`${plural(warn, 'تنبيه واحد', 'تنبيهين', 'تنبيهات', 'تنبيه')} على الشرائح والحجول`, 'عرض', () => open(info.reduce((a, b) => b.warn > a.warn ? b : a).c, 'data')],
-    last > (saved.kept || '') && ['عندك شغل على هذا الجهاز ما نزلت له نسخة احتياطية', 'تنزيل نسخة', () => open(DATA.comps[0], 'keep')]].filter(Boolean);
+    pending().length && ['عندك شغل على هذا الجهاز ما انرسل', 'حفظ وإرسال', () => visit('keep')]].filter(Boolean);
   // Search over every competition at once.
   const found = h('div', { class: 'cards' }), look = q => {
-    const w = fold(q).split(/\s+/).filter(Boolean), hits = w.length ? all.filter(([, r]) => { const t = fold(r.v.join(' ')); return w.every(x => t.includes(x)); }) : [];
-    found.replaceChildren(...hits.slice(0, 30).map(([c, r]) => h('button', { type: 'button', class: 'record', onclick: () => editRecord(r, c) }, h('b', {}, r.t || r.n, fee(r)), h('span', {}, `${nice(c)}${r.t && r.t !== r.n ? ` · ${r.n}` : ''}`), h('small', {}, [r.r, r.c, r.p, r.b].filter(Boolean).map((x, i) => [i ? ' · ' : '', h('bdi', {}, x)])), h('i', {}, 'تعديل'))), ...w.length ? [h('p', { class: 'muted center' }, !hits.length ? 'لا توجد نتائج' : hits.length > 30 ? `أول 30 من ${hits.length}، اكتب أكثر لتضييق البحث` : `${hits.length} نتيجة`)] : []);
+    const found1 = matches(all, q), hits = found1 || [], cache = new Map();
+    found.replaceChildren(...hits.slice(0, 30).map(([c, r]) => h('button', { type: 'button', class: 'record', onclick: () => editRecord(r, c) }, h('b', {}, r.t || r.n, fee(r)), h('span', {}, [nice(c), standing(c, r, cache)?.text, r.t && r.t !== r.n && r.n].filter(Boolean).join(' · ')), h('small', {}, [r.r, r.c, r.p, r.b].filter(Boolean).map((x, i) => [i ? ' · ' : '', h('bdi', {}, x)])), h('i', {}, 'تعديل'))), ...found1 ? [h('p', { class: 'muted center' }, !hits.length ? 'لا توجد نتائج' : hits.length > 30 ? `أول 30 من ${hits.length}، اكتب أكثر لتضييق البحث` : `${hits.length} نتيجة`)] : []);
   };
   const h1 = DATA.comps[0], nats = Object.entries(h1.rows.reduce((n, r) => { const x = r.nat || 'غير مسجلة'; n[x] = (n[x] || 0) + 1; return n; }, {})).sort((a, b) => b[1] - a[1]);
   const card = x => h('button', { type: 'button', class: 'comp', onclick: () => open(x.c, x.done ? 'results' : 'draw') }, h('span', { class: 'row between' }, h('b', {}, nice(x.c)), h('strong', {}, x.c.rows.length)),
@@ -760,7 +829,7 @@ function homePage() {
 // ---------- keep and move tab
 const VERSION = 'marmi-admin';
 function backup() {
-  const input = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async e => {
+  const input = h('input', { type: 'file', accept: '.json,.txt,application/json,text/plain', hidden: true, onchange: async e => {
     const file = e.target.files[0]; if (!file) return;
     let x; try { x = JSON.parse(await file.text()); } catch {}
     e.target.value = '';
@@ -774,20 +843,26 @@ function backup() {
     if (x.edits) await saveSealed(s => { for (const [k, v] of Object.entries(x.edits)) s.edits[k] = { ...s.edits[k], ...v }; const has = new Set(s.log.map(l => l.at + l.k + l.col)); s.log = [...s.log, ...(x.log || []).filter(l => !has.has(l.at + l.k + l.col))].sort((a, b) => a.at < b.at ? 1 : -1); Object.assign(s.kin, x.kin); Object.assign(s.gone, x.gone); for (const [c, list] of Object.entries(x.added || {})) s.added[c] = [...(s.added[c] || []).filter(a => !list.some(b => b.k === a.k)), ...list]; const seen = new Set(s.moves.map(m => m.at + m.k)); s.moves = [...s.moves, ...(x.moves || []).filter(m => !seen.has(m.at + m.k))].sort((a, b) => a.at < b.at ? 1 : -1); });
     render(); toast('رجعت البيانات من الملف');
   } });
-  return h('section', { class: 'card' }, h('h2', {}, 'حفظ العمل ونقله لجهاز ثاني'),
-    h('p', {}, 'القرعات والنتائج والتعديلات تنحفظ على هذا الجهاز وهذا المتصفح فقط. نزل نسخة كاملة بعد كل يوم عمل، وافتحها على أي جهاز مفعل، أو أرسلها لي لأنشرها على كل الأجهزة.'),
-    h('p', { class: 'muted' }, 'الملف مشفر وما ينفتح إلا من دخول admin.'),
-    h('div', { class: 'row' }, button('تنزيل نسخة كاملة', async () => { if (!Object.keys(saved.draws).length && !Object.keys(saved.results).length && !sealed.log.length && !Object.keys(sealed.kin).length && !Object.values(sealed.added).flat().length && !Object.keys(sealed.gone).length) throw new Error('ما في قرعات أو نتائج أو تعديلات على هذا الجهاز بعد'); download(`نسخة إدارة ${YEAR} ${today()}.json`, JSON.stringify({ kind: VERSION, v: 2, at: new Date().toISOString(), box: await seal({ draws: saved.draws, finalists: saved.finalists, results: saved.results, set: saved.set, shifts: saved.shifts || [], ...sealed }) }), 'application/json'); save(s => { s.kept = new Date().toISOString(); }); }), button('استرجاع من ملف', () => input.click(), 'btn ghost'), input));
+  const due = pending();
+  return h('section', { class: 'card' }, h('h2', {}, 'شغلك على هذا الجهاز'),
+    due.length ? h('div', { class: 'note' }, h('b', {}, saved.kept ? `تغيرت بعد آخر نسخة (${when(saved.kept)}):` : 'على هذا الجهاز وما انرسل بعد:'), h('ul', { class: 'due' }, due.map(t => h('li', {}, t)))) : h('p', { class: 'note' }, hasWork() ? `كل شغلك محفوظ في آخر نسخة (${when(saved.kept)}).` : 'ما في شغل على هذا الجهاز بعد.'),
+    h('div', { class: 'row' }, button('إرسال الشغل', () => sendWork(), 'btn gold big'), button('تنزيل نسخة كاملة', () => sendWork(false), 'btn ghost'), button('استرجاع من ملف', () => input.click(), 'btn ghost'), input),
+    h('p', {}, 'اضغط «إرسال الشغل» وأرسل الملف لي في المحادثة، وأنا أحدث الملفات وأنشره على كل الأجهزة. نفس الملف يفتح على أي جهاز مفعل من «استرجاع من ملف».'),
+    h('p', { class: 'muted' }, 'القرعات والنتائج والتعديلات تنحفظ على هذا الجهاز وهذا المتصفح فقط لين ترسلها. الملف مشفر وما ينفتح إلا من دخول admin.'));
 }
 
 // ---------- frame
 const TABS = [['draw', 'القرعة', drawTab], ['sheets', 'الكشوف', sheetsTab], ['results', 'النتائج', resultsTab], ['data', 'البيانات', dataTab], ['keep', 'الحفظ', () => [backup()]]];
 let page = 'home';
 function go(c) { page = ''; comp = c; stage = 'main'; ui.search = ''; render(); scrollTo(0, 0); }
-const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()] };
+const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], keep: ['حفظ وإرسال', () => [h('div', { class: 'head' }, h('h1', {}, 'حفظ الشغل وإرساله')), backup()]] };
+const ICON = { home: '<path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/>', find: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>', day: '<path d="M5 20V11M12 20V4M19 20v-6"/>', kass: '<path d="M3 11.500L21 4l-6 17-4-7z"/>', keep: '<path d="M12 15V4M7.500 8.500L12 4l4.500 4.500M4 14v6h16v-6"/>' };
+const icon = k => { const s = h('span', { class: 'ic', 'aria-hidden': 'true' }); s.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`; return s; };
 const visit = p => { page = p; ui.day = ui.kass = ''; ui.find = ''; render(); scrollTo(0, 0); }, openDay = () => visit('day');
 function render() {
   for (const b of root.querySelectorAll('nav button')) b.setAttribute('aria-current', String(b.dataset.c === (page || comp.name)));
+  for (const b of dock.querySelectorAll('[data-p]')) b.setAttribute('aria-current', String(b.dataset.p === page));
+  paintWork();
   root.querySelector('.phone select').value = page || comp.name;
   for (const c of DATA.comps) { root.querySelector(`nav [data-c="${c.name}"] i`).textContent = c.rows.length; root.querySelector(`.phone option[value="${c.name}"]`).textContent = `${nice(c)} (${c.rows.length})`; }
   if (page) { document.title = `${PAGES[page][0]} | إدارة ${YEAR}`; view.replaceChildren(...PAGES[page][1]().filter(Boolean)); return; }
@@ -806,17 +881,21 @@ async function open(data) {
   // A draw published after the one on this device takes its place; the older one stays in the log.
   const newer = Object.entries(DATA.draws).filter(([k, d]) => { const mine = saved.draws[k]; return mine && d.run && d.at >= (mine.edited || mine.at); });
   if (newer.length) save(s => { for (const [k, d] of newer) { if (JSON.stringify(d.groups) !== JSON.stringify(s.draws[k].groups)) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); delete s.draws[k]; } });
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225u').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225v').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
   const out = () => { store(sessionStorage, SESSION, null); store(sessionStorage, 'marmi', null); location.reload(); };
   view = h('main');
   root = h('div', { class: 'app' },
-    h('header', { class: 'top' }, h('img', { src: url(IMAGES.gannas[0]).href, alt: 'جمعية القناص القطرية' }), h('div', {}, h('b', {}, `إدارة ${YEAR}`), h('span', {}, `آخر تحديث ${DATA.updated}`)), h('button', { type: 'button', class: 'btn light', onclick: out }, 'تسجيل الخروج')),
+    h('header', { class: 'top' }, h('img', { src: url(IMAGES.gannas[0]).href, alt: 'جمعية القناص القطرية' }), h('div', {}, h('b', {}, `إدارة ${YEAR}`), h('span', { class: 'up' })), h('button', { type: 'button', class: 'btn light wide-only', onclick: finder }, 'بحث سريع'), h('button', { type: 'button', class: 'btn light wide-only', 'data-work': 'حفظ وإرسال', onclick: () => visit('keep') }, 'حفظ وإرسال ', h('i', { hidden: true })), h('button', { type: 'button', class: 'btn light', onclick: out }, 'تسجيل الخروج')),
     h('div', { class: 'phone' }, h('label', {}, h('span', { class: 'sr' }, 'المسابقة'), h('select', { onchange: e => PAGES[e.target.value] ? visit(e.target.value) : go(DATA.comps.find(c => c.name === e.target.value)) }, Object.entries(PAGES).map(([k, [t]]) => h('option', { value: k }, t)), DATA.comps.map(c => h('option', { value: c.name }, `${nice(c)} (${c.rows.length})`))))),
     h('nav', { 'aria-label': 'المسابقات' }, Object.entries(PAGES).map(([k, [t]]) => h('button', { type: 'button', class: 'daily', 'data-c': k, onclick: () => visit(k) }, h('span', {}, t))), sections.map(([t, k]) => [h('h2', {}, t), DATA.comps.filter(c => c.kind === k).map(c => h('button', { type: 'button', 'data-c': c.name, onclick: () => go(c) }, h('span', {}, k === 'dawo' ? c.name.replace('دعو ', '') : k === 'saluki' ? c.name.replace('السلوقي ', '') : c.name), h('i', {}, c.rows.length)))])), view);
-  document.body.replaceChildren(root);
+  dock = h('div', { class: 'dock', role: 'navigation', 'aria-label': 'اختصارات' }, [['home', 'الرئيسية'], ['find', 'بحث'], ['day', 'التقرير'], ['kass', 'الكأس'], ['keep', 'إرسال']].map(([k, t]) => h('button', { type: 'button', ...(k === 'find' ? {} : { 'data-p': k }), ...(k === 'keep' ? { 'data-work': 'حفظ وإرسال' } : {}), onclick: () => k === 'find' ? finder() : visit(k) }, icon(k), h('span', {}, t), k === 'keep' && h('i', { hidden: true }))));
+  root.append(dock); document.body.replaceChildren(root);
+  const signal = () => { root.querySelector('.top').classList.toggle('off', !navigator.onLine); root.querySelector('.top .up').textContent = navigator.onLine ? `آخر تحديث ${DATA.updated}` : 'بدون إنترنت، شغلك ينحفظ'; };
+  addEventListener('online', signal); addEventListener('offline', signal); signal();
+  navigator.storage?.persist?.().catch(() => {}); navigator.serviceWorker?.register(url('sw.js')).catch(e => console.warn(e));
   addEventListener('storage', async e => { if (e.key !== STORE && e.key !== SEALED) return; saved = load(); if (e.key === SEALED) { await loadSealed(); setUp(); } if (!document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input'))) render(); });
   render();
 }

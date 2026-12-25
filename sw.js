@@ -1,0 +1,19 @@
+// Keeps the admin area working where there is no signal. Everything stored here is what the site already serves; the data stays encrypted.
+const TAG = '20261225v', CACHE = 'marmi-' + TAG, v = f => `admin/${f}?v=${TAG}`;
+const FILES = ['./', 'admin/data.json', ...['app.js', 'app.css', 'ui.js', 'draw.js', 'kin.js', 'records.js', 'outcome.js', 'sheets.js', 'office.js'].map(v),
+  'admin/fonts/Tajawal-Regular.ttf', 'admin/fonts/Tajawal-Bold.ttf', ...['gannas-mark', 'marmi', 'badge', 'badge-wide', 'bar', 'bar-landscape', 'section', 'section-sand', 'section-green'].map(f => `admin/img/${f}.png`),
+  ...['pdf-lib', 'fontkit.umd', 'exceljs', 'docx'].map(f => `admin/lib/${f}.min.js`)];
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(all => Promise.all(all.filter(k => k.startsWith('marmi-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => {
+  const r = e.request, u = new URL(r.url);
+  if (r.method !== 'GET' || !u.href.startsWith(self.registration.scope)) return;
+  e.respondWith((async () => {
+    const c = await caches.open(CACHE);
+    if (u.searchParams.has('v')) return await c.match(r) || fetch(r);
+    // The newest copy comes first; the stored one only when there is no signal or it is too slow.
+    const kept = () => c.match(r.mode === 'navigate' ? './' : r, { ignoreSearch: true }), net = fetch(r).then(x => { if (x.ok && !u.search) c.put(r.mode === 'navigate' ? './' : r, x.clone()); return x; });
+    const slow = new Promise(ok => setTimeout(async () => { const k = await kept(); if (k) ok(k); }, 8000));
+    try { return await Promise.race([net, slow]); } catch (x) { const k = await kept(); if (k) return k; throw x; }
+  })());
+});
