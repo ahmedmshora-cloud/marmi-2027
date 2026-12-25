@@ -4,7 +4,7 @@ export const GREEN = '#4C6B3C', LIGHT = '#EEF3E8';
 export const INK = '#222222', MAROON = '#8A1538', SAND = '#EFE4D2', ZEBRA = '#F7F3F4', GRID = '#D8C6CC', GREY = '#555555';
 const PORTRAIT = [595.28, 841.89], SIDE = 19.84, TOP = 28.35, FOOT = 34;
 export const FEST = 'مهرجان قطر الدولي للصقور والصيد', EDITION = '«مرمي 2027» · «النسخة 18»';
-export const IMAGES = { gannas: ['admin/img/gannas-mark.png', 301 / 201], marmi: ['admin/img/marmi.png', 1200 / 437], bar: ['admin/img/bar.png', 1697 / 103], badge: ['admin/img/badge.png', 470 / 125], wide: ['admin/img/badge-wide.png', 710 / 125], section: ['admin/img/section.png', 1697 / 74], green: ['admin/img/section-green.png', 1697 / 74], sand: ['admin/img/section-sand.png', 1697 / 74] };
+export const IMAGES = { gannas: ['admin/img/gannas-mark.png', 301 / 201], marmi: ['admin/img/marmi.png', 1200 / 437], bar: ['admin/img/bar.png', 1697 / 103], long: ['admin/img/bar-landscape.png', 2450 / 103], badge: ['admin/img/badge.png', 470 / 125], wide: ['admin/img/badge-wide.png', 710 / 125], section: ['admin/img/section.png', 1697 / 74], green: ['admin/img/section-green.png', 1697 / 74], sand: ['admin/img/section-sand.png', 1697 / 74] };
 
 const ctx = document.createElement('canvas').getContext('2d');
 const widths = new Map();
@@ -50,14 +50,14 @@ class Page {
 }
 
 // The group stands in a dark badge with a gold wing at the start of the title bar, on the right, in the same place on every page.
-const LINE = '#C99A3F'; // gold lines
+export const LINE = '#C99A3F'; // gold lines
 export const BADGE = '#4E0B20', BADGE_TEXT = '#F3E3BD', BADGE_NO = '#E9C46A', BAR = 34;
 // How many of the first columns the badge covers in Excel: a group fits over the first one, a date needs more.
 export const badgeSpan = (ws, badge) => { if (badge.n !== '') return 1; const total = ws.reduce((a, b) => a + b, 0); let n = 0, w = 0; while (n < ws.length - 1 && w < total * .24) w += ws[n++]; return n; };
+const UNIT = (PORTRAIT[0] - SIDE * 2) / 1697, RISE = 22 * UNIT; // the artwork was drawn 1697 wide; the badge rises above the bar
 function titleBar(p, y, W, title, badge) {
   const mid = y + BAR / 2, right = SIDE + W, raised = (t, x, by, o) => { p.text(t, x, by + .9, { ...o, color: '#2A0410' }); p.text(t, x, by, o); };
-  if (W > PORTRAIT[0]) { p.rect(SIDE, y, W, BAR, MAROON); return p.text(title, SIDE + W / 2, mid + 4.6, { size: 15, color: '#FFFFFF' }); }
-  const unit = W / 1697; p.image('bar', SIDE, y, W, BAR);
+  const unit = UNIT; p.image(W > PORTRAIT[0] ? 'long' : 'bar', SIDE, y, W, BAR);
   if (!badge) return raised(title, SIDE + W / 2, mid + 4.6, { size: 15, color: '#FFFFFF' });
   // The picture of the badge rises a little above the bar. A date needs the wide one.
   const label = measure(badge.label, 13, true), n = String(badge.n), wide = label + (n ? 8 + measure(n, 21, true) : 0) > 78, w = wide ? 710 : 470, free = W - (w - 16) * unit;
@@ -265,6 +265,26 @@ export function toSvg(p) {
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${p.w} ${p.h}" font-family="Tajawal">${out.join('')}</svg>`;
 }
+
+// ---------- pictures of the title bar and the block headings, for Excel and Word
+const loaded = new Map(), load = id => { if (!loaded.has(id)) loaded.set(id, new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = new URL(IMAGES[id][0], document.baseURI); })); return loaded.get(id); };
+async function picture(p, w, h) {
+  const k = 2.6, canvas = document.createElement('canvas'), c = canvas.getContext('2d'); canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); c.scale(k, k);
+  for (const o of p.ops) {
+    if (o.t === 'img') {
+      const i = await load(o.id), s = i.naturalHeight / o.h, cap = 40;
+      // The ends of a bar keep their shape and only the middle is stretched.
+      if (o.id === 'badge' || o.id === 'wide') c.drawImage(i, o.x, o.y, o.w, o.h);
+      else { const n = i.naturalWidth, e = cap * s; c.drawImage(i, 0, 0, e, i.naturalHeight, o.x, o.y, cap, o.h); c.drawImage(i, e, 0, n - 2 * e, i.naturalHeight, o.x + cap - .2, o.y, o.w - 2 * cap + .4, o.h); c.drawImage(i, n - e, 0, e, i.naturalHeight, o.x + o.w - cap, o.y, cap, o.h); }
+    } else if (o.t === 'txt') { c.font = `700 ${o.size}px Tajawal`; c.fillStyle = o.color; c.direction = 'rtl'; c.textAlign = o.align === 'r' ? 'right' : 'center'; c.fillText(o.s, o.x, o.y); }
+  }
+  const blob = await new Promise(ok => canvas.toBlob(ok, 'image/png'));
+  return { data: await blob.arrayBuffer(), w, h };
+}
+// The bar with its title and badge, `w` wide; the badge takes `RISE` more at the top.
+export { RISE };
+export const barPicture = (title, badge, w = PORTRAIT[0] - SIDE * 2) => { const p = new Page([w, BAR + RISE]); titleBar(p, RISE, w, title, badge); for (const o of p.ops) o.x -= SIDE; return picture(p, w, BAR + RISE); };
+export const sectionPicture = (title, look, h = 25, w = PORTRAIT[0] - SIDE * 2) => { const p = new Page([w, h]); section(p, 0, 0, w, h, title, look); return picture(p, w, h); };
 
 // ---------- PDF
 const AR = /[\u0600-\u06ff\ufb50-\ufdff\ufe70-\ufeff]/, LAT = /[A-Za-z0-9\u00c0-\u024f]/, SWAP = { '(': ')', ')': '(', '[': ']', ']': '[', '«': '»', '»': '«', '<': '>', '>': '<' };
