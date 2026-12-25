@@ -1,12 +1,13 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225zi';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225zi';
-import { people, pairKey } from './kin.js?v=20261225zi';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261225zi';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261225zi';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225zi';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261225zi';
-import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225zi';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225zj';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225zj';
+import { people, pairKey } from './kin.js?v=20261225zj';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261225zj';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261225zj';
+import { scan, listen, refIn, digits } from './scan.js?v=20261225zj';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225zj';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261225zj';
+import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225zj';
 
 const YEAR = 'مرمي 2027', STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed', DEVICE = 'marmi-device', SESSION = 'marmi-admin';
 const url = p => new URL(p, document.baseURI);
@@ -352,7 +353,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261225zi');
+const office = () => import('./office.js?v=20261225zj');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -1072,10 +1073,22 @@ function standing(c, r, cache) {
   const g = cache.get(c), i = g.findIndex(x => x.includes(r.k)); return i < 0 ? null : { group: i, text: `${g.length > 1 ? `${d.label} ${i + 1} · ` : ''}الترتيب ${numbers(c, g[i])[g[i].indexOf(r.k)]}` };
 }
 const allRows = () => DATA.comps.flatMap(c => c.rows.map(r => [c, r]));
-const matches = (all, q) => { const w = fold(q).split(/\s+/).filter(Boolean); return w.length ? all.filter(([, r]) => { const t = fold(r.v.join(' ')); return w.every(x => t.includes(x)); }) : null; };
+// A request of الدعو or الطلع has a reference number; written in full, or read from its barcode, it brings that request alone.
+const refOf = (c, r) => digits(r.v[c.cols.indexOf('المرجع')]).trim();
+const byRef = (all, q) => { const n = digits(q).trim(); return /^\d{8,}$/.test(n) ? all.filter(([c, r]) => refOf(c, r) === n) : []; };
+// What a barcode holds, turned into a reference: the reference itself, or the registration number of a request.
+const refFrom = (all, text) => {
+  const byNo = n => all.find(([c, r]) => refOf(c, r) && r.no === n), n = refIn(text, n => byRef(all, n).length || byNo(n));
+  return byRef(all, n).length || !byNo(n) ? n : refOf(...byNo(n));
+};
+const showCode = (all, text, input) => { const n = refFrom(all, text); input.value = n; input.dispatchEvent(new Event('input')); input.focus(); input.select(); if (!byRef(all, n).length) toast(`المرجع ${n} غير موجود في طلبات مرمي 2027`, true); };
+const scanInto = async (all, input) => { const text = await scan(); if (text) showCode(all, text, input); };
+// The reader works on any page: with no search box in use it opens the quick search.
+const hearReader = () => listen((text, input) => { if (!input) { document.querySelector('.finder')?.remove(); input = finder(); } showCode(allRows(), text, input); });
+const matches = (all, q) => { const own = byRef(all, q); if (own.length) return own; const w = fold(q).split(/\s+/).filter(Boolean); return w.length ? all.filter(([, r]) => { const t = fold(r.v.join(' ')); return w.every(x => t.includes(x)); }) : null; };
 function finder() {
-  const all = allRows(), list = h('div', { class: 'cards' }), input = h('input', { type: 'search', placeholder: 'الاسم أو الجوال أو الشريحة أو الحجل', 'aria-label': 'بحث في كل المسابقات', autofocus: true, oninput: e => look(e.target.value) });
-  const d = h('dialog', { class: 'ask finder' }, h('div', { class: 'row' }, input, h('button', { type: 'button', class: 'btn ghost', onclick: () => d.close() }, 'إغلاق')), list);
+  const all = allRows(), list = h('div', { class: 'cards' }), input = h('input', { type: 'search', placeholder: 'الاسم أو الجوال أو الشريحة أو المرجع', 'aria-label': 'بحث في كل المسابقات', autofocus: true, oninput: e => look(e.target.value) });
+  const d = h('dialog', { class: 'ask finder' }, h('div', { class: 'row' }, input, h('button', { type: 'button', class: 'btn gold', onclick: () => scanInto(all, input) }, 'باركود'), h('button', { type: 'button', class: 'btn ghost', onclick: () => d.close() }, 'إغلاق')), list);
   const to = (c, r, at) => { d.close(); go(c); tabName = 'results'; ui.group[slot(c, 'main')] = at.group; render(); const li = [...view.querySelectorAll('.marks li')].find(x => x.dataset.k === r.k); li?.scrollIntoView({ block: 'center' }); li?.classList.add('flash'); };
   const look = q => {
     const hits = matches(all, q), cache = new Map(); if (!hits) return list.replaceChildren(h('p', { class: 'muted center' }, 'آخر 5 أرقام من الشريحة تكفي'));
@@ -1083,7 +1096,7 @@ function finder() {
       h('div', { class: 'row' }, at && h('button', { type: 'button', class: 'btn small', onclick: () => to(c, r, at) }, 'تسجيل النتيجة'), h('button', { type: 'button', class: 'btn ghost small', onclick: () => { d.close(); editRecord(r, c); } }, 'تعديل البيانات'), h('button', { type: 'button', class: 'btn ghost small', onclick: () => { d.close(); ui.deal = { q: chips(r)[0] || r.r, keys: [r.k] }; visit('moves'); } }, 'نقل ملكية'))); }),
       h('p', { class: 'muted center' }, !hits.length ? 'لا توجد نتائج' : hits.length > 20 ? `أول 20 من ${hits.length}، اكتب أكثر لتضييق البحث` : `${hits.length} نتيجة`));
   };
-  d.addEventListener('close', () => d.remove()); document.body.append(d); look(''); d.showModal(); input.focus();
+  d.addEventListener('close', () => d.remove()); document.body.append(d); look(''); d.showModal(); input.focus(); return input;
 }
 
 // ---------- home: the whole festival at a glance
@@ -1151,7 +1164,7 @@ function homePage() {
   return [h('div', { class: 'head' }, h('h1', {}, 'اللوحة الرئيسية'), button('إضافة مشارك', () => addRecord(DATA.comps[0]), 'btn big')),
     freshNote(), nextCard(),
     h('div', { class: 'tiles' }, [['التسجيلات', birds], ['المشاركون والفرق', owners], ['المسابقات', DATA.comps.length], ['عليها رسوم', fees]].map(([t, v]) => h('div', {}, h('span', {}, t), h('b', {}, v.toLocaleString('en'))))),
-    h('section', { class: 'card' }, h('label', { class: 'field' }, 'بحث في كل المسابقات', h('input', { type: 'search', value: ui.find || '', placeholder: 'الاسم أو الجوال أو الشريحة أو الحجل', oninput: e => { ui.find = e.target.value; look(ui.find); } })), found),
+    h('section', { class: 'card' }, h('div', { class: 'row find' }, h('label', { class: 'field' }, 'بحث في كل المسابقات', h('input', { type: 'search', value: ui.find || '', placeholder: 'الاسم أو الجوال أو الشريحة أو المرجع', oninput: e => { ui.find = e.target.value; look(ui.find); } })), h('button', { type: 'button', class: 'btn gold', onclick: e => scanInto(all, e.target.closest('.find').querySelector('input')) }, 'مسح باركود')), found),
       h('section', { class: 'card' }, h('h2', {}, 'يحتاج انتباهك'), todo.length ? h('ul', { class: 'log' }, todo.map(([t, b, f]) => h('li', {}, h('span', {}, t), button(b, f, 'btn ghost small')))) : h('p', { class: 'muted' }, 'كل شيء تمام.')),
     ...[['هدد التحدي والطلع', ['hadad', 'tala']], ['الدعو', ['dawo']], ['السلوقي', ['saluki']]].map(([t, k]) => h('section', { class: 'block' }, h('h2', {}, t), h('div', { class: 'comps' }, info.filter(x => k.includes(x.c.kind)).map(card)))),
     h('section', { class: 'card' }, h('h2', {}, 'هدد التحدي حسب الجنسية'), h('div', { class: 'bars' }, nats.map(([t, n]) => h('div', { title: `${t}: ${n} من ${h1.rows.length}` }, h('span', {}, t), h('i', {}, h('u', { style: `width:${n / nats[0][1] * 100}%` })), h('b', {}, n)))))];
@@ -1266,7 +1279,7 @@ async function open(data) {
   const newer = Object.entries(DATA.draws).filter(([k, d]) => { const mine = saved.draws[k]; return mine && d.run && d.at > (mine.edited || mine.at); });
   if (newer.length) save(s => { for (const [k, d] of newer) { if (JSON.stringify(d.groups) !== JSON.stringify(s.draws[k].groups)) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); delete s.draws[k]; } });
   await freshStart(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225zi').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225zj').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
@@ -1279,7 +1292,7 @@ async function open(data) {
   dock = h('div', { class: 'dock', role: 'navigation', 'aria-label': 'اختصارات' }, [['home', 'الرئيسية'], ['enter', 'النتائج'], ['find', 'بحث'], ['day', 'التقرير'], ['kass', 'الكأس'], ['keep', 'إرسال']].map(([k, t]) => h('button', { type: 'button', ...(k === 'find' ? {} : { 'data-p': k }), ...(k === 'keep' ? { 'data-work': 'حفظ وإرسال' } : {}), onclick: () => k === 'find' ? finder() : visit(k) }, icon(k), h('span', {}, t), k === 'keep' && h('i', { hidden: true }))));
   root.append(dock); document.body.replaceChildren(root);
   const signal = () => { root.querySelector('.top').classList.toggle('off', !navigator.onLine); root.querySelector('.top .up').textContent = navigator.onLine ? `آخر تحديث ${DATA.updated}` : 'بدون إنترنت، شغلك ينحفظ'; };
-  addEventListener('online', signal); addEventListener('offline', signal); signal();
+  hearReader(); addEventListener('online', signal); addEventListener('offline', signal); signal();
   navigator.storage?.persist?.().catch(() => {}); navigator.serviceWorker?.register(url('sw.js')).catch(e => console.warn(e));
   addEventListener('storage', async e => { if (e.key !== STORE && e.key !== SEALED) return; saved = load(); if (e.key === SEALED) { await loadSealed(); setUp(); } if (!document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input'))) render(); });
   addEventListener('popstate', onBack); render(); startSync();
