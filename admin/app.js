@@ -1,16 +1,16 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261226x';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261226x';
-import { people, pairKey } from './kin.js?v=20261226x';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261226x';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261226x';
-import { scan, listen, refIn, digits } from './scan.js?v=20261226x';
-import { check, versionLine } from './fresh.js?v=20261226x';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261226x';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261226x';
-import { findings } from './review.js?v=20261226x';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261226x';
-import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES } from './sheets.js?v=20261226x';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261226y';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261226y';
+import { people, pairKey } from './kin.js?v=20261226y';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261226y';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261226y';
+import { scan, listen, refIn, digits } from './scan.js?v=20261226y';
+import { check, versionLine } from './fresh.js?v=20261226y';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261226y';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261226y';
+import { findings } from './review.js?v=20261226y';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261226y';
+import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES } from './sheets.js?v=20261226y';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -410,7 +410,9 @@ function checks(c) {
 }
 
 // ---------- groups for the sheets
-function sheetGroups(type = ui.type) {
+// Which sheets go out: the names, the تفريغ, or both, each group's names followed by its تفريغ.
+const SHEETS = [['names', 'الأسماء فقط'], ['taf', 'التفريغ فقط'], ['both', 'الاثنين معًا']], SHEET = { names: 'كشف أسماء', taf: 'كشف تفريغ', both: 'كشف أسماء وتفريغ' };
+function sheetGroups(type = ui.type === 'taf' ? 'taf' : 'names') {
   const d = drawOf(), rows = byKey.get(comp.name), kind = type === 'names' ? 'كشف أسماء' : 'كشف تفريغ';
   const base = `${kind} ${stageWord()}${nice(comp)}`;
   if (!d) return [{ title: base, tab: nice(comp), rows: pool(), date: groupDate(1) }];
@@ -438,7 +440,7 @@ const sharedDate = keys => { const all = [...new Set(keys.map(n => dayOf(comp, s
 const moveTo = (x, id, ns, day, period) => { const z = x.set[id] = { ...x.set[id] }; z.days = { ...z.days, ...Object.fromEntries(ns.map(n => [n, day])) }; if (period !== undefined) z.periods = { ...z.periods, ...Object.fromEntries(ns.map(n => [n, period])) }; };
 const qualify = () => comp.kind === 'hadad' && setting().through == null ? 0 : comp.kind === 'dawo' && setting().box == null ? 0 : comp.kind === 'dawo' ? setting().box : passCount();
 const options = () => ({ date: dateText(ui.date || today()), fees: ui.fees, name: `${stageWord()}${nice(comp)} ${YEAR}`, noun: noun(comp), stage: isFinal() ? 'final' : 'main', qualify: isFinal() ? 0 : qualify(), birdHead: { saluki: 'اسم السلوقي', hadad: 'ملاحظات' }[comp.kind] || 'اسم الطير', ringHead: comp.kind === 'hadad' ? 'الشريحة' : 'الحجل' });
-const fileName = (what = ui.type === 'names' ? 'كشف أسماء' : 'كشف تفريغ') => `${what} ${stageWord()}${nice(comp)} ${YEAR}${wantedText() && ' ' + wantedText().replace(/(\d+)-(\d+)/g, '$1 إلى $2')}`;
+const fileName = (what = SHEET[ui.type]) => `${what} ${stageWord()}${nice(comp)} ${YEAR}${wantedText() && ' ' + wantedText().replace(/(\d+)-(\d+)/g, '$1 إلى $2')}`;
 const drift = () => {
   const d = drawOf(); if (!d) return null;
   const inDraw = new Set(d.groups.flat()), now = new Set(pool().map(r => r.k));
@@ -483,7 +485,7 @@ async function whats(pages, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20261226x');
+const office = () => import('./office.js?v=20261226y');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -753,21 +755,25 @@ function sheetsTab() {
   const d = drawOf(), out = [stageBar()];
   if (!pool().length && !d) return [...out, noPool()];
   if (!d && comp.kind === 'hadad') return [...out, h('section', { class: 'card empty' }, h('p', {}, 'كشوف هدد التحدي تنطبع لكل مجموعة على حدة، فاعمل القرعة أولًا.'), h('div', { class: 'row center' }, button('فتح القرعة', () => { tabName = 'draw'; render(); })))];
-  const all = sheetGroups(), groups = chosen(), o = options(), pages = sheetPages(comp.kind, ui.type, groups, o), name = fileName(), on = wanted();
+  const all = sheetGroups(), groups = chosen(), o = options(), name = fileName(), on = wanted(), types = ui.type === 'both' ? ['names', 'taf'] : [ui.type];
   const set = (k, v) => { ui[k] = v; render(); }, show = list => { const y = scrollY; (ui.only ||= {})[slot()] = list.sort((a, b) => a - b); render(); scrollTo(0, y); };
   // With every group chosen, a tap starts a new choice with that group alone; after that each tap adds or removes one.
   const tap = n => show(on.length === all.length ? [n] : on.includes(n) ? on.length > 1 ? on.filter(x => x !== n) : on : [...on, n]);
-  // Names then تفريغ of the same group, ready for one print run.
-  const both = () => { const two = ['names', 'taf'].map(t => { const g = chosen(t), p = sheetPages(comp.kind, t, g, o); return g.map((_, i) => p.filter(x => x.group === i)); }); return two[0].flatMap((p, i) => [...p, ...two[1][i]]); };
+  const parts = types.map(type => { const groups = chosen(type), pages = sheetPages(comp.kind, type, groups, o); return { type, groups, pages, plan: planOf(groups, pages), name: fileName(SHEET[type]) }; });
+  const pages = parts.length < 2 ? parts[0].pages : parts[0].plan.flatMap((p, i) => [...p, ...parts[1].plan[i]]);
+  // Excel and Word keep a file for each kind, since their columns differ.
+  const each = make => async () => { const files = []; for (const x of parts) files.push(await make(x)); await downloadAll(files); };
   out.push(h('section', { class: 'card' },
-    h('div', { class: 'row between' }, pick('نوع الكشف', [['names', 'كشف الأسماء'], ['taf', 'كشف التفريغ']], ui.type, v => set('type', v)), h('span', { class: 'tag' + (d?.approved ? ' ok' : '') }, !d ? 'بترتيب التسجيل، بدون قرعة' : d.approved ? 'من القرعة المعتمدة' : 'من قرعة غير معتمدة')),
+    h('div', { class: 'row between' }, pick('نوع الكشف', SHEETS, ui.type, v => set('type', v)), h('span', { class: 'tag' + (d?.approved ? ' ok' : '') }, !d ? 'بترتيب التسجيل، بدون قرعة' : d.approved ? 'من القرعة المعتمدة' : 'من قرعة غير معتمدة')),
     all.length > 1 && h('fieldset', { class: 'choose' }, h('legend', {}, 'اختر مجموعة أو أكثر'), h('div', { class: 'chips' }, h('button', { type: 'button', 'aria-pressed': String(on.length === all.length), onclick: () => show(on.length === all.length ? [1] : all.map(g => g.n)) }, 'الكل'), all.map(g => h('button', { type: 'button', 'aria-label': `${d.label} ${g.n}`, 'aria-pressed': String(on.length < all.length && on.includes(g.n)), onclick: () => tap(g.n) }, g.n))),
       h('p', { class: 'muted' }, `المختار: ${wantedText() || `كل المجموعات (${all.length})`}`)),
     h('div', { class: 'fields' }, whenField(on),
-      ui.type === 'taf' && !isFinal() && ['tala', 'saluki'].includes(comp.kind) && h('label', {}, 'عدد المتأهلين', h('input', { type: 'number', min: 0, max: 8, value: qualify(), inputMode: 'numeric', onchange: e => setSetting('through', Math.max(0, Math.min(8, Math.round(+e.target.value) || 0))) }), h('small', {}, 'صفر يخفي الخانة'))),
+      ui.type !== 'names' && !isFinal() && ['tala', 'saluki'].includes(comp.kind) && h('label', {}, 'عدد المتأهلين', h('input', { type: 'number', min: 0, max: 8, value: qualify(), inputMode: 'numeric', onchange: e => setSetting('through', Math.max(0, Math.min(8, Math.round(+e.target.value) || 0))) }), h('small', {}, 'صفر يخفي الخانة'))),
     groups.some(g => g.rows.some(r => r.fee)) && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ui.fees, onchange: e => set('fees', e.target.checked) }), 'كتابة «رسوم» بجانب الأسماء اللي عليها رسوم'),
-    h('div', { class: 'row exports' }, button('طباعة الأسماء والتفريغ', () => print(both()), 'btn gold'), button('PDF للأسماء والتفريغ', () => pdf(both(), fileName('كشف أسماء وتفريغ')), 'btn ghost'), waButton(() => [both(), fileName('كشف أسماء وتفريغ')], 'واتساب للأسماء والتفريغ')),
-    exportsRow(comp.kind, ui.type, groups, o, pages, name, ui.type === 'names' && button('إكسل بدون تنسيق لجهاز الحساس', async () => download(`${name} بدون تنسيق.xlsx`, await (await office()).sensorXlsx(await lib('exceljs.min.js', 'ExcelJS'), groups, o), XLSX), 'btn ghost'))), driftNote(), editNote(), ...preview(pages));
+    h('div', { class: 'row exports' }, button('طباعة', () => print(pages), 'btn big'), button('PDF', () => pdf(pages, name)), waButton(() => [pages, name]),
+      button('إكسل', each(async x => new File([await (await office()).sheetsXlsx(await lib('exceljs.min.js', 'ExcelJS'), comp.kind, x.type, x.groups, o, x.plan)], fileSafe(x.name) + '.xlsx', { type: XLSX }))),
+      button('Word', each(async x => new File([await (await office()).sheetsDocx(await lib('docx.min.js', 'docx'), comp.kind, x.type, x.groups, o, x.plan)], fileSafe(x.name) + '.docx'))),
+      ui.type !== 'taf' && button('إكسل بدون تنسيق لجهاز الحساس', async () => download(`${fileName(SHEET.names)} بدون تنسيق.xlsx`, await (await office()).sensorXlsx(await lib('exceljs.min.js', 'ExcelJS'), groups, o), XLSX), 'btn ghost'))), driftNote(), editNote(), ...preview(pages));
   return out;
 }
 
@@ -1417,10 +1423,13 @@ const groupList = list => h('ul', { class: 'work' }, list.map(g => {
 }));
 const daySections = day => { const list = onDay(day); return [['am', PERIOD.am], ['pm', PERIOD.pm], ['', 'بدون فترة']].map(([p, t]) => { const part = list.filter(g => (g.period || '') === p); return part.length > 0 && h('div', { class: 'part' }, h('h3', {}, t), groupList(part)); }); };
 function printDay(day, way) {
-  const names = kassSheets(day), taf = kassSheets(day, 'taf'); if (!names.length) throw new Error('ما في كشوف لهذا اليوم');
-  const pages = names.flatMap((g, i) => [...sheetPages('tala', 'names', [g], {}), ...taf[i] ? sheetPages('tala', 'taf', [taf[i]], {}) : []]);
-  return way === 'print' ? print(pages) : (way === 'whats' ? whats : pdf)(pages, `كشوف أسماء وتفريغ ${dayName(day)} ${YEAR}`);
+  const type = ui.daySheets || 'both', names = kassSheets(day), taf = type === 'names' ? [] : kassSheets(day, 'taf'); if (!names.length) throw new Error('ما في كشوف لهذا اليوم');
+  const pages = names.flatMap((g, i) => [...type === 'taf' ? [] : sheetPages('tala', 'names', [g], {}), ...taf[i] ? sheetPages('tala', 'taf', [taf[i]], {}) : []]);
+  return way === 'print' ? print(pages) : (way === 'whats' ? whats : pdf)(pages, `${{ names: 'كشوف أسماء', taf: 'كشوف تفريغ', both: 'كشوف أسماء وتفريغ' }[type]} ${dayName(day)} ${YEAR}`);
 }
+// The sheets of every competition of one day in one go, with the same choice.
+const dayPrint = (day, ...more) => h('div', { class: 'day-print' }, pick('كشوف اليوم', SHEETS, ui.daySheets || 'both', v => { const y = scrollY; ui.daySheets = v; render(); scrollTo(0, y); }),
+  h('div', { class: 'row' }, button('طباعة', () => printDay(day, 'print'), 'btn'), button('PDF', () => printDay(day), 'btn ghost'), button('واتساب', () => printDay(day, 'whats'), 'btn wa'), ...more));
 async function sensorDay(day) {
   const list = kassSheets(day).filter(g => g.kind === 'dawo');
   for (const g of list) download(`كشف أسماء ${g.from.name} ${YEAR} بدون تنسيق.xlsx`, await (await office()).sensorXlsx(await lib('exceljs.min.js', 'ExcelJS'), [g], g.o), XLSX);
@@ -1435,7 +1444,7 @@ function enterPage() {
       extras(day).length > 0 && h('p', { class: 'note' }, `في الجدول أيضًا: ${extras(day).map(([, p, t]) => `${t} (${PERIOD[p]})`).join('، ')}`),
       old.length > 0 && h('div', { class: 'note bad' }, h('p', {}, 'أيام سابقة ما خلصت نتائجها:'), h('div', { class: 'row' }, old.map(([d, n]) => button(`${short(d)} (${groupsText(n)})`, () => turn(d), 'btn ghost small')))), fixButtons(list), ...daySections(day)),
     h('section', { class: 'card' }, h('h2', {}, 'خطوات اليوم'), h('ol', { class: 'steps' },
-      step(1, 'اطبع الكشوف قبل البداية', h('div', { class: 'row' }, button('طباعة الأسماء والتفريغ', () => printDay(day, 'print'), 'btn ghost small'), button('PDF', () => printDay(day), 'btn ghost small'), button('واتساب', () => printDay(day, 'whats'), 'btn wa small'), list.some(g => g.c.kind === 'dawo') && button('إكسل جهاز الحساس للدعو', () => sensorDay(day), 'btn ghost small'))),
+      step(1, 'اطبع الكشوف قبل البداية', dayPrint(day, list.some(g => g.c.kind === 'dawo') && button('إكسل جهاز الحساس للدعو', () => sensorDay(day), 'btn ghost small'))),
       step(2, 'أدخل النتائج', h('p', { class: 'muted' }, full === list.length ? 'كل المجموعات خلصت.' : `خلصت ${full} من ${list.length}.`)),
       step(3, 'اطبع التقرير اليومي', h('div', { class: 'row' }, button('التقرير اليومي', () => { visit('day'); ui.day = day; render(); }, 'btn ghost small'))),
       step(4, 'أرسل ملفات بكرة لقناة الكأس', h('div', { class: 'row' }, button('ملفات قناة الكأس', () => { visit('kass'); ui.kass = nextDay(day); render(); }, 'btn ghost small')))))];
@@ -1443,7 +1452,8 @@ function enterPage() {
 function nextCard() {
   const day = focusDay(), list = onDay(day); if (!list.length) return null; const left = list.filter(g => stateOf(g).left), some = list.some(g => stateOf(g).state);
   return h('section', { class: 'card next-day' }, h('div', { class: 'row between' }, h('h2', {}, day === workday() ? 'مسابقات اليوم' : 'القادم في الجدول'), h('small', {}, dateText(day))), ...daySections(day), extras(day).length > 0 && h('p', { class: 'note' }, `في الجدول أيضًا: ${extras(day).map(e => e[2]).join('، ')}`),
-    h('div', { class: 'row' }, button(!left.length ? 'مراجعة نتائج اليوم' : some ? 'متابعة إدخال النتائج' : 'إدخال النتائج', () => visit('enter'), 'btn gold big'), button('طباعة كشوف اليوم', () => printDay(day, 'print'), 'btn ghost'), button('كشوف اليوم واتساب', () => printDay(day, 'whats'), 'btn wa'), button('التقرير اليومي', () => { visit('day'); ui.day = day; render(); }, 'btn ghost'), button('ملفات قناة الكأس', () => visit('kass'), 'btn ghost'), button('جدول المهرجان', () => visit('plan'), 'btn ghost')));
+    h('h3', {}, 'كشوف كل مسابقات هذا اليوم'), dayPrint(day),
+    h('div', { class: 'row' }, button(!left.length ? 'مراجعة نتائج اليوم' : some ? 'متابعة إدخال النتائج' : 'إدخال النتائج', () => visit('enter'), 'btn gold big'), button('التقرير اليومي', () => { visit('day'); ui.day = day; render(); }, 'btn ghost'), button('ملفات قناة الكأس', () => visit('kass'), 'btn ghost'), button('جدول المهرجان', () => visit('plan'), 'btn ghost')));
 }
 function homePage() {
   const all = allRows(), open = (c, tab) => { go(c); tabName = tab; render(); };
@@ -1636,7 +1646,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261226x').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261226y').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];

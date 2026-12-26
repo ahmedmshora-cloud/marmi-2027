@@ -110,3 +110,5 @@ nav .daily{border:1px solid var(--gold);font-weight:700;margin-bottom:4px}.moves
 .bin{gap:12px}.bin>p{margin:10px 0}.bin>.row{margin-top:14px}
 .btn.wa{background:#fff;color:#0d6b3f;border-color:#9ccbb2}.btn.wa:hover{background:#eef8f2}.btn.wa-on{background:#0d6b3f;border-color:#0d6b3f}.wa-box ol{margin:8px 20px}.wa-box p{margin:8px 0;overflow-wrap:anywhere}.wa-box .row{margin-top:14px}
 .exports .btn.wa{background:#0d6b3f;border-color:#0d6b3f;color:#fff}.exports .btn.wa:hover{background:#0b5a35}
+.day-print{display:grid;gap:10px;justify-items:start;margin:6px 0 14px}
+@media (max-width:860px){.day-print{justify-items:stretch}.day-print .seg,.seg[aria-label="نوع الكشف"]{display:flex;width:100%;flex-wrap:nowrap}.day-print .seg button,.seg[aria-label="نوع الكشف"] button{flex:1;padding-inline:4px;white-space:nowrap}.day-print .btn{flex:1 1 28%}}
