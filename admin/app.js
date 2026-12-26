@@ -412,9 +412,9 @@ function checks(c) {
 // ---------- groups for the sheets
 // Which sheets go out: the names, the تفريغ, or both, each group's names followed by its تفريغ.
 const SHEETS = [['names', 'الأسماء فقط'], ['taf', 'التفريغ فقط'], ['both', 'الاثنين معًا']], SHEET = { names: 'كشف أسماء', taf: 'كشف تفريغ', both: 'كشف أسماء وتفريغ' };
-// Asked for by name: `split` puts a long race on that many pages instead of the usual two at most, and `birds` puts that many on each page, with taller rows.
-const LAYOUT = { 'دعو فرخ جير شاهين': { split: 3 }, 'دعو قرناس جير': { birds: 17 } };
-const layoutOf = n => { const x = LAYOUT[comp.name]; return stage !== 'main' || !x ? {} : x.split ? n > 40 ? { split: x.split } : {} : n > x.birds ? { even: Math.max(2, Math.round(n / x.birds)) } : {}; };
+// Asked for by name: `split` puts a long race on that many pages instead of the usual two at most, `birds` puts that many on each page and `even` shares them over that many pages, both with taller rows.
+const LAYOUT = { 'دعو فرخ جير شاهين': { split: 3 }, 'دعو قرناس جير': { birds: 17 }, 'دعو قرناس جير شاهين': { even: 3 } };
+const layoutOf = n => { const x = LAYOUT[comp.name]; return stage !== 'main' || !x ? {} : x.even ? n > 34 ? { even: x.even } : {} : x.split ? n > 40 ? { split: x.split } : {} : n > x.birds ? { even: Math.max(2, Math.round(n / x.birds)) } : {}; };
 function sheetGroups(type = ui.type === 'taf' ? 'taf' : 'names') {
   const d = drawOf(), rows = byKey.get(comp.name), kind = type === 'names' ? 'كشف أسماء' : 'كشف تفريغ';
   const base = `${kind} ${stageWord()}${nice(comp)}`;
