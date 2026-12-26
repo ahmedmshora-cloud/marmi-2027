@@ -1,16 +1,16 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261226q';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261226q';
-import { people, pairKey } from './kin.js?v=20261226q';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261226q';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261226q';
-import { scan, listen, refIn, digits } from './scan.js?v=20261226q';
-import { check, versionLine } from './fresh.js?v=20261226q';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261226q';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261226q';
-import { findings } from './review.js?v=20261226q';
-import { teamList, teamGroups, LAST } from './teams.js?v=20261226q';
-import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261226q';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261226r';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261226r';
+import { people, pairKey } from './kin.js?v=20261226r';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261226r';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261226r';
+import { scan, listen, refIn, digits } from './scan.js?v=20261226r';
+import { check, versionLine } from './fresh.js?v=20261226r';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261226r';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261226r';
+import { findings } from './review.js?v=20261226r';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261226r';
+import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES } from './sheets.js?v=20261226r';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -100,7 +100,8 @@ function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset
 const DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const dateText = s => { if (!s) return ''; const [y, m, d] = s.split('-').map(Number); return `${DAYS[new Date(y, m - 1, d).getDay()]} ${d} ${MONTHS[m - 1]} ${y}`; };
 const blank = () => ({ v: 1, draws: {}, finalists: {}, archive: [], results: {}, set: {} });
-const none = () => ({ edits: {}, log: [], kin: {}, added: {}, gone: {}, moves: [] });
+const none = () => ({ edits: {}, log: [], kin: {}, added: {}, gone: {}, moves: [], teams: {} });
+const teamsNow = () => teamList(DATA.comps, DATA.teams, sealed.teams);
 let sealed = none(), clash = [];
 function load() { try { const s = JSON.parse(localStorage.getItem(STORE)); if (s?.v === 1) return { ...blank(), ...s }; } catch {} return blank(); }
 // The browser can refuse to store (its space is full). What was entered then stays in the open page and is tried again, instead of being lost with the next entry.
@@ -146,7 +147,8 @@ function record(before) {
 }
 // Corrections and family links carry names and phones, so they are kept encrypted on the device.
 async function saveSealed(change) {
-  const gone = me.staff && !system ? { ...sealed.gone } : null; change(sealed);
+  const gone = me.staff && !system ? { ...sealed.gone } : null, cut = gone && Object.entries(sealed.teams).map(([k, x]) => [k, x.gone]); change(sealed);
+  if (cut) for (const [k, was] of cut) if (sealed.teams[k]?.gone !== was) sealed.teams[k].gone = was;
   if (gone && !same(gone, sealed.gone)) { sealed.gone = gone; toast('الحذف والإرجاع من صلاحيات admin فقط', true); }
   setUp(); kept('sealed', !!store(localStorage, SEALED, JSON.stringify(await seal(sealed))));
   paintWork(); syncSoon();
@@ -159,7 +161,7 @@ async function loadSealed() {
 }
 const crowd = new Map();
 // ---------- work on this device that was not sent yet
-const hasWork = () => !!(Object.keys(saved.draws).length || Object.keys(saved.results).length || sealed.log.length || Object.keys(sealed.kin).length || Object.values(sealed.added).flat().length || Object.keys(sealed.gone).length);
+const hasWork = () => !!(Object.keys(saved.draws).length || Object.keys(saved.results).length || sealed.log.length || Object.keys(sealed.kin).length || Object.values(sealed.added).flat().length || Object.keys(sealed.gone).length || Object.keys(sealed.teams).length);
 const work = () => ({ draws: saved.draws, finalists: saved.finalists, results: saved.results, set: saved.set, shifts: saved.shifts || [], acts: saved.acts || [], ...sealed });
 const print32 = () => { const t = JSON.stringify(work()); let n = 5381; for (let i = 0; i < t.length; i++) n = (n * 33 ^ t.charCodeAt(i)) | 0; return `${t.length}.${n}`; };
 function pending() {
@@ -167,7 +169,8 @@ function pending() {
   const since = (link ? cloud.at : saved.kept) || '', after = list => list.filter(x => (x.at || '') > since).length, out = [], title = id => { const [n, st] = id.split('|'), c = DATA.comps.find(x => x.name === n); return c ? nice(c) + (st ? ` (${STAGE[st]})` : '') : n; };
   for (const [id, x] of Object.entries(saved.results)) if ((x.at || '') > since) out.push(`نتائج ${title(id)}`);
   for (const [id, d] of Object.entries(saved.draws)) if ((d.edited || d.at || '') > since) out.push(`قرعة ${title(id)}`);
-  const edits = after(sealed.log), added = after(Object.values(sealed.added).flat()), gone = after(Object.values(sealed.gone));
+  const edits = after(sealed.log), added = after(Object.values(sealed.added).flat()), gone = after(Object.values(sealed.gone)), teams = after(Object.values(sealed.teams));
+  if (teams) out.push(`بيانات الفرق: ${teams}`);
   if (edits) out.push(`تعديل البيانات: ${plural(edits, 'تعديل واحد', 'تعديلين', 'تعديلات', 'تعديل')}`);
   if (added) out.push(`مشاركين جدد: ${added}`);
   if (gone) out.push(`سجلات محذوفة: ${gone}`);
@@ -181,7 +184,7 @@ function paintWork() {
 }
 // ---------- the same work on every device
 let LINK = 'marmi-admin-link', BASE = 'marmi-admin-base', CLASH = 'marmi-admin-clash';
-const EVERY = 15000, HIDDEN = ['edits', 'log', 'kin', 'added', 'gone', 'moves'];
+const EVERY = 15000, HIDDEN = ['edits', 'log', 'kin', 'added', 'gone', 'moves', 'teams'];
 let link = '', baseDoc = null, cloud = { at: '', bad: '' }, crossed = [], busy = false, quiet = false, timer = 0, stale = false;
 const snapshot = () => ({ draws: saved.draws, finalists: saved.finalists, results: saved.results, set: saved.set, shifts: saved.shifts || [], wiped: saved.wiped || {}, acts: saved.acts || [], ...sealed });
 const keepSealed = async (k, v) => store(localStorage, k, v == null ? null : JSON.stringify(await seal(v))), readSealed = async k => { const x = store(localStorage, k); return x ? unseal(JSON.parse(x)).catch(() => null) : null; };
@@ -233,6 +236,7 @@ function crossText(x) {
   if (x.draw) return [`قرعة ${where} تغيرت على الجهازين`, 'اعتمدنا الأحدث، والثانية محفوظة في سجل القرعات السابقة', ''];
   if (part === 'results') { const r = byKey.get(name)?.get(birdOf(k)); return [`نتيجة ${r ? shownName(r) : ''}، ${where}`, say(x.mine), say(x.theirs)]; }
   if (part === 'edits') { const r = DATA.comps.map(y => byKey.get(y.name).get(id)).find(Boolean); return [`${x.path[2]}: ${r?.n || ''}`, ...[x.mine, x.theirs].map(y => r ? inLog(r, x.path[2], y?.to) : y?.to || 'فاضي')]; }
+  if (part === 'teams') { const say = v => typeof v === 'object' || v == null ? 'فاضي' : String(v); return [`بيانات ${sealed.teams[id]?.t || 'فريق'}`, say(x.mine), say(x.theirs)]; }
   return [where ? `إعدادات ${where}` : 'بيانات مشارك', 'قيمة هذا الجهاز', 'قيمة الجهاز الثاني'];
 }
 async function takeTheirs(x) {
@@ -450,7 +454,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261226q');
+const office = () => import('./office.js?v=20261226r');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -1130,7 +1134,7 @@ function drawPlace(m) {
 const placeOf = (c, k) => { const at = drawOf(c, 'main') && placeIn(orderOf(c, 'main'), k), d = drawOf(c, 'main'); return at ? `${d.groups.length > 1 ? `${d.label} ${at[0]}، ` : ''}الترتيب ${numbers(c, orderOf(c, 'main')[at[0] - 1])[at[1] - 1]}` : 'بدون ترتيب في القرعة'; };
 const facts = (c, r) => usedCols(c).map(([t, i]) => [t, visible(r, t, r.v[i])]).filter(([t, v]) => v && !(t === 'اسم الفريق' && v === r.n));
 function dealCard() {
-  const st = ui.deal ||= { q: '', keys: [] }, box = h('div', { class: 'deal' }), list = directory(DATA.comps, transfersAll());
+  const st = ui.deal ||= { q: '', keys: [] }, box = h('div', { class: 'deal' }), list = directory(DATA.comps, [...transfersAll(), ...Object.values(sealed.teams).filter(x => !x.gone).map(x => ({ to: { n: x.t, t: x.t, o: x.o, id: x.id, p: x.p } }))]);
   const again = () => { ui.deal = { q: '', keys: [] }; render(); }, paint = () => box.replaceChildren(...parts().flat().filter(Boolean));
   // Leaves a request that isn't recorded yet. Nothing has been saved, so it only asks when a buyer was already filled in.
   const cancel = async () => { if (st.to && !await ask({ title: 'إلغاء طلب نقل الملكية', body: 'ينشال الطلب اللي تعبيه الآن. ما انسجل شيء، والطير يبقى باسم مالكه الحالي.', yes: 'إلغاء الطلب', no: 'رجوع للطلب', danger: true })) return; again(); scrollTo(0, 0); toast('انلغى الطلب وما انسجل شيء'); };
@@ -1237,14 +1241,55 @@ function reviewPage() {
 }
 
 // ---------- the teams, their owners and their entries
+const SORTS = ['الطيور', 'السلقان', 'الطيور والسلقان'], teamCard = (x, why) => h('div', { class: 'team-is' }, h('b', {}, x.t), why && h('span', {}, why), h('span', {}, `المسؤول: ${x.o || 'غير مسجل'}`), h('span', {}, 'الجوال: ', h('bdi', { dir: 'ltr' }, [x.p, ...x.more].filter(Boolean).join(' / ') || 'غير مسجل')), h('span', {}, `المشاركات: ${x.n.map(v => v.join(' ')).join('، ') || 'لا يوجد'}`));
+const saidName = s => { const t = tidy('', s); return !t || /^فريق(\s|$)/.test(t) || !/[\u0621-\u064a]/.test(t) ? t : `فريق ${t}`; };
+// Adding a team, or correcting one. A name that is here already stops the form; a close name or the same manager is said once.
+function editTeam(x) {
+  const all = teamsNow(), inputs = {}, box = (k, t, o = {}) => h('label', {}, t, inputs[k] = h('input', { value: x?.[k] || '', autocomplete: 'off', oninput: () => { agreed = false; look(); }, ...o })), num = { dir: 'ltr', inputMode: 'numeric' }; let agreed = false;
+  const say = h('div', { class: 'team-say', role: 'alert' }), ok = h('button', { type: 'submit', class: 'btn' }), sort = h('select', {}, SORTS.map(t => h('option', { selected: t === (x?.sort || SORTS[0]) }, t))); inputs.more = h('input', { value: x?.more?.[0] || '', autocomplete: 'off', ...num });
+  const value = () => ({ t: saidName(inputs.t.value), o: tidy('', inputs.o.value), id: tidy('الشخصي', inputs.id.value), p: tidy('الجوال', inputs.p.value).replace(/[\s-]/g, '').replace(/^\+?974(?=\d{8}$)/, ''), sort: sort.value });
+  const look = () => {
+    const v = value(), { same: twin, close, by } = teamLike(all, v, x?.key), soft = [...close.map(y => [y, 'اسم قريب منه']), ...by.filter(([y]) => !close.includes(y))].slice(0, 4);
+    ok.disabled = !!twin; ok.textContent = agreed ? 'حفظ رغم التنبيه' : x ? 'حفظ التعديل' : 'إضافة الفريق';
+    say.replaceChildren(...[twin && h('div', { class: 'team-twin' }, h('h3', {}, 'هذا الفريق مسجل من قبل'), teamCard(twin), h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn ghost small', onclick: () => { d.close(); editTeam(twin); } }, 'فتح بيانات الفريق المسجل'))),
+      !twin && soft.length > 0 && h('div', { class: 'team-near' }, h('h3', {}, close.length ? 'تأكد، فيه فريق اسمه قريب أو له نفس المسؤول' : 'المسؤول عنده فريق ثاني'), soft.map(([y, why]) => teamCard(y, why)))].filter(Boolean)); return { v, twin, soft };
+  };
+  const wrong = t => { say.prepend(h('p', { class: 'note bad' }, t)); };
+  const form = h('form', { method: 'dialog' }, h('h2', {}, x ? `تعديل ${x.t}` : 'إضافة فريق'), h('div', { class: 'fields' }, box('t', 'اسم الفريق', { dir: 'auto', placeholder: 'مثال: فريق الريان' }), box('o', 'المسؤول عن الفريق', { dir: 'auto' }), box('id', 'الرقم الشخصي', num), box('p', 'الجوال', { ...num, inputMode: 'tel' }), h('label', {}, 'جوال ثاني (اختياري)', inputs.more), h('label', {}, 'مشاركات الفريق', sort)), say,
+    x?.all ? h('p', { class: 'muted' }, `التعديل يتغير في مشاركات الفريق (${x.all}) لوحده. الكشوف تبقى باسم الفريق فقط.`) : '',
+    h('div', { class: 'row end' }, ok, h('button', { type: 'button', class: 'btn ghost', onclick: () => d.close() }, 'إلغاء'), x?.added && !x.all && !me.staff && h('button', { type: 'button', class: 'btn ghost remove', onclick: async () => { if (!await ask({ title: `حذف ${x.t}`, body: 'الفريق ما عنده مشاركات. ينشال من الكشف.', yes: 'حذف', danger: true })) return; const at = new Date().toISOString(); await saveSealed(s => { s.teams[x.key] = { ...s.teams[x.key], gone: at, at }; }); d.close(); render(); } }, 'حذف الفريق')));
+  const d = h('dialog', { class: 'ask wide' }, form);
+  form.addEventListener('submit', async e => {
+    e.preventDefault(); const { v, twin, soft } = look(); if (twin) return;
+    if (!v.t.replace(/^فريق\s*/, '')) { wrong('اكتب اسم الفريق'); return inputs.t.focus(); } if (!v.o) { wrong('اكتب اسم المسؤول عن الفريق'); return inputs.o.focus(); }
+    if (soft.length && !agreed && (!x || v.t !== x.t || v.o !== x.o)) { agreed = true; look(); return; }
+    ok.disabled = true; const at = new Date().toISOString(), key = x?.key || `n|${at}`, more = [tidy('الجوال', inputs.more.value), ...(x?.more || []).slice(1)].filter(Boolean), was = x || {}, diff = [['اسم الفريق', was.t, v.t], ['المسؤول', was.o, v.o], ['الرقم الشخصي', was.id, v.id], ['الجوال', was.p, v.p], ['جوال ثاني', (was.more || []).join(' / '), more.join(' / ')]].filter(([, a, b]) => (a || '') !== (b || ''));
+    if (x && !diff.length && v.sort === x.sort) return d.close();
+    await saveSealed(s => {
+      const old = s.teams[key] || {}; s.teams[key] = { ...old, ...v, more, at, by: me.name, hist: [...old.hist || [], { at, by: me.name, k: key, ...(x ? { diff } : { col: 'جديد' }) }] };
+      if (!x) return; const done = new Set();
+      for (const c of DATA.comps) for (const r of c.rows) if (r.t === x.t && !done.has(r.k)) { done.add(r.k); for (const [col, to] of teamEdits(c, r, x, v)) change(s, r, col, c.cols.indexOf(col), to, at); }
+    });
+    d.close(); render(); toast(x ? 'انحفظت بيانات الفريق' : 'انضاف الفريق'); if (!x) formOf(teamsNow().find(y => y.key === key));
+  });
+  d.addEventListener('close', () => d.remove()); document.body.append(d); look(); say.replaceChildren(); d.showModal(); if (!x) inputs.t.focus();
+}
+// The team's form for the society: seen first, then printed or saved. Without a team it is empty, to be written by hand.
+function formOf(x) {
+  const day = h('input', { type: 'date', value: today(), onchange: () => draw() }), sort = h('select', { onchange: () => draw() }, SORTS.map(t => h('option', { selected: t === (x?.sort || SORTS[0]) }, t))), sheet = h('div', { class: 'sheet' });
+  const page = () => teamForm({ ...x, sort: sort.value }, day.value ? day.value.split('-').reverse().map(Number).join(' / ') : ''), draw = () => { sheet.innerHTML = toSvg(page()); };
+  const d = h('dialog', { class: 'ask wide team-form' }, h('h2', {}, x ? `استمارة ${x.t}` : 'استمارة فريق فاضية'), h('div', { class: 'fields' }, h('label', {}, 'التاريخ', day), h('label', {}, 'التعهد عن', sort)), x && !(x.o && x.id && x.p) && h('p', { class: 'note' }, `ناقص: ${[!x.o && 'المسؤول', !x.id && 'الرقم الشخصي', !x.p && 'الجوال'].filter(Boolean).join('، ')}. مكانه يطلع فاضي في الاستمارة.`),
+    h('div', { class: 'row' }, button('طباعة', () => { const p = page(); d.close(); return print([p]); }, 'btn big'), button('PDF', () => pdf([page()], x ? `استمارة ${x.t} ${YEAR}` : `استمارة تسجيل فريق ${YEAR}`), 'btn ghost'), h('button', { type: 'button', class: 'btn ghost', onclick: () => d.close() }, 'إغلاق')), sheet);
+  if (!x) day.value = ''; draw(); d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
+}
 function teamsPage() {
-  const all = teamList(DATA.comps, DATA.teams), on = ui.teams || '', kinds = [['', 'الكل'], ['old', 'شاركت في 2026'], ['new', 'فرق جديدة']], list = all.filter(x => !on || (on === 'old') === !!x.last), old = all.filter(x => x.last).length;
+  const all = teamsNow(), on = ui.teams || '', kinds = [['', 'الكل'], ['old', 'شاركت في 2026'], ['new', 'فرق جديدة']], list = all.filter(x => !on || (on === 'old') === !!x.last), old = all.filter(x => x.last).length;
   const o = { date: dateText(today()), name: '', noun: '' }, groups = teamGroups(list, ui.teamPhones !== false), name = `كشف فرق ${YEAR}`, pages = list.length && sheetPages('tala', 'names', groups, o), cards = h('div', { class: 'teams' });
   const call = p => h('a', { href: `tel:${/^\d{8}$/.test(p) ? '+974' + p : p}` }, h('bdi', {}, p));
   const look = q => { const t = fold(q).trim(), d = digits(q).replace(/\D/g, ''), hits = list.filter(x => !t || fold(`${x.t} ${x.o}`).includes(t) || d && [x.p, ...x.more].some(p => p.includes(d)));
-    cards.replaceChildren(...hits.map(x => h('section', { class: 'card team' }, h('div', { class: 'row between' }, h('h2', {}, x.t), h('strong', {}, x.all)), h('p', {}, x.o || 'المالك غير مسجل'), h('p', { class: 'calls' }, [x.p, ...x.more].filter(Boolean).map(call)), h('small', {}, x.n.map(v => v.join(' ')).join('، '), ' · ', h('b', { class: x.last ? '' : 'new' }, LAST[x.last]), x.was && ` (${x.was})`)))); if (!hits.length) cards.append(h('p', { class: 'muted center' }, 'لا توجد نتائج')); };
+    cards.replaceChildren(...hits.map(x => h('section', { class: 'card team' }, h('div', { class: 'row between' }, h('h2', {}, x.t), h('strong', {}, x.all)), h('p', {}, x.o || 'المالك غير مسجل'), h('p', { class: 'calls' }, [x.p, ...x.more].filter(Boolean).map(call)), h('small', {}, x.n.map(v => v.join(' ')).join('، ') || 'بدون مشاركات', ' · ', h('b', { class: x.last ? '' : 'new' }, LAST[x.last]), x.was && ` (${x.was})`), h('div', { class: 'row' }, button('تعديل البيانات', () => editTeam(x), 'btn ghost small'), button('استمارة الفريق', () => formOf(x), 'btn ghost small'))))); if (!hits.length) cards.append(h('p', { class: 'muted center' }, 'لا توجد نتائج')); };
   look(ui.teamFind || '');
-  return [h('div', { class: 'head' }, h('h1', {}, 'كشف الفرق')),
+  return [h('div', { class: 'head' }, h('h1', {}, 'كشف الفرق'), h('div', { class: 'row' }, button('إضافة فريق', () => editTeam(null), 'btn big'), button('استمارة فاضية', () => formOf(null), 'btn ghost'))),
     h('section', { class: 'card' }, h('div', { class: 'tally' }, [[all.length, 'فريق'], [old, 'شاركت في 2026'], [all.length - old, 'جديدة'], [all.reduce((s, x) => s + x.all, 0), 'مشاركة']].map(([n, t]) => h('div', {}, h('b', {}, n), h('span', {}, t)))), pick('الفرق', kinds, on, v => { ui.teams = v; render(); }),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ui.teamPhones !== false, onchange: e => { ui.teamPhones = e.target.checked; render(); } }), 'إظهار الجوالات في الكشف المطبوع'),
       list.length ? exportsRow('tala', 'names', groups, o, pages, name) : h('p', { class: 'note' }, 'ما في فرق هنا.')),
@@ -1253,7 +1298,7 @@ function teamsPage() {
 }
 
 // ---------- what each staff account did
-const DEEDS = ['نتيجة جديدة', 'تعديل نتيجة', 'مسح نتيجة', 'تعديل بيانات', 'تبديل طير', 'نقل ملكية', 'مشارك جديد', 'مواعيد وإعدادات', 'اعتماد نتيجة'];
+const DEEDS = ['نتيجة جديدة', 'تعديل نتيجة', 'مسح نتيجة', 'تعديل بيانات', 'تبديل طير', 'نقل ملكية', 'مشارك جديد', 'مواعيد وإعدادات', 'اعتماد نتيجة', 'فريق جديد', 'تعديل فريق'];
 function deeds() {
   const out = [], mine = x => x.by && x.by !== 'admin', compOf = id => DATA.comps.find(c => c.name === id.split('|')[0]), title = id => { const [, st] = id.split('|'), c = compOf(id); return c ? stageWord(st || 'main') + nice(c) : id; }, full = (c, k) => c?.full.find(r => r.k === birdOf(k)), chipOf = r => r ? chips(r).join(' / ') || r.r || '' : '';
   for (const x of saved.acts || []) { const c = compOf(x.slot), r = x.k && full(c, x.k), kind = x.col === 'نتيجة' ? !x.from ? 0 : x.to ? 1 : 2 : x.col === 'اعتماد' ? 8 : 7;
@@ -1262,6 +1307,7 @@ function deeds() {
   for (const x of sealed.log.filter(mine)) { if (moved.has(x.at + x.k)) continue; const c = DATA.comps.find(y => y.full.some(r => r.k === x.k)), r = full(c, x.k); if (r) out.push({ at: x.at, by: x.by, kind: 3, who: r.n, chip: chipOf(r), where: nice(c), what: x.col, from: inLog(r, x.col, x.from), to: inLog(r, x.col, x.to) }); }
   for (const m of sealed.moves.filter(mine)) out.push({ at: m.at, by: m.by, kind: 5, who: '', chip: m.chip || m.ring, where: nice(compOf(m.comp)), what: '', from: m.from.t || m.from.n, to: m.to.t || m.to.n });
   for (const [id, l] of Object.entries(sealed.added)) for (const x of l.filter(mine)) { const c = compOf(id), r = full(c, x.k); out.push({ at: x.at, by: x.by, kind: 6, who: r?.n || '', chip: chipOf(r), where: nice(c), what: '', from: '', to: 'مشارك جديد' }); }
+  for (const x of Object.values(sealed.teams)) for (const z of (x.hist || []).filter(mine)) for (const [col, from, to] of z.diff || [['', '', x.t]]) out.push({ at: z.at, by: z.by, kind: z.diff ? 10 : 9, who: x.t, chip: '', where: 'كشف الفرق', what: col, from: from || '', to: to || '' });
   // A trade is two entries: the bird that left the turn and the one that took it.
   for (const x of (saved.shifts || []).filter(mine)) if ([TRADE, UNTRADE].includes(x.why)) { const c = compOf(x.slot), pair = saved.shifts.filter(y => y.slot === x.slot && y.by === x.by && y.why === x.why && Math.abs(new Date(y.at) - new Date(x.at)) < 50); if (pair[0] !== x) continue; const [inn, off] = pair.map(y => full(c, y.k)); out.push({ at: x.at, by: x.by, kind: 4, who: (off || inn)?.n || '', chip: '', where: `${title(x.slot)}، المجموعة ${x.to?.[0]}، الترتيب ${x.to?.[1]}`, what: x.why === UNTRADE ? 'تراجع' : '', from: chipOf(off), to: chipOf(inn) }); }
   return out.sort((a, b) => a.at < b.at ? 1 : -1);
@@ -1289,7 +1335,7 @@ function standing(c, r, cache) {
   const place = `الترتيب ${numbers(c, g[i])[g[i].indexOf(r.k)]}`, parts = g.length > 1 ? [`${d.label} ${i + 1}`, place] : [place]; return { group: i, parts, text: parts.join(' · ') };
 }
 // One entry as a search shows it. A team's owner is named here only: the sheets carry the team's name alone.
-const ownersNow = () => new Map(teamList(DATA.comps, DATA.teams).map(x => [x.t, x.o]));
+const ownersNow = () => new Map(teamsNow().map(x => [x.t, x.o]));
 function hitCard(c, r, at, owners, leave = () => {}) {
   const cell = t => String(r.v[c.cols.indexOf(t)] ?? '').trim(), num = x => h('bdi', { dir: 'ltr' }, x), chip = chipText(r), farm = cell('حجل المزرعة');
   // The ring stands out where birds carry one, and the farm's ring beside it when it is another one; elsewhere the chip does.
@@ -1412,7 +1458,7 @@ function backup() {
     const own = o => Object.entries(o || {}).filter(([k]) => names.has(k.split('|')[0])), count = [`${own(x.draws).length} قرعة`, `${own(x.results).length} نتيجة`, `${Object.keys(x.edits || {}).length} سجل معدل`].join('، ');
     if (!await ask({ title: 'استرجاع من ملف', body: `الملف فيه ${count}. يحل محل نفس القرعات والنتائج والتعديلات على هذا الجهاز، والباقي ما يتغير. القرعات القديمة تنحفظ في السجل.`, yes: 'استرجاع', danger: true })) return;
     save(s => { for (const [k, d] of own(x.draws)) { if (s.draws[k]) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); s.draws[k] = { groups: d.groups, label: d.label === 'الشوط' ? 'الشوط' : 'المجموعة', at: String(d.at || ''), approved: !!d.approved, ...(d.edited ? { edited: String(d.edited) } : {}) }; } for (const [k, v] of own(x.finalists)) if (Array.isArray(v)) s.finalists[k] = v.filter(i => typeof i === 'string'); for (const [k, v] of own(x.results)) if (v?.marks) s.results[k] = v; for (const [k, v] of own(x.set)) s.set[k] = v; const seen = new Set((s.shifts || []).map(y => y.at + y.k)); s.shifts = [...s.shifts || [], ...(x.shifts || []).filter(y => !seen.has(y.at + y.k))]; const did = new Set((s.acts || []).map(y => y.at + y.k + y.col)); s.acts = [...s.acts || [], ...(x.acts || []).filter(y => !did.has(y.at + y.k + y.col))].sort((a, b) => a.at < b.at ? -1 : 1); });
-    if (x.edits) await saveSealed(s => { for (const [k, v] of Object.entries(x.edits)) s.edits[k] = { ...s.edits[k], ...v }; const has = new Set(s.log.map(l => l.at + l.k + l.col)); s.log = [...s.log, ...(x.log || []).filter(l => !has.has(l.at + l.k + l.col))].sort((a, b) => a.at < b.at ? 1 : -1); Object.assign(s.kin, x.kin); Object.assign(s.gone, x.gone); for (const [c, list] of Object.entries(x.added || {})) s.added[c] = [...(s.added[c] || []).filter(a => !list.some(b => b.k === a.k)), ...list]; const seen = new Set(s.moves.map(m => m.at + m.k)); s.moves = [...s.moves, ...(x.moves || []).filter(m => !seen.has(m.at + m.k))].sort((a, b) => a.at < b.at ? 1 : -1); });
+    if (x.edits) await saveSealed(s => { for (const [k, v] of Object.entries(x.edits)) s.edits[k] = { ...s.edits[k], ...v }; const has = new Set(s.log.map(l => l.at + l.k + l.col)); s.log = [...s.log, ...(x.log || []).filter(l => !has.has(l.at + l.k + l.col))].sort((a, b) => a.at < b.at ? 1 : -1); Object.assign(s.kin, x.kin); Object.assign(s.teams, x.teams); Object.assign(s.gone, x.gone); for (const [c, list] of Object.entries(x.added || {})) s.added[c] = [...(s.added[c] || []).filter(a => !list.some(b => b.k === a.k)), ...list]; const seen = new Set(s.moves.map(m => m.at + m.k)); s.moves = [...s.moves, ...(x.moves || []).filter(m => !seen.has(m.at + m.k))].sort((a, b) => a.at < b.at ? 1 : -1); });
     render(); toast('رجعت البيانات من الملف');
   } });
   const due = pending();
@@ -1507,7 +1553,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261226q').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261226r').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];

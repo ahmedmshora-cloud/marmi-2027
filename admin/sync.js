@@ -51,10 +51,11 @@ export function forget(doc, w, base) {
   if ((w.fresh || '') > (had.fresh || '')) { for (const [id, d] of Object.entries(x.draws)) if (!d.approved && stampOf(d) <= w.fresh) delete x.draws[id]; for (const z of Object.values(x.set)) { delete z.days; delete z.periods; } }
   return x;
 }
-const EMPTY = { draws: {}, finalists: {}, results: {}, set: {}, shifts: [], wiped: {}, edits: {}, log: [], kin: {}, added: {}, gone: {}, moves: [], acts: [] };
+const EMPTY = { draws: {}, finalists: {}, results: {}, set: {}, shifts: [], wiped: {}, edits: {}, log: [], kin: {}, added: {}, gone: {}, moves: [], acts: [], teams: {} };
 export const full = x => ({ ...structuredClone(EMPTY), ...x });
 export function join(base, mine, theirs) {
-  const clash = [], m = full(mine), t = full(theirs), b = full(base), w = {}; for (const k of ['results', 'data', 'fresh']) w[k] = [m.wiped[k], t.wiped[k]].filter(Boolean).sort().at(-1) || ''; const [B, M, T] = [b, m, t].map(x => forget(x, w, b)), out = {};
+  // A device on an older version does not know a newer list, so what it leaves out is unchanged, not removed.
+  const clash = [], m = full(mine), b = full(base), t = full({ ...Object.fromEntries(Object.keys(EMPTY).filter(k => base?.[k] !== undefined && theirs?.[k] === undefined).map(k => [k, structuredClone(base[k])])), ...theirs }), w = {}; for (const k of ['results', 'data', 'fresh']) w[k] = [m.wiped[k], t.wiped[k]].filter(Boolean).sort().at(-1) || ''; const [B, M, T] = [b, m, t].map(x => forget(x, w, b)), out = {};
   for (const k of Object.keys(EMPTY)) out[k] = three(B[k], M[k], T[k], [k], clash) ?? structuredClone(EMPTY[k]);
   return { doc: out, clash };
 }

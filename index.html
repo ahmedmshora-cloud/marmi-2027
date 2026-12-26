@@ -99,7 +99,7 @@ const find=()=>{const own=byRef(norm($('q').value.trim()));if(own.length&&!own.i
 $('q').addEventListener('input',find);
 $('shown').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)go(+b.dataset.i)});
 // The barcode of a request form, from a barcode reader on any part of the page or from the camera.
-import('./admin/scan.js?v=20261226q').then(m=>{
+import('./admin/scan.js?v=20261226r').then(m=>{
  const show=t=>{const q=$('q'),n=m.refIn(t,n=>byRef(n).length);q.value=n;find();q.focus();q.select();if(!byRef(n).length)$('shown').textContent=`المرجع ${n} غير موجود في طلبات مرمي 2027`};
  m.listen(show);$('scan').onclick=async()=>{const t=await m.scan();if(t)show(t)}}).catch(()=>{$('scan').hidden=true});
 addEventListener('hashchange',()=>{const i=ids.indexOf(location.hash.slice(1));if(i>=0&&i!==cur)go(i)});
@@ -119,7 +119,7 @@ async function open(secret){
 document.getElementById('out').onclick=()=>{try{sessionStorage.removeItem('marmi');sessionStorage.removeItem('marmi-admin')}catch{}location.reload()};
 const saved=()=>{try{return sessionStorage.getItem('marmi')}catch{}};
 // The admin login opens its own encrypted file (admin/data.json) with the password plus the key saved on an activated device.
-const code=document.getElementById('code'),area=()=>import('./admin/app.js?v=20261226q');
+const code=document.getElementById('code'),area=()=>import('./admin/app.js?v=20261226r');
 // A staff account opens only on a device that was given the staff link.
 const hand=()=>{try{return localStorage.getItem('marmi-staff-device')}catch{}};
 async function admin(){
@@ -134,7 +134,7 @@ f.addEventListener('submit',async e=>{e.preventDefault();b.disabled=true;m.textC
  if(hand()){if(f.code.value.trim())(await area()).invite(f.code.value);const ok=await area().then(a=>a.staffLogin(f.user.value,f.pass.value)).catch(x=>{console.error(x);return null});if(ok)return;if(ok===null){m.textContent='تعذر الدخول، تأكد من الإنترنت وجرب مرة ثانية';b.disabled=false;return}}
  const s=f.user.value.trim().toLowerCase()+'\n'+f.pass.value.trim().toLowerCase();
  try{await open(s);try{sessionStorage.setItem('marmi',s)}catch{}}catch{m.textContent='اسم المستخدم أو كلمة المرور غير صحيحة.'+(hand()?'':' حساب الموظف يحتاج فتح رابط التفعيل على هذا الجهاز أول مرة.');b.disabled=false}});
-import('./admin/fresh.js?v=20261226q').then(m=>{document.getElementById('ver').append(m.versionLine());return m.start(()=>f.isConnected&&!f.pass.value)}).catch(e=>console.warn(e));
+import('./admin/fresh.js?v=20261226r').then(m=>{document.getElementById('ver').append(m.versionLine());return m.start(()=>f.isConnected&&!f.pass.value)}).catch(e=>console.warn(e));
 // The activation link may be opened in a tab that already shows the site.
 addEventListener('hashchange',()=>{if(/^#(admin|staff)=/.test(location.hash))location.reload()});
 const link=location.hash.match(/^#admin=([\w-]{22})$/);

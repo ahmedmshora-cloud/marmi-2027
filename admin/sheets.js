@@ -5,7 +5,7 @@ export const INK = '#26161B', MAROON = '#8A1538', SAND = '#F7EBD6', ZEBRA = '#FC
 const PORTRAIT = [595.28, 841.89], SIDE = 22.5, TOP = 17.25, FOOT = 43, BRAND = 58.5, HERO = 85.5, BODY = TOP + BRAND + 7.5 + HERO + 9; // where the table starts
 export const FEST = 'مهرجان قطر الدولي للصقور والصيد', EDITION = '«مرمي 2027» · «النسخة 18»';
 const [FEST1, FEST2] = ['مهرجان قطر الدولي', 'للصقور والصيد'];
-export const IMAGES = Object.fromEntries([['marmi', 'marmi', 1200 / 437], ['hero', 'hero', 734 / 114], ['wide', 'hero-wide', 1062 / 114], ['feather', 'feather', 378 / 27.3], ['section', 'section', 734 / 32], ['green', 'section-green', 734 / 32], ['sand', 'section-sand', 734 / 32]].map(([id, f, ratio]) => [id, [`admin/img/${f}.png`, ratio]]));
+export const IMAGES = Object.fromEntries([['marmi', 'marmi', 1200 / 437], ['hero', 'hero', 734 / 114], ['wide', 'hero-wide', 1062 / 114], ['feather', 'feather', 378 / 27.3], ['section', 'section', 734 / 32], ['green', 'section-green', 734 / 32], ['sand', 'section-sand', 734 / 32], ['gannas', 'gannas-mark', 301 / 201]].map(([id, f, ratio]) => [id, [`admin/img/${f}.png`, ratio]]));
 
 const ctx = document.createElement('canvas').getContext('2d');
 const widths = new Map();
@@ -348,6 +348,33 @@ export function sheetPages(kind, type, groups, o) {
     return mark(listPages({ ...base, ...(g.onePage || kind === 'hadad' && !o.cols ? { onePage: g.onePage || 15.6 } : {}), tail: 20, drawTail: (p, y, W, right) => p.text(g.foot ?? countText(o.noun, g), right, y + 15, { size: 11, align: 'r' }) }));
   });
 }
+// ---------- the undertaking a team's manager signs for the society, filled in or left empty to be written by hand
+// Its words are those of the society's own form. `x`: t, o, id, p, sort; `date` is written as day / month / year.
+export function teamForm(x = {}, date = '') {
+  const p = new Page(PORTRAIT), W = p.w - 88, right = p.w - 44, left = 44, mid = p.w / 2, gold = '#C08A35', name = String(x.t || '').replace(/^فريق\s+/, '');
+  p.rect(18, 16, p.w - 36, p.h - 32, '#FFFFFF', LINE, 12); p.rect(22, 20, p.w - 44, p.h - 40, null, GRID, 9);
+  p.image('gannas', mid - 63, 34, 126, 126 / IMAGES.gannas[1]);
+  p.text('التاريخ:', left + 128, 62, { size: 13, color: MAROON, align: 'r' }); p.text(date || '..... / ..... / 20.....', left + 44, 62, { size: 13, bold: !!date, ltr: true });
+  p.image('section', left, 130, W, 36); p.text('طلب تسجيل فريق وتعهد المسؤول', mid, 154, { size: 18.5, color: '#FFFFFF' });
+  p.text('السادة / جمعية القناص القطرية', right, 200, { size: 16.5, align: 'r' }); p.text('المحترمين', left + 20, 200, { size: 16.5, align: 'l' });
+  p.text('السلام عليكم ورحمة الله وبركاته', right, 225, { size: 13.5, bold: false, align: 'r' });
+  p.rect(left, 242, W, 50, SAND, LINE, 10); p.text('اسم الفريق', right - 48, 273, { size: 14, color: MAROON }); p.rect(right - 98, 250, 1, 34, LINE);
+  if (name) p.text(name, left + (W - 98) / 2, 275, { size: fit(name, W - 130, 23, 12), color: MAROON }); else p.text('.'.repeat(78), left + (W - 98) / 2, 275, { size: 13, bold: false, color: GREY });
+  // Every word is placed by itself, so that a line fills its width; a name in Latin letters is one word.
+  const say = t => t.split(' ').map(s => ({ s })), put = (v, dots) => !v ? [{ s: '.'.repeat(dots) }] : /[\u0621-\u064a]/.test(v) ? v.split(' ').map(s => ({ s, bold: true })) : [{ s: v, bold: true, ltr: true }], size = 15, step = 29;
+  const birds = x.sort || 'الطيور', words = [...say('أقر أنا الموقع أدناه السيد /'), ...put(x.o, 74), ...say('بأنني المسؤول الرسمي عن فريق'), ...put(name, 42), ...say(`وبأن ${birds} المسجلة جميعًا باسم الفريق تكون من ضمن مسؤوليتي، وأنه في حال الفوز فإن الجوائز تصرف باسمي الشخصي وذلك عن طريق حوالة بنكية على الحساب الخاص بي، وأتعهد بتحمل كامل المسؤولية تجاه أي تصرف أو أمر أو ضرر يصدر من قبلي أو من قبل أحد أعضاء الفريق.`)].map(w => ({ ...w, w: measure(w.s, size, !!w.bold) })), gap = measure('ا ا', size, false) - 2 * measure('ا', size, false), lines = [[]];
+  for (const w of words) { const l = lines.at(-1), used = l.reduce((n, a) => n + a.w + gap, 0); if (l.length && used + w.w > W) lines.push([w]); else l.push(w); }
+  let y = 326; lines.forEach((l, i) => { const free = W - l.reduce((n, a) => n + a.w, 0), g = i < lines.length - 1 && l.length > 1 ? Math.min(free / (l.length - 1), gap * 3.2) : gap; let at = right; for (const w of l) { p.text(w.s, at, y, { size, bold: !!w.bold, align: 'r', ltr: w.ltr, color: w.bold ? MAROON : INK }); at -= w.w + g; } y += step; });
+  y += 4; p.text('وتفضلوا بقبول وافر الاحترام', mid, y, { size: 15.5 }); y += 20;
+  const row = (t, v, h, o = {}) => { p.rect(left, y, W, h, '#FFFFFF', GRID, 8); p.rect(right - 118, y, 118, h, SAND, GRID, 8); p.text(t, right - 59, y + h / 2 + 5, { size: 14, color: MAROON }); if (v) p.text(v, right - 132, y + h / 2 + 5.5, { size: fit(v, W - 150, 16, 10), align: 'r', ...o }); y += h + 5; };
+  row('الاسم', x.o, 35, x.o && !/[\u0621-\u064a]/.test(x.o) ? { ltr: true } : {}); row('الرقم الشخصي', x.id, 35, { ltr: true }); row('الجوال', x.p, 35, { ltr: true }); row('التوقيع', '', 46);
+  y += 5; const H = p.h - 34 - y; p.rect(left, y, W, H, ZEBRA, LINE, 10); p.image('sand', left, y, W, 25); p.text('اعتماد إدارة الجمعية', mid, y + 17.5, { size: 14, color: MAROON });
+  const line = (t, at, to, base) => { p.text(t, at, base, { size: 13, align: 'r' }); const from = at - measure(t, 13, true) - 6; p.line(to, base + 2, from, base + 2, GREY, .6); };
+  let c = y + 48; for (const [t, at] of [['لا مانع', right - 14], ['غير موافق', right - 100]]) { p.rect(at - 14, c - 11, 14, 14, '#FFFFFF', GREY, 3); p.text(t, at - 20, c, { size: 13, align: 'r' }); }
+  line('التاريخ:', left + 190, left + 14, c); c += 34; line('الاسم:', right - 14, mid + 14, c); line('التوقيع والختم:', mid - 2, left + 14, c);
+  p.group = 0; p.list = []; return p;
+}
+
 export function dataPages(title, heads, rows, o) {
   const size = [PORTRAIT[1], PORTRAIT[0]];
   const cols = heads.map((head, i) => {
