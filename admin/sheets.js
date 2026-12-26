@@ -73,8 +73,8 @@ function headOf(p, W, title, { badge, facts = [], count, mark }) {
     lines.forEach((t, i) => p.text(t, at + (i ? (i > 1 ? 4 : 2) : 0), y + HERO / 2 + (i - (lines.length - 1) / 2) * step + 5.5, { size: fit(t, 90, size), color: day && i !== 1 ? '#FFFFFF' : gold }));
   }
   // the title, on one line or two, and under it the counts
-  const from = SIDE + 183 * px, to = right - 205 * px, mid = (from + to) / 2, room = to - from; let size = fit(title, room, 22.5, 13.5), lines = [title];
-  if (measure(title, size, true) > room) { size = facts.length ? 14 : 15.5; lines = wrap(title, room, size, true); }
+  const from = SIDE + 183 * px, to = right - 205 * px, mid = (from + to) / 2, room = to - from, wide = room + (facts.length ? 44 * px : 0); let size = fit(title, wide, 22.5, 13.5), lines = [title]; // over the counts the feathers stand further apart
+  if (measure(title, size, true) > wide) { size = facts.length ? 14 : 15.5; lines = wrap(title, room, size, true); }
   const top = facts.length ? (lines.length > 1 ? 15 : 26) : HERO / 2 + size * .34 - (lines.length - 1) * size * .6;
   lines.forEach((t, i) => p.text(t, mid, y + top + i * size * 1.15, { size, color: '#FFFFFF' }));
   if (facts.length) strip(p, to, y + 37, room, facts);
