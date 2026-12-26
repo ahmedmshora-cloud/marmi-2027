@@ -74,6 +74,9 @@ setTimeout(() => { console.log('FAILED: took too long'); process.exit(2); }, 170
   ok('the backup brings every result back', JSON.stringify(await marks(n, A)) === JSON.stringify(await marks(a, A))); ok('and the draw with its trade', JSON.stringify((await store(n, A)).draws) === JSON.stringify((await store(a, A)).draws)); ok('and what staff did', (await store(n, A)).acts.length === (await store(a, A)).acts.length);
   await nav(n, 'staff'); await rest(n); ok('and the corrections', (await n.innerText('main')).includes('00009999'));
 
+  // ---------- the schedule
+  await nav(n, 'plan'); const plan = await n.innerText('main'); ok('the schedule shows its event and its note', plan.includes('شوط النخبة (محلي)') && plan.includes('ملاحظة تجريبية عن المواعيد')); const sched = await save(n, () => n.click('main .exports button:text-is("PDF")')); ok('the schedule is a PDF', fs.statSync(await sched.path()).size > 20000); if (process.env.SHOTS) await sched.saveAs(`${process.env.SHOTS}/plan.pdf`);
+
   // ---------- printing
   await nav(n, 'هدد التحدي'); await tab(n, 'الكشوف'); const names = await save(n, () => n.click('main .exports button:text-is("PDF")')); ok('the names sheet is a PDF', fs.statSync(await names.path()).size > 20000);
   ok('no sideways scroll', await n.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0);

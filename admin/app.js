@@ -1,15 +1,15 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261226a';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261226a';
-import { people, pairKey } from './kin.js?v=20261226a';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261226a';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261226a';
-import { scan, listen, refIn, digits } from './scan.js?v=20261226a';
-import { check, versionLine } from './fresh.js?v=20261226a';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261226a';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261226a';
-import { findings } from './review.js?v=20261226a';
-import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261226a';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261226b';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261226b';
+import { people, pairKey } from './kin.js?v=20261226b';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261226b';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261226b';
+import { scan, listen, refIn, digits } from './scan.js?v=20261226b';
+import { check, versionLine } from './fresh.js?v=20261226b';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261226b';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261226b';
+import { findings } from './review.js?v=20261226b';
+import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261226b';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -438,7 +438,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261226a');
+const office = () => import('./office.js?v=20261226b');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -1038,7 +1038,7 @@ function planSheet(mark = '') {
   };
   const cols = [{ head: 'اليوم', w: 11, size: 11.5, get: r => DAYS[new Date(...r.day.split('-').map((v, i) => i === 1 ? v - 1 : +v)).getDay()] }, { head: 'التاريخ', w: 13, size: 11.5, get: r => dayMonth(r.day) }, { head: 'الفترة الصباحية\nالتواجد 5:00 فجرًا', headSize: 10.5, w: 42, size: 10.5, pad: 2, get: r => names([...r.am, ...r['']]) }, { head: 'الفترة المسائية\nالتواجد 11:00 صباحًا', headSize: 10.5, w: 34, size: 10.5, pad: 2, get: r => names(r.pm) }];
   const o = { date: dateText(mark || today()), name: '', noun: '', cols }, rows = days.filter(([, x]) => x.am.length + x.pm.length + x[''].length).map(([day, x]) => ({ day, ...x, again: day === mark }));
-  return { o, groups: [{ title, mark: 'مواعيد البطولة', tab: title, rows, cols, kind: 'tala', o, date: o.date, foot: none.length && !mark ? `بدون موعد: ${none.map(x => x.text).join('، ')}` : '', onePage: 14 }] };
+  return { o, groups: [{ title, mark: 'مواعيد البطولة', tab: title, rows, cols, kind: 'tala', o, date: o.date, foot: mark ? '' : DATA.schedule?.note || (none.length ? `بدون موعد: ${none.map(x => x.text).join('، ')}` : ''), onePage: 14 }] };
 }
 const withPlan = () => !!DATA.schedule && ui.withPlan !== false;
 const planCheck = () => DATA.schedule && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: withPlan(), onchange: e => { ui.withPlan = e.target.checked; render(); } }), 'إضافة جدول المهرجان');
@@ -1051,7 +1051,7 @@ function planPage() {
   return [h('div', { class: 'head' }, h('h1', {}, 'جدول المهرجان')),
     h('section', { class: 'card' }, h('p', {}, 'الجدول المعتمد. الكشوف والنتائج والتقرير اليومي وملفات قناة الكأس تاخذ التاريخ والفترة منه.'), h('p', { class: 'muted' }, 'التواجد: الفترة الصباحية 5:00 فجرًا، والفترة المسائية 11:00 صباحًا.'), exportsRow('tala', 'names', groups, o, pages, `جدول المهرجان ${YEAR}`),
       changed.length > 0 && h('div', { class: 'note undo' }, h('span', {}, `${plural(changed.length, 'موعد واحد متغير', 'موعدين متغيرين', 'مواعيد متغيرة', 'موعد متغير')} عن الجدول المعتمد.`), button('رجوع للجدول المعتمد', async () => { if (!await ask({ title: 'رجوع للجدول المعتمد', body: 'كل المواعيد اللي غيرتها ترجع مثل الجدول المعتمد. النتائج والقرعات ما تتغير.', yes: 'رجوع' })) return; save(x => { for (const [id, z] of Object.entries(x.set)) if (z.days || z.periods) { const { days: _, periods: __, ...rest } = z; x.set[id] = rest; } }); render(); toast('رجع الجدول المعتمد'); }, 'btn ghost small'))),
-    none.length > 0 && h('section', { class: 'card' }, h('h2', {}, 'بدون موعد في الجدول'), h('ul', { class: 'plan-list' }, none.map(item))),
+    none.length > 0 && h('section', { class: 'card' }, h('h2', {}, 'بدون موعد في الجدول'), DATA.schedule.note && h('p', { class: 'note' }, DATA.schedule.note), h('ul', { class: 'plan-list' }, none.map(item))),
     h('section', { class: 'card plan' }, days.map(([day, x]) => h('article', { class: day === next ? 'next' : '' }, h('header', {}, h('b', {}, dateText(day)), day === next && h('span', { class: 'tag ok' }, day === now ? 'اليوم' : 'القادم'), x.am.length + x.pm.length + x[''].length > 0 && h('button', { type: 'button', class: 'link', onclick: () => { visit('day'); ui.day = day; render(); } }, 'تقرير اليوم')), h('div', { class: 'parts' }, part(PERIOD.am, x.am), part(PERIOD.pm, x.pm), x[''].length ? part('بدون فترة', x['']) : ''))))];
 }
 // Moving one group, or several that run together, and if wanted everything after it in the same competition by as many days.
@@ -1468,7 +1468,7 @@ async function open(data) {
   const newer = Object.entries(DATA.draws).filter(([k, d]) => { const mine = saved.draws[k]; return mine && d.run && d.at > (mine.edited || mine.at); });
   if (newer.length) quietly(() => save(s => { for (const [k, d] of newer) { if (JSON.stringify(d.groups) !== JSON.stringify(s.draws[k].groups)) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); delete s.draws[k]; } }));
   await freshStart(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261226a').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261226b').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
