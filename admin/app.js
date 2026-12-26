@@ -1,16 +1,16 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261227o';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261227o';
-import { people, pairKey } from './kin.js?v=20261227o';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261227o';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261227o';
-import { scan, listen, refIn, digits } from './scan.js?v=20261227o';
-import { check, versionLine } from './fresh.js?v=20261227o';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261227o';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261227o';
-import { findings } from './review.js?v=20261227o';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261227o';
-import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES } from './sheets.js?v=20261227o';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261227p';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261227p';
+import { people, pairKey } from './kin.js?v=20261227p';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called } from './records.js?v=20261227p';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261227p';
+import { scan, listen, refIn, digits } from './scan.js?v=20261227p';
+import { check, versionLine } from './fresh.js?v=20261227p';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261227p';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261227p';
+import { findings } from './review.js?v=20261227p';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261227p';
+import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES } from './sheets.js?v=20261227p';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -355,7 +355,7 @@ function pool(c = comp, s = stage) {
   const keys = [...new Set(passed(c, before).keys.map(birdOf))];
   return known(c, keys.length || s !== 'final' ? keys : saved.finalists[c.name] || []);
 }
-const nice = c => c.kind === 'dawo' ? 'ال' + c.name : c.kind === 'saluki' ? 'سباق ' + c.name : c.name;
+const nice = c => c.kind === 'dawo' ? 'ال' + called(c.name) : c.kind === 'saluki' ? 'سباق ' + c.name : c.name;
 const noun = c => c.kind === 'saluki' ? 'عدد السلق' : 'عدد الطيور';
 const stageWord = (s = stage) => s === 'final' ? 'نهائي ' : s === 'semi' ? 'نصف نهائي ' : '';
 const shownName = r => r.n;
@@ -488,7 +488,7 @@ async function whats(pages, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20261227o');
+const office = () => import('./office.js?v=20261227p');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -507,7 +507,7 @@ function peopleKnown() {
 const common = (c, i) => { const n = new Map(); for (const r of c.rows) n.set(r.v[i], (n.get(r.v[i]) || 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] || ''; };
 function addRecord(c = comp) {
   const day = today().split('-').reverse().join('/'), count = Object.values(sealed.added).flat().length + 1;
-  const v = c.cols.map((t, i) => ({ 'الكشف': c.source.at(-1)?.v[i], 'رقم الطلب': `جديد ${count}`, 'رقم التسجيل': `جديد ${count}`, 'تاريخ التسجيل': day, 'نوع الصقر': common(c, i), 'نوع السباق': c.name }[t] ?? ''));
+  const v = c.cols.map((t, i) => ({ 'الكشف': c.source.at(-1)?.v[i], 'رقم الطلب': `جديد ${count}`, 'رقم التسجيل': `جديد ${count}`, 'تاريخ التسجيل': day, 'نوع الصقر': common(c, i), 'نوع السباق': called(c.name) }[t] ?? ''));
   editRecord({ k: `N${Date.now().toString(36)}`, no: '', c: '', v, base: v, fresh: true }, c);
 }
 // After the list changes, the draw that was already made is brought up to date from its own tab.
@@ -1085,7 +1085,7 @@ function planSheet(mark = '') {
   const names = l => {
     const out = [], fin = l.filter(x => x.c?.kind === 'dawo' && x.s === 'final'), sal = l.filter(x => x.c?.kind === 'saluki'), local = x => x.c.name.includes('إنتاج محلي'), all = DATA.comps.filter(c => c.kind === 'dawo');
     const far = fin.filter(x => !local(x)), near = fin.filter(local), rest = l.filter(x => !(far.length > 2 && far.includes(x)) && !(near.length > 1 && near.includes(x)) && !(sal.length > 2 && sal.includes(x)));
-    if (far.length > 2) out.push(far.length === all.filter(c => !c.name.includes('إنتاج محلي')).length ? 'نهائي الدعو دولي' : `نهائي الدعو: ${far.map(x => x.c.name.replace('دعو ', '')).join('، ')}`);
+    if (far.length > 2) out.push(far.length === all.filter(c => !c.name.includes('إنتاج محلي')).length ? 'نهائي الدعو دولي' : `نهائي الدعو: ${far.map(x => called(x.c.name).replace('دعو ', '')).join('، ')}`);
     if (near.length > 1) out.push('نهائي الدعو محلي كل الفئات');
     if (sal.length > 2) out.push(`${sal[0].s === 'final' ? 'نهائي ' : ''}السلوقي: عربي، ذكور، إناث`);
     return [...out, ...rest.map(x => x.text)].join('\n') || '--';
@@ -1649,7 +1649,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261227o').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261227p').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
@@ -1658,7 +1658,7 @@ async function open(data) {
   root = h('div', { class: 'app' },
     h('header', { class: 'top' }, h('img', { src: url('admin/img/gannas-mark.png').href, alt: 'جمعية القناص القطرية' }), h('div', {}, h('b', {}, me.staff ? [`${YEAR} · `, h('bdi', {}, me.name)] : `إدارة ${YEAR}`), h('span', { class: 'up' })), h('button', { type: 'button', class: 'btn light wide-only', onclick: finder }, 'بحث سريع'), h('button', { type: 'button', class: 'btn light wide-only', 'data-work': 'حفظ وإرسال', onclick: () => visit('keep') }, 'حفظ وإرسال ', h('i', { hidden: true })), h('button', { type: 'button', class: 'btn light', onclick: out }, 'تسجيل الخروج')),
     h('div', { class: 'phone' }, back('on-phone'), h('label', {}, h('span', { class: 'sr' }, 'المسابقة'), h('select', { onchange: e => PAGES[e.target.value] ? visit(e.target.value) : go(DATA.comps.find(c => c.name === e.target.value)) }, menu().map(([t, list]) => h('optgroup', { label: t }, list.map(k => h('option', { value: k }, PAGES[k][0])))), h('optgroup', { label: 'المسابقات' }, DATA.comps.map(c => h('option', { value: c.name }, `${nice(c)} (${c.rows.length})`)))))),
-    h('nav', { 'aria-label': 'المسابقات' }, menu().map(([t, list]) => [h('h2', {}, t), list.map(k => h('button', { type: 'button', class: 'daily', 'data-c': k, onclick: () => visit(k) }, h('span', {}, PAGES[k][0])))]), sections.map(([t, k]) => [h('h2', {}, t), DATA.comps.filter(c => c.kind === k).map(c => h('button', { type: 'button', 'data-c': c.name, onclick: () => go(c) }, h('span', {}, k === 'dawo' ? c.name.replace('دعو ', '') : k === 'saluki' ? c.name.replace('السلوقي ', '') : c.name), h('i', {}, c.rows.length)))])), view);
+    h('nav', { 'aria-label': 'المسابقات' }, menu().map(([t, list]) => [h('h2', {}, t), list.map(k => h('button', { type: 'button', class: 'daily', 'data-c': k, onclick: () => visit(k) }, h('span', {}, PAGES[k][0])))]), sections.map(([t, k]) => [h('h2', {}, t), DATA.comps.filter(c => c.kind === k).map(c => h('button', { type: 'button', 'data-c': c.name, onclick: () => go(c) }, h('span', {}, k === 'dawo' ? called(c.name).replace('دعو ', '') : k === 'saluki' ? c.name.replace('السلوقي ', '') : c.name), h('i', {}, c.rows.length)))])), view);
   dock = h('div', { class: 'dock', role: 'navigation', 'aria-label': 'اختصارات' }, [['home', 'الرئيسية'], ['enter', 'النتائج'], ['find', 'بحث'], ['day', 'التقرير'], ['kass', 'الكأس'], ['keep', 'إرسال']].map(([k, t]) => h('button', { type: 'button', ...(k === 'find' ? {} : { 'data-p': k }), ...(k === 'keep' ? { 'data-work': 'حفظ وإرسال' } : {}), onclick: () => k === 'find' ? finder() : visit(k) }, icon(k), h('span', {}, t), k === 'keep' && h('i', { hidden: true }))));
   const up = back('stay'); root.append(dock, up); document.body.replaceChildren(root); const far = () => { up.hidden = page === 'home' || scrollY < 170; }; addEventListener('scroll', far, { passive: true }); far();
   const signal = () => { root.querySelector('.top').classList.toggle('off', !navigator.onLine); root.querySelector('.top .up').textContent = navigator.onLine ? `آخر تحديث ${DATA.updated}` : 'بدون إنترنت، شغلك ينحفظ'; };

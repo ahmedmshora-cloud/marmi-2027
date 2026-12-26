@@ -1,5 +1,5 @@
 // Corrections made by the admin. The registration file stays as it came; corrections are laid over it, so both the old and the new value are always known.
-import { latin } from './ui.js?v=20261227o';
+import { latin } from './ui.js?v=20261227p';
 
 const FALCON = ['اسم المالك', 'اسم الفريق', 'الجوال', 'رقم الهوية', 'حجل القناص', 'حجل المزرعة', 'الشريحة 1', 'الشريحة 2', 'إسم الصقر', 'ملاحظات'];
 export const FIELDS = {
@@ -77,11 +77,14 @@ export function applyEdits(comps, edits) {
 }
 export const chips = r => (r.c || '').split(/\s*[\/،,\n-]\s*/).filter(Boolean);
 
+// The name people read, where it differs from the name a race is stored under. Results, draws and backups on every device are kept under the stored name, so that one never changes.
+const CALLED = { 'دعو فرخ مخلوط كل الفئات إنتاج محلي': 'دعو إنتاج محلي جميع الفئات' };
+export const called = name => CALLED[name] || name;
 // What to warn about before a correction is saved.
 export function warnings(comps, comp, row, v, accepted) {
   const next = derive(comp.kind, comp.cols, v), out = [], mine = chips(next);
   for (const chip of new Set(mine)) {
-    if (!chips(row).includes(chip) && !accepted.includes(chip)) for (const c of comps) for (const r of c.rows) if (r.k !== row.k && chips(r).includes(chip)) out.push(`الشريحة ${chip} مسجلة باسم ${r.n} في ${c.name}، طلب ${r.no}`);
+    if (!chips(row).includes(chip) && !accepted.includes(chip)) for (const c of comps) for (const r of c.rows) if (r.k !== row.k && chips(r).includes(chip)) out.push(`الشريحة ${chip} مسجلة باسم ${r.n} في ${called(c.name)}، طلب ${r.no}`);
     if (!/^\d{15}$/.test(chip)) out.push(`الشريحة ${chip} ليست 15 رقمًا`);
   }
   if (new Set(mine).size < mine.length) out.push('نفس الشريحة مكتوبة مرتين');
