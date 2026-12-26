@@ -1299,7 +1299,7 @@ function hitCard(c, r, at, owners, leave = () => {}) {
   return h('article', { class: 'hit' }, h('div', { class: 'hit-at' }, h('span', {}, nice(c)), (at?.parts || []).map(t => h('span', {}, t))),
     h('h3', {}, r.n, fee(r)), r.t && h('p', { class: 'hit-owner' }, 'مالك الفريق: ', h('b', {}, owners.get(r.t) || 'غير مسجل')),
     rings.length > 0 && h('div', { class: 'hit-ring' }, rings.map(([t, x]) => h('div', {}, h('small', {}, t), h('b', { class: x.length > 14 ? 'long' : '' }, num(x))))),
-    facts.length > 0 && h('dl', {}, facts.map(([t, x]) => h('div', {}, h('dt', {}, t), h('dd', {}, x)))),
+    facts.length > 0 && h('dl', {}, facts.map(([t, x]) => h('div', { class: t === 'الشريحة' ? 'whole' : '' }, h('dt', {}, t), h('dd', {}, x)))),
     h('div', { class: 'row' }, at && button('تسجيل النتيجة', to, 'btn small'), button('تعديل البيانات', () => { leave(); editRecord(r, c); }, 'btn ghost small'), button('نقل ملكية', () => { leave(); ui.deal = { q: chips(r)[0] || r.r, keys: [r.k] }; visit('moves'); }, 'btn ghost small')));
 }
 const allRows = () => DATA.comps.flatMap(c => c.rows.map(r => [c, r]));
