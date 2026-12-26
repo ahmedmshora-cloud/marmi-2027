@@ -1,16 +1,16 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261226r';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261226r';
-import { people, pairKey } from './kin.js?v=20261226r';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261226r';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261226r';
-import { scan, listen, refIn, digits } from './scan.js?v=20261226r';
-import { check, versionLine } from './fresh.js?v=20261226r';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261226r';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261226r';
-import { findings } from './review.js?v=20261226r';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261226r';
-import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES } from './sheets.js?v=20261226r';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261226s';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261226s';
+import { people, pairKey } from './kin.js?v=20261226s';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261226s';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261226s';
+import { scan, listen, refIn, digits } from './scan.js?v=20261226s';
+import { check, versionLine } from './fresh.js?v=20261226s';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261226s';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261226s';
+import { findings } from './review.js?v=20261226s';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261226s';
+import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES } from './sheets.js?v=20261226s';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -70,7 +70,7 @@ async function unlockStaff(secret) {
   if (!who) return null;
   shared = await aes(who.w); const data = await opened(shared, file); if (!data) return null;
   // Work done under a staff account never mixes with what admin keeps on the same device.
-  if (!me.staff) for (const f of [() => STORE += '-staff', () => SEALED += '-staff', () => LINK += '-staff', () => BASE += '-staff', () => CLASH += '-staff', () => TRASH += '-staff', () => BEFORE += '-staff']) f();
+  if (!me.staff) for (const f of [() => STORE += '-staff', () => SEALED += '-staff', () => LINK += '-staff', () => BASE += '-staff', () => CLASH += '-staff', () => TRASH += '-staff', () => BEFORE += '-staff', () => BIN += '-staff']) f();
   me = { name: who.name, staff: true }; return data;
 }
 export async function staffLogin(user, password) {
@@ -454,7 +454,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261226r');
+const office = () => import('./office.js?v=20261226s');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -878,7 +878,7 @@ function resultsTab() {
   if (!d) out.push(h('p', { class: 'note' }, 'هذه المرحلة ما لها قرعة بعد، والأسماء بترتيب التسجيل. الأفضل تعمل القرعة قبل النتائج.'));
   else if (!d.approved) out.push(h('p', { class: 'note' }, 'القرعة غير معتمدة. لو عدتها بعد إدخال النتائج، النتائج تبقى مع الطيور لكن المجموعات تتغير.'));
   out.push(h('section', { class: 'card entry' }, day && h('div', { class: 'row between' }, h('b', {}, `مجموعات ${short(day)}`), button('كل اليوم', () => { visit('enter'); ui.enter = day; render(); }, 'btn ghost small')), mates.length > 1 && strip, h('p', { class: 'when' }, dayOf(comp, stage, at + 1) ? groupDate(at + 1) : 'بدون موعد في الجدول', ' ', button('تغيير الموعد', () => reschedule(comp, stage, [at + 1]), 'btn ghost small')), G > 1 && h('div', { class: 'row between pager' }, h('button', { type: 'button', class: 'btn ghost', disabled: !at, onclick: () => move(at - 1) }, 'السابقة'), h('select', { 'aria-label': 'المجموعة', onchange: e => move(+e.target.value) }, groups.map((_, i) => h('option', { value: i, selected: i === at }, `${label} ${i + 1}`))), h('button', { type: 'button', class: 'btn ghost', disabled: at === G - 1, onclick: () => move(at + 1) }, 'التالية')), G > 1 && here,
-      shut && h('p', { class: 'note' }, 'النتيجة معتمدة ومقفلة. اضغط «فتح للتعديل» لو تحتاج تصحيح.'), h('div', { class: 'row fix' }, redo, putBack), undo && h('p', { class: 'note' }, `انمسحت ${word} ${when(undo.at)}، وتقدر ترجعها.`), g.length > 8 && h('div', { class: 'sift' }, seek, h('label', { class: 'check' }, only, 'الباقي فقط')), lines, none1,
+      shut && h('p', { class: 'note' }, 'النتيجة معتمدة ومقفلة. اضغط «فتح للتعديل» لو تحتاج تصحيح.'), h('div', { class: 'row fix' }, redo, putBack, ...deleteButtons(comp)), undo && h('p', { class: 'note' }, `انمسحت ${word} ${when(undo.at)}، وتقدر ترجعها.`), g.length > 8 && h('div', { class: 'sift' }, seek, h('label', { class: 'check' }, only, 'الباقي فقط')), lines, none1,
       h('div', { class: 'row' }, !shut && button('الباقي حضر', () => { for (const k of g) { const m = marksOf()[k] || {}; if (!m.s && !m.t && !m.w) put(k, { s: 'ح' }); } render(); }, 'btn ghost'),
         shut ? button('فتح للتعديل', () => { save(s => { s.results[slot()].done = false; }); render(); }, 'btn ghost') : button('اعتماد النتيجة', async () => { const M = marksOf(), t = tally(groups.flat(), M), lost = groups.flat().filter(k => M[k]?.s === 'ع' && !M[k].to).length; if (lost) return toast(`باقي ${birdsText(lost)} «يعاد» بدون مجموعة، اختر المجموعة أولًا`, true); if (await ask({ title: 'اعتماد النتيجة', body: t.blank ? `باقي ${birdsText(t.blank)} بدون تسجيل. تعتمد النتيجة بدونهم؟` : 'تنقفل النتيجة ولا تتغير إلا لو فتحتها للتعديل.', yes: 'اعتماد' })) { save(s => { (s.results[slot()] ||= { marks: {} }).done = true; }); render(); toast('اعتمدت النتيجة'); } }, 'btn gold'), follow, button('مشاركة النتيجة نصًا', () => shareText(asText()), 'btn ghost')),
       G > 1 && h('div', { class: 'row between' }, h('b', {}, `كل مجموعات ${nice(comp)}`), done1), G > 1 && map1,
@@ -1398,7 +1398,7 @@ async function sensorDay(day) {
 function enterPage() {
   const day = ui.enter ||= focusDay(), list = onDay(day), all = [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).filter(Boolean).concat(day))].sort(), i = all.indexOf(day), turn = d => { ui.enter = d; render(); }, states = list.map(stateOf), full = states.filter(x => x.state === 'full').length, next = list.find((g, k) => states[k].left), now = workday();
   const sum = f => states.reduce((n, x) => n + f(x.t), 0), old = overdue().filter(([d]) => d !== day), step = (n, t, ...x) => h('li', {}, h('i', {}, n), h('div', {}, h('b', {}, t), ...x));
-  return [h('div', { class: 'head' }, h('h1', {}, 'إدخال النتائج')),
+  return [h('div', { class: 'head' }, h('h1', {}, 'إدخال النتائج'), !me.staff && h('div', { class: 'row' }, ...deleteButtons())),
     h('section', { class: 'card' }, h('div', { class: 'row between pager' }, h('button', { type: 'button', class: 'btn ghost', disabled: !i, onclick: () => turn(all[i - 1]) }, 'السابق'), h('select', { 'aria-label': 'اليوم', onchange: e => turn(e.target.value) }, all.map(d => h('option', { value: d, selected: d === day }, dateText(d).replace(/ \d{4}$/, '') + (d === now ? ' (اليوم)' : '')))), h('button', { type: 'button', class: 'btn ghost', disabled: i === all.length - 1, onclick: () => turn(all[i + 1]) }, 'التالي')),
       h('div', { class: 'tally' }, [['خلصت', `${full}/${list.length}`], ['طيور اليوم', sum(t => t.all)], ['حضور', sum(t => t.here)], ['غياب', sum(t => t.away)], ['لم يُسجل', sum(t => t.blank)]].map(([t, v]) => h('div', {}, h('b', {}, v), h('span', {}, t)))),
       next && h('div', { class: 'row' }, button(full || states.some(x => x.state) ? `متابعة: ${next.name}` : `ابدأ: ${next.name}`, () => openGroup({ c: next.c, s: next.s, ns: [next.n] }), 'btn gold big')),
@@ -1436,7 +1436,7 @@ function homePage() {
     h('span', { class: 'meter', role: 'img', 'aria-label': `سُجلت نتيجة ${x.done} من ${x.t.all}` }, h('i', { style: `width:${x.t.all ? x.done / x.t.all * 100 : 0}%` })), h('small', {}, x.done ? `النتائج: ${x.done} من ${x.t.all}` : 'النتائج لم تبدأ', ' · ', !x.d ? 'بدون قرعة' : x.d.approved ? 'القرعة معتمدة' : 'القرعة تنتظر الاعتماد'));
   look(ui.find || '');
   return [h('div', { class: 'head' }, h('h1', {}, 'اللوحة الرئيسية'), button('إضافة مشارك', () => addRecord(DATA.comps[0]), 'btn big')),
-    ...drawChoice() || [], freshNote(), nextCard(),
+    ...drawChoice() || [], freshNote(), clearedNote(), nextCard(),
     h('div', { class: 'tiles' }, [['التسجيلات', birds], ['المشاركون والفرق', owners], ['المسابقات', DATA.comps.length], ['عليها رسوم', fees]].map(([t, v]) => h('div', {}, h('span', {}, t), h('b', {}, v.toLocaleString('en'))))),
     h('section', { class: 'card' }, h('div', { class: 'row find' }, h('label', { class: 'field' }, 'بحث في كل المسابقات', h('input', { type: 'search', value: ui.find || '', placeholder: 'الاسم أو الجوال أو الشريحة أو المرجع', oninput: e => { ui.find = e.target.value; look(ui.find); } })), h('button', { type: 'button', class: 'btn gold', onclick: e => scanInto(all, e.target.closest('.find').querySelector('input')) }, 'مسح باركود')), found),
       h('section', { class: 'card' }, h('h2', {}, 'يحتاج انتباهك'), todo.length ? h('ul', { class: 'log' }, todo.map(([t, b, f]) => h('li', {}, h('span', {}, t), button(b, f, 'btn ghost small')))) : h('p', { class: 'muted' }, 'كل شيء تمام.')),
@@ -1470,6 +1470,59 @@ function backup() {
     h('p', { class: 'muted' }, link ? 'الملف مشفر وما ينفتح إلا من دخول admin.' : 'القرعات والنتائج والتعديلات تنحفظ على هذا الجهاز وهذا المتصفح فقط لين ترسلها. الملف مشفر وما ينفتح إلا من دخول admin.'));
 }
 
+// ---------- deleting results
+// Takes the results of whole competitions away, on every linked device, together with the later rounds drawn from them. Draws, corrections and teams stay.
+// What was deleted is kept encrypted on this device, newest first, and can be put back.
+let BIN = 'marmi-admin-results-bin';
+const ofComp = (id, name) => id === name || id.startsWith(name + '|');
+const withResults = () => DATA.comps.map(c => { const ids = Object.keys(saved.results).filter(id => ofComp(id, c.name)); return { c, n: ids.reduce((n, id) => n + marked(id), 0), shut: ids.some(id => saved.results[id].done), rounds: Object.keys(saved.draws).filter(id => id !== c.name && ofComp(id, c.name)).length }; }).filter(x => x.n || x.rounds || x.shut);
+const marksText = n => plural(n, 'نتيجة واحدة', 'نتيجتين', 'نتائج', 'نتيجة');
+const inBin = async () => { const x = store(localStorage, BIN); return x ? await unseal(JSON.parse(x)).catch(() => []) || [] : []; };
+const toBin = async list => { while (list.length) { if (store(localStorage, BIN, JSON.stringify(await seal(list)))) return true; if (list.length === 1) return false; list = list.slice(0, -1); } store(localStorage, BIN, null); return true; };
+function bundle(names) {
+  const pick = o => structuredClone(Object.fromEntries(Object.entries(o || {}).filter(([id]) => names.some(n => ofComp(id, n))))), results = pick(saved.results);
+  return { at: new Date().toISOString(), names, results, finalists: pick(saved.finalists), draws: Object.fromEntries(Object.entries(pick(saved.draws)).filter(([id]) => id.includes('|'))), n: Object.values(results).reduce((n, x) => n + Object.keys(x.marks || {}).length, 0) };
+}
+const dropResults = (s, names) => { for (const part of ['results', 'finalists', 'draws']) for (const id of Object.keys(s[part])) if (names.some(n => ofComp(id, n)) && (part !== 'draws' || id.includes('|'))) delete s[part][id]; };
+async function deleteResults(names, whole) {
+  if (me.staff) throw new Error('حذف النتائج من دخول admin فقط');
+  if (!await toBin([bundle(names), ...await inBin()].slice(0, 5))) throw new Error('المتصفح رفض حفظ نسخة للتراجع، فما حذفت شيء');
+  save(s => { dropResults(s, names); if (whole) s.wiped = { ...s.wiped, results: new Date().toISOString() }; });
+  store(localStorage, BIN + '-note', null); ui.group = {}; render(); toast(whole ? 'انحذفت كل النتائج' : 'انحذفت النتائج');
+}
+function askDelete(only) {
+  const all = withResults(), list = only ? all.filter(x => x.c === only) : all; if (!list.length) return toast(only ? `ما في نتائج مسجلة في ${nice(only)}` : 'ما في نتائج مسجلة', true);
+  const boxes = list.map(x => [x, h('input', { type: 'checkbox', checked: true, onchange: () => paint() })]), every = h('input', { type: 'checkbox', checked: true, onchange: () => { for (const [, i] of boxes) i.checked = every.checked; paint(); } }), say = h('p', { class: 'note' }), ok = h('button', { type: 'button', class: 'btn danger' });
+  const chosen = () => boxes.filter(([, i]) => i.checked).map(([x]) => x), line = x => [x.n ? marksText(x.n) : 'بدون نتائج', x.rounds && 'معها قرعات الأدوار التالية', x.shut && 'فيها نتيجة معتمدة'].filter(Boolean).join('، ');
+  const paint = () => { const on = chosen(), n = on.reduce((n, x) => n + x.n, 0); every.checked = on.length === boxes.length; every.indeterminate = on.length > 0 && on.length < boxes.length; ok.disabled = !on.length; ok.textContent = on.length ? `حذف ${n ? marksText(n) : 'المختار'}` : 'اختر مسابقة';
+    say.textContent = `تنحذف من ${link ? 'كل الأجهزة المربوطة' : 'هذا الجهاز'}، ومعها قرعات نصف النهائي والنهائي الطالعة منها. القرعة الأساسية واعتمادها وتعديلات البيانات والفرق كلها تبقى.`; };
+  const d = h('dialog', { class: 'ask bin' }, h('h2', {}, only ? `حذف نتائج ${nice(only)}` : 'حذف النتائج'), boxes.length > 1 && h('label', { class: 'check every' }, every, h('b', {}, 'كل المسابقات')),
+    boxes.length > 1 ? h('div', { class: 'picks' }, boxes.map(([x, i]) => h('label', { class: 'check' }, i, h('span', {}, h('b', {}, nice(x.c)), h('small', { class: 'block' }, line(x)))))) : h('p', {}, `${nice(list[0].c)}: ${line(list[0])}`), say, h('p', { class: 'muted' }, 'تقدر ترجعها بعدها بزر «ترجيع النتائج المحذوفة».'),
+    h('div', { class: 'row end' }, ok, h('button', { type: 'button', class: 'btn ghost', autofocus: true, onclick: () => d.close() }, 'إلغاء')));
+  ok.onclick = async () => { const names = chosen().map(x => x.c.name); ok.disabled = true; try { await deleteResults(names, names.length === all.length); d.close(); } catch (e) { toast(e.message, true); ok.disabled = false; } };
+  paint(); d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
+}
+async function undelete() {
+  const [x, ...rest] = await inBin(); if (!x) throw new Error('ما قدرت أفتح النتائج المحذوفة');
+  const now = bundle(x.names), names = x.names.map(n => DATA.comps.find(c => c.name === n)).filter(Boolean).map(nice).join('، ');
+  if (!await ask({ title: 'ترجيع النتائج المحذوفة', body: [`ترجع ${marksText(x.n)} انحذفت ${when(x.at)}: ${names}.`, now.n > 0 && `تحل محل ${marksText(now.n)} تسجلت بعد الحذف في نفس المسابقات، وتقدر تبدل بينهم مرة ثانية.`].filter(Boolean), yes: 'ترجيع' })) return;
+  if (!await toBin(now.n ? [now, ...rest] : rest)) throw new Error('المتصفح رفض الحفظ، فما تغير شيء');
+  save(s => { dropResults(s, x.names); for (const part of ['results', 'finalists', 'draws']) Object.assign(s[part], x[part]); }); store(localStorage, BIN + '-note', null); ui.group = {}; render(); toast('رجعت النتائج');
+}
+// In sight on the entry page and above every results list. Staff accounts do not get them.
+const deleteButtons = only => me.staff ? [] : [button(only ? 'حذف نتائج المسابقة' : 'حذف النتائج', () => askDelete(only), `btn ghost drop${withResults().some(x => !only || x.c === only) ? '' : ' idle'}`), store(localStorage, BIN) && button('ترجيع النتائج المحذوفة', undelete, 'btn ghost')];
+// Asked for by admin and published with the data: every device drops the results it had until then, once, and nothing else.
+async function clearPublished() {
+  const at = DATA.clear; if (!at || (saved.wiped?.results || '') >= at) return;
+  const mine = full(snapshot()), clean = forget(mine, { ...saved.wiped, results: at }, full({})), gone = [...new Set([...Object.keys(mine.results).filter(id => !same(mine.results[id], clean.results[id])), ...Object.keys(mine.draws).filter(id => !clean.draws[id])].map(id => id.split('|')[0]))];
+  if (gone.length) { const x = bundle(gone); if (!await toBin([x, ...await inBin()].slice(0, 5))) return toast('المتصفح رفض حفظ نسخة من النتائج، فما حذفت شيء', true); if (x.n) store(localStorage, BIN + '-note', String(x.n)); }
+  quietly(() => save(s => { for (const k of ['results', 'draws', 'finalists']) s[k] = clean[k]; s.wiped = { ...s.wiped, results: at }; })); followDraws();
+}
+function clearedNote() {
+  const n = +store(localStorage, BIN + '-note'); if (!n || me.staff) return null;
+  return h('section', { class: 'card note-card' }, h('h2', {}, 'انحذفت كل النتائج'), h('p', {}, `انحذفت ${marksText(n)} من هذا الجهاز حسب طلبك. القرعات وتعديلات البيانات والفرق باقية.`), h('div', { class: 'row' }, button('تمام', () => { store(localStorage, BIN + '-note', null); render(); }, 'btn'), button('ترجيع النتائج المحذوفة', undelete, 'btn ghost')));
+}
+
 // Clears what was tried on this device. The published data is never touched, and what was cleared can be put back.
 let TRASH = 'marmi-admin-trash';
 function trials() {
@@ -1484,7 +1537,7 @@ function trials() {
     const x = hasA && a.checked, y = hasB && b.checked, z = hasC && c.checked; if (!x && !y && !z) throw new Error('اختر وش تمسح أولًا');
     if (!await ask({ title: 'مسح التجارب', body: [`ينمسح من ${link ? 'كل أجهزتك المربوطة' : 'هذا الجهاز'}: ${[x && 'النتائج', y && 'تعديلات البيانات', z && 'القرعات غير المعتمدة'].filter(Boolean).join('، ')}.`, kept.length ? `تبقى القرعة المعتمدة: ${names(kept)}.` : 'ما في قرعة معتمدة على هذا الجهاز.', 'البيانات المنشورة على الموقع ما تتغير.'], yes: 'مسح', danger: true })) return;
     if (!store(localStorage, TRASH, JSON.stringify(await seal({ saved, sealed })))) throw new Error('المتصفح رفض حفظ نسخة للتراجع، فما مسحت شيء');
-    if (y) await saveSealed(() => { sealed = none(); });
+    if (y) await saveSealed(() => { sealed = { ...none(), teams: sealed.teams }; });
     save(s => { if (x) { s.results = {}; s.finalists = {}; for (const id of Object.keys(s.draws)) if (!base(id)) delete s.draws[id]; } if (y) s.shifts = []; const at = new Date().toISOString(); s.wiped = { ...s.wiped, ...(x ? { results: at } : {}), ...(y ? { data: at } : {}) }; if (z) for (const [id] of loose) delete s.draws[id]; });
     ui.group = {}; render(); toast('انمسحت التجارب');
   };
@@ -1552,8 +1605,8 @@ async function open(data) {
   DATA = data; saved = load(); comp = DATA.comps[0]; await loadSealed();
   setUp();
   followDraws();
-  await freshStart(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261226r').href, onload: ok, onerror: no })));
+  await freshStart(); await clearPublished(); setUp();
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261226s').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
