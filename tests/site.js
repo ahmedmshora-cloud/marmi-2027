@@ -75,6 +75,13 @@ setTimeout(() => { console.log('FAILED: took too long'); process.exit(2); }, 170
   ok('the backup brings every result back', JSON.stringify(await marks(n, A)) === JSON.stringify(await marks(a, A))); ok('and the draw with its trade', JSON.stringify((await store(n, A)).draws) === JSON.stringify((await store(a, A)).draws)); ok('and what staff did', (await store(n, A)).acts.length === (await store(a, A)).acts.length);
   await nav(n, 'staff'); await rest(n); ok('and the corrections', (await n.innerText('main')).includes('00009999'));
 
+  // ---------- the quick search
+  const seek = async t => { if (!await n.locator('.finder').count()) await n.click(phone ? '.dock button:has-text("بحث")' : '.top button:text-is("بحث سريع")'); await n.fill('.finder input', t); await n.waitForSelector('.finder .hit'); await rest(n); return n.innerText('.finder .cards'); };
+  const team = await seek('FARM-77'); ok('a search names the team and its owner', team.includes('فريق الأول') && /مالك الفريق: مالك تجريبي/.test(team)); ok('and shows both rings and the place', team.includes('حجل المزرعة') && team.includes('FARM-77') && /QA\d+/.test(team) && team.includes('الترتيب 1')); if (process.env.SHOTS) await n.screenshot({ path: `${process.env.SHOTS}/find-${phone ? 'phone' : 'laptop'}.png` });
+  ok('the search fits its window', await n.evaluate(() => { const d = document.querySelector('.finder .cards'); return d.scrollWidth <= d.clientWidth + 1; })); const plain = await seek('999100000000011'); ok('a hadad bird shows its chip', plain.includes('999100000000011') && !plain.includes('مالك الفريق')); if (process.env.SHOTS) await n.screenshot({ path: `${process.env.SHOTS}/find2-${phone ? 'phone' : 'laptop'}.png` });
+  await n.click('.finder .hit button:text-is("تسجيل النتيجة")'); await rest(n); ok('and leads to its result', await n.locator('.marks li.flash').count() === 1 && !await n.locator('.finder').count());
+  await tab(n, 'الكشوف'); ok('the sheets keep the owner hidden', !(await n.evaluate(async () => { document.querySelector('nav [data-c="الطلع"]').click(); await new Promise(r => setTimeout(r, 400)); return document.querySelector('main').innerText; })).includes('مالك الفريق:'));
+
   // ---------- the schedule
   await nav(n, 'plan'); const plan = await n.innerText('main'); ok('the schedule shows its event and its note', plan.includes('شوط النخبة (محلي)') && plan.includes('ملاحظة تجريبية عن المواعيد')); const sched = await save(n, () => n.click('main .exports button:text-is("PDF")')); ok('the schedule is a PDF', fs.statSync(await sched.path()).size > 20000); if (process.env.SHOTS) await sched.saveAs(`${process.env.SHOTS}/plan.pdf`);
 
