@@ -25,6 +25,15 @@ let failed = 0; const ok = (t, x) => { if (!x) failed++; console.log(x ? 'ok' : 
   await tab('البيانات'); await p.click('summary:text-is("تصدير كل البيانات")'); await send('registrations', W, 'بيانات');
   for (const [k, title, name] of [['day', 'daily report', ''], ['plan', 'schedule', 'جدول المهرجان'], ['review', 'data review', 'مراجعة البيانات'], ['teams', 'teams', 'كشف فرق']]) { await nav(k); if (await p.locator(W).count()) await send(title, W, name); else console.log('no sheet on', k); }
   await nav('teams'); await p.locator('button:text-is("استمارة الفريق")').first().click(); await send('team form', '.team-form button:text-is("واتساب")', 'استمارة');
+  await p.click('.team-form button:text-is("إغلاق")');
+  if (!phone) {
+    // A computer whose browser can share files: the menu gets the file at once, and the download stays within reach.
+    await p.evaluate(() => { navigator.canShare = () => true; navigator.share = async x => { if (window.broken) throw new DOMException('x', 'DataError'); window.sent.push(x.files[0].name); if (window.closed1) throw new DOMException('x', 'AbortError'); }; window.opened = []; });
+    await nav(T); await tab('الكشوف'); await p.click(W); await p.waitForSelector('.wa-box'); await p.waitForFunction(() => sent.length === 1); ok('a computer that shares files opens its menu with the PDF', await p.evaluate(() => sent[0].endsWith('.pdf') && !opened.length)); await shot('send-menu');
+    const [d] = await Promise.all([p.waitForEvent('download'), p.click('.wa-box button:text-is("تنزيل الملف وفتح واتساب")')]); ok('and the file can still be downloaded', d.suggestedFilename().endsWith('.pdf') && await p.evaluate(() => opened.length === 1)); await p.click('.wa-box button:text-is("إغلاق")');
+    await p.evaluate(() => { window.closed1 = true; }); await p.click(W); await p.waitForFunction(() => sent.length === 2); await p.waitForTimeout(200); ok('closing the menu leaves the choice open', await p.locator('.wa-box button:text-is("تنزيل الملف وفتح واتساب")').count() === 1); await p.click('.wa-box button:text-is("إغلاق")');
+    await p.evaluate(() => { window.broken = true; }); const [e] = await Promise.all([p.waitForEvent('download'), p.click(W)]); ok('a menu that fails falls back to the download', e.suggestedFilename().endsWith('.pdf')); await p.click('.wa-box button:text-is("إغلاق")');
+  }
   ok('nothing leaves for any other site', !away.length); ok('no sideways scroll', await p.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0);
   console.log(failed ? `${failed} failed` : 'all passed'); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(failed ? 1 : 0);
 })().catch(e => { console.log('FAILED', String(e).slice(0, 900)); process.exit(1); });

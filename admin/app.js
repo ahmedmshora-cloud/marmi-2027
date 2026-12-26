@@ -1,16 +1,16 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261226u';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261226u';
-import { people, pairKey } from './kin.js?v=20261226u';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261226u';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261226u';
-import { scan, listen, refIn, digits } from './scan.js?v=20261226u';
-import { check, versionLine } from './fresh.js?v=20261226u';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261226u';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261226u';
-import { findings } from './review.js?v=20261226u';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261226u';
-import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES } from './sheets.js?v=20261226u';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261226v';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261226v';
+import { people, pairKey } from './kin.js?v=20261226v';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261226v';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261226v';
+import { scan, listen, refIn, digits } from './scan.js?v=20261226v';
+import { check, versionLine } from './fresh.js?v=20261226v';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261226v';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261226v';
+import { findings } from './review.js?v=20261226v';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261226v';
+import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES } from './sheets.js?v=20261226v';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -466,13 +466,20 @@ async function whats(pages, name) {
     const done = await share(); if (done === true) return;
     if (done === 'tap') return void box('الملف جاهز', h('p', {}, name), h('p', { class: 'muted' }, 'اضغط إرسال، ثم اختر واتساب والمحادثة.'), h('div', { class: 'row' }, button('إرسال', async () => { const d = document.querySelector('.wa-box'), x = await share(); d.close(); if (x !== true) { download(file.name, file); toast('نزل الملف على جهازك، أرفقه في واتساب من هناك'); } }, 'btn wa-on big'), shut()));
   }
-  download(file.name, file); const link = (href, text, o = {}) => h('a', { href, ...o }, text), app = link(`whatsapp://send?text=${encodeURIComponent(`${name}\nمهرجان ${YEAR}`)}`, 'افتح التطبيق');
-  box('الملف نزل وواتساب يفتح الحين', h('p', {}, h('b', {}, name)), h('ol', {}, h('li', {}, 'اختر المحادثة في واتساب.'), h('li', {}, handheld ? 'أرفق الملف من مجلد التنزيلات.' : 'اسحب الملف من مجلد التنزيلات وأفلته في المحادثة.')), h('p', {}, 'ما فتح واتساب؟ ', app, ' أو ', link('https://web.whatsapp.com/', 'واتساب ويب', { target: '_blank', rel: 'noopener' }), '.'),
-    h('div', { class: 'row' }, !handheld && can && button('مشاركة من قائمة الجهاز', async () => { await share(); }, 'btn ghost'), shut()));
-  app.click();
+  const link = (href, text, o = {}) => h('a', { href, ...o }, text), app = link(`whatsapp://send?text=${encodeURIComponent(`${name}\nمهرجان ${YEAR}`)}`, 'افتح التطبيق');
+  const byHand = () => {
+    download(file.name, file);
+    box('الملف نزل وواتساب يفتح الحين', h('p', {}, h('b', {}, name)), h('ol', {}, h('li', {}, 'اختر المحادثة في واتساب.'), h('li', {}, handheld ? 'أرفق الملف من مجلد التنزيلات.' : 'اسحب الملف من مجلد التنزيلات وأفلته في المحادثة.')), h('p', {}, 'ما فتح واتساب؟ ', app, ' أو ', link('https://web.whatsapp.com/', 'واتساب ويب', { target: '_blank', rel: 'noopener' }), '.'), h('div', { class: 'row' }, shut()));
+    app.click();
+  };
+  if (!can) return byHand();
+  // The computer's own share menu takes the file with it. WhatsApp may be missing from that menu, and the menu may fail without saying so, so the other way stays on screen.
+  const d = box('إرسال الملف لواتساب', h('p', {}, h('b', {}, name)), h('ol', {}, h('li', {}, 'من قائمة المشاركة اللي تفتح، اختر واتساب.'), h('li', {}, 'حدد الأشخاص أو المجموعة وأرسل، والملف مرفق.')), h('p', { class: 'muted' }, 'ما ظهر واتساب في القائمة؟ نزل الملف واسحبه في المحادثة.'),
+    h('div', { class: 'row' }, button('فتح قائمة المشاركة', async () => { if (await share() !== true) { d.close(); byHand(); } }, 'btn wa-on'), button('تنزيل الملف وفتح واتساب', () => { d.close(); byHand(); }, 'btn ghost'), shut()));
+  if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20261226u');
+const office = () => import('./office.js?v=20261226v');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -1625,7 +1632,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261226u').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261226v').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
