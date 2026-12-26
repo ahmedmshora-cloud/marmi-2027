@@ -26,7 +26,7 @@ setTimeout(() => { console.log('FAILED: took too long'); process.exit(2); }, 170
   const A = 'marmi-admin-v1', S = A + '-staff', save = async (p, act) => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 40000 }), act()]); return d; };
 
   // ---------- the view-only login
-  const v = await device(); await v.goto(U); await enter(v, 'viewer', 'view-1'); await v.waitForSelector('#tb tr'); ok('view-only login opens the lists', await v.locator('#tb tr').count() === 879);
+  const v = await device(); await v.goto(U); await enter(v, 'viewer', 'view-1'); await v.waitForSelector('.race');await v.click('#tabs [data-i="0"]');await v.waitForSelector('#tb tr'); ok('view-only login opens the lists', await v.locator('#tb tr').count() === 879);
   const q = await device(); await q.goto(U); await enter(q, 'Sami', 'Test@1'); await q.waitForFunction(() => /رابط التفعيل/.test(document.getElementById('msg').textContent)); ok('a staff password alone opens nothing', !await q.locator('.app').count());
 
   // ---------- admin
