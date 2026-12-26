@@ -1,6 +1,6 @@
 // A bird that changes hands: finding the bird by its chip, finding the buyer among everyone registered, and what the registration row becomes.
-import { fold } from './ui.js?v=20261226l';
-import { chips } from './records.js?v=20261226l';
+import { fold } from './ui.js?v=20261226m';
+import { chips } from './records.js?v=20261226m';
 
 const norm = s => fold(s).replace(/\s+/g, ' ').trim();
 const cell = (c, r, test) => { const i = c.cols.findIndex(t => test.test(t)); return i < 0 ? '' : r.v[i] || ''; };

@@ -1,6 +1,6 @@
 // What is missing or does not agree in the registrations. It only points things out: nothing is changed here.
-import { fold } from './ui.js?v=20261226l';
-import { chips } from './records.js?v=20261226l';
+import { fold } from './ui.js?v=20261226m';
+import { chips } from './records.js?v=20261226m';
 
 const norm = s => fold(s).replace(/\s+/g, ' ').trim(), local = p => String(p || '').replace(/[\s+-]/g, '').replace(/^(00)?974(?=\d{8}$)/, '');
 export function findings(comps, { checks, nice = c => c.name }) {
