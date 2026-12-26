@@ -211,7 +211,7 @@ function withChart(g, base, cols, sums) {
 // Whether a text stands whole on one line. A ring that would become too small to read goes on two.
 export const isWhole = (c, v, w) => c.whole && (!c.least || measure(String(v ?? ''), c.least, true) <= w - 6 - (c.pad ?? 4));
 const p100 = (p, x, y, w, n) => { p.rect(x, y - 3.5, w, 7, '#EADFCB', null, 3.5); if (n) p.rect(x + w * (1 - n), y - 3.5, w * n, 7, GREEN, null, 3.5); };
-export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, footer, size = PORTRAIT, tight = 15.6, onePage = 20, two, more = 0 }) {
+export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, footer, size = PORTRAIT, tight = 15.6, onePage = 20, two, split, more = 0 }) {
   const W = size[0] - SIDE * 2 + EDGE * 2, xs = columns(cols, W, size[0] - SIDE + EDGE);
   const room = size[1] - FOOT - (BODY + headHeight(cols, xs) + (footer.tiles ? TILES : 0));
   const lines = rows.map((r, n) => cols.map((c, i) => c.draw ? [] : isWhole(c, c.get(r, n), xs[i].w) ? [String(c.get(r, n) ?? '')] : wrap(c.get(r, n), xs[i].w - (c.pad ?? 4) * 2, c.size || 11, c.bold !== false)));
@@ -225,9 +225,11 @@ export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, foo
   while (h > low && paginate(needs, h, room, tail).length > count) h -= 0.5;
   let plan = paginate(needs, h, room, tail);
   // هدد التحدي: the rows are shared evenly between two pages, as tall as those take, and a third page comes only when they would be too low.
-  if (two) {
+  // `split` asks for that number of pages: evenly, or where the last page also holds the committee's part, with fewer rows there so that all rows stay tall enough to write in.
+  if (split && tail > 60) { for (h = max; h > tight && paginate(needs, h, room, tail).length > split; h -= .25); plan = paginate(needs, h, room, tail); }
+  else if (two || split) {
     const N = rows.length; plan = null;
-    for (let n = N > 18 ? 2 : 1; !plan; n++) for (h = max; h >= tight; h -= .25) {
+    for (let n = split || (N > 18 ? 2 : 1); !plan; n++) for (h = max; h >= tight; h -= .25) {
       const each = Math.ceil(N / n), l = Array.from({ length: n }, (_, k) => rows.map((_, i) => i).slice(k * each, (k + 1) * each)).filter(x => x.length);
       if (l.every((x, k) => x.reduce((a, i) => a + Math.max(h, needs[i]), 0) + (k === l.length - 1 ? tail : 0) <= room)) { plan = l; break; }
     }
@@ -332,14 +334,14 @@ export function sheetPages(kind, type, groups, o) {
     if (g.o) ({ kind, o } = g);
     const cols = g.cols || sheetColumns(kind, type, o);
     const mark = pages => { for (const p of pages) p.group = at; return pages; };
-    const base = { title: g.title, cols, rows: g.rows, footer: { badge: g.badge, mark: g.mark, count: g.rows.length, facts: factsOf(kind, type, g, o), tiles: g.tiles, date: g.date ?? o.date, total: totalOf(kind, type, g, o) }, max: o.cols ? 34 : kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
+    const base = { title: g.title, cols, rows: g.rows, footer: { badge: g.badge, mark: g.mark, count: g.rows.length, facts: factsOf(kind, type, g, o), tiles: g.tiles, date: g.date ?? o.date, total: totalOf(kind, type, g, o) }, split: g.split, max: o.cols ? 34 : kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
     if (kind === 'hadad' && !o.cols && !g.cols && special(kind, o)) {
       const taf = type === 'taf', pages = listPages({ ...base, two: true, max: 32, tight: 25.5, more: taf ? 1 : 0 });
       return mark(taf ? [...pages, hadadReport(g, base.footer, `صفحة ${pages.length + 1} من ${pages.length + 1}`)] : pages);
     }
     if (type === 'taf') {
       const make = (low, more) => { const t = tafTail(kind, o, low); return listPages({ ...base, tail: t.height, drawTail: t.draw, ...more }); };
-      let pages = make(); if (pages.length > 2) { const two = make(true, { tight: 14.4 }); if (two.length < pages.length) pages = two; }
+      let pages = make(); if (pages.length > 2 && !g.split) { const two = make(true, { tight: 14.4 }); if (two.length < pages.length) pages = two; }
       return mark(pages);
     }
     // A last row with the totals, for the day's report.

@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [site.js laptop, site.js phone, draws.js, teams.js laptop, teams.js phone, clear.js laptop, clear.js phone, send.js laptop, send.js phone]
+        run: [site.js laptop, site.js phone, draws.js, teams.js laptop, teams.js phone, clear.js laptop, clear.js phone, send.js laptop, send.js phone, pages.js]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
