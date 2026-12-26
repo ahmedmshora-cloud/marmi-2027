@@ -1,5 +1,5 @@
 // Excel and Word versions of the same sheets, in the approved format.
-import { chartPictures, LINE, HEAD, headPicture, factsOf, fit, isWhole, headSize, sectionPicture, BADGE, BADGE_NO, special, totalOf, countText, AGAIN, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, wrap } from './sheets.js?v=20261227l';
+import { chartPictures, LINE, HEAD, headPicture, factsOf, fit, isWhole, headSize, sectionPicture, BADGE, BADGE_NO, special, totalOf, countText, AGAIN, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, wrap } from './sheets.js?v=20261227m';
 const RED = '8A1538', SAND = 'F7EBD6', ZEB = 'FCF8F1', GRID = 'CDBA94', INK = '26161B', GREY = '5B3A30';
 const chipText = s => String(s ?? '');
 
