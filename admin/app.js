@@ -1,15 +1,15 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261226g';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261226g';
-import { people, pairKey } from './kin.js?v=20261226g';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261226g';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261226g';
-import { scan, listen, refIn, digits } from './scan.js?v=20261226g';
-import { check, versionLine } from './fresh.js?v=20261226g';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261226g';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261226g';
-import { findings } from './review.js?v=20261226g';
-import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261226g';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261226h';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261226h';
+import { people, pairKey } from './kin.js?v=20261226h';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261226h';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261226h';
+import { scan, listen, refIn, digits } from './scan.js?v=20261226h';
+import { check, versionLine } from './fresh.js?v=20261226h';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261226h';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261226h';
+import { findings } from './review.js?v=20261226h';
+import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261226h';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -438,7 +438,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261226g');
+const office = () => import('./office.js?v=20261226h');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -1468,7 +1468,7 @@ async function open(data) {
   const newer = Object.entries(DATA.draws).filter(([k, d]) => { const mine = saved.draws[k]; return mine && d.run && d.at > (mine.edited || mine.at); });
   if (newer.length) quietly(() => save(s => { for (const [k, d] of newer) { if (JSON.stringify(d.groups) !== JSON.stringify(s.draws[k].groups)) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); delete s.draws[k]; } }));
   await freshStart(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261226g').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261226h').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
