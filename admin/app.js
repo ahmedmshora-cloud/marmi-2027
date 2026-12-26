@@ -1,16 +1,18 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261225zn';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261225zn';
-import { people, pairKey } from './kin.js?v=20261225zn';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261225zn';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261225zn';
-import { scan, listen, refIn, digits } from './scan.js?v=20261225zn';
-import { check, versionLine } from './fresh.js?v=20261225zn';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261225zn';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261225zn';
-import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261225zn';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261226a';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261226a';
+import { people, pairKey } from './kin.js?v=20261226a';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261226a';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261226a';
+import { scan, listen, refIn, digits } from './scan.js?v=20261226a';
+import { check, versionLine } from './fresh.js?v=20261226a';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261226a';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261226a';
+import { findings } from './review.js?v=20261226a';
+import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261226a';
 
-const YEAR = 'مرمي 2027', STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed', DEVICE = 'marmi-device', SESSION = 'marmi-admin';
+const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
+let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
 const url = p => new URL(p, document.baseURI);
 const clean = s => s.trim().toLowerCase();
 
@@ -22,6 +24,18 @@ export function activate(code) {
   return !!m && !!store(localStorage, DEVICE, m[1]);
 }
 const raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), text64 = b => { let s = ''; for (const x of new Uint8Array(b)) s += String.fromCharCode(x); return btoa(s); };
+// Who is signed in. Staff do the day's work, but do not delete participants, change a draw, or put an old copy back.
+// These limits are kept by the site itself, not by a server.
+let me = { name: 'admin', staff: false }, shared; // shared: the key of what admin and staff devices exchange, worked out from the admin secret
+const bytesOf = hex => Uint8Array.from(hex.match(/../g), x => parseInt(x, 16)), aes = hex => crypto.subtle.importKey('raw', bytesOf(hex), 'AES-GCM', false, ['encrypt', 'decrypt']);
+async function shareKey(secret) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return aes([...new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode('marmi-work-v1')))].map(x => x.toString(16).padStart(2, '0')).join(''));
+}
+async function sealShared(value) {
+  const iv = crypto.getRandomValues(new Uint8Array(12)), box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, shared, new TextEncoder().encode(JSON.stringify(value)));
+  return { w: 1, iv: text64(iv), box: text64(box) };
+}
 let vault; // the key that opened the data; it also seals corrections on this device and in the backup file
 async function keyFor(secret, { salt, iterations }) {
   const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), 'PBKDF2', false, ['deriveKey']);
@@ -30,16 +44,39 @@ async function keyFor(secret, { salt, iterations }) {
 const opened = async (key, box) => { const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw(box.iv) }, key, raw(box.box)).catch(() => null); return plain && JSON.parse(new TextDecoder().decode(plain)); };
 async function unlock(secret) {
   const box = await (await fetch(url('admin/data.json'), { cache: 'no-cache' })).json(), key = await keyFor(secret, box), data = await opened(key, box);
-  if (data) vault = { secret, key, salt: box.salt, iterations: box.iterations };
+  if (data) { vault = { secret, key, salt: box.salt, iterations: box.iterations }; shared = await shareKey(secret); }
   return data;
 }
 async function seal(value) {
+  if (me.staff) return sealShared(value);
   const iv = crypto.getRandomValues(new Uint8Array(12)), box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, vault.key, new TextEncoder().encode(JSON.stringify(value)));
   return { salt: vault.salt, iterations: vault.iterations, iv: text64(iv), box: text64(box) };
 }
 // The salt changes with every publication, so an older box needs its key worked out again from the same password and device key.
 const oldKeys = new Map(), oldKey = box => { const id = box.salt + box.iterations; if (!oldKeys.has(id)) oldKeys.set(id, keyFor(vault.secret, box)); return oldKeys.get(id); };
-const unseal = async box => opened(box.salt === vault.salt && box.iterations === vault.iterations ? vault.key : await oldKey(box), box);
+const unseal = async box => box.w ? opened(shared, box) : me.staff ? null : opened(box.salt === vault.salt && box.iterations === vault.iterations ? vault.key : await oldKey(box), box);
+// ---------- staff accounts: admin/staff.json holds the data under the shared key, and that key once for each account
+export const staffReady = () => !!store(localStorage, STAFF);
+// The link admin sends to a staff device: the device key, and the way to the other devices sealed under the shared key.
+export function invite(text) {
+  const m = text.trim().match(/(?:#staff=|^)([\w-]{22})(?:\.([\w-]+))?$/); if (!m || !store(localStorage, STAFF, m[1])) return false;
+  if (m[2]) store(localStorage, JOIN, m[2]); return true;
+}
+async function unlockStaff(secret) {
+  const r = await fetch(url('admin/staff.json'), { cache: 'no-cache' }); if (!r.ok) return null;
+  const file = await r.json(), key = await keyFor(secret, file); let who = null;
+  for (const u of file.users) if (who ||= await opened(key, u)) break;
+  if (!who) return null;
+  shared = await aes(who.w); const data = await opened(shared, file); if (!data) return null;
+  // Work done under a staff account never mixes with what admin keeps on the same device.
+  if (!me.staff) for (const f of [() => STORE += '-staff', () => SEALED += '-staff', () => LINK += '-staff', () => BASE += '-staff', () => CLASH += '-staff', () => TRASH += '-staff', () => BEFORE += '-staff']) f();
+  me = { name: who.name, staff: true }; return data;
+}
+export async function staffLogin(user, password) {
+  const secret = `${clean(user)}\n${clean(password)}\n${store(localStorage, STAFF)}`, data = await unlockStaff(secret);
+  if (!data) return false;
+  store(sessionStorage, SESSION, 'staff:' + secret); await open(data); return true;
+}
 export async function login(password) {
   const secret = `admin\n${clean(password)}\n${store(localStorage, DEVICE)}`, data = await unlock(secret);
   if (!data) return false;
@@ -48,7 +85,7 @@ export async function login(password) {
   return true;
 }
 export async function resume() {
-  const secret = store(sessionStorage, SESSION), data = secret && await unlock(secret);
+  const secret = store(sessionStorage, SESSION), data = secret && await (secret.startsWith('staff:') ? unlockStaff(secret.slice(6)) : unlock(secret));
   if (!data) { store(sessionStorage, SESSION, null); return false; }
   await open(data);
   return true;
@@ -65,16 +102,52 @@ const blank = () => ({ v: 1, draws: {}, finalists: {}, archive: [], results: {},
 const none = () => ({ edits: {}, log: [], kin: {}, added: {}, gone: {}, moves: [] });
 let sealed = none(), clash = [];
 function load() { try { const s = JSON.parse(localStorage.getItem(STORE)); if (s?.v === 1) return { ...blank(), ...s }; } catch {} return blank(); }
+// The browser can refuse to store (its space is full). What was entered then stays in the open page and is tried again, instead of being lost with the next entry.
+const lost = { saved: false, sealed: false }; let again = 0, system = 0;
+const quietly = fn => { system++; try { return fn(); } finally { system--; } };
+const latest = () => lost.saved ? saved : load();
+function kept(which, ok) {
+  const was = lost[which]; lost[which] = !ok; clearTimeout(again);
+  if (lost.saved || lost.sealed) { if (!was && !ok) toast('المتصفح رفض الحفظ. شغلك باقي في الصفحة، لا تقفلها ونزل نسخة الآن.', true); again = setTimeout(retry, 5000); }
+  else if (was) toast('انحفظ كل شيء');
+  paintLost();
+}
+async function retry() { if (lost.saved) kept('saved', !!store(localStorage, STORE, JSON.stringify(saved))); if (lost.sealed) kept('sealed', !!store(localStorage, SEALED, JSON.stringify(await seal(sealed)))); }
+function paintLost() {
+  const on = lost.saved || lost.sealed, bar = document.querySelector('.lost'); if (!on) return bar?.remove(); if (bar || !root) return;
+  root.append(h('div', { class: 'lost', role: 'alert' }, h('span', {}, 'فيه شغل ما انحفظ على هذا الجهاز. لا تقفل الصفحة.'), button('تنزيل نسخة', () => sendWork(false), 'btn gold small'), button('حفظ الآن', retry, 'btn light small')));
+}
+addEventListener('beforeunload', e => { if (lost.saved || lost.sealed) e.preventDefault(); });
 function save(change) {
   // Read again first, so that two open tabs do not overwrite each other's draws.
-  saved = load(); change(saved);
-  try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch { toast('المتصفح رفض الحفظ. نزل ملف القرعة الآن حتى لا تضيع.', true); }
+  saved = latest(); const before = me.staff && !system ? structuredClone({ draws: saved.draws, results: saved.results, set: saved.set, shifts: (saved.shifts || []).length }) : null;
+  change(saved); if (before) record(before);
+  kept('saved', !!store(localStorage, STORE, JSON.stringify(saved)));
   paintWork(); syncSoon();
+}
+// What a staff account changed in results and dates, written down one by one. Corrections, transfers, new participants and trades carry the name in their own lists.
+const saidOf = m => !m ? '' : [m.s ? STATUS[m.s] + (m.to ? ` في المجموعة ${m.to}` : '') : m.t || m.w ? 'حضر' : '', m.t, m.w ? ['', 'الأول', 'الثاني', 'الثالث'][m.w] : ''].filter(Boolean).join('، ');
+function record(before) {
+  const at = new Date().toISOString(), out = [], add = x => out.push({ at, by: me.name, ...x }), ids = (a, b) => new Set([...Object.keys(a || {}), ...Object.keys(b || {})]);
+  const traded = (saved.shifts || []).length > before.shifts && [TRADE, UNTRADE].includes(saved.shifts.at(-1).why);
+  if (!traded) { let held = false; for (const id of ids(before.draws, saved.draws)) if (!same(before.draws[id], saved.draws[id])) { held = true; if (before.draws[id]) saved.draws[id] = before.draws[id]; else delete saved.draws[id]; } if (held) toast('القرعة يغيرها admin فقط', true); }
+  for (const id of ids(before.results, saved.results)) {
+    const a = before.results[id] || {}, b = saved.results[id] || {}, groups = (saved.draws[id] || DATA.draws[id])?.groups || [], g = k => +k.split('@')[1] || groups.findIndex(x => x.includes(k)) + 1;
+    if (!traded) for (const k of ids(a.marks, b.marks)) { const from = saidOf(a.marks?.[k]), to = saidOf(b.marks?.[k]); if (from !== to) add({ slot: id, g: g(k), k, col: 'نتيجة', from, to }); }
+    if (!a.done !== !b.done) add({ slot: id, k: '', col: 'اعتماد', from: a.done ? 'معتمدة' : 'غير معتمدة', to: b.done ? 'معتمدة' : 'غير معتمدة' });
+  }
+  for (const id of ids(before.set, saved.set)) {
+    const a = before.set[id] || {}, b = saved.set[id] || {}, day = (z, n) => [z.days?.[n] && dateText(z.days[n]), PERIOD[z.periods?.[n]]].filter(Boolean).join('، ') || 'حسب الجدول';
+    for (const n of new Set([...ids(a.days, b.days), ...ids(a.periods, b.periods)])) if (day(a, n) !== day(b, n)) add({ slot: id, g: +n, k: '', col: `موعد ${n}`, from: day(a, n), to: day(b, n) });
+    const bare = ({ days, periods, ...x }) => x; if (!same(bare(a), bare(b))) add({ slot: id, k: '', col: 'إعدادات', from: '', to: '' });
+  }
+  if (out.length) (saved.acts ||= []).push(...out);
 }
 // Corrections and family links carry names and phones, so they are kept encrypted on the device.
 async function saveSealed(change) {
-  change(sealed); setUp();
-  if (!store(localStorage, SEALED, JSON.stringify(await seal(sealed)))) toast('المتصفح رفض حفظ التعديل. نزل النسخة الاحتياطية الآن حتى لا يضيع.', true);
+  const gone = me.staff && !system ? { ...sealed.gone } : null; change(sealed);
+  if (gone && !same(gone, sealed.gone)) { sealed.gone = gone; toast('الحذف والإرجاع من صلاحيات admin فقط', true); }
+  setUp(); kept('sealed', !!store(localStorage, SEALED, JSON.stringify(await seal(sealed))));
   paintWork(); syncSoon();
 }
 async function loadSealed() {
@@ -86,7 +159,7 @@ async function loadSealed() {
 const crowd = new Map();
 // ---------- work on this device that was not sent yet
 const hasWork = () => !!(Object.keys(saved.draws).length || Object.keys(saved.results).length || sealed.log.length || Object.keys(sealed.kin).length || Object.values(sealed.added).flat().length || Object.keys(sealed.gone).length);
-const work = () => ({ draws: saved.draws, finalists: saved.finalists, results: saved.results, set: saved.set, shifts: saved.shifts || [], ...sealed });
+const work = () => ({ draws: saved.draws, finalists: saved.finalists, results: saved.results, set: saved.set, shifts: saved.shifts || [], acts: saved.acts || [], ...sealed });
 const print32 = () => { const t = JSON.stringify(work()); let n = 5381; for (let i = 0; i < t.length; i++) n = (n * 33 ^ t.charCodeAt(i)) | 0; return `${t.length}.${n}`; };
 function pending() {
   if (link ? baseDoc && same(full(snapshot()), baseDoc) : !hasWork() || saved.print === print32()) return [];
@@ -106,9 +179,10 @@ function paintWork() {
   for (const b of root.querySelectorAll('[data-work]')) { b.classList.toggle('due', !!n); const i = b.querySelector('i'); i.textContent = n || ''; i.hidden = !n; b.setAttribute('aria-label', n ? `${b.dataset.work}، ${n} ما انرسلت` : b.dataset.work); }
 }
 // ---------- the same work on every device
-const LINK = 'marmi-admin-link', BASE = 'marmi-admin-base', CLASH = 'marmi-admin-clash', EVERY = 15000, HIDDEN = ['edits', 'log', 'kin', 'added', 'gone', 'moves'];
+let LINK = 'marmi-admin-link', BASE = 'marmi-admin-base', CLASH = 'marmi-admin-clash';
+const EVERY = 15000, HIDDEN = ['edits', 'log', 'kin', 'added', 'gone', 'moves'];
 let link = '', baseDoc = null, cloud = { at: '', bad: '' }, crossed = [], busy = false, quiet = false, timer = 0, stale = false;
-const snapshot = () => ({ draws: saved.draws, finalists: saved.finalists, results: saved.results, set: saved.set, shifts: saved.shifts || [], wiped: saved.wiped || {}, ...sealed });
+const snapshot = () => ({ draws: saved.draws, finalists: saved.finalists, results: saved.results, set: saved.set, shifts: saved.shifts || [], wiped: saved.wiped || {}, acts: saved.acts || [], ...sealed });
 const keepSealed = async (k, v) => store(localStorage, k, v == null ? null : JSON.stringify(await seal(v))), readSealed = async k => { const x = store(localStorage, k); return x ? unseal(JSON.parse(x)).catch(() => null) : null; };
 function syncSoon(ms = 2500) { if (!link || quiet) return; clearTimeout(timer); timer = setTimeout(syncNow, ms); }
 async function syncNow() {
@@ -123,25 +197,25 @@ async function exchange() {
   const far = space(link);
   for (let i = 0; i < 6; i++) {
     const { sha, box } = await far.read(), opened1 = box && await unseal(box), theirs = opened1 && full(opened1.z ? await unzip(raw(opened1.z)) : opened1.doc);
-    if (box && !theirs) throw new Refused('المحفوظ في المزامنة بكلمة مرور ثانية');
+    if (box && !theirs) throw new Refused(me.staff ? 'افتح الموقع من جهاز admin مرة واحدة حتى تبدأ المزامنة' : 'المحفوظ في المزامنة بكلمة مرور ثانية');
     const base = await readSealed(BASE), undo = theirs && !base && hasWork() ? await seal({ saved, sealed }) : null;
     // From here to the end of taking the other device's work in, nothing waits, so no tap is lost in between.
     if (document.querySelector('dialog[open]')) { syncSoon(3000); return; }
-    saved = load(); const mine = full(snapshot()), { doc, clash: cross } = theirs ? join(base, mine, theirs) : { doc: mine, clash: [] };
+    saved = latest(); const mine = full(snapshot()), { doc, clash: cross } = theirs ? join(base, mine, theirs) : { doc: mine, clash: [] };
     if (theirs && !same(doc, mine)) { if (undo) store(localStorage, TRASH, JSON.stringify(undo)); await adopt(doc, cross); }
     if (theirs) { await keepSealed(BASE, theirs); baseDoc = theirs; }
     if (cross.length) await keepCrossed(cross);
-    if (theirs && same(doc, theirs)) return;
+    if (theirs && box.w && same(doc, theirs)) return;
     const next = typeof CompressionStream === 'function' ? { z: text64(await zip(doc)) } : { doc };
-    if (await far.write(await seal(next), sha)) { await keepSealed(BASE, doc); baseDoc = doc; return; }
+    if (await far.write(await sealShared(next), sha)) { await keepSealed(BASE, doc); baseDoc = doc; return; }
   }
   throw new Error('busy');
 }
 async function adopt(doc, cross) {
   quiet = true;
   try {
-    const done = saveSealed(() => { sealed = Object.fromEntries(HIDDEN.map(k => [k, doc[k]])); });
-    save(s => { for (const k of ['draws', 'finalists', 'results', 'set', 'shifts', 'wiped']) s[k] = structuredClone(doc[k]); for (const x of cross) if (x.draw) s.archive.unshift({ ...x.lose, slot: x.path[1], closed: new Date().toISOString() }); });
+    const done = quietly(() => saveSealed(() => { sealed = Object.fromEntries(HIDDEN.map(k => [k, doc[k]])); }));
+    quietly(() => save(s => { for (const k of ['draws', 'finalists', 'results', 'set', 'shifts', 'wiped', 'acts']) s[k] = structuredClone(doc[k]); for (const x of cross) if (x.draw) s.archive.unshift({ ...x.lose, slot: x.path[1], closed: new Date().toISOString() }); }));
     await done;
   } finally { quiet = false; }
   if (view.contains(document.activeElement?.closest('input,select'))) stale = true; else { const y = scrollY; render(); scrollTo(0, y); }
@@ -173,6 +247,8 @@ async function connect(token) {
   await space(token).read(); link = token; await keepSealed(LINK, token); cloud = { at: '', bad: '' }; await syncNow(); if (cloud.bad) throw new Error(cloud.bad); render(); toast('انربط هذا الجهاز');
 }
 function linkCard() {
+  if (me.staff) return h('section', { class: 'card' }, h('h2', {}, 'المزامنة'), h('p', { class: `note link-state${link ? '' : ' bad'}`, role: 'status' }, link ? linkState() : 'هذا الجهاز غير مربوط، وشغلك ما يوصل لجهاز admin. اطلب رابط تفعيل جديد وافتحه هنا.'),
+    link && h('p', {}, 'شغلك يوصل لجهاز admin خلال ثواني. لازم يكون الموقع مفتوح والنت شغال.'), link && h('div', { class: 'row' }, button('مزامنة الآن', async () => { await syncNow(); render(); }, 'btn ghost')));
   if (link) return h('section', { class: 'card' }, h('h2', {}, 'أجهزتك المربوطة'), h('p', { class: 'note link-state', role: 'status' }, linkState()),
     h('p', {}, 'أي قرعة أو نتيجة أو تعديل على جهاز يظهر على الثاني خلال ثواني. لازم يكون الموقع مفتوح والنت شغال.'),
     h('div', { class: 'row' }, button('ربط جهاز ثاني', async () => { const code = btoa(JSON.stringify(await seal(link))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); await shareText(`${location.origin}${location.pathname}#sync=${code}`); }, 'btn gold big'), button('مزامنة الآن', async () => { await syncNow(); render(); }, 'btn ghost'),
@@ -183,14 +259,22 @@ function linkCard() {
     h('ol', { class: 'due' }, h('li', {}, h('a', { href: `https://github.com/settings/personal-access-tokens/new?name=marmi-sync&description=Marmi+devices&target_name=${SPACE.owner}&expires_in=366&contents=write`, target: '_blank', rel: 'noopener' }, 'افتح صفحة المفتاح في GitHub')), h('li', {}, 'تحت ', h('bdi', {}, 'Repository access'), ' اختر ', h('bdi', {}, 'Only select repositories'), '، وبعدها ', h('bdi', {}, 'marmi-sync')), h('li', {}, 'اضغط ', h('bdi', {}, 'Generate token'), ' وانسخ المفتاح'), h('li', {}, 'الصقه هنا واضغط «ربط»')),
     h('div', { class: 'row' }, h('div', { class: 'grow' }, input), button('ربط', () => connect(input.value.trim()), 'btn gold')));
 }
+// One link for any staff device. The account and its password are still needed after it.
+const staffCard = () => !me.staff && DATA.staff && h('section', { class: 'card' }, h('h2', {}, 'أجهزة الموظفين'), h('p', {}, `الحسابات: ${DATA.staff.names.join('، ')}. كل جهاز يفتح رابط التفعيل مرة واحدة، وبعدها يدخل الموظف باسمه وكلمة مروره.`),
+  link ? h('div', { class: 'row' }, button('رابط تفعيل جهاز موظف', async () => shareText(`${location.origin}${location.pathname}#staff=${DATA.staff.key}.${btoa(JSON.stringify(await sealShared(link))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`), 'btn gold big')) : h('p', { class: 'note bad' }, 'اربط هذا الجهاز بالمزامنة أولًا، حتى يوصلك شغلهم.'),
+  h('p', { class: 'muted' }, 'أرسل الرابط للموظف نفسه فقط.'));
+async function acceptInvite() {
+  const code = me.staff && store(localStorage, JOIN); if (!code) return;
+  try { const token = await unseal(JSON.parse(atob(code.replace(/-/g, '+').replace(/_/g, '/')))); if (!token) { store(localStorage, JOIN, null); return; } await connect(token); store(localStorage, JOIN, null); } catch (e) { console.warn(e); if (e instanceof Refused) toast(e.message, true); }
+}
 // A link made on a joined device carries the key, sealed under the admin password.
 async function acceptLink() {
-  const m = location.hash.match(/^#sync=([\w-]+)$/); if (!m) return; history.replaceState(null, '', location.pathname);
+  if (me.staff) return; const m = location.hash.match(/^#sync=([\w-]+)$/); if (!m) return; history.replaceState(null, '', location.pathname);
   try { const token = await unseal(JSON.parse(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')))); if (!token) throw 0; await connect(token); visit('keep'); } catch (e) { toast(e?.message?.match(/[\u0600-\u06ff]/) ? e.message : 'رابط الربط ما اشتغل. اعمل رابط جديد من الجهاز الأول.', true); }
 }
 async function startSync() {
   link = await readSealed(LINK) || ''; baseDoc = link ? await readSealed(BASE) : null; crossed = await readSealed(CLASH) || [];
-  if (crossed.length) render(); await acceptLink(); syncNow();
+  if (crossed.length) render(); await acceptLink(); await acceptInvite(); syncNow();
   setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, EVERY);
   document.addEventListener('visibilitychange', () => syncNow()); addEventListener('online', () => syncNow()); addEventListener('hashchange', acceptLink);
   view.addEventListener('focusout', () => setTimeout(() => { if (stale && !view.contains(document.activeElement?.closest('input,select')) && !document.querySelector('dialog[open]')) { stale = false; const y = scrollY; render(); scrollTo(0, y); } }, 300));
@@ -354,7 +438,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261225zn');
+const office = () => import('./office.js?v=20261226a');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -378,10 +462,11 @@ function addRecord(c = comp) {
 }
 // After the list changes, the draw that was already made is brought up to date from its own tab.
 async function toDraw(c, text) {
-  if (!drawOf(c, 'main')) return toast(text);
+  if (!drawOf(c, 'main')) return toast(text); if (me.staff) return toast(`${text}. القرعة يحدثها admin`);
   if (await ask({ title: text, body: 'القرعة منفذة لهذه المسابقة، فتحتاج تحديث حتى يدخل التغيير فيها. ترتيب باقي الطيور ما يتغير.', yes: 'فتح القرعة' })) { go(c); tabName = 'draw'; render(); }
 }
 async function removeRecord(row, c) {
+  if (me.staff) return false;
   const others = compsOf(row.k).filter(x => x !== c);
   if (!await ask({ title: `حذف ${row.n}`, body: [`ينشال من ${nice(c)} فقط، من القائمة والكشوف والنتائج.${others.length ? ` ويبقى في ${others.map(nice).join('، ')}.` : ''}`, 'تقدر ترجعه في أي وقت من تبويب «البيانات».'], yes: 'حذف', danger: true })) return false;
   await saveSealed(s => { s.gone[`${c.name}|${row.k}`] = { at: new Date().toISOString(), n: row.n, no: row.no, from: placeIn(orderOf(c, 'main'), row.k) }; });
@@ -410,25 +495,26 @@ function editRecord(row, c = comp) {
     fresh ? h('datalist', { id: 'people' }, [...same.keys()].sort().map(x => h('option', { value: x }))) : '',
     fresh && ['tala', 'dawo'].includes(c.kind) ? h('label', { class: 'check' }, owes, 'عليه رسوم لم تُدفع') : '', why,
     rest.length && !fresh ? h('details', {}, h('summary', {}, 'باقي بيانات السجل'), h('dl', {}, rest.map(([t, i]) => [h('dt', {}, t), h('dd', {}, h('bdi', {}, row.v[i]))]))) : '',
-    warn, h('div', { class: 'row end' }, ok, h('button', { type: 'button', class: 'btn ghost', onclick: () => d.close() }, 'إلغاء'), !fresh && h('button', { type: 'button', class: 'btn ghost remove', onclick: async () => { if (await removeRecord(row, c)) d.close(); } }, 'حذف المشارك')));
+    warn, h('div', { class: 'row end' }, ok, h('button', { type: 'button', class: 'btn ghost', onclick: () => d.close() }, 'إلغاء'), !fresh && !me.staff && h('button', { type: 'button', class: 'btn ghost remove', onclick: async () => { if (await removeRecord(row, c)) d.close(); } }, 'حذف المشارك')));
   const d = h('dialog', { class: 'ask wide' }, form);
   form.addEventListener('submit', async e => {
     e.preventDefault();
     const v = values(), diff = fields.filter(([, i]) => v[i] !== row.v[i]); if (!diff.length && !fresh) return d.close();
     if (fresh && !v[c.cols.indexOf(first)]) { warn.replaceChildren(h('li', {}, 'اكتب اسم المشارك')); inputs[first].focus(); return; }
+    if (me.staff && !fresh) { const next = derive(c.kind, c.cols, v); if (!next.n || !chips({ c: next.c }).length && chips(row).length) { warn.replaceChildren(h('li', {}, !next.n ? 'ما ينفع الاسم يكون فاضي' : 'ما ينفع تشيل الشريحة. اكتب الشريحة الصحيحة')); return; } }
     const found = warnings(DATA.comps, c, row, v, DATA.accepted);
     if (found.length && !agreed) { warn.replaceChildren(...found.map(x => h('li', {}, x))); ok.textContent = fresh ? 'إضافة رغم التنبيه' : 'حفظ رغم التنبيه'; agreed = true; return; }
     ok.disabled = true;
     const at = new Date().toISOString();
-    if (fresh) { await saveSealed(s => { (s.added[c.name] ||= []).push({ k: row.k, v, at, ...(owes.checked ? { fee: 1 } : {}) }); }); d.close(); go(c); tabName = 'data'; render(); await toDraw(c, 'انضاف المشارك'); return; }
-    const move = !why.hidden && moved.checked && { at, comp: c.name, k: row.k, no: row.no, chip: chips(row).join(' / '), ring: row.r || '', from: personOf(c, row.v), to: personOf(c, v) };
+    if (fresh) { await saveSealed(s => { (s.added[c.name] ||= []).push({ k: row.k, v, at, by: me.name, ...(owes.checked ? { fee: 1 } : {}) }); }); d.close(); go(c); tabName = 'data'; render(); await toDraw(c, 'انضاف المشارك'); return; }
+    const move = !why.hidden && moved.checked && { at, by: me.name, comp: c.name, k: row.k, no: row.no, chip: chips(row).join(' / '), ring: row.r || '', from: personOf(c, row.v), to: personOf(c, v) };
     await saveSealed(s => { for (const [col, i] of diff) change(s, row, col, i, v[i], at); if (move) s.moves.unshift(move); });
     d.close(); render(); toast('انحفظ التعديل');
   });
   d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
 }
 function change(s, row, col, i, to, at) {
-  s.log.unshift({ at, k: row.k, col, from: row.v[i], to });
+  s.log.unshift({ at, by: me.name, k: row.k, col, from: row.v[i], to });
   const e = s.edits[row.k] ||= {};
   if (to === row.base[i]) { delete e[col]; if (!Object.keys(e).length) delete s.edits[row.k]; } else e[col] = { from: row.base[i], to, at };
 }
@@ -439,12 +525,12 @@ function changes() {
   const line = (r, note, act) => h('li', {}, h('span', {}, h('b', {}, r.n), ` (${r.no})`, h('small', {}, ` ${note}`)), act);
   return [extra.length + out.length ? h('details', { class: 'card', open: true }, h('summary', {}, `المضافون والمحذوفون (${extra.length + out.length})`), h('ul', { class: 'log' },
       extra.map(r => line(r, `مضاف ${when(r.added)}`, button('تعديل', () => editRecord(r), 'btn ghost small'))),
-      out.map(r => line(r, `محذوف ${when(sealed.gone[`${comp.name}|${r.k}`].at)}`, button('إرجاع', async () => { await saveSealed(s => { delete s.gone[`${comp.name}|${r.k}`]; }); render(); await toDraw(comp, 'رجع المشارك'); }, 'btn ghost small'))))) : null,
+      out.map(r => line(r, `محذوف ${when(sealed.gone[`${comp.name}|${r.k}`].at)}`, !me.staff && button('إرجاع', async () => { await saveSealed(s => { delete s.gone[`${comp.name}|${r.k}`]; }); render(); await toDraw(comp, 'رجع المشارك'); }, 'btn ghost small'))))) : null,
     bad.length ? h('section', { class: 'card' }, h('h2', {}, 'تعديلات تحتاج قرارك'), h('p', {}, 'هذه القيم تغيرت في كشف التسجيل الجديد بعد ما عدلتها أنت، فما طبقت تعديلك عليها.'), h('ul', { class: 'log' }, bad.map(x => h('li', {}, h('span', {}, `${recordOf(x.k)[1].n}، ${x.col}: في الكشف الجديد «${inLog(recordOf(x.k)[1], x.col, x.now)}»، وتعديلك «${inLog(recordOf(x.k)[1], x.col, x.to)}»`), h('div', { class: 'row' },
       button('اعتمد تعديلي', async () => { await saveSealed(s => { s.edits[x.k][x.col] = { ...s.edits[x.k][x.col], from: x.now }; }); render(); }, 'btn small'), button('خل الكشف الجديد', async () => { await saveSealed(s => { delete s.edits[x.k][x.col]; }); render(); }, 'btn ghost small')))))) : null,
     mine.length ? h('details', { class: 'card' }, h('summary', {}, `سجل التعديلات (${mine.length})`), h('ul', { class: 'log' }, mine.map((x, n) => { const [c, r] = recordOf(x.k), i = c.cols.indexOf(x.col), live = mine.findIndex(y => y.k === x.k && y.col === x.col) === n && r.v[i] === x.to;
       return h('li', {}, h('span', {}, h('b', {}, r.n), ` (${r.no}) ${x.col}: `, h('bdi', {}, inLog(r, x.col, x.from)), ' صار ', h('bdi', {}, inLog(r, x.col, x.to)), h('small', {}, ` ${when(x.at)}`)), live && button('رجوع للقديم', async () => { await saveSealed(s => change(s, r, x.col, i, x.from, new Date().toISOString())); render(); toast('رجعت القيمة القديمة'); }, 'btn ghost small')); }))) : null,
-    now.length ? h('p', { class: 'note' }, `${plural(now.length, 'سجل واحد معدل', 'سجلين معدلين', 'سجلات معدلة', 'سجل معدل')} على هذا الجهاز. حتى تظهر التعديلات على باقي الأجهزة وفي عرض marmi2027، نزل النسخة الكاملة من تبويب «الحفظ» وأرسلها لي لأنشرها.`) : null];
+    now.length && !me.staff ? h('p', { class: 'note' }, `${plural(now.length, 'سجل واحد معدل', 'سجلين معدلين', 'سجلات معدلة', 'سجل معدل')} على هذا الجهاز. حتى تظهر التعديلات على باقي الأجهزة وفي عرض marmi2027، نزل النسخة الكاملة من تبويب «الحفظ» وأرسلها لي لأنشرها.`) : null];
 }
 function dataTab() {
   const { heads } = table(comp, []), list = h(phone.matches ? 'div' : 'tbody', { class: phone.matches && 'cards' }), count = h('span', { class: 'muted' }), more = h('button', { type: 'button', class: 'btn ghost wide' });
@@ -523,6 +609,8 @@ function familyList() {
 }
 function drawTab() {
   const d = drawOf(), list = pool(), n = list.length, map = byKey.get(comp.name), out = [stageBar()];
+  if (me.staff) return [...out, !n ? noPool() : !d ? h('section', { class: 'card empty' }, h('p', {}, 'القرعة ما انعملت بعد، ويعملها admin.')) : h('section', { class: 'card result' }, h('div', { class: 'row between' }, h('h2', {}, 'القرعة'), h('span', { class: 'tag' + (d.approved ? ' ok' : '') }, d.approved ? 'معتمدة' : 'غير معتمدة')),
+    h('div', { class: 'groups' }, d.groups.map((g, i) => h('article', {}, h('h3', {}, d.groups.length > 1 ? `${d.label} ${i + 1}` : nice(comp), h('span', {}, g.length)), h('ol', {}, g.map((k, n) => { const r = map.get(k); return h('li', { 'data-n': n + 1 }, r ? [h('span', {}, r.n, fee(r)), h('bdi', {}, comp.kind === 'saluki' ? r.b : r.r || chips(r)[0] || '')] : h('em', {}, 'لم يعد مسجلًا')); }))))))];
   if (!n) return [...out, noPool(), backup()];
   const cfg = setting(), groups = Math.min(n, cfg.groups || d?.groups.length || usual(n)), auto = usual(n), sizes = groupSizes(n, cfg.groups ? groups : auto), label = cfg.label ?? d?.label ?? 'المجموعة', fees = list.filter(r => r.fee).length, spread = cfg.spread !== false;
   const locked = d?.approved;
@@ -844,7 +932,7 @@ function* everyGroup() {
 }
 // Every change in the groups: repeats, birds swapped by hand, late additions, removals and new draws.
 const placeIn = (groups, k) => { const g = groups.findIndex(x => x.includes(k)); return g < 0 ? null : [g + 1, groups[g].indexOf(k) + 1, drawOf()?.label]; };
-function shift(s, why, k = '', from = null, to = null) { (s.shifts ||= []).push({ at: new Date().toISOString(), slot: slot(), why, k, from, to }); }
+function shift(s, why, k = '', from = null, to = null) { (s.shifts ||= []).push({ at: new Date().toISOString(), by: me.name, slot: slot(), why, k, from, to }); }
 // A repeat belongs to the day its group runs; every other change to the day it was made.
 const movedOn = x => x.day || workday(x.at);
 function movements(day) {
@@ -1099,7 +1187,7 @@ async function sell(list, st) {
   const locked = jobs.some(j => j.comps.some(c => drawOf(c, 'main')?.approved));
   const lines = jobs.map(j => h('div', { class: 'deal-sum' }, h('p', {}, h('b', {}, j.from.n), ' ← ', h('b', {}, j.to.n)), h('small', {}, h('bdi', {}, j.r.c || j.r.r || ''), ' · ', j.comps.map(c => `${nice(c)}، ${placeOf(c, j.k)}`).join(' · '))));
   if (!await ask({ title: 'تسجيل نقل الملكية', body: [...lines, h('p', { class: 'muted' }, `مكان الطير في القرعة ${locked ? 'المعتمدة ' : ''}ما يتغير. الكشوف المطبوعة قبل النقل تحتاج إعادة طباعة.`), ...[...close, ...soft].length ? [h('ul', { class: 'found' }, [...close, ...soft].map(t => h('li', {}, t)))] : []], yes: close.length || soft.length ? 'تسجيل رغم التنبيه' : 'تسجيل النقل' })) return;
-  const at = new Date().toISOString(), moves = jobs.map(j => ({ at, day: st.day || today(), comp: j.c.name, k: j.k, no: j.r.no, chip: chips(j.r).join(' / '), ring: j.r.r || '', from: j.from, to: j.to, was: Object.fromEntries(j.cols.map(([col, i]) => [col, j.r.v[i] || ''])), now: Object.fromEntries(j.cols.map(([col,, to]) => [col, to])) }));
+  const at = new Date().toISOString(), moves = jobs.map(j => ({ at, by: me.name, day: st.day || today(), comp: j.c.name, k: j.k, no: j.r.no, chip: chips(j.r).join(' / '), ring: j.r.r || '', from: j.from, to: j.to, was: Object.fromEntries(j.cols.map(([col, i]) => [col, j.r.v[i] || ''])), now: Object.fromEntries(j.cols.map(([col,, to]) => [col, to])) }));
   await saveSealed(s => { for (const j of jobs) for (const [col, i, to] of j.cols) change(s, j.r, col, i, to, at); s.moves.unshift(...moves); });
   ui.deal = { q: '', keys: [], done: moves }; render(); scrollTo(0, 0); toast('انسجل نقل الملكية');
 }
@@ -1120,7 +1208,49 @@ function movesPage() {
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ui.ids !== false, onchange: e => { ui.ids = e.target.checked; render(); } }), 'إظهار الرقم الشخصي'),
       rows.length ? exportsRow('tala', 'names', groups, o, pages, name) : h('p', { class: 'note' }, 'ما في نقل ملكية مسجل هنا.')),
     ...rows.length ? preview(pages) : [],
-    rows.some(r => r.own) && h('section', { class: 'card' }, h('h2', {}, 'المسجل من الموقع'), h('ul', { class: 'log' }, rows.filter(r => r.own).map(r => h('li', {}, h('span', {}, h('b', {}, r.from.t || r.from.n), ' إلى ', h('b', {}, r.to.t || r.to.n), h('small', {}, ` ${[r.chip || r.ring, when(r.at)].join('، ')}`)), r.now ? button('تراجع عن النقل', () => undoDeal(r.own), 'btn ghost small') : button('شيله من الكشف', async () => { if (await ask({ title: 'شيل النقل من الكشف', body: 'ينشال السطر من كشف نقل الملكية فقط، واسم المالك الحالي ما يتغير.', yes: 'شيله' })) { await saveSealed(s => { s.moves = s.moves.filter(m => m.at !== r.at || m.k !== r.k); }); render(); } }, 'btn ghost small')))))];
+    rows.some(r => r.own) && h('section', { class: 'card' }, h('h2', {}, 'المسجل من الموقع'), h('ul', { class: 'log' }, rows.filter(r => r.own).map(r => h('li', {}, h('span', {}, h('b', {}, r.from.t || r.from.n), ' إلى ', h('b', {}, r.to.t || r.to.n), h('small', {}, ` ${[r.chip || r.ring, when(r.at)].join('، ')}`)), r.now ? button('تراجع عن النقل', () => undoDeal(r.own), 'btn ghost small') : !me.staff && button('شيله من الكشف', async () => { if (await ask({ title: 'شيل النقل من الكشف', body: 'ينشال السطر من كشف نقل الملكية فقط، واسم المالك الحالي ما يتغير.', yes: 'شيله' })) { await saveSealed(s => { s.moves = s.moves.filter(m => m.at !== r.at || m.k !== r.k); }); render(); } }, 'btn ghost small')))))];
+}
+
+// ---------- what is missing or does not agree, in every competition at once
+function reviewPage() {
+  const all = findings(DATA.comps, { checks, nice }), red = all.filter(x => x.bad), kinds = [['', 'الكل'], ['bad', 'متعارض'], ['miss', 'ناقص']], on = ui.review || '', list = all.filter(x => !on || (on === 'bad') === x.bad), n = l => l.reduce((s, x) => s + x.items.length, 0);
+  const cols = [{ head: 'م', w: 6, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, { head: 'المشارك', w: 34, size: 11.5, align: 'r', pad: 5, get: x => x.name }, { head: 'المسابقة', w: 22, size: 10.5, get: x => x.where }, { head: 'الطلب', w: 14, size: 10.5, ltr: true, get: x => x.no }, { head: 'التفاصيل', w: 32, size: 10.5, get: x => x.text || '--' }];
+  const o = { date: dateText(today()), name: '', noun: '', cols }, groups = list.map(x => ({ title: x.title, tab: x.title, rows: x.items, foot: `العدد: ${x.items.length}` })), name = `مراجعة البيانات ${YEAR}`;
+  const one = x => { let shown = 0; const ul = h('ul', { class: 'log' }), more = h('button', { type: 'button', class: 'btn ghost wide' }), add = () => { for (const i of x.items.slice(shown, shown + 30)) ul.append(h('li', {}, h('span', {}, h('b', {}, i.name), h('small', { class: 'lines' }, [i.where, i.no && `طلب ${i.no}`].filter(Boolean).join(' · ')), i.text && h('small', { class: 'lines' }, h('bdi', {}, i.text))), button('تعديل', () => { const [c, r] = [i.c, byKey.get(i.c.name).get(i.k)]; if (r) editRecord(r, c); }, 'btn ghost small'))); shown += 30; more.hidden = shown >= x.items.length; more.textContent = `عرض المزيد (${x.items.length - shown})`; }; more.onclick = add; add();
+    return h('details', { class: `card find-${x.bad ? 'bad' : 'miss'}`, ontoggle: e => { (ui.opened ||= new Set())[e.target.open ? 'add' : 'delete'](x.title); }, open: ui.opened?.has(x.title) }, h('summary', {}, `${x.title} (${x.items.length})`), x.note && h('p', { class: 'muted' }, x.note), ul, more); };
+  return [h('div', { class: 'head' }, h('h1', {}, 'مراجعة البيانات')),
+    h('section', { class: 'card' }, h('p', {}, 'الأحمر بيانات متعارضة، والأصفر بيانات ناقصة. ما يتغير شيء لوحده، التعديل منك.'), h('div', { class: 'tally' }, h('div', { class: 'red' }, h('b', {}, n(red)), h('span', {}, 'متعارض')), h('div', { class: 'yellow' }, h('b', {}, n(all) - n(red)), h('span', {}, 'ناقص'))), pick('النوع', kinds, on, v => { ui.review = v; render(); }),
+      list.length ? h('div', { class: 'row exports' }, button('طباعة', () => print(sheetPages('tala', 'names', groups, o)), 'btn big'), button('PDF', () => pdf(sheetPages('tala', 'names', groups, o), name)), button('إكسل', async () => { const pages = sheetPages('tala', 'names', groups, o); download(name + '.xlsx', await (await office()).sheetsXlsx(await lib('exceljs.min.js', 'ExcelJS'), 'tala', 'names', groups, o, planOf(groups, pages)), XLSX); })) : h('p', { class: 'note' }, 'ما في شيء يحتاج مراجعة.')),
+    ...list.map(one)];
+}
+
+// ---------- what each staff account did
+const DEEDS = ['نتيجة جديدة', 'تعديل نتيجة', 'مسح نتيجة', 'تعديل بيانات', 'تبديل طير', 'نقل ملكية', 'مشارك جديد', 'مواعيد وإعدادات', 'اعتماد نتيجة'];
+function deeds() {
+  const out = [], mine = x => x.by && x.by !== 'admin', compOf = id => DATA.comps.find(c => c.name === id.split('|')[0]), title = id => { const [, st] = id.split('|'), c = compOf(id); return c ? stageWord(st || 'main') + nice(c) : id; }, full = (c, k) => c?.full.find(r => r.k === birdOf(k)), chipOf = r => r ? chips(r).join(' / ') || r.r || '' : '';
+  for (const x of saved.acts || []) { const c = compOf(x.slot), r = x.k && full(c, x.k), kind = x.col === 'نتيجة' ? !x.from ? 0 : x.to ? 1 : 2 : x.col === 'اعتماد' ? 8 : 7;
+    out.push({ at: x.at, by: x.by, kind, who: r ? r.n : '', chip: chipOf(r), where: title(x.slot) + (x.g ? `، المجموعة ${x.g}` : ''), what: x.col === 'إعدادات' ? 'إعدادات المسابقة' : /^موعد/.test(x.col) ? 'الموعد' : '', from: x.from, to: x.to }); }
+  const moved = new Set(sealed.moves.map(m => m.at + m.k));
+  for (const x of sealed.log.filter(mine)) { if (moved.has(x.at + x.k)) continue; const c = DATA.comps.find(y => y.full.some(r => r.k === x.k)), r = full(c, x.k); if (r) out.push({ at: x.at, by: x.by, kind: 3, who: r.n, chip: chipOf(r), where: nice(c), what: x.col, from: inLog(r, x.col, x.from), to: inLog(r, x.col, x.to) }); }
+  for (const m of sealed.moves.filter(mine)) out.push({ at: m.at, by: m.by, kind: 5, who: '', chip: m.chip || m.ring, where: nice(compOf(m.comp)), what: '', from: m.from.t || m.from.n, to: m.to.t || m.to.n });
+  for (const [id, l] of Object.entries(sealed.added)) for (const x of l.filter(mine)) { const c = compOf(id), r = full(c, x.k); out.push({ at: x.at, by: x.by, kind: 6, who: r?.n || '', chip: chipOf(r), where: nice(c), what: '', from: '', to: 'مشارك جديد' }); }
+  // A trade is two entries: the bird that left the turn and the one that took it.
+  for (const x of (saved.shifts || []).filter(mine)) if ([TRADE, UNTRADE].includes(x.why)) { const c = compOf(x.slot), pair = saved.shifts.filter(y => y.slot === x.slot && y.by === x.by && y.why === x.why && Math.abs(new Date(y.at) - new Date(x.at)) < 50); if (pair[0] !== x) continue; const [inn, off] = pair.map(y => full(c, y.k)); out.push({ at: x.at, by: x.by, kind: 4, who: (off || inn)?.n || '', chip: '', where: `${title(x.slot)}، المجموعة ${x.to?.[0]}، الترتيب ${x.to?.[1]}`, what: x.why === UNTRADE ? 'تراجع' : '', from: chipOf(off), to: chipOf(inn) }); }
+  return out.sort((a, b) => a.at < b.at ? 1 : -1);
+}
+function staffPage() {
+  const every = deeds(), days = [...new Set(every.map(x => workday(x.at)))].sort(), day = ui.staffDay ?? workday(), who = ui.staffWho || '', list = every.filter(x => (!day || workday(x.at) === day) && (!who || x.by === who)), names = [...new Set([...DATA.staff?.names || [], ...every.map(x => x.by)])], clock = x => new Date(x.at).toLocaleTimeString('ar-QA-u-nu-latn', { hour: 'numeric', minute: '2-digit' }), of = (n, k) => list.filter(x => x.by === n && (k == null || x.kind === k)).length;
+  const used = DEEDS.map((t, k) => [t, k]).filter(([, k]) => list.some(x => x.kind === k)), badge = { label: day ? dateText(day) : 'كل الأيام', n: '' }, title = 'ملخص شغل الموظفين', name = `${title} ${day ? short(day) : 'كل الأيام'}${who ? ' ' + who : ''} ${YEAR}`, rows = names.filter(n => !who || n === who).map(n => ({ n }));
+  const cols = [{ head: 'الوقت', w: 13, size: 10.5, get: x => (day ? '' : short(workday(x.at)) + '\n') + clock(x) }, { head: 'الموظف', w: 12, size: 11, ltr: true, get: x => x.by }, { head: 'العمل', w: 15, size: 11, get: x => [DEEDS[x.kind], x.what].filter(Boolean).join('\n') }, { head: 'المشارك والمسابقة', w: 32, size: 10.5, align: 'r', pad: 5, get: x => [x.who, x.where].filter(Boolean).join('\n') }, { head: 'قبل', w: 19, size: 10.5, get: x => x.from || '--' }, { head: 'بعد', w: 19, size: 10.5, get: x => x.to || '--' }];
+  const o = { date: dateText(today()), name: '', noun: '', cols }, groups = [{ title, tab: 'الملخص', badge, rows, foot: `الإجمالي: ${list.length}`, cols: [{ head: 'الموظف', w: 18, size: 13, ltr: true, get: r => r.n }, ...used.map(([t, k]) => ({ head: t, headSize: 9.5, w: 13, size: 13, get: r => of(r.n, k) || '--' })), { head: 'الإجمالي', w: 13, size: 13, get: r => of(r.n) }] }, { title: 'تفاصيل شغل الموظفين', tab: 'التفاصيل', badge, rows: [...list].reverse(), foot: `العدد: ${list.length}` }];
+  let shown = 0; const ul = h('ul', { class: 'log deeds' }), more = h('button', { type: 'button', class: 'btn ghost wide' }), add = () => { for (const x of list.slice(shown, shown + 60)) ul.append(h('li', {}, h('div', { class: 'row between' }, h('span', { class: 'by' }, x.by), h('b', {}, [DEEDS[x.kind], x.what].filter(Boolean).join('، ')), h('small', {}, day ? clock(x) : when(x.at))), h('p', {}, [x.who, x.where].filter(Boolean).join(' · ')), x.chip && h('small', {}, h('bdi', { dir: 'ltr' }, x.chip)), (x.from || x.to) && h('p', {}, 'قبل: ', h('bdi', {}, x.from || 'بدون تسجيل'), ' · بعد: ', h('b', {}, h('bdi', {}, x.to || 'بدون تسجيل'))))); shown += 60; more.hidden = shown >= list.length; more.textContent = `عرض المزيد (${list.length - shown})`; }; more.onclick = add; add();
+  const turn = d => { ui.staffDay = d; render(); };
+  return [h('div', { class: 'head' }, h('h1', {}, title)),
+    h('section', { class: 'card' }, h('div', { class: 'fields' }, h('label', {}, 'اليوم', h('input', { type: 'date', value: day, onchange: e => turn(e.target.value) }), h('small', {}, day ? dateText(day) : 'كل الأيام'))), days.length > 0 && h('div', { class: 'chips days' }, [['', 'الكل'], ...days.map(d => [d, short(d)])].map(([d, t]) => h('button', { type: 'button', 'aria-pressed': String(d === day), onclick: () => turn(d) }, t))), names.length > 1 && pick('الموظف', [['', 'الكل'], ...names.map(n => [n, n])], who, v => { ui.staffWho = v; render(); }),
+      !link && h('p', { class: 'note bad' }, 'هذا الجهاز غير مربوط بالمزامنة، فشغل الموظفين ما يوصل هنا.'),
+      h('div', { class: 'people' }, rows.map(({ n }) => h('div', {}, h('h3', {}, h('bdi', {}, n), h('b', {}, of(n))), used.filter(([, k]) => of(n, k)).map(([t, k]) => h('p', {}, `${t}: ${of(n, k)}`)), !of(n) && h('p', { class: 'muted' }, 'ما عمل شيء')))),
+      list.length ? exportsRow('tala', 'names', groups, o, sheetPages('tala', 'names', groups, o), name) : null),
+    list.length > 0 && h('section', { class: 'card' }, h('h2', {}, 'التفاصيل، الأحدث أولًا'), ul, more)];
 }
 
 // ---------- quick search, open from any page
@@ -1204,8 +1334,8 @@ function homePage() {
   const info = DATA.comps.map(c => { const d = drawOf(c, 'main'), m = marksOf(c, 'main'), t = tally(once(orderOf(c, 'main').flat(), m), m); return { c, d, t, done: t.all - t.blank, late: lateOf(c), warn: checks(c).length }; });
   const owners = new Set(all.map(([, r]) => r.n)).size, fees = new Set(all.filter(([, r]) => r.fee).map(([, r]) => r.k)).size, birds = new Set(all.map(([, r]) => r.k)).size;
   const wait = info.filter(x => x.d && !x.d.approved), late = info.filter(x => x.late), warn = info.reduce((n, x) => n + x.warn, 0);
-  const todo = [...overdue().map(([d, n]) => [`يوم ${short(d)}: ${groupsText(n)} بدون نتائج كاملة`, 'إدخال', () => { visit('enter'); ui.enter = d; render(); }]), ...late.map(x => [`${nice(x.c)}: ${plural(x.late, 'تغيير واحد ما دخل', 'تغييرين ما دخلوا', 'تغييرات ما دخلت', 'تغيير ما دخل')} القرعة`, 'تحديث القرعة', () => open(x.c, 'draw')]),
-    wait.length && [`${plural(wait.length, 'قرعة واحدة تنتظر', 'قرعتين تنتظر', 'قرعات تنتظر', 'قرعة تنتظر')} اعتمادك`, 'مراجعة', () => open(wait[0].c, 'draw')],
+  const todo = [...overdue().map(([d, n]) => [`يوم ${short(d)}: ${groupsText(n)} بدون نتائج كاملة`, 'إدخال', () => { visit('enter'); ui.enter = d; render(); }]), ...(me.staff ? [] : late).map(x => [`${nice(x.c)}: ${plural(x.late, 'تغيير واحد ما دخل', 'تغييرين ما دخلوا', 'تغييرات ما دخلت', 'تغيير ما دخل')} القرعة`, 'تحديث القرعة', () => open(x.c, 'draw')]),
+    wait.length && !me.staff && [`${plural(wait.length, 'قرعة واحدة تنتظر', 'قرعتين تنتظر', 'قرعات تنتظر', 'قرعة تنتظر')} اعتمادك`, 'مراجعة', () => open(wait[0].c, 'draw')],
     warn && [`${plural(warn, 'تنبيه واحد', 'تنبيهين', 'تنبيهات', 'تنبيه')} على الشرائح والحجول`, 'عرض', () => open(info.reduce((a, b) => b.warn > a.warn ? b : a).c, 'data')],
     crossed.length && [`${plural(crossed.length, 'تغيير واحد مختلف', 'تغييرين مختلفين', 'تغييرات مختلفة', 'تغيير مختلف')} بين جهازيك`, 'اختيار', () => visit('keep')], cloud.bad && [`المزامنة واقفة: ${cloud.bad}`, 'حل المشكلة', () => visit('keep')],
     !link && pending().length && ['عندك شغل على هذا الجهاز ما انرسل', 'حفظ وإرسال', () => visit('keep')]].filter(Boolean);
@@ -1240,20 +1370,21 @@ function backup() {
     if (!good) return toast('هذا ليس ملف نسخة صحيح', true);
     const own = o => Object.entries(o || {}).filter(([k]) => names.has(k.split('|')[0])), count = [`${own(x.draws).length} قرعة`, `${own(x.results).length} نتيجة`, `${Object.keys(x.edits || {}).length} سجل معدل`].join('، ');
     if (!await ask({ title: 'استرجاع من ملف', body: `الملف فيه ${count}. يحل محل نفس القرعات والنتائج والتعديلات على هذا الجهاز، والباقي ما يتغير. القرعات القديمة تنحفظ في السجل.`, yes: 'استرجاع', danger: true })) return;
-    save(s => { for (const [k, d] of own(x.draws)) { if (s.draws[k]) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); s.draws[k] = { groups: d.groups, label: d.label === 'الشوط' ? 'الشوط' : 'المجموعة', at: String(d.at || ''), approved: !!d.approved, ...(d.edited ? { edited: String(d.edited) } : {}) }; } for (const [k, v] of own(x.finalists)) if (Array.isArray(v)) s.finalists[k] = v.filter(i => typeof i === 'string'); for (const [k, v] of own(x.results)) if (v?.marks) s.results[k] = v; for (const [k, v] of own(x.set)) s.set[k] = v; const seen = new Set((s.shifts || []).map(y => y.at + y.k)); s.shifts = [...s.shifts || [], ...(x.shifts || []).filter(y => !seen.has(y.at + y.k))]; });
+    save(s => { for (const [k, d] of own(x.draws)) { if (s.draws[k]) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); s.draws[k] = { groups: d.groups, label: d.label === 'الشوط' ? 'الشوط' : 'المجموعة', at: String(d.at || ''), approved: !!d.approved, ...(d.edited ? { edited: String(d.edited) } : {}) }; } for (const [k, v] of own(x.finalists)) if (Array.isArray(v)) s.finalists[k] = v.filter(i => typeof i === 'string'); for (const [k, v] of own(x.results)) if (v?.marks) s.results[k] = v; for (const [k, v] of own(x.set)) s.set[k] = v; const seen = new Set((s.shifts || []).map(y => y.at + y.k)); s.shifts = [...s.shifts || [], ...(x.shifts || []).filter(y => !seen.has(y.at + y.k))]; const did = new Set((s.acts || []).map(y => y.at + y.k + y.col)); s.acts = [...s.acts || [], ...(x.acts || []).filter(y => !did.has(y.at + y.k + y.col))].sort((a, b) => a.at < b.at ? -1 : 1); });
     if (x.edits) await saveSealed(s => { for (const [k, v] of Object.entries(x.edits)) s.edits[k] = { ...s.edits[k], ...v }; const has = new Set(s.log.map(l => l.at + l.k + l.col)); s.log = [...s.log, ...(x.log || []).filter(l => !has.has(l.at + l.k + l.col))].sort((a, b) => a.at < b.at ? 1 : -1); Object.assign(s.kin, x.kin); Object.assign(s.gone, x.gone); for (const [c, list] of Object.entries(x.added || {})) s.added[c] = [...(s.added[c] || []).filter(a => !list.some(b => b.k === a.k)), ...list]; const seen = new Set(s.moves.map(m => m.at + m.k)); s.moves = [...s.moves, ...(x.moves || []).filter(m => !seen.has(m.at + m.k))].sort((a, b) => a.at < b.at ? 1 : -1); });
     render(); toast('رجعت البيانات من الملف');
   } });
   const due = pending();
+  if (me.staff) return h('section', { class: 'card' }, h('h2', {}, 'نسخة احتياطية'), h('div', { class: 'row' }, button('تنزيل نسخة كاملة', () => sendWork(false), 'btn ghost')), h('p', { class: 'muted' }, 'الملف مشفر، ويفتحه admin فقط.'));
   return h('section', { class: 'card' }, h('h2', {}, link ? 'نسخة احتياطية' : 'شغلك على هذا الجهاز'),
     link ? null : due.length ? h('div', { class: 'note' }, h('b', {}, saved.kept ? `تغيرت بعد آخر نسخة (${when(saved.kept)}):` : 'على هذا الجهاز وما انرسل بعد:'), h('ul', { class: 'due' }, due.map(t => h('li', {}, t)))) : h('p', { class: 'note' }, hasWork() ? `كل شغلك محفوظ في آخر نسخة (${when(saved.kept)}).` : 'ما في شغل على هذا الجهاز بعد.'),
-    h('div', { class: 'row' }, !link && button('إرسال الشغل', () => sendWork(), 'btn gold big'), button('تنزيل نسخة كاملة', () => sendWork(false), 'btn ghost'), button('استرجاع من ملف', () => input.click(), 'btn ghost'), input),
+    h('div', { class: 'row' }, !link && button('إرسال الشغل', () => sendWork(), 'btn gold big'), button('تنزيل نسخة كاملة', () => sendWork(false), 'btn ghost'), !me.staff && button('استرجاع من ملف', () => input.click(), 'btn ghost'), !me.staff && input),
     h('p', {}, link ? 'شغلك ينحفظ ويوصل لأجهزتك المربوطة لوحده. نزل نسخة لو حبيت تحتفظ بها في مكان ثاني.' : 'اضغط «إرسال الشغل» وأرسل الملف لي في المحادثة، وأنا أحدث الملفات وأنشره على كل الأجهزة. نفس الملف يفتح على أي جهاز مفعل من «استرجاع من ملف».'),
     h('p', { class: 'muted' }, link ? 'الملف مشفر وما ينفتح إلا من دخول admin.' : 'القرعات والنتائج والتعديلات تنحفظ على هذا الجهاز وهذا المتصفح فقط لين ترسلها. الملف مشفر وما ينفتح إلا من دخول admin.'));
 }
 
 // Clears what was tried on this device. The published data is never touched, and what was cleared can be put back.
-const TRASH = 'marmi-admin-trash';
+let TRASH = 'marmi-admin-trash';
 function trials() {
   const base = id => !id.includes('|'), mine = Object.entries(saved.draws).filter(([id]) => base(id)), names = list => list.map(([id]) => nice(DATA.comps.find(c => c.name === id))).join('، ');
   const kept = mine.filter(([, d]) => d.approved), loose = mine.filter(([, d]) => !d.approved), marks = Object.values(saved.results).reduce((n, x) => n + Object.keys(x.marks || {}).length, 0), rounds = Object.keys(saved.draws).filter(id => !base(id)).length;
@@ -1270,22 +1401,23 @@ function trials() {
     save(s => { if (x) { s.results = {}; s.finalists = {}; for (const id of Object.keys(s.draws)) if (!base(id)) delete s.draws[id]; } if (y) s.shifts = []; const at = new Date().toISOString(); s.wiped = { ...s.wiped, ...(x ? { results: at } : {}), ...(y ? { data: at } : {}) }; if (z) for (const [id] of loose) delete s.draws[id]; });
     ui.group = {}; render(); toast('انمسحت التجارب');
   };
-  if (!hasA && !hasB && !hasC && !old) return null;
+  if (me.staff || !hasA && !hasB && !hasC && !old) return null;
   return h('section', { class: 'card trials' }, h('h2', {}, link ? 'مسح التجارب من كل الأجهزة' : 'مسح التجارب من هذا الجهاز'), hasA || hasB || hasC ? [hasA && A, hasB && B, hasC && C, h('p', { class: 'note' }, kept.length ? `القرعة المعتمدة تبقى مثل ما هي: ${names(kept)}.` : 'ما في قرعة معتمدة على هذا الجهاز. لو اعتمدتها على جهاز ثاني، امسح التجارب من هناك.')] : h('p', { class: 'muted' }, 'ما بقيت تجارب على هذا الجهاز.'),
     h('div', { class: 'row' }, (hasA || hasB || hasC) && button('مسح التجارب', wipe, 'btn danger'), old && button('التراجع عن آخر مسح', () => putBackAll(TRASH), 'btn ghost')));
 }
 
 // ---------- frame
-const TABS = [['draw', 'القرعة', drawTab], ['sheets', 'الكشوف', sheetsTab], ['results', 'النتائج', resultsTab], ['data', 'البيانات', dataTab], ['keep', 'الحفظ', () => [linkCard(), crossCard(), freshNote(true), backup(), trials()]]];
+const TABS = [['draw', 'القرعة', drawTab], ['sheets', 'الكشوف', sheetsTab], ['results', 'النتائج', resultsTab], ['data', 'البيانات', dataTab], ['keep', 'الحفظ', () => [linkCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]]];
 let page = 'home';
 function go(c) { page = ''; comp = c; stage = 'main'; ui.search = ''; render(); scrollTo(0, 0); }
-const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], enter: ['إدخال النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], keep: ['حفظ وإرسال', () => [h('div', { class: 'head' }, h('h1', {}, 'حفظ الشغل وإرساله')), linkCard(), crossCard(), freshNote(true), backup(), trials()]] };
-const MENU = [['شغل اليوم', ['home', 'enter', 'day', 'kass']], ['إدارة المهرجان', ['plan', 'moves', 'keep']]];
+const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], enter: ['إدخال النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], review: ['مراجعة البيانات', () => reviewPage()], staff: ['شغل الموظفين', () => staffPage()], keep: ['حفظ وإرسال', () => [h('div', { class: 'head' }, h('h1', {}, 'حفظ الشغل وإرساله')), linkCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]] };
+const MENU = [['شغل اليوم', ['home', 'enter', 'day', 'kass']], ['إدارة المهرجان', ['plan', 'moves', 'review', 'staff', 'keep']]];
+const menu = () => MENU.map(([t, list]) => [t, list.filter(k => k !== 'staff' || !me.staff && DATA.staff)]);
 const ICON = { back: '<path d="M5 12h14M13 6l6 6-6 6"/>', enter: '<path d="M9 5h11v15H4V5h5zM9 3h6v4H9zM8 14l3 3 5-6"/>', home: '<path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/>', find: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>', day: '<path d="M5 20V11M12 20V4M19 20v-6"/>', kass: '<path d="M3 11.500L21 4l-6 17-4-7z"/>', keep: '<path d="M12 15V4M7.500 8.500L12 4l4.500 4.500M4 14v6h16v-6"/>' };
 const icon = k => { const s = h('span', { class: 'ic', 'aria-hidden': 'true' }); s.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`; return s; };
 // The way back to the dashboard, on every page but the dashboard itself. The device's own back button does the same instead of leaving the site.
 const goHome = () => { document.activeElement?.blur(); visit('home'); };
-const back = cls => h('button', { type: 'button', class: `btn ghost back ${cls}`, 'aria-label': 'رجوع للوحة الرئيسية', onclick: goHome }, icon('back'), h('span', {}, cls ? 'رجوع' : 'اللوحة الرئيسية'));
+const back = cls => h('button', { type: 'button', class: `btn ghost back ${cls}`, 'aria-label': 'رجوع للوحة الرئيسية', onclick: goHome }, icon('back'), h('span', {}, cls === 'on-phone' ? 'رجوع' : 'اللوحة الرئيسية'));
 const onBack = () => { const d = document.querySelector('dialog[open]'); if (d) { d.close(); if (page !== 'home') history.pushState({ marmi: 1 }, ''); } else if (page !== 'home') goHome(); };
 const visit = p => { page = p; ui.day = ui.kass = ui.date = ui.enter = ''; ui.find = ''; render(); scrollTo(0, 0); }, openDay = () => visit('day');
 function render() {
@@ -1308,7 +1440,7 @@ function render() {
   ].filter(Boolean));
 }
 // A fresh start published with the data: every device clears its own trials once, and keeps them aside in case something was real.
-const BEFORE = 'marmi-admin-before';
+let BEFORE = 'marmi-admin-before';
 let fresh = '';
 async function freshStart() {
   const at = DATA.reset; if (!at || (saved.wiped?.fresh || '') >= at) return;
@@ -1316,17 +1448,17 @@ async function freshStart() {
   if (changed && !store(localStorage, BEFORE, JSON.stringify(await seal({ saved, sealed, at: new Date().toISOString() })))) { toast('المتصفح رفض حفظ نسخة قبل التصفير، فما مسحت شيء', true); return; }
   if (changed) { const n = Object.values(mine.results).reduce((n, x) => n + Object.keys(x.marks || {}).length, 0), e = Object.keys(mine.edits).length + Object.values(mine.added).flat().length + Object.keys(mine.gone).length; fresh = [n && `النتائج (${n})`, e && `تعديلات البيانات (${e})`, mine.moves.length && `نقل ملكية (${mine.moves.length})`].filter(Boolean).join('، ') || 'القرعات غير المعتمدة أو المواعيد'; store(localStorage, BEFORE + '-note', fresh); }
   const undo = Object.entries(mine.draws).filter(([id]) => !clean.draws[id]);
-  if (changed) await saveSealed(() => { sealed = Object.fromEntries(HIDDEN.map(k => [k, clean[k]])); });
-  save(s => { for (const k of ['draws', 'finalists', 'results', 'set', 'shifts']) s[k] = clean[k]; for (const [id, d] of undo) s.archive.unshift({ ...d, slot: id, closed: new Date().toISOString() }); s.wiped = { ...s.wiped, results: max('results'), data: max('data'), fresh: at }; });
+  if (changed) await quietly(() => saveSealed(() => { sealed = Object.fromEntries(HIDDEN.map(k => [k, clean[k]])); }));
+  quietly(() => save(s => { for (const k of ['draws', 'finalists', 'results', 'set', 'shifts']) s[k] = clean[k]; for (const [id, d] of undo) s.archive.unshift({ ...d, slot: id, closed: new Date().toISOString() }); s.wiped = { ...s.wiped, results: max('results'), data: max('data'), fresh: at }; }));
 }
 const putBackAll = async key => {
   const x = await unseal(JSON.parse(store(localStorage, key))).catch(() => null); if (!x) throw new Error('ما قدرت أفتح النسخة الممسوحة');
   if (!await ask({ title: 'التراجع عن المسح', body: 'يرجع كل شيء على هذا الجهاز مثل ما كان قبل المسح، وأي شغل بعد المسح ينشال.', yes: 'ترجيع', danger: true })) return;
-  await saveSealed(() => { sealed = { ...none(), ...x.sealed }; }); save(s => { const w = s.wiped; for (const k of Object.keys(s)) delete s[k]; Object.assign(s, blank(), x.saved, w ? { wiped: w } : {}); }); store(localStorage, key, null); store(localStorage, BEFORE + '-note', null); render(); toast('رجع كل شيء');
+  await saveSealed(() => { sealed = { ...none(), ...x.sealed }; }); save(s => { const w = s.wiped, acts = s.acts; for (const k of Object.keys(s)) delete s[k]; Object.assign(s, blank(), x.saved, w ? { wiped: w } : {}, acts ? { acts } : {}); }); store(localStorage, key, null); store(localStorage, BEFORE + '-note', null); render(); toast('رجع كل شيء');
 };
 // Said once on the home page, and kept on the saving page as long as the copy exists.
 function freshNote(always) {
-  const what = store(localStorage, BEFORE + '-note'); if (!store(localStorage, BEFORE) || !always && !what) return null;
+  const what = store(localStorage, BEFORE + '-note'); if (me.staff || !store(localStorage, BEFORE) || !always && !what) return null;
   return h('section', { class: 'card note-card' }, h('h2', {}, 'الموقع بدأ من جديد'), h('p', {}, what ? `انمسحت التجارب من هذا الجهاز: ${what}. القرعة المعتمدة والبيانات المنشورة باقية.` : 'التجارب اللي انمسحت مع التصفير محفوظة على هذا الجهاز.'), h('div', { class: 'row' }, !always && button('تمام', () => { store(localStorage, BEFORE + '-note', null); render(); }, 'btn ghost'), button('ترجيع التجارب', () => putBackAll(BEFORE), 'btn ghost')));
 }
 async function open(data) {
@@ -1334,23 +1466,23 @@ async function open(data) {
   setUp();
   // A draw published after the one on this device takes its place (approving the published draw keeps its time, so that one stays); the older one stays in the log.
   const newer = Object.entries(DATA.draws).filter(([k, d]) => { const mine = saved.draws[k]; return mine && d.run && d.at > (mine.edited || mine.at); });
-  if (newer.length) save(s => { for (const [k, d] of newer) { if (JSON.stringify(d.groups) !== JSON.stringify(s.draws[k].groups)) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); delete s.draws[k]; } });
+  if (newer.length) quietly(() => save(s => { for (const [k, d] of newer) { if (JSON.stringify(d.groups) !== JSON.stringify(s.draws[k].groups)) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); delete s.draws[k]; } }));
   await freshStart(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261225zn').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261226a').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
   const out = () => { store(sessionStorage, SESSION, null); store(sessionStorage, 'marmi', null); location.reload(); };
   view = h('main');
   root = h('div', { class: 'app' },
-    h('header', { class: 'top' }, h('img', { src: url('admin/img/gannas-mark.png').href, alt: 'جمعية القناص القطرية' }), h('div', {}, h('b', {}, `إدارة ${YEAR}`), h('span', { class: 'up' })), h('button', { type: 'button', class: 'btn light wide-only', onclick: finder }, 'بحث سريع'), h('button', { type: 'button', class: 'btn light wide-only', 'data-work': 'حفظ وإرسال', onclick: () => visit('keep') }, 'حفظ وإرسال ', h('i', { hidden: true })), h('button', { type: 'button', class: 'btn light', onclick: out }, 'تسجيل الخروج')),
-    h('div', { class: 'phone' }, back('on-phone'), h('label', {}, h('span', { class: 'sr' }, 'المسابقة'), h('select', { onchange: e => PAGES[e.target.value] ? visit(e.target.value) : go(DATA.comps.find(c => c.name === e.target.value)) }, MENU.map(([t, list]) => h('optgroup', { label: t }, list.map(k => h('option', { value: k }, PAGES[k][0])))), h('optgroup', { label: 'المسابقات' }, DATA.comps.map(c => h('option', { value: c.name }, `${nice(c)} (${c.rows.length})`)))))),
-    h('nav', { 'aria-label': 'المسابقات' }, MENU.map(([t, list]) => [h('h2', {}, t), list.map(k => h('button', { type: 'button', class: 'daily', 'data-c': k, onclick: () => visit(k) }, h('span', {}, PAGES[k][0])))]), sections.map(([t, k]) => [h('h2', {}, t), DATA.comps.filter(c => c.kind === k).map(c => h('button', { type: 'button', 'data-c': c.name, onclick: () => go(c) }, h('span', {}, k === 'dawo' ? c.name.replace('دعو ', '') : k === 'saluki' ? c.name.replace('السلوقي ', '') : c.name), h('i', {}, c.rows.length)))])), view);
+    h('header', { class: 'top' }, h('img', { src: url('admin/img/gannas-mark.png').href, alt: 'جمعية القناص القطرية' }), h('div', {}, h('b', {}, me.staff ? [`${YEAR} · `, h('bdi', {}, me.name)] : `إدارة ${YEAR}`), h('span', { class: 'up' })), h('button', { type: 'button', class: 'btn light wide-only', onclick: finder }, 'بحث سريع'), h('button', { type: 'button', class: 'btn light wide-only', 'data-work': 'حفظ وإرسال', onclick: () => visit('keep') }, 'حفظ وإرسال ', h('i', { hidden: true })), h('button', { type: 'button', class: 'btn light', onclick: out }, 'تسجيل الخروج')),
+    h('div', { class: 'phone' }, back('on-phone'), h('label', {}, h('span', { class: 'sr' }, 'المسابقة'), h('select', { onchange: e => PAGES[e.target.value] ? visit(e.target.value) : go(DATA.comps.find(c => c.name === e.target.value)) }, menu().map(([t, list]) => h('optgroup', { label: t }, list.map(k => h('option', { value: k }, PAGES[k][0])))), h('optgroup', { label: 'المسابقات' }, DATA.comps.map(c => h('option', { value: c.name }, `${nice(c)} (${c.rows.length})`)))))),
+    h('nav', { 'aria-label': 'المسابقات' }, menu().map(([t, list]) => [h('h2', {}, t), list.map(k => h('button', { type: 'button', class: 'daily', 'data-c': k, onclick: () => visit(k) }, h('span', {}, PAGES[k][0])))]), sections.map(([t, k]) => [h('h2', {}, t), DATA.comps.filter(c => c.kind === k).map(c => h('button', { type: 'button', 'data-c': c.name, onclick: () => go(c) }, h('span', {}, k === 'dawo' ? c.name.replace('دعو ', '') : k === 'saluki' ? c.name.replace('السلوقي ', '') : c.name), h('i', {}, c.rows.length)))])), view);
   dock = h('div', { class: 'dock', role: 'navigation', 'aria-label': 'اختصارات' }, [['home', 'الرئيسية'], ['enter', 'النتائج'], ['find', 'بحث'], ['day', 'التقرير'], ['kass', 'الكأس'], ['keep', 'إرسال']].map(([k, t]) => h('button', { type: 'button', ...(k === 'find' ? {} : { 'data-p': k }), ...(k === 'keep' ? { 'data-work': 'حفظ وإرسال' } : {}), onclick: () => k === 'find' ? finder() : visit(k) }, icon(k), h('span', {}, t), k === 'keep' && h('i', { hidden: true }))));
-  root.append(dock); document.body.replaceChildren(root);
+  const up = back('stay'); root.append(dock, up); document.body.replaceChildren(root); const far = () => { up.hidden = page === 'home' || scrollY < 170; }; addEventListener('scroll', far, { passive: true }); far();
   const signal = () => { root.querySelector('.top').classList.toggle('off', !navigator.onLine); root.querySelector('.top .up').textContent = navigator.onLine ? `آخر تحديث ${DATA.updated}` : 'بدون إنترنت، شغلك ينحفظ'; };
   hearReader(); addEventListener('online', signal); addEventListener('offline', signal); signal();
   navigator.storage?.persist?.().catch(() => {}); navigator.serviceWorker?.register(url('sw.js'), { updateViaCache: 'none' }).catch(e => console.warn(e));
-  addEventListener('storage', async e => { if (e.key !== STORE && e.key !== SEALED) return; saved = load(); if (e.key === SEALED) { await loadSealed(); setUp(); } if (!document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input'))) render(); });
+  addEventListener('storage', async e => { if (e.key !== STORE && e.key !== SEALED) return; saved = latest(); if (e.key === SEALED && !lost.sealed) { await loadSealed(); setUp(); } if (!document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input'))) render(); });
   addEventListener('popstate', onBack); root.append(h('footer', {}, versionLine())); render(); startSync(); check(true);
 }

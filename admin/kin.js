@@ -3,7 +3,9 @@ const same = s => (s || '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').repl
 // Tribes and very large families: the same last name here does not mean that two people are relatives.
 const TRIBES = new Set('المري النعيمي المنصوري الهاجري الكواري الكبيسي ثاني الكعبي النابت النابتي العذبه العذبي الكتبي الدوسري الشهواني القحطاني المهندي المعاضيد المعضادي المريخي العامري الشامسي الحبابي الاحبابي العازمي الخيارين الخالدي الشمري السليطي القبيسي الانصاري الحمادي السويدي المزروعي السبيعي العجمي العتيبي العنزي المناعي الخييلي الغفلي الدرعي التميمي البوعينين المطيري الحربي الفهيده'.split(' '));
 const isTeam = s => /^فريق |[A-Za-z]{3}/.test(s || '');
-const parts = name => {
+// Every pair of participants is compared, so each name is taken apart once and remembered.
+const known = new Map(), parts = name => { let x = known.get(name); if (!x) known.set(name, x = split(name)); return x; };
+const split = name => {
   const t = same(name).replace(/^الشيخ /, '').replace(/عبد (?=ال)/g, 'عبد').replace(/(?<= )(ابو|بو|ام) (?=\S)/g, '$1').replace(/(^| )(ال|بن|بنت)(?= )/g, ' ').split(/\s+/).filter(Boolean);
   const own = t.slice(2).filter(w => !TRIBES.has(w));
   return { given: t[0], up: t.slice(1), last: t.at(-1), house: own.at(-1) || '', size: t.length, branch: new Set(own.filter((w, i) => w !== 'العلي' && (t.at(-1) === w || (i === own.length - 1 && /^(ال.{3}|ابو|بو)/.test(w))))) };

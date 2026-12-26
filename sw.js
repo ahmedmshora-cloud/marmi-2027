@@ -1,7 +1,7 @@
 // Keeps the admin area working where there is no signal. Everything stored here is what the site already serves; the data stays encrypted.
-const TAG = '20261225zn', CACHE = 'marmi-' + TAG, v = f => `admin/${f}?v=${TAG}`;
-const FILES = ['./', 'admin/data.json', ...['app.js', 'app.css', 'ui.js', 'draw.js', 'kin.js', 'records.js', 'outcome.js', 'sheets.js', 'office.js', 'sync.js', 'transfer.js', 'scan.js', 'fresh.js'].map(v),
-  'admin/lib/zxing.min.js?v=0.23.0', 'admin/fonts/Tajawal-Regular.ttf', 'admin/fonts/Tajawal-Bold.ttf', ...['gannas-mark', 'marmi', 'hero', 'hero-wide', 'feather', 'section', 'section-sand', 'section-green'].map(f => `admin/img/${f}.png`),
+const TAG = '20261226a', CACHE = 'marmi-' + TAG, v = f => `admin/${f}?v=${TAG}`;
+const FILES = ['./', 'admin/data.json', 'admin/staff.json', ...['app.js', 'app.css', 'ui.js', 'draw.js', 'kin.js', 'records.js', 'outcome.js', 'sheets.js', 'office.js', 'sync.js', 'transfer.js', 'scan.js', 'fresh.js', 'review.js'].map(v),
+  'admin/lib/zxing.min.js?v=0.23.0', 'admin/fonts/Tajawal-Regular.ttf', 'admin/fonts/Tajawal-Bold.ttf', 'admin/fonts/Tajawal-Regular.woff2', 'admin/fonts/Tajawal-Bold.woff2', ...['gannas-mark', 'marmi', 'hero', 'hero-wide', 'feather', 'section', 'section-sand', 'section-green'].map(f => `admin/img/${f}.png`),
   ...['pdf-lib', 'fontkit.umd', 'exceljs', 'docx'].map(f => `admin/lib/${f}.min.js`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(all => Promise.all(all.filter(k => k.startsWith('marmi-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

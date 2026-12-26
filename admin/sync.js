@@ -17,7 +17,7 @@ function lists(base = [], mine = [], theirs = [], path, clash) {
     if (m === undefined) { if (b === undefined || !same(b, t)) out.push(t); } else if (t === undefined) { if (b === undefined || !same(b, m)) out.push(m); }
     else if (same(m, t) || same(b, t)) out.push(m); else if (same(b, m)) out.push(t); else { clash.push({ path: [...path, k], mine: m, theirs: t }); out.push(m); }
   }
-  if (path[0] === 'log' || path[0] === 'moves') out.sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0); else if (path[0] === 'shifts') out.sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
+  if (path[0] === 'log' || path[0] === 'moves') out.sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0); else if (path[0] === 'shifts' || path[0] === 'acts') out.sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
   return out;
 }
 // Values that only make sense whole: a draw, the marks of one bird, one corrected field.
@@ -51,7 +51,7 @@ export function forget(doc, w, base) {
   if ((w.fresh || '') > (had.fresh || '')) { for (const [id, d] of Object.entries(x.draws)) if (!d.approved && stampOf(d) <= w.fresh) delete x.draws[id]; for (const z of Object.values(x.set)) { delete z.days; delete z.periods; } }
   return x;
 }
-const EMPTY = { draws: {}, finalists: {}, results: {}, set: {}, shifts: [], wiped: {}, edits: {}, log: [], kin: {}, added: {}, gone: {}, moves: [] };
+const EMPTY = { draws: {}, finalists: {}, results: {}, set: {}, shifts: [], wiped: {}, edits: {}, log: [], kin: {}, added: {}, gone: {}, moves: [], acts: [] };
 export const full = x => ({ ...structuredClone(EMPTY), ...x });
 export function join(base, mine, theirs) {
   const clash = [], m = full(mine), t = full(theirs), b = full(base), w = {}; for (const k of ['results', 'data', 'fresh']) w[k] = [m.wiped[k], t.wiped[k]].filter(Boolean).sort().at(-1) || ''; const [B, M, T] = [b, m, t].map(x => forget(x, w, b)), out = {};
