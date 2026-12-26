@@ -25,6 +25,8 @@ export function wrap(text, width, size, bold) {
       while (measure(word, size, bold) > width) {
         let n = word.length - 1;
         while (n > 1 && measure(word.slice(0, n), size, bold) > width) n--;
+        // A ring too long for its column breaks between its letters and its digits where it can, never inside a number that would then be misread.
+        for (let i = n; i > n / 2; i--) if (/\d/.test(word[i]) !== /\d/.test(word[i - 1])) { n = i; break; }
         lines.push(word.slice(0, n)); word = word.slice(n);
       }
       line = word;
