@@ -1,16 +1,16 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261227k';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261227k';
-import { people, pairKey } from './kin.js?v=20261227k';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261227k';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261227k';
-import { scan, listen, refIn, digits } from './scan.js?v=20261227k';
-import { check, versionLine } from './fresh.js?v=20261227k';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261227k';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261227k';
-import { findings } from './review.js?v=20261227k';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261227k';
-import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES } from './sheets.js?v=20261227k';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261227l';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261227l';
+import { people, pairKey } from './kin.js?v=20261227l';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261227l';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261227l';
+import { scan, listen, refIn, digits } from './scan.js?v=20261227l';
+import { check, versionLine } from './fresh.js?v=20261227l';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261227l';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261227l';
+import { findings } from './review.js?v=20261227l';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261227l';
+import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES } from './sheets.js?v=20261227l';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -413,7 +413,7 @@ function checks(c) {
 // Which sheets go out: the names, the تفريغ, or both, each group's names followed by its تفريغ.
 const SHEETS = [['names', 'الأسماء فقط'], ['taf', 'التفريغ فقط'], ['both', 'الاثنين معًا']], SHEET = { names: 'كشف أسماء', taf: 'كشف تفريغ', both: 'كشف أسماء وتفريغ' };
 // Asked for by name: `split` puts a long race on that many pages instead of the usual two at most, `birds` puts that many on each page and `even` shares them over that many pages, both with taller rows.
-const LAYOUT = { 'دعو فرخ جير شاهين': { split: 3 }, 'دعو قرناس جير': { birds: 17 }, 'دعو قرناس جير شاهين': { even: 3 } };
+const LAYOUT = { 'دعو فرخ جير شاهين': { split: 3 }, 'دعو قرناس جير': { birds: 17 }, 'دعو قرناس جير شاهين': { even: 3 }, 'دعو فرخ جير': { even: 3 } };
 const layoutOf = n => { const x = LAYOUT[comp.name]; return stage !== 'main' || !x ? {} : x.even ? n > 34 ? { even: x.even } : {} : x.split ? n > 40 ? { split: x.split } : {} : n > x.birds ? { even: Math.max(2, Math.round(n / x.birds)) } : {}; };
 function sheetGroups(type = ui.type === 'taf' ? 'taf' : 'names') {
   const d = drawOf(), rows = byKey.get(comp.name), kind = type === 'names' ? 'كشف أسماء' : 'كشف تفريغ';
@@ -488,7 +488,7 @@ async function whats(pages, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20261227k');
+const office = () => import('./office.js?v=20261227l');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -1649,7 +1649,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261227k').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261227l').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
