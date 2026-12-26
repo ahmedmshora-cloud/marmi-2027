@@ -1,16 +1,16 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261227q';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261227q';
-import { people, pairKey } from './kin.js?v=20261227q';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called } from './records.js?v=20261227q';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261227q';
-import { scan, listen, refIn, digits } from './scan.js?v=20261227q';
-import { check, versionLine } from './fresh.js?v=20261227q';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261227q';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261227q';
-import { findings } from './review.js?v=20261227q';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261227q';
-import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES } from './sheets.js?v=20261227q';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261227r';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261227r';
+import { people, pairKey } from './kin.js?v=20261227r';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called } from './records.js?v=20261227r';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261227r';
+import { scan, listen, refIn, digits } from './scan.js?v=20261227r';
+import { check, versionLine } from './fresh.js?v=20261227r';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261227r';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261227r';
+import { findings } from './review.js?v=20261227r';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261227r';
+import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES } from './sheets.js?v=20261227r';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -375,7 +375,7 @@ function laptopSend(jobs, title) {
     const files = await make(); await downloadAll(files);
     note.replaceChildren(h('b', {}, 'الملفات نزلت وواتساب يفتح الحين'), h('ol', {}, h('li', {}, 'اختر المحادثة في واتساب.'), h('li', {}, `اسحب ${files.length === 2 ? 'الملفين' : 'الملفات'} من مجلد التنزيلات وأفلتها في المحادثة.`)), h('p', {}, 'ما فتح واتساب؟ ', open(app, 'افتح التطبيق'), ' أو ', open('https://web.whatsapp.com/', 'واتساب ويب'), '.')); note.hidden = false;
     note.querySelector('a').click();
-  }, 'btn gold big'), button(`تنزيل ${both}`, async () => { const files = await make(); await downloadAll(files); toast(`نزلت الملفات (${files.length}) في مجلد التنزيلات`); }, 'btn big'), alone && jobs[0][0] === 'PDF' && button('مشاركة PDF فقط من قائمة ويندوز', async () => sendFiles([await jobs[0][1]()]), 'btn ghost')), note];
+  }, 'btn gold big'), button(`تنزيل ${both}`, async () => { const files = await make(); await downloadAll(files); toast(`نزلت الملفات (${files.length}) في مجلد التنزيلات`); }, 'btn big'), alone && jobs[0][0] === 'PDF' && button('مشاركة PDF فقط من قائمة ويندوز', async () => { const files = []; for (const [t, one] of jobs) if (t === 'PDF') files.push(await one()); await sendFiles(files); }, 'btn ghost')), note];
 }
 async function sendFiles(files) {
   if (navigator.canShare?.({ files })) { try { await navigator.share({ files }); return; } catch (e) { if (e.name === 'AbortError') return; } }
@@ -425,12 +425,13 @@ function sheetGroups(type = ui.type === 'taf' ? 'taf' : 'names') {
 // The groups to print or export. هدد التحدي starts with its first group, the others with every group.
 const wanted = () => { const n = drawOf()?.groups.length || 1; return n < 2 ? [1] : ui.only?.[slot()] || (comp.kind === 'hadad' ? [1] : Array.from({ length: n }, (_, i) => i + 1)); };
 const chosen = type => { const all = sheetGroups(type), on = wanted(); return all.length > 1 ? all.filter(g => on.includes(g.n)) : all; };
-const wantedText = () => {
-  const d = drawOf(), on = wanted(), all = d?.groups.length || 1; if (all < 2 || on.length === all) return '';
-  const many = d.label === 'الشوط' ? 'الأشواط' : 'المجموعات', runs = [];
+const runsText = (on, all, label) => {
+  if (all < 2 || on.length === all) return '';
+  const many = label === 'الشوط' ? 'الأشواط' : 'المجموعات', runs = [];
   for (const n of on) runs.at(-1)?.[1] === n - 1 ? runs.at(-1)[1] = n : runs.push([n, n]);
-  return on.length === 1 ? `${d.label} ${on[0]}` : runs.length > 6 ? `${groupsText(on.length)}` : `${many} ${runs.map(([a, b]) => a === b ? a : `${a}-${b}`).join('، ')}`;
+  return on.length === 1 ? `${label} ${on[0]}` : runs.length > 6 ? `${groupsText(on.length)}` : `${many} ${runs.map(([a, b]) => a === b ? a : `${a}-${b}`).join('، ')}`;
 };
+const wantedText = () => { const d = drawOf(); return runsText(wanted(), d?.groups.length || 1, d?.label); };
 // The day and period of each group: the festival's approved schedule, unless the admin moved the group. Without a day the sheet leaves room to write it.
 const PERIOD = { am: 'الفترة الصباحية', pm: 'الفترة المسائية' };
 const planned = (c, s, n) => { const p = DATA.schedule?.plan[slot(c, s)]; return p?.[n] || p?.['*'] || ['', '']; };
@@ -443,7 +444,8 @@ const sharedDate = keys => { const all = [...new Set(keys.map(n => dayOf(comp, s
 const moveTo = (x, id, ns, day, period) => { const z = x.set[id] = { ...x.set[id] }; z.days = { ...z.days, ...Object.fromEntries(ns.map(n => [n, day])) }; if (period !== undefined) z.periods = { ...z.periods, ...Object.fromEntries(ns.map(n => [n, period])) }; };
 const qualify = () => comp.kind === 'hadad' && setting().through == null ? 0 : comp.kind === 'dawo' && setting().box == null ? 0 : comp.kind === 'dawo' ? setting().box : passCount();
 const options = () => ({ date: dateText(ui.date || today()), fees: ui.fees, name: `${stageWord()}${nice(comp)} ${YEAR}`, noun: noun(comp), stage: isFinal() ? 'final' : 'main', qualify: isFinal() ? 0 : qualify(), birdHead: { saluki: 'اسم السلوقي', hadad: 'ملاحظات' }[comp.kind] || 'اسم الطير', ringHead: comp.kind === 'hadad' ? 'الشريحة' : 'الحجل' });
-const fileName = (what = SHEET[ui.type]) => `${what} ${stageWord()}${nice(comp)} ${YEAR}${wantedText() && ' ' + wantedText().replace(/(\d+)-(\d+)/g, '$1 إلى $2')}`;
+const inName = groups => groups && ' ' + groups.replace(/(\d+)-(\d+)/g, '$1 إلى $2');
+const fileName = (what = SHEET[ui.type]) => `${what} ${stageWord()}${nice(comp)} ${YEAR}${inName(wantedText())}`;
 const drift = () => {
   const d = drawOf(); if (!d) return null;
   const inDraw = new Set(d.groups.flat()), now = new Set(pool().map(r => r.k));
@@ -454,41 +456,50 @@ const since = () => { const d = drawOf(); if (!d) return []; const inDraw = new 
 const editNote = () => { const n = since().length; return n ? h('div', { class: 'note' }, `${plural(n, 'سجل واحد تعدلت بياناته', 'سجلين تعدلت بياناتهم', 'سجلات تعدلت بياناتها', 'سجل تعدلت بياناته')} بعد هذه القرعة: ${known(comp, since()).map(r => r.n).join('، ')}. ترتيب القرعة ما تغير، والكشوف المطبوعة قبل التعديل تحتاج إعادة طباعة.`) : null; };
 const driftNote = () => { const x = drift(); return x && (x.added.length || x.gone.length) ? h('div', { class: 'note bad', role: 'alert' }, x.added.length ? `${x.added.length} مسجل غير موجود في هذه القرعة: ${x.added.map(r => r.n).join('، ')}. ` : '', x.gone.length ? `${x.gone.length} من القرعة لم يعد في القائمة.` : '') : null; };
 
-function print(pages) {
+// The page takes the sheet's name while it prints, so that saving it as a PDF from the print window keeps that name. Tells whether the window was already closed on return.
+function print(pages, name) {
   document.querySelector('.print')?.remove();
-  const css = h('style', {}, `@page{size:${pages[0].w > pages[0].h ? 'A4 landscape' : 'A4 portrait'};margin:0}`), box = h('div', { class: 'print' }, css);
+  const css = h('style', {}, `@page{size:${pages[0].w > pages[0].h ? 'A4 landscape' : 'A4 portrait'};margin:0}`), box = h('div', { class: 'print' }, css), title = print.title ??= document.title;
   for (const p of pages) { const d = h('div', { class: 'sheet' }); d.innerHTML = toSvg(p); box.append(d); }
-  document.body.append(box);
-  return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
+  document.body.append(box); if (name) document.title = fileSafe(name);
+  return new Promise(ok => setTimeout(() => { let closed = false; addEventListener('afterprint', () => { closed = true; document.title = title; }, { once: true }); window.print(); ok(closed); }, 150));
+}
+// Each competition is a print job of its own. Where the page cannot tell that the print window was closed, the next one waits for a tap.
+async function printEach(files) {
+  for (const [i, f] of files.entries()) {
+    const closed = await print(f.pages, f.name), next = files[i + 1]; if (!next) return;
+    if ((handheld || !closed) && !await ask({ title: `التالي: ${next.title}`, body: `انطبع ${i + 1} من ${files.length}. كل مسابقة تنطبع لوحدها.`, yes: 'طباعة', no: 'إيقاف' })) return;
+  }
 }
 const pdfFile = async (pages, title) => { const name = fileSafe(title); const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); return new File([await toPdf(pages, { PDFLib, fontkit, title: name })], name + '.pdf', { type: 'application/pdf' }); };
 const pdf = async (pages, name) => { const f = await pdfFile(pages, name); download(f.name, f); };
+const pdfFiles = async list => { const files = []; for (const x of list) files.push(await pdfFile(x.pages, x.name)); return files; };
 // Sends the sheet itself, as a PDF, straight from this device: nothing is uploaded to any link. A phone opens its share menu with the file in it.
 // A computer has no way to put a file in a chat, so there it is downloaded and WhatsApp opens with the text ready.
-async function whats(pages, title) {
-  const name = fileSafe(title);
-  const file = await pdfFile(pages, name), files = [file], can = !!navigator.canShare?.({ files });
+const whats = (pages, name) => whatsAll([{ pages, name }], name);
+async function whatsAll(list, title) {
+  const name = fileSafe(title), files = await pdfFiles(list), several = files.length > 1, fetch1 = () => downloadAll(files), names = () => several ? h('ul', {}, files.map(f => h('li', {}, f.name.replace(/\.pdf$/, '')))) : h('p', {}, h('b', {}, name)), can = !!navigator.canShare?.({ files });
   const share = async () => { try { await navigator.share({ files, ...(handheld ? {} : { title: name }) }); return true; } catch (e) { return e.name === 'AbortError' ? true : e.name === 'NotAllowedError' ? 'tap' : false; } };
   const box = (title, ...x) => { const d = h('dialog', { class: 'ask wa-box' }, h('h2', {}, title), ...x); d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal(); return d; }, shut = () => h('button', { type: 'button', class: 'btn ghost', onclick: e => e.target.closest('dialog').close() }, 'إغلاق');
   if (handheld && can) {
     // Phones only open the menu shortly after a tap. When a long sheet took more time than that, one more tap opens it.
     const done = await share(); if (done === true) return;
-    if (done === 'tap') return void box('الملف جاهز', h('p', {}, name), h('p', { class: 'muted' }, 'اضغط إرسال، ثم اختر واتساب والمحادثة.'), h('div', { class: 'row' }, button('إرسال', async () => { const d = document.querySelector('.wa-box'), x = await share(); d.close(); if (x !== true) { download(file.name, file); toast('نزل الملف على جهازك، أرفقه في واتساب من هناك'); } }, 'btn wa-on big'), shut()));
+    if (done === 'tap') return void box(several ? `الملفات جاهزة (${files.length})` : 'الملف جاهز', names(), h('p', { class: 'muted' }, 'اضغط إرسال، ثم اختر واتساب والمحادثة.'), h('div', { class: 'row' }, button('إرسال', async () => { const d = document.querySelector('.wa-box'), x = await share(); d.close(); if (x !== true) { await fetch1(); toast(several ? 'نزلت الملفات على جهازك، أرفقها في واتساب من هناك' : 'نزل الملف على جهازك، أرفقه في واتساب من هناك'); } }, 'btn wa-on big'), shut()));
   }
   const link = (href, text, o = {}) => h('a', { href, ...o }, text), app = link(`whatsapp://send?text=${encodeURIComponent(`${name}\nمهرجان ${YEAR}`)}`, 'افتح التطبيق');
-  const byHand = () => {
-    download(file.name, file);
-    box('الملف نزل وواتساب يفتح الحين', h('p', {}, h('b', {}, name)), h('ol', {}, h('li', {}, 'اختر المحادثة في واتساب.'), h('li', {}, handheld ? 'أرفق الملف من مجلد التنزيلات.' : 'اسحب الملف من مجلد التنزيلات وأفلته في المحادثة.')), h('p', {}, 'ما فتح واتساب؟ ', app, ' أو ', link('https://web.whatsapp.com/', 'واتساب ويب', { target: '_blank', rel: 'noopener' }), '.'), h('div', { class: 'row' }, shut()));
+  const byHand = async () => {
+    await fetch1();
+    box(several ? 'الملفات نزلت وواتساب يفتح الحين' : 'الملف نزل وواتساب يفتح الحين', names(), h('ol', {}, h('li', {}, 'اختر المحادثة في واتساب.'), h('li', {}, several ? handheld ? 'أرفق الملفات من مجلد التنزيلات.' : 'اسحب الملفات من مجلد التنزيلات وأفلتها في المحادثة.' : handheld ? 'أرفق الملف من مجلد التنزيلات.' : 'اسحب الملف من مجلد التنزيلات وأفلته في المحادثة.')), h('p', {}, 'ما فتح واتساب؟ ', app, ' أو ', link('https://web.whatsapp.com/', 'واتساب ويب', { target: '_blank', rel: 'noopener' }), '.'), h('div', { class: 'row' }, shut()));
     app.click();
   };
   if (!can) return byHand();
   // The computer's own share menu takes the file with it. WhatsApp may be missing from that menu, and the menu may fail without saying so, so the other way stays on screen.
-  const d = box('إرسال الملف لواتساب', h('p', {}, h('b', {}, name)), h('ol', {}, h('li', {}, 'من قائمة المشاركة اللي تفتح، اختر واتساب.'), h('li', {}, 'حدد الأشخاص أو المجموعة وأرسل، والملف مرفق.')), h('p', { class: 'muted' }, 'ما ظهر واتساب في القائمة؟ نزل الملف واسحبه في المحادثة.'),
-    h('div', { class: 'row' }, button('فتح قائمة المشاركة', async () => { if (await share() !== true) { d.close(); byHand(); } }, 'btn wa-on'), button('تنزيل الملف وفتح واتساب', () => { d.close(); byHand(); }, 'btn ghost'), shut()));
+  const d = box(several ? 'إرسال الملفات لواتساب' : 'إرسال الملف لواتساب', names(), h('ol', {}, h('li', {}, 'من قائمة المشاركة اللي تفتح، اختر واتساب.'), h('li', {}, `حدد الأشخاص أو المجموعة وأرسل، ${several ? 'والملفات مرفقة' : 'والملف مرفق'}.`)), h('p', { class: 'muted' }, several ? 'ما ظهر واتساب في القائمة؟ نزل الملفات واسحبها في المحادثة.' : 'ما ظهر واتساب في القائمة؟ نزل الملف واسحبه في المحادثة.'),
+    h('div', { class: 'row' }, button('فتح قائمة المشاركة', async () => { if (await share() !== true) { d.close(); byHand(); } }, 'btn wa-on'), button(several ? 'تنزيل الملفات وفتح واتساب' : 'تنزيل الملف وفتح واتساب', () => { d.close(); byHand(); }, 'btn ghost'), shut()));
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20261227q');
+const office = () => import('./office.js?v=20261227r');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -736,7 +747,7 @@ function oldDraws() {
 // ---------- sheets tab
 const planOf = (groups, pages) => groups.map((_, i) => pages.filter(p => p.group === i));
 function exportsRow(kind, type, groups, o, pages, name, extra) {
-  return h('div', { class: 'row exports' }, button('طباعة', () => print(pages), 'btn big'), button('PDF', () => pdf(pages, name)), waButton(() => [pages, name]),
+  return h('div', { class: 'row exports' }, button('طباعة', () => print(pages, name), 'btn big'), button('PDF', () => pdf(pages, name)), waButton(() => [pages, name]),
     button('إكسل', async () => download(name + '.xlsx', await (await office()).sheetsXlsx(await lib('exceljs.min.js', 'ExcelJS'), kind, type, groups, o, planOf(groups, pages)), XLSX)),
     button('Word', async () => download(name + '.docx', await (await office()).sheetsDocx(await lib('docx.min.js', 'docx'), kind, type, groups, o, planOf(groups, pages)))), extra);
 }
@@ -773,7 +784,7 @@ function sheetsTab() {
     h('div', { class: 'fields' }, whenField(on),
       ui.type !== 'names' && !isFinal() && ['tala', 'saluki'].includes(comp.kind) && h('label', {}, 'عدد المتأهلين', h('input', { type: 'number', min: 0, max: 8, value: qualify(), inputMode: 'numeric', onchange: e => setSetting('through', Math.max(0, Math.min(8, Math.round(+e.target.value) || 0))) }), h('small', {}, 'صفر يخفي الخانة'))),
     groups.some(g => g.rows.some(r => r.fee)) && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ui.fees, onchange: e => set('fees', e.target.checked) }), 'كتابة «رسوم» بجانب الأسماء اللي عليها رسوم'),
-    h('div', { class: 'row exports' }, button('طباعة', () => print(pages), 'btn big'), button('PDF', () => pdf(pages, name)), waButton(() => [pages, name]),
+    h('div', { class: 'row exports' }, button('طباعة', () => print(pages, name), 'btn big'), button('PDF', () => pdf(pages, name)), waButton(() => [pages, name]),
       button('إكسل', each(async x => new File([await (await office()).sheetsXlsx(await lib('exceljs.min.js', 'ExcelJS'), comp.kind, x.type, x.groups, o, x.plan)], fileSafe(x.name) + '.xlsx', { type: XLSX }))),
       button('Word', each(async x => new File([await (await office()).sheetsDocx(await lib('docx.min.js', 'docx'), comp.kind, x.type, x.groups, o, x.plan)], fileSafe(x.name) + '.docx'))),
       ui.type !== 'taf' && button('إكسل بدون تنسيق لجهاز الحساس', async () => download(`${fileName(SHEET.names)} بدون تنسيق.xlsx`, await (await office()).sensorXlsx(await lib('exceljs.min.js', 'ExcelJS'), groups, o), XLSX), 'btn ghost'))), driftNote(), editNote(), ...preview(pages));
@@ -1130,6 +1141,18 @@ function kassSheets(day, type = 'names') {
   }
   [comp, stage, ui.fees] = was; return out;
 }
+// The sheets of one day as files, one for each competition under its own name. With both kinds, each group's names come before its تفريغ.
+function dayFiles(day, type = 'names') {
+  const names = kassSheets(day), taf = type === 'names' ? [] : kassSheets(day, 'taf'), races = new Map();
+  for (const [i, g] of names.entries()) { const id = slot(g.from.c, g.from.s), x = races.get(id) || { c: g.from.c, s: g.from.s, ns: [], birds: 0, parts: [], groups: [] }; races.set(id, x); x.ns.push(g.from.n); x.birds += g.rows.length; x.groups.push(g); if (type !== 'taf') x.parts.push(['names', g]); if (taf[i]) x.parts.push(['taf', taf[i]]); }
+  return [...races.values()].map(x => {
+    const d = drawOf(x.c, x.s), some = runsText(x.ns, d?.groups.length || 1, d?.label), title = stageWord(x.s) + nice(x.c); let pages;
+    return { title: title + inName(some), birds: x.birds, groups: x.groups, name: `${SHEET[type]} ${title} ${YEAR}${inName(some)}`, get pages() { return pages ||= x.parts.flatMap(([kind, g]) => sheetPages('tala', kind, [g], {})); } };
+  });
+}
+// A line for each file, with its own buttons, and a last line for all of them together.
+const fileList = (files, acts, every) => h('ul', { class: 'files' }, files.map(f => h('li', {}, h('span', {}, h('b', {}, f.title), h('small', {}, [f.birds > 0 && birdsText(f.birds), plural(f.pages.length, 'صفحة واحدة', 'صفحتين', 'صفحات', 'صفحة')].filter(Boolean).join(' · '))), h('span', { class: 'row' }, acts(f)))),
+  files.length > 1 && h('li', { class: 'every' }, h('span', {}, h('b', {}, 'الكل'), h('small', {}, `${plural(files.length, 'ملف واحد', 'ملفين', 'ملفات', 'ملف')}، كل مسابقة لوحدها`)), h('span', { class: 'row' }, every)));
 function kassPhones(day) {
   const c = DATA.comps.find(x => x.kind === 'hadad'), rows = [];
   for (const g of [...everyGroup()].filter(g => g.c === c && !isFinal(c, g.s) && (ui.every || dayOf(c, g.s, g.n) === day))) for (const k of passed(c, g.s).keys.filter(k => g.keys.includes(k))) rows.push({ g, r: byKey.get(c.name).get(k) });
@@ -1139,20 +1162,22 @@ function kassPhones(day) {
 }
 let ready = null; // the files made for sharing; a phone only shares files that exist when the button is tapped
 function kassPage() {
-  const day = ui.kass ||= inFestival(nextDay(workday())), before = nextDay(day, -1), own = kassSheets(day), sheets = own.length && withPlan() ? [...planSheet(day).groups, ...own] : own, pages = sheets.length ? sheetPages('tala', 'names', sheets, {}) : [], phones = kassPhones(before);
-  const a = `كشوف المسابقات ${dayName(day)} ${YEAR}`, b = `جوالات متأهلي هدد التحدي ${ui.every ? '' : dayName(before) + ' '}${YEAR}`, phonePages = phones.rows.length ? sheetPages('hadad', 'names', phones.groups, phones.o) : [];
+  const day = ui.kass ||= inFestival(nextDay(workday())), before = nextDay(day, -1), races = dayFiles(day), plan = races.length && withPlan() ? planSheet(day).groups : [], files = [...plan.length ? [{ title: 'جدول المهرجان', name: `جدول المهرجان ${YEAR}`, groups: plan, pages: sheetPages('tala', 'names', plan, {}) }] : [], ...races], sheets = files.flatMap(f => f.groups), pages = files.flatMap(f => f.pages), phones = kassPhones(before);
+  const b = `جوالات متأهلي هدد التحدي ${ui.every ? '' : dayName(before) + ' '}${YEAR}`, phonePages = phones.rows.length ? sheetPages('hadad', 'names', phones.groups, phones.o) : [];
   const makePdf = pdfFile;
   const makeXlsx = async (groups, o, p, name) => new File([await (await office()).sheetsXlsx(await lib('exceljs.min.js', 'ExcelJS'), 'hadad', 'names', groups, o, planOf(groups, p))], fileSafe(name) + '.xlsx', { type: XLSX });
-  const jobs = [...sheets.length ? [['PDF', () => makePdf(pages, a)], ['إكسل', () => makeXlsx(sheets, {}, pages, a)]] : [], ...phones.rows.length ? [['جوالات PDF', () => makePdf(phonePages, b)], ['جوالات إكسل', () => makeXlsx(phones.groups, phones.o, phonePages, b)]] : []];
-  const save1 = async make => { const f = await make(); download(f.name, f); }, stamp = JSON.stringify([day, ui.every, sheets.map(g => [g.tab, g.rows.map(r => r.v || [r.day, r.am.map(x => x.text), r.pm.map(x => x.text)])]), phones.rows.map(x => x.r.v)]), done = ready?.stamp === stamp && ready.files;
+  // A page knows its group by its place in the file, so the file of one competition counts its groups from its own first.
+  const excel = f => makeXlsx(f.groups, {}, sheetPages('tala', 'names', f.groups, {}), f.name), pdfs = files.map(f => ['PDF', () => makePdf(f.pages, f.name)]), books = files.map(f => ['إكسل', () => excel(f)]);
+  const calls = phones.rows.length ? [['جوالات PDF', () => makePdf(phonePages, b)], ['جوالات إكسل', () => makeXlsx(phones.groups, phones.o, phonePages, b)]] : [], jobs = [...pdfs, ...books, ...calls];
+  const save1 = async make => { const f = await make(); download(f.name, f); }, saveAll = async list => { const made = []; for (const [, make] of list) made.push(await make()); await downloadAll(made); }, stamp = JSON.stringify([day, ui.every, sheets.map(g => [g.tab, g.rows.map(r => r.v || [r.day, r.am.map(x => x.text), r.pm.map(x => x.text)])]), phones.rows.map(x => x.r.v)]), done = ready?.stamp === stamp && ready.files;
   return [h('div', { class: 'head' }, h('h1', {}, 'ملفات قناة الكأس')),
     h('section', { class: 'card' }, h('div', { class: 'fields' }, h('label', {}, 'كشوف يوم', h('input', { type: 'date', value: day, onchange: e => { if (e.target.value) { ui.kass = e.target.value; render(); } } }), h('small', {}, dateText(day)))),
       jobs.length > 0 && !handheld ? laptopSend(jobs, `كشوف مسابقات ${dateText(day)}`)
         : h('div', { class: 'row' }, !done ? button('تجهيز كل الملفات للإرسال', async () => { const files = []; for (const [, make] of jobs) files.push(await make()); ready = { stamp, files }; render(); }, 'btn gold big')
         : button(`إرسال ${plural(done.length, 'ملف واحد', 'ملفين', 'ملفات', 'ملف')}`, () => sendFiles(done), 'btn gold big')),
-      h('h3', {}, 'كشوف المسابقات'), sheets.length ? [h('p', {}, sheets.map(g => g.tab).join('، ')), planCheck(), h('div', { class: 'row exports' }, jobs.slice(0, 2).map(([t, make]) => button(t, () => save1(make))))] : h('p', { class: 'note' }, 'ما في مجموعات محددة لهذا اليوم. أضفها من تحت مرة واحدة، والكشوف تطلع لوحدها.'),
+      h('h3', {}, 'كشوف المسابقات'), files.length ? [planCheck(), fileList(files, f => [button('PDF', () => pdf(f.pages, f.name), 'btn small'), button('إكسل', () => save1(() => excel(f)), 'btn ghost small')], [button('PDF للكل', () => saveAll(pdfs), 'btn small'), button('إكسل للكل', () => saveAll(books), 'btn ghost small')])] : h('p', { class: 'note' }, 'ما في مجموعات محددة لهذا اليوم. أضفها من تحت مرة واحدة، والكشوف تطلع لوحدها.'),
       h('h3', {}, 'جوالات المتأهلين في هدد التحدي'), pick('أي متأهلين', [['', `يوم ${short(before)}`], ['all', 'كل المتأهلين حتى الآن']], ui.every ? 'all' : '', v => { ui.every = !!v; render(); }),
-      phones.rows.length ? [h('p', {}, `عدد المتأهلين: ${phones.rows.length}`), h('div', { class: 'row exports' }, jobs.slice(-2).map(([t, make]) => button(t.replace('جوالات ', ''), () => save1(make))))] : h('p', { class: 'note' }, 'ما في متأهلين مسجلين. يطلعون هنا أول ما تدخل نتائج هدد التحدي.')),
+      phones.rows.length ? [h('p', {}, `عدد المتأهلين: ${phones.rows.length}`), h('div', { class: 'row exports' }, calls.map(([t, make]) => button(t.replace('جوالات ', ''), () => save1(make))))] : h('p', { class: 'note' }, 'ما في متأهلين مسجلين. يطلعون هنا أول ما تدخل نتائج هدد التحدي.')),
     daySchedule(day, `مسابقات ${dateText(day)}`), ...pages.length ? preview([...pages, ...phonePages]) : phonePages.length ? preview(phonePages) : []];
 }
 
@@ -1425,14 +1450,15 @@ const groupList = list => h('ul', { class: 'work' }, list.map(g => {
     h('span', { class: 'meter', role: 'img', 'aria-label': `مسجل ${t.all - left} من ${t.all}` }, h('i', { style: `width:${t.all ? (t.all - left) / t.all * 100 : 0}%` })), h('small', {}, state ? [`حضور ${t.here}`, `غياب ${t.away}`, t.out && `مستبعد ${t.out}`].filter(Boolean).join(' · ') : 'اضغط لإدخال النتيجة')));
 }));
 const daySections = day => { const list = onDay(day); return [['am', PERIOD.am], ['pm', PERIOD.pm], ['', 'بدون فترة']].map(([p, t]) => { const part = list.filter(g => (g.period || '') === p); return part.length > 0 && h('div', { class: 'part' }, h('h3', {}, t), groupList(part)); }); };
-function printDay(day, way) {
-  const type = ui.daySheets || 'both', names = kassSheets(day), taf = type === 'names' ? [] : kassSheets(day, 'taf'); if (!names.length) throw new Error('ما في كشوف لهذا اليوم');
-  const pages = names.flatMap((g, i) => [...type === 'taf' ? [] : sheetPages('tala', 'names', [g], {}), ...taf[i] ? sheetPages('tala', 'taf', [taf[i]], {}) : []]);
-  return way === 'print' ? print(pages) : (way === 'whats' ? whats : pdf)(pages, `${{ names: 'كشوف أسماء', taf: 'كشوف تفريغ', both: 'كشوف أسماء وتفريغ' }[type]} ${dayName(day)} ${YEAR}`);
+// The sheets of every competition of one day, each in a file of its own, with the same choice.
+const KINDS = { names: 'كشوف أسماء', taf: 'كشوف تفريغ', both: 'كشوف أسماء وتفريغ' };
+function dayPrint(day, ...more) {
+  const type = ui.daySheets || 'both', files = dayFiles(day, type);
+  return h('div', { class: 'day-print' }, pick('كشوف اليوم', SHEETS, type, v => { const y = scrollY; ui.daySheets = v; render(); scrollTo(0, y); }),
+    files.length ? fileList(files, f => [button('طباعة', () => print(f.pages, f.name), 'btn small'), button('PDF', () => pdf(f.pages, f.name), 'btn ghost small'), button('واتساب', () => whats(f.pages, f.name), 'btn wa small')],
+      [button('طباعة الكل', () => printEach(files), 'btn small'), button('PDF للكل', async () => downloadAll(await pdfFiles(files)), 'btn ghost small'), button('واتساب للكل', () => whatsAll(files, `${KINDS[type]} ${dayName(day)} ${YEAR}`), 'btn wa small')]) : h('p', { class: 'muted' }, 'ما في كشوف لهذا اليوم'),
+    more.some(Boolean) && h('div', { class: 'row' }, ...more));
 }
-// The sheets of every competition of one day in one go, with the same choice.
-const dayPrint = (day, ...more) => h('div', { class: 'day-print' }, pick('كشوف اليوم', SHEETS, ui.daySheets || 'both', v => { const y = scrollY; ui.daySheets = v; render(); scrollTo(0, y); }),
-  h('div', { class: 'row' }, button('طباعة', () => printDay(day, 'print'), 'btn'), button('PDF', () => printDay(day), 'btn ghost'), button('واتساب', () => printDay(day, 'whats'), 'btn wa'), ...more));
 async function sensorDay(day) {
   const list = kassSheets(day).filter(g => g.kind === 'dawo');
   for (const g of list) download(`كشف أسماء ${g.from.name} ${YEAR} بدون تنسيق.xlsx`, await (await office()).sensorXlsx(await lib('exceljs.min.js', 'ExcelJS'), [g], g.o), XLSX);
@@ -1649,7 +1675,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261227q').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261227r').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
