@@ -1,5 +1,5 @@
 // The festival's teams: the owner, the phones and last year's standing come from the published list, and the entries are counted from the registrations.
-import { fold, latin } from './ui.js?v=20261227j';
+import { fold, latin } from './ui.js?v=20261227k';
 
 const SHORT = { hadad: 'هدد', dawo: 'الدعو', tala: 'الطلع', saluki: 'السلوقي' }, ORDER = ['hadad', 'dawo', 'tala', 'saluki'];
 export const LAST = { same: 'مؤكد، نفس المالك', other: 'مالك مختلف', '': 'فريق جديد' };
