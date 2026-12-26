@@ -10,21 +10,21 @@ let failed = 0; const arabic = n => /^[\u0621-\u064aA-Za-z0-9 -]+ مرمي 2027[
   const b = await chromium.launch({ env: { ...process.env, LC_ALL: 'C.UTF-8' } }), p = await (await b.newContext({ viewport: { width: 1366, height: 900 }, serviceWorkers: 'block', acceptDownloads: true, timezoneId: 'Asia/Qatar' })).newPage(); p.setDefaultTimeout(15000); p.on('pageerror', e => ok(`no error in the page: ${e.message}`, false));
   await p.goto(`${U}#admin=${env.ADMIN_KEY}`); await p.fill('[name=user]', 'admin'); await p.fill('[name=pass]', env.ADMIN_PASS); await p.click('#login button'); await p.waitForSelector('.tiles', { timeout: 30000 });
   const open = async (c, t) => { await p.click(`nav [data-c="${c}"]`); await p.click('[role=tab]:text-is("الكشوف")'); await p.click(`button:text-is("${t}")`); }, rows = () => p.locator('.preview .sheet').evaluateAll(l => l.map(x => [...x.querySelectorAll('text')].filter(t => /^QA(\d|L)/.test(t.textContent)).length));
-  for (const [t, file] of [['الأسماء فقط', 'names'], ['التفريغ فقط', 'taf']]) {
+  for (const [t, file] of [['كشف الأسماء', 'names'], ['كشف التفريغ', 'taf']]) {
     await open(LONG, t); const n = await rows(); ok(`${file}: three pages, ${n}`, n.length === 3 && (file === 'taf' || n.join() === '23,23,21'));
     const [d] = await Promise.all([p.waitForEvent('download'), p.click('main .exports button:text-is("PDF")')]); if (process.env.SHOTS) await d.saveAs(`${process.env.SHOTS}/pages-${file}.pdf`);
     for (const x of ['إكسل', 'Word']) { const [d] = await Promise.all([p.waitForEvent('download'), p.click(`main .exports button:text-is("${x}")`)]); ok(`${file} in ${x}`, fs.statSync(await d.path()).size > 5000); if (process.env.SHOTS) await d.saveAs(`${process.env.SHOTS}/pages-${file}.${x === 'Word' ? 'docx' : 'xlsx'}`); }
     await open(data.comps[3].name, t); const m = await rows(); ok(`${file}: the other race stays on two, ${m}`, m.length === 2);
   }
-  for (const [t, file] of [['الأسماء فقط', 'names'], ['التفريغ فقط', 'taf']]) {
+  for (const [t, file] of [['كشف الأسماء', 'names'], ['كشف التفريغ', 'taf']]) {
     await open(PAIR, t); const n = await rows(); ok(`${file}: 17 on each page, ${n}`, n.join() === '17,17' || n.join() === '17,16');
     if (file === 'taf') { const l = await p.locator('.preview .sheet text').allTextContents(); ok('a long ring breaks before its number', l.includes('QALCONCENTERCOM') && l.some(x => x.startsWith('250423'))); }
     for (const [x, e] of [['PDF', 'pdf'], ['إكسل', 'xlsx'], ['Word', 'docx']]) { const [d] = await Promise.all([p.waitForEvent('download'), p.click(`main .exports button:text-is("${x}")`)]); if (process.env.SHOTS) await d.saveAs(`${process.env.SHOTS}/pair-${file}.${e}`); }
   }
-  for (const [name, size, want] of THREE) for (const [t, file] of [['الأسماء فقط', 'names'], ['التفريغ فقط', 'taf']]) {
+  for (const [name, size, want] of THREE) for (const [t, file] of [['كشف الأسماء', 'names'], ['كشف التفريغ', 'taf']]) {
     await open(name, t); const n = await rows(); ok(`${file}: ${size} shared as asked, ${n}`, n.join() === want);
     for (const [x, e] of [['PDF', 'pdf'], ['إكسل', 'xlsx'], ['Word', 'docx']]) { const [d] = await Promise.all([p.waitForEvent('download'), p.click(`main .exports button:text-is("${x}")`)]); if (process.env.SHOTS) await d.saveAs(`${process.env.SHOTS}/three-${size}-${file}.${e}`); }
   }
-  await open(LONG, 'الاثنين معًا'); ok('both together are six', (await rows()).length === 6);
+  await open(LONG, 'الأسماء والتفريغ معًا'); ok('both together are six', (await rows()).length === 6);
   console.log(failed ? `${failed} failed` : 'all passed'); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(failed ? 1 : 0);
 })().catch(e => { console.log('FAILED', String(e).slice(0, 900)); process.exit(1); });
