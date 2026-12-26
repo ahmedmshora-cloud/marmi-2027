@@ -1,15 +1,16 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261226m';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261226m';
-import { people, pairKey } from './kin.js?v=20261226m';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261226m';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261226m';
-import { scan, listen, refIn, digits } from './scan.js?v=20261226m';
-import { check, versionLine } from './fresh.js?v=20261226m';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261226m';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261226m';
-import { findings } from './review.js?v=20261226m';
-import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261226m';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261226n';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261226n';
+import { people, pairKey } from './kin.js?v=20261226n';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261226n';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261226n';
+import { scan, listen, refIn, digits } from './scan.js?v=20261226n';
+import { check, versionLine } from './fresh.js?v=20261226n';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261226n';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261226n';
+import { findings } from './review.js?v=20261226n';
+import { teamList, teamGroups, LAST } from './teams.js?v=20261226n';
+import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261226n';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -438,7 +439,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261226m');
+const office = () => import('./office.js?v=20261226n');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -1224,6 +1225,22 @@ function reviewPage() {
     ...list.map(one)];
 }
 
+// ---------- the teams, their owners and their entries
+function teamsPage() {
+  const all = teamList(DATA.comps, DATA.teams), on = ui.teams || '', kinds = [['', 'الكل'], ['old', 'شاركت في 2026'], ['new', 'فرق جديدة']], list = all.filter(x => !on || (on === 'old') === !!x.last), old = all.filter(x => x.last).length;
+  const o = { date: dateText(today()), name: '', noun: '' }, groups = teamGroups(list, ui.teamPhones !== false), name = `كشف فرق ${YEAR}`, pages = list.length && sheetPages('tala', 'names', groups, o), cards = h('div', { class: 'teams' });
+  const call = p => h('a', { href: `tel:${/^\d{8}$/.test(p) ? '+974' + p : p}` }, h('bdi', {}, p));
+  const look = q => { const t = fold(q).trim(), d = digits(q).replace(/\D/g, ''), hits = list.filter(x => !t || fold(`${x.t} ${x.o}`).includes(t) || d && [x.p, ...x.more].some(p => p.includes(d)));
+    cards.replaceChildren(...hits.map(x => h('section', { class: 'card team' }, h('div', { class: 'row between' }, h('h2', {}, x.t), h('strong', {}, x.all)), h('p', {}, x.o || 'المالك غير مسجل'), h('p', { class: 'calls' }, [x.p, ...x.more].filter(Boolean).map(call)), h('small', {}, x.n.map(v => v.join(' ')).join('، '), ' · ', h('b', { class: x.last ? '' : 'new' }, LAST[x.last]), x.was && ` (${x.was})`)))); if (!hits.length) cards.append(h('p', { class: 'muted center' }, 'لا توجد نتائج')); };
+  look(ui.teamFind || '');
+  return [h('div', { class: 'head' }, h('h1', {}, 'كشف الفرق')),
+    h('section', { class: 'card' }, h('div', { class: 'tally' }, [[all.length, 'فريق'], [old, 'شاركت في 2026'], [all.length - old, 'جديدة'], [all.reduce((s, x) => s + x.all, 0), 'مشاركة']].map(([n, t]) => h('div', {}, h('b', {}, n), h('span', {}, t)))), pick('الفرق', kinds, on, v => { ui.teams = v; render(); }),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ui.teamPhones !== false, onchange: e => { ui.teamPhones = e.target.checked; render(); } }), 'إظهار الجوالات في الكشف المطبوع'),
+      list.length ? exportsRow('tala', 'names', groups, o, pages, name) : h('p', { class: 'note' }, 'ما في فرق هنا.')),
+    list.length && h('label', { class: 'field' }, 'بحث في الفرق', h('input', { type: 'search', value: ui.teamFind || '', placeholder: 'اسم الفريق أو المالك أو الجوال', oninput: e => { ui.teamFind = e.target.value; look(ui.teamFind); } })), cards,
+    ...list.length ? preview(pages) : []];
+}
+
 // ---------- what each staff account did
 const DEEDS = ['نتيجة جديدة', 'تعديل نتيجة', 'مسح نتيجة', 'تعديل بيانات', 'تبديل طير', 'نقل ملكية', 'مشارك جديد', 'مواعيد وإعدادات', 'اعتماد نتيجة'];
 function deeds() {
@@ -1410,8 +1427,8 @@ function trials() {
 const TABS = [['draw', 'القرعة', drawTab], ['sheets', 'الكشوف', sheetsTab], ['results', 'النتائج', resultsTab], ['data', 'البيانات', dataTab], ['keep', 'الحفظ', () => [linkCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]]];
 let page = 'home';
 function go(c) { page = ''; comp = c; stage = 'main'; ui.search = ''; render(); scrollTo(0, 0); }
-const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], enter: ['إدخال النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], review: ['مراجعة البيانات', () => reviewPage()], staff: ['شغل الموظفين', () => staffPage()], keep: ['حفظ وإرسال', () => [h('div', { class: 'head' }, h('h1', {}, 'حفظ الشغل وإرساله')), linkCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]] };
-const MENU = [['شغل اليوم', ['home', 'enter', 'day', 'kass']], ['إدارة المهرجان', ['plan', 'moves', 'review', 'staff', 'keep']]];
+const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], enter: ['إدخال النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], review: ['مراجعة البيانات', () => reviewPage()], teams: ['كشف الفرق', () => teamsPage()], staff: ['شغل الموظفين', () => staffPage()], keep: ['حفظ وإرسال', () => [h('div', { class: 'head' }, h('h1', {}, 'حفظ الشغل وإرساله')), linkCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]] };
+const MENU = [['شغل اليوم', ['home', 'enter', 'day', 'kass']], ['إدارة المهرجان', ['plan', 'teams', 'moves', 'review', 'staff', 'keep']]];
 const menu = () => MENU.map(([t, list]) => [t, list.filter(k => k !== 'staff' || !me.staff && DATA.staff)]);
 const ICON = { back: '<path d="M5 12h14M13 6l6 6-6 6"/>', enter: '<path d="M9 5h11v15H4V5h5zM9 3h6v4H9zM8 14l3 3 5-6"/>', home: '<path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/>', find: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>', day: '<path d="M5 20V11M12 20V4M19 20v-6"/>', kass: '<path d="M3 11.500L21 4l-6 17-4-7z"/>', keep: '<path d="M12 15V4M7.500 8.500L12 4l4.500 4.500M4 14v6h16v-6"/>' };
 const icon = k => { const s = h('span', { class: 'ic', 'aria-hidden': 'true' }); s.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`; return s; };
@@ -1468,7 +1485,7 @@ async function open(data) {
   const newer = Object.entries(DATA.draws).filter(([k, d]) => { const mine = saved.draws[k]; return mine && d.run && d.at > (mine.edited || mine.at); });
   if (newer.length) quietly(() => save(s => { for (const [k, d] of newer) { if (JSON.stringify(d.groups) !== JSON.stringify(s.draws[k].groups)) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); delete s.draws[k]; } }));
   await freshStart(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261226m').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261226n').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];

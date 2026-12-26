@@ -11,5 +11,7 @@ module.exports = (hadad = 879, tala = 125, races = 10, each = 40) => {
   falcon('الطلع', 'tala', tala, 'T'); for (let i = 1; i <= races; i++) falcon(`دعو فرخ تجريبي ${i}`, 'dawo', each, `D${i}-`);
   const draws = {}, plan = {};
   for (const c of comps) { const size = c.kind === 'dawo' ? 200 : 35, groups = []; for (let i = 0; i < c.rows.length; i += size) groups.push(c.rows.slice(i, i + size).map(r => r.k)); draws[c.name] = { groups, label: 'المجموعة', at: '2026-12-25T00:00:00Z', approved: true }; plan[c.name] = Object.fromEntries(groups.slice(0, c.kind === 'tala' ? 3 : undefined).map((_, i) => [i + 1, [`2027-01-${String(i % 25 + 1).padStart(2, '0')}`, 'am']])); }
-  return { comps, draws, accepted: [], updated: 'اختبار', schedule: { plan, events: [['2027-01-20', 'am', 'شوط النخبة (محلي)']], note: 'ملاحظة تجريبية عن المواعيد', first: '2027-01-01', last: '2027-01-27' } };
+  // Two teams: one that is in the published list and one that is not.
+  const last = comps.at(-1).rows; for (const [i, t, o] of [[0, 'فريق الأول', 'مالك تجريبي'], [1, 'فريق الأول', 'مالك تجريبي'], [2, 'فريق الثاني', 'مالك ثاني']]) { const r = last[i]; r.t = r.v[6] = t; r.n = r.v[5] = o; }
+  return { comps, draws, teams: [{ t: 'فريق الأول', o: 'مالك تجريبي', p: '00001111', more: ['00002222'], last: 'same', was: '' }], accepted: [], updated: 'اختبار', schedule: { plan, events: [['2027-01-20', 'am', 'شوط النخبة (محلي)']], note: 'ملاحظة تجريبية عن المواعيد', first: '2027-01-01', last: '2027-01-27' } };
 };
