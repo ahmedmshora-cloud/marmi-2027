@@ -5,7 +5,7 @@ export const INK = '#26161B', MAROON = '#8A1538', SAND = '#F7EBD6', ZEBRA = '#FC
 const PORTRAIT = [595.28, 841.89], SIDE = 22.5, TOP = 17.25, FOOT = 43, BRAND = 58.5, HERO = 85.5, BODY = TOP + BRAND + 7.5 + HERO + 9; // where the table starts
 export const FEST = 'مهرجان قطر الدولي للصقور والصيد', EDITION = '«مرمي 2027» · «النسخة 18»';
 const [FEST1, FEST2] = ['مهرجان قطر الدولي', 'للصقور والصيد'];
-export const IMAGES = Object.fromEntries([['marmi', 'marmi', 1200 / 437], ['hero', 'hero', 734 / 114], ['wide', 'hero-wide', 1062 / 114], ['feather', 'feather', 378 / 27.3], ['section', 'section', 734 / 32], ['green', 'section-green', 734 / 32], ['sand', 'section-sand', 734 / 32], ['gannas', 'gannas-mark', 301 / 201]].map(([id, f, ratio]) => [id, [`admin/img/${f}.png`, ratio]]));
+export const IMAGES = Object.fromEntries([['marmi', 'marmi', 1200 / 437], ['band', 'band', 734 / 114], ['wide', 'band-wide', 1062 / 114], ['feather', 'feather', 378 / 27.3], ['section', 'section', 734 / 32], ['green', 'section-green', 734 / 32], ['sand', 'section-sand', 734 / 32], ['gannas', 'gannas-mark', 301 / 201]].map(([id, f, ratio]) => [id, [`admin/img/${f}.png`, ratio]]));
 
 const ctx = document.createElement('canvas').getContext('2d');
 const widths = new Map();
@@ -61,10 +61,10 @@ function headOf(p, W, title, { badge, facts = [], count, mark }) {
   const right = SIDE + W, px = .75;
   let x = right; for (const [t, c] of [[FEST1, MAROON], [FEST2, '#A8752A']]) { p.text(t, x, TOP + 24, { size: 18.75, color: c, align: 'r' }); x -= measure(t + ' ', 18.75, true); }
   p.image('feather', right - 283.5, TOP + 32, 283.5, 20.5); p.image('marmi', SIDE, TOP + 1, 57 * IMAGES.marmi[1], 57);
-  const y = TOP + BRAND + 7.5; p.image(W > PORTRAIT[0] ? 'wide' : 'hero', SIDE, y, W, HERO);
+  const y = TOP + BRAND + 7.5; p.image(W > PORTRAIT[0] ? 'wide' : 'band', SIDE, y, W, HERO);
   // the edition, on the left
-  const ed = SIDE + 75 * px, l = measure('مرمي ', 18, true), m = l + measure('2027', 18, true);
-  p.text('مرمي', ed + m / 2, y + 40, { size: 18, color: MAROON, align: 'r' }); p.text('2027', ed + m / 2 - l, y + 40, { size: 18, color: '#A8752A', align: 'r' }); p.text('النسخة 18', ed, y + 60, { size: 16.5, color: '#5B2A1E' });
+  const ed = SIDE + 61 * px, l = measure('مرمي ', 17, true), m = l + measure('2027', 17, true);
+  p.text('مرمي', ed + m / 2, y + 40, { size: 17, color: '#FFFFFF', align: 'r' }); p.text('2027', ed + m / 2 - l, y + 40, { size: 17, color: '#F6D88F', align: 'r' }); p.text('النسخة 18', ed, y + 60, { size: 15, color: '#F6E3B8' });
   // the group, the day or the number of rows, on the right
   const at = right - 56, gold = '#F6D88F', b = badge || (mark ? { label: mark, n: '' } : { label: 'العدد', n: count });
   if (b.n !== '' && b.n != null) { p.text(b.label, at, y + 27, { size: fit(b.label, 100, 13.5), color: '#FFFFFF' }); p.text(b.n, at, y + 64, { size: fit(String(b.n), 78, 40), color: gold }); }
