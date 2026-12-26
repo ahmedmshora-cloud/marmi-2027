@@ -213,7 +213,7 @@ function withChart(g, base, cols, sums) {
 // Whether a text stands whole on one line. A ring that would become too small to read goes on two.
 export const isWhole = (c, v, w) => c.whole && (!c.least || measure(String(v ?? ''), c.least, true) <= w - 6 - (c.pad ?? 4));
 const p100 = (p, x, y, w, n) => { p.rect(x, y - 3.5, w, 7, '#EADFCB', null, 3.5); if (n) p.rect(x + w * (1 - n), y - 3.5, w * n, 7, GREEN, null, 3.5); };
-export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, footer, size = PORTRAIT, tight = 15.6, onePage = 20, two, split, even, more = 0 }) {
+export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, footer, size = PORTRAIT, tight = 15.6, onePage = 20, two, split, even, first, more = 0 }) {
   const W = size[0] - SIDE * 2 + EDGE * 2, xs = columns(cols, W, size[0] - SIDE + EDGE);
   const room = size[1] - FOOT - (BODY + headHeight(cols, xs) + (footer.tiles ? TILES : 0));
   const lines = rows.map((r, n) => cols.map((c, i) => c.draw ? [] : isWhole(c, c.get(r, n), xs[i].w) ? [String(c.get(r, n) ?? '')] : wrap(c.get(r, n), xs[i].w - (c.pad ?? 4) * 2, c.size || 11, c.bold !== false)));
@@ -242,6 +242,8 @@ export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, foo
     const N = rows.length, n = even, each = Math.ceil(N / n); plan = Array.from({ length: n }, (_, k) => rows.map((_, i) => i).slice(k * each, (k + 1) * each)).filter(x => x.length);
     plan.forEach((l, k) => { let x = max; while (x > tight && l.reduce((a, i) => a + Math.max(x, needs[i]), 0) + (k === plan.length - 1 ? tail : 0) > room) x -= .25; tall[k] = x; });
   }
+  // `first`: a full first page of that many rows, and the rest on the next with rows of the same height.
+  if (first) { plan = [rows.map((_, i) => i).slice(0, first), rows.map((_, i) => i).slice(first)].filter(x => x.length); let x = max; while (x > tight && plan.some((l, k) => l.reduce((a, i) => a + Math.max(x, needs[i]), 0) + (k === plan.length - 1 ? tail : 0) > room)) x -= .25; plan.forEach((_, k) => { tall[k] = x; }); }
   return plan.map((list, k) => {
     const h = tall[k], s = start(size, title, cols, { ...footer, page: plan.length + more > 1 ? `صفحة ${k + 1} من ${plan.length + more}` : '' });
     let y = s.y;
@@ -344,12 +346,12 @@ export function sheetPages(kind, type, groups, o) {
     if (g.o) ({ kind, o } = g);
     const cols = g.cols || sheetColumns(kind, type, o);
     const mark = pages => { for (const p of pages) p.group = at; return pages; };
-    const base = { title: g.title, cols, rows: g.rows, footer: { badge: g.badge, mark: g.mark, count: g.rows.length, facts: factsOf(kind, type, g, o), tiles: g.tiles, date: g.date ?? o.date, total: totalOf(kind, type, g, o) }, split: g.split, even: g.even, max: o.cols ? 34 : g.even ? type === 'taf' ? 34 : 32 : kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
+    const base = { title: g.title, cols, rows: g.rows, footer: { badge: g.badge, mark: g.mark, count: g.rows.length, facts: factsOf(kind, type, g, o), tiles: g.tiles, date: g.date ?? o.date, total: totalOf(kind, type, g, o) }, split: g.split, even: g.even, first: g.first, max: o.cols ? 34 : g.even || g.first ? type === 'taf' ? 34 : 32 : kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
     if (kind === 'hadad' && !o.cols && !g.cols && special(kind, o)) {
       const taf = type === 'taf', pages = listPages({ ...base, two: true, max: 32, tight: 25.5, more: taf ? 1 : 0 });
       return mark(taf ? [...pages, hadadReport(g, base.footer, `صفحة ${pages.length + 1} من ${pages.length + 1}`)] : pages);
     }
-    if (type === 'taf' && g.even) { const t = tafTail(kind, o, false, true); return mark(listPages({ ...base, tail: t.height, drawTail: t.draw })); }
+    if (type === 'taf' && (g.even || g.first)) { const t = tafTail(kind, o, false, !!g.even); return mark(listPages({ ...base, tail: t.height, drawTail: t.draw })); }
     if (type === 'taf') {
       const make = (low, more) => { const t = tafTail(kind, o, low); return listPages({ ...base, tail: t.height, drawTail: t.draw, ...more }); };
       let pages = make(); if (pages.length > 2 && !g.split) { const two = make(true, { tight: 14.4 }); if (two.length < pages.length) pages = two; }
