@@ -211,7 +211,7 @@ function withChart(g, base, cols, sums) {
 // Whether a text stands whole on one line. A ring that would become too small to read goes on two.
 export const isWhole = (c, v, w) => c.whole && (!c.least || measure(String(v ?? ''), c.least, true) <= w - 6 - (c.pad ?? 4));
 const p100 = (p, x, y, w, n) => { p.rect(x, y - 3.5, w, 7, '#EADFCB', null, 3.5); if (n) p.rect(x + w * (1 - n), y - 3.5, w * n, 7, GREEN, null, 3.5); };
-export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, footer, size = PORTRAIT, tight = 15.6, onePage = 20, two, split, more = 0 }) {
+export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, footer, size = PORTRAIT, tight = 15.6, onePage = 20, two, split, even, more = 0 }) {
   const W = size[0] - SIDE * 2 + EDGE * 2, xs = columns(cols, W, size[0] - SIDE + EDGE);
   const room = size[1] - FOOT - (BODY + headHeight(cols, xs) + (footer.tiles ? TILES : 0));
   const lines = rows.map((r, n) => cols.map((c, i) => c.draw ? [] : isWhole(c, c.get(r, n), xs[i].w) ? [String(c.get(r, n) ?? '')] : wrap(c.get(r, n), xs[i].w - (c.pad ?? 4) * 2, c.size || 11, c.bold !== false)));
@@ -234,8 +234,14 @@ export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, foo
       if (l.every((x, k) => x.reduce((a, i) => a + Math.max(h, needs[i]), 0) + (k === l.length - 1 ? tail : 0) <= room)) { plan = l; break; }
     }
   }
+  // `even`: the same number of rows on each page, and each page's rows as tall as it takes.
+  const tall = plan.map(() => h);
+  if (even) {
+    const N = rows.length, n = even, each = Math.ceil(N / n); plan = Array.from({ length: n }, (_, k) => rows.map((_, i) => i).slice(k * each, (k + 1) * each)).filter(x => x.length);
+    plan.forEach((l, k) => { let x = max; while (x > tight && l.reduce((a, i) => a + Math.max(x, needs[i]), 0) + (k === plan.length - 1 ? tail : 0) > room) x -= .25; tall[k] = x; });
+  }
   return plan.map((list, k) => {
-    const s = start(size, title, cols, { ...footer, page: plan.length + more > 1 ? `صفحة ${k + 1} من ${plan.length + more}` : '' });
+    const h = tall[k], s = start(size, title, cols, { ...footer, page: plan.length + more > 1 ? `صفحة ${k + 1} من ${plan.length + more}` : '' });
     let y = s.y;
     s.p.rowHeight = h; s.p.list = list;
     for (const i of list) {
@@ -303,18 +309,20 @@ function hadadReport(g, footer, page) {
   p.rect(right - W, y, W, sign, '#FFFFFF', edge, 9); p.rect(right - 202, y, 202, sign, SAND, edge, 9); p.text('يعتمد رئيس لجنة هدد التحدي', right - 101, y + 30, { size: 13.5, color: MAROON });
   p.report = true; p.list = []; return p;
 }
-export function tafTail(kind, o, low) {
+// `side`: the title of the committee's notes stands beside their box instead of above it, which leaves the rows more height.
+export function tafTail(kind, o, low, side) {
   const res = resultRows(o), rh = res && res.rows.length > 4 ? 26 : res && res.rows.length === 4 ? 30 : 42, gap = low ? 7 : 12, notes = low ? 46 : 79; // `low`: a long list keeps to two pages
-  const height = (res ? gap + 25 + 23 + rh * res.rows.length : 0) + gap + 36 + gap + 26 + notes;
+  const line = side ? 34 : 36, box = 48, height = side ? 10 + line + 8 + box : (res ? gap + 25 + 23 + rh * res.rows.length : 0) + gap + 36 + gap + 26 + notes;
   return { height, draw(p, y, W, right) {
-    if (res) {
+    if (res && !side) {
       y += gap; section(p, right - W + EDGE, y, W - EDGE * 2, 25, res.head); y += 26;
       const w = [W * .18, W * .5, W * .32], x = [right - w[0], right - w[0] - w[1], right - W];
       [res.first, 'الاسم', resultSecond(kind)].forEach((t, i) => p.cell(x[i], y, w[i], 23, t, { fill: SAND, color: MAROON })); y += 23;
       for (const r of res.rows) { p.cell(x[0], y, w[0], rh, r, { fill: BADGE, color: BADGE_NO, border: false, size: 12 }); p.cell(x[1], y, w[1], rh, ''); p.cell(x[2], y, w[2], rh, ''); y += rh; }
     }
-    y += gap; let x = right;
-    for (const [t, f] of [['عدد الحضور', .12], ['', .1], ['عدد الغياب', .12], ['', .1], [`اعتماد رئيس لجنة ${COMMITTEE[kind]}`, .26], ['', .3]]) { const w = W * f; x -= w; if (t) label(p, x, y, w, 36, t, { pad: 2 }); else p.cell(x, y, w, 36, '', { fill: '#FFFFFF' }); }
+    y += side ? 10 : gap; let x = right;
+    for (const [t, f] of [['عدد الحضور', .12], ['', .1], ['عدد الغياب', .12], ['', .1], [`اعتماد رئيس لجنة ${COMMITTEE[kind]}`, .26], ['', .3]]) { const w = W * f; x -= w; if (t) label(p, x, y, w, line, t, { pad: 2 }); else p.cell(x, y, w, line, '', { fill: '#FFFFFF' }); }
+    if (side) { y += line + 8; const w = W * .22; label(p, right - w, y, w, box, 'ملاحظات اللجنة', { pad: 2 }); p.cell(right - W, y, W - w, box, '', { fill: '#FFFFFF' }); return; }
     y += 36 + gap; section(p, right - W + EDGE, y, W - EDGE * 2, 25, 'ملاحظات اللجنة'); p.cell(right - W, y + 26, W, notes, '');
   } };
 }
@@ -334,11 +342,12 @@ export function sheetPages(kind, type, groups, o) {
     if (g.o) ({ kind, o } = g);
     const cols = g.cols || sheetColumns(kind, type, o);
     const mark = pages => { for (const p of pages) p.group = at; return pages; };
-    const base = { title: g.title, cols, rows: g.rows, footer: { badge: g.badge, mark: g.mark, count: g.rows.length, facts: factsOf(kind, type, g, o), tiles: g.tiles, date: g.date ?? o.date, total: totalOf(kind, type, g, o) }, split: g.split, max: o.cols ? 34 : kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
+    const base = { title: g.title, cols, rows: g.rows, footer: { badge: g.badge, mark: g.mark, count: g.rows.length, facts: factsOf(kind, type, g, o), tiles: g.tiles, date: g.date ?? o.date, total: totalOf(kind, type, g, o) }, split: g.split, even: g.even, max: o.cols ? 34 : g.even ? type === 'taf' ? 34 : 32 : kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
     if (kind === 'hadad' && !o.cols && !g.cols && special(kind, o)) {
       const taf = type === 'taf', pages = listPages({ ...base, two: true, max: 32, tight: 25.5, more: taf ? 1 : 0 });
       return mark(taf ? [...pages, hadadReport(g, base.footer, `صفحة ${pages.length + 1} من ${pages.length + 1}`)] : pages);
     }
+    if (type === 'taf' && g.even) { const t = tafTail(kind, o, false, true); return mark(listPages({ ...base, tail: t.height, drawTail: t.draw })); }
     if (type === 'taf') {
       const make = (low, more) => { const t = tafTail(kind, o, low); return listPages({ ...base, tail: t.height, drawTail: t.draw, ...more }); };
       let pages = make(); if (pages.length > 2 && !g.split) { const two = make(true, { tight: 14.4 }); if (two.length < pages.length) pages = two; }

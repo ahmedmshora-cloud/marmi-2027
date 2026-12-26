@@ -1,5 +1,5 @@
 // Excel and Word versions of the same sheets, in the approved format.
-import { chartPictures, LINE, HEAD, headPicture, factsOf, fit, isWhole, headSize, sectionPicture, BADGE, BADGE_NO, special, totalOf, countText, AGAIN, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, wrap } from './sheets.js?v=20261227g';
+import { chartPictures, LINE, HEAD, headPicture, factsOf, fit, isWhole, headSize, sectionPicture, BADGE, BADGE_NO, special, totalOf, countText, AGAIN, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, wrap } from './sheets.js?v=20261227h';
 const RED = '8A1538', SAND = 'F7EBD6', ZEB = 'FCF8F1', GRID = 'CDBA94', INK = '26161B', GREY = '5B3A30';
 const chipText = s => String(s ?? '');
 
@@ -184,13 +184,13 @@ async function word(D, sections, o, landscape, feet = [], art = new Map()) {
   });
   return D.Packer.toBlob(doc);
 }
-const listTable = (k, title, cols, rows, heights, info, last) => {
+const listTable = (k, title, cols, rows, heights, info, last, from = 0) => {
   const total = cols.reduce((n, c) => n + c.w, 0), ws = cols.map(c => c.w / total * k.W);
   const line = (cells, ...rest) => k.row(cells.map(([text, st], i) => k.cell(text, ws[i], st)), ...rest);
   return k.table([
     k.row([k.wide(k.art.get(headKey(title, info)), info.badge ? `${title} ${info.badge.label} ${info.badge.n}` : title, cols.length)], HEAD, true),
     line(cols.map((c, i) => [c.head, { fill: RED, color: 'FFFFFF', size: headSize(c, ws[i] / 20 - 2), gold: true }]), 27, true),
-    ...rows.map((r, n) => line(cols.map((c, i) => { const v = c.draw === 'time' ? ':          :' : c.get(r, n), tile = c.tile?.(v); return [v, { size: isWhole(c, v, ws[i] / 20) ? fit(String(v ?? ''), ws[i] / 20 - 9, c.size || 11) : c.size || 11, bold: c.bold !== false, color: (c.tint?.(v) || c.color || INK).replace('#', ''), align: c.align === 'r' ? 'right' : 'center', ltr: c.ltr, fill: r.again ? AGAIN.slice(1) : tile ? tile.slice(1) : n % 2 && v !== '' ? ZEB : undefined }]; }), heights)),
+    ...rows.map((r, at) => [r, at + from]).map(([r, n]) => line(cols.map((c, i) => { const v = c.draw === 'time' ? ':          :' : c.get(r, n), tile = c.tile?.(v); return [v, { size: isWhole(c, v, ws[i] / 20) ? fit(String(v ?? ''), ws[i] / 20 - 9, c.size || 11) : c.size || 11, bold: c.bold !== false, color: (c.tint?.(v) || c.color || INK).replace('#', ''), align: c.align === 'r' ? 'right' : 'center', ltr: c.ltr, fill: r.again ? AGAIN.slice(1) : tile ? tile.slice(1) : n % 2 && v !== '' ? ZEB : undefined }]; }), heights)),
     ...last ? [line(last.map(v => [v, { fill: RED, color: 'FFFFFF', size: 12 }]), 32)] : [],
   ], ws);
 };
@@ -211,7 +211,9 @@ export async function sheetsDocx(D, kind, type, groups, o, plans) {
     const cols = g.cols || sheetColumns(kind, type, o);
     // Word breaks a long table by itself: the rows of هدد التحدي are of a height that breaks it after the same bird as on the other sheets.
     const pages = plans[gi].filter(p => !p.chart && !p.report), first = pages[0].list.length, room = 795 - HEAD - 28;
-    const out = [listTable(k, g.title, cols, g.rows, kind === 'hadad' && pages.length > 1 ? (room / first + room / (first + 1)) / 2 : pages[0].rowHeight, infos[gi], g.sum)];
+    // With a set number of birds on each page, every page is a table of its own.
+    const need = l => l.reduce((n, i) => n + Math.max(0, ...cols.map(c => c.draw ? 0 : wrap(String(c.get(g.rows[i], i) ?? ''), c.w / cols.reduce((n, c) => n + c.w, 0) * 540 - 8, c.size || 11).length - 2)) * 14, 0);
+    const out = g.even ? pages.flatMap((p, i) => [...i ? [new k.D.Paragraph({ pageBreakBefore: true, spacing: { before: 0, after: 0 }, children: [new k.D.TextRun({ text: '', size: 2 })] })] : [], listTable(k, g.title, cols, p.list.map(x => g.rows[x]), Math.min(p.rowHeight, (room - 8 - need(p.list) - (i ? 16 : 0) - (i < pages.length - 1 ? 0 : type === 'taf' ? 138 : 24)) / p.list.length), infos[gi], null, p.list[0])]) : [listTable(k, g.title, cols, g.rows, kind === 'hadad' && pages.length > 1 ? (room / first + room / (first + 1)) / 2 : pages[0].rowHeight, infos[gi], g.sum)];
     if (type !== 'taf') return [...out, ...kind === 'hadad' && !g.foot ? [k.small()] : [k.par([k.run(g.foot ?? countText(o.noun, g))], 'right', { spacing: { before: 80 } })], ...(charts.get(g) || []).flatMap(x => [k.small(), k.table([k.row([k.wide(x, 'رسم الحضور والغياب والمتأهلين', 1)], x.h)], [k.W])])];
     if (special(kind, o)) return [...out, ...hadadDocx(k, reportTitle(g.title), infos[gi])];
     const res = resultRows(o);
@@ -221,7 +223,8 @@ export async function sheetsDocx(D, kind, type, groups, o, plans) {
     }
     const w = [.12, .1, .12, .1, .26, .3].map(x => x * k.W);
     out.push(k.small(), k.table([k.row(['عدد الحضور', '', 'عدد الغياب', '', `اعتماد رئيس لجنة ${COMMITTEE[kind]}`, ''].map((t, i) => k.cell(t, w[i], t ? { fill: SAND, gold: true } : {})), 36)], w));
-    out.push(k.small(), k.table([block(k, 'ملاحظات اللجنة', 'section', 1, 25), k.row([k.cell('', k.W)], 78)], [k.W]), k.small());
+    if (g.even) out.push(k.small(), k.table([k.row([k.cell('ملاحظات اللجنة', k.W * .22, { fill: SAND, gold: true }), k.cell('', k.W * .78)], 48)], [k.W * .22, k.W * .78]), k.small());
+    else out.push(k.small(), k.table([block(k, 'ملاحظات اللجنة', 'section', 1, 25), k.row([k.cell('', k.W)], 78)], [k.W]), k.small());
     return out;
   }), o, false, groups.map(g => ({ date: g.date ?? o.date, total: totalOf(kind, type, g, o) })), art);
 }
