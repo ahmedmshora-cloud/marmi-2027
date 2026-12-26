@@ -1,16 +1,16 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261226p';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261226p';
-import { people, pairKey } from './kin.js?v=20261226p';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261226p';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261226p';
-import { scan, listen, refIn, digits } from './scan.js?v=20261226p';
-import { check, versionLine } from './fresh.js?v=20261226p';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261226p';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261226p';
-import { findings } from './review.js?v=20261226p';
-import { teamList, teamGroups, LAST } from './teams.js?v=20261226p';
-import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261226p';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261226q';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261226q';
+import { people, pairKey } from './kin.js?v=20261226q';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive } from './records.js?v=20261226q';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261226q';
+import { scan, listen, refIn, digits } from './scan.js?v=20261226q';
+import { check, versionLine } from './fresh.js?v=20261226q';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261226q';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261226q';
+import { findings } from './review.js?v=20261226q';
+import { teamList, teamGroups, LAST } from './teams.js?v=20261226q';
+import { sheetPages, dataPages, toSvg, toPdf, IMAGES } from './sheets.js?v=20261226q';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -217,7 +217,7 @@ async function adopt(doc, cross) {
   try {
     const done = quietly(() => saveSealed(() => { sealed = Object.fromEntries(HIDDEN.map(k => [k, doc[k]])); }));
     quietly(() => save(s => { for (const k of ['draws', 'finalists', 'results', 'set', 'shifts', 'wiped', 'acts']) s[k] = structuredClone(doc[k]); for (const x of cross) if (x.draw) s.archive.unshift({ ...x.lose, slot: x.path[1], closed: new Date().toISOString() }); }));
-    await done;
+    await done; followDraws();
   } finally { quiet = false; }
   if (view.contains(document.activeElement?.closest('input,select'))) stale = true; else { const y = scrollY; render(); scrollTo(0, y); }
   toast('وصل جديد من جهازك الثاني');
@@ -318,6 +318,17 @@ const stagesOf = (c = comp) => direct(c) ? ['main'] : c.kind === 'tala' ? ['main
 const STAGE = { main: 'التصفيات', semi: 'نصف النهائي', final: 'النهائي' };
 const slot = (c = comp, s = stage) => s === 'main' ? c.name : `${c.name}|${s}`;
 const isFinal = (c = comp, s = stage) => s === 'final' || direct(c);
+// A draw published after the one kept on this device takes its place, and so does a correction to a published draw that was only approved here; the older one stays in the log.
+// Where results are recorded on the older draw, or it was changed by hand after the new one was published, the user chooses.
+const surpassed = () => Object.entries(DATA.draws).filter(([k, d]) => { const x = saved.draws[k]; return x && d.run && x.passed !== d.at && (d.at > x.at || d.at === x.at && !x.edited && !same(d.groups, x.groups)); }).map(([k]) => k);
+const marked = k => Object.keys(saved.results[k]?.marks || {}).length, held = k => marked(k) > 0 || (saved.draws[k].edited || '') > DATA.draws[k].at;
+function takeDraw(s, k) { const { [k]: old } = s.draws; if (!same(old.groups, DATA.draws[k].groups)) s.archive.unshift({ ...old, slot: k, closed: new Date().toISOString() }); delete s.draws[k]; if (s.results[k]?.done) s.results[k].done = false; }
+function followDraws() { const go = surpassed().filter(k => !held(k)); if (go.length) quietly(() => save(s => { for (const k of go) takeDraw(s, k); })); return go.length > 0; }
+function drawChoice(only) {
+  if (me.staff) return null;
+  return surpassed().filter(k => held(k) && (!only || k === only)).map(k => { const c = DATA.comps.find(x => x.name === k), n = marked(k); return h('section', { class: 'card note-card' }, h('h2', {}, `قرعة جديدة: ${nice(c)}`), h('p', {}, `نزلت قرعة أحدث من اللي على هذا الجهاز، و${n ? `عندك ${plural(n, 'نتيجة واحدة', 'نتيجتين', 'نتائج', 'نتيجة')} على القديمة` : 'القديمة عليها تعديل منك'}. القديمة تبقى في سجل القرعات السابقة، والنتائج ما تنمسح.`),
+    h('div', { class: 'row' }, button('الانتقال للقرعة الجديدة', () => { save(s => takeDraw(s, k)); render(); toast('انتقلت للقرعة الجديدة'); }), button('البقاء على القديمة', () => { save(s => { s.draws[k].passed = DATA.draws[k].at; }); render(); }, 'btn ghost'))); });
+}
 const drawOf = (c = comp, s = stage) => saved.draws[slot(c, s)] || (s === 'main' ? DATA.draws[c.name] : null) || null;
 const marksOf = (c = comp, s = stage) => saved.results[slot(c, s)]?.marks || {};
 const known = (c, keys) => { const m = byKey.get(c.name); return keys.map(k => m.get(k)).filter(Boolean); };
@@ -439,7 +450,7 @@ function print(pages) {
   return new Promise(ok => setTimeout(() => { window.print(); ok(); }, 150));
 }
 const pdf = async (pages, name) => { const [PDFLib, fontkit] = await Promise.all([lib('pdf-lib.min.js', 'PDFLib'), lib('fontkit.umd.min.js', 'fontkit')]); download(name + '.pdf', await toPdf(pages, { PDFLib, fontkit, title: name }), 'application/pdf'); };
-const office = () => import('./office.js?v=20261226p');
+const office = () => import('./office.js?v=20261226q');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -680,7 +691,7 @@ function oldDraws() {
   const old = saved.archive.map((a, i) => [a, i]).filter(([a]) => a.slot === slot());
   return old.length ? h('details', { class: 'card' }, h('summary', {}, `سجل القرعات السابقة (${old.length})`), h('ul', { class: 'log' }, old.map(([a, i]) => h('li', {}, h('span', {}, `${when(a.at)}، ${groupsText(a.groups.length)}${a.approved ? '، معتمدة' : ''}`), button('رجوع لها', async () => {
     if (!await ask({ title: 'الرجوع لقرعة سابقة', body: 'القرعة الحالية تنحفظ في السجل، وتحل هذه محلها.', yes: 'رجوع', danger: true })) return;
-    const now = drawOf(); save(s => { const [back] = s.archive.splice(i, 1), { slot: _, closed: __, ...d } = back; if (now) archive(s, now); shift(s, 'الرجوع لقرعة سابقة'); s.draws[slot()] = d; }); render();
+    const now = drawOf(); save(s => { const [back] = s.archive.splice(i, 1), { slot: _, closed: __, ...d } = back; if (now) archive(s, now); shift(s, 'الرجوع لقرعة سابقة'); s.draws[slot()] = { ...d, ...(DATA.draws[slot()] ? { passed: DATA.draws[slot()].at } : {}) }; }); render();
   }, 'btn ghost small'))))) : null;
 }
 
@@ -1274,7 +1285,22 @@ function staffPage() {
 function standing(c, r, cache) {
   const d = drawOf(c, 'main'); if (!d) return null;
   if (!cache.has(c)) cache.set(c, orderOf(c, 'main'));
-  const g = cache.get(c), i = g.findIndex(x => x.includes(r.k)); return i < 0 ? null : { group: i, text: `${g.length > 1 ? `${d.label} ${i + 1} · ` : ''}الترتيب ${numbers(c, g[i])[g[i].indexOf(r.k)]}` };
+  const g = cache.get(c), i = g.findIndex(x => x.includes(r.k)); if (i < 0) return null;
+  const place = `الترتيب ${numbers(c, g[i])[g[i].indexOf(r.k)]}`, parts = g.length > 1 ? [`${d.label} ${i + 1}`, place] : [place]; return { group: i, parts, text: parts.join(' · ') };
+}
+// One entry as a search shows it. A team's owner is named here only: the sheets carry the team's name alone.
+const ownersNow = () => new Map(teamList(DATA.comps, DATA.teams).map(x => [x.t, x.o]));
+function hitCard(c, r, at, owners, leave = () => {}) {
+  const cell = t => String(r.v[c.cols.indexOf(t)] ?? '').trim(), num = x => h('bdi', { dir: 'ltr' }, x), chip = chipText(r), farm = cell('حجل المزرعة');
+  // The ring stands out where birds carry one, and the farm's ring beside it when it is another one; elsewhere the chip does.
+  const rings = r.r ? [[farm === r.r && cell('حجل القناص') !== r.r ? 'حجل المزرعة' : farm && farm !== r.r ? 'حجل القناص' : 'الحجل', r.r], farm && farm !== r.r && ['حجل المزرعة', farm]].filter(Boolean) : chip ? [['الشريحة', chip]] : [];
+  const facts = [r.r && chip && ['الشريحة', num(chip)], r.p && ['الجوال', num(String(r.p).replace(/^\+?974(?=\d{8}$)/, ''))], r.b && [c.kind === 'hadad' ? 'التسجيل' : c.kind === 'saluki' ? 'اسم السلوقي' : 'اسم الطير', h('bdi', {}, r.b)], r.no && ['رقم الطلب', h('bdi', {}, r.no)]].filter(Boolean);
+  const to = () => { leave(); go(c); tabName = 'results'; ui.group[slot(c, 'main')] = at.group; render(); const li = [...view.querySelectorAll('.marks li')].find(x => x.dataset.k === r.k); li?.scrollIntoView({ block: 'center' }); li?.classList.add('flash'); };
+  return h('article', { class: 'hit' }, h('div', { class: 'hit-at' }, h('span', {}, nice(c)), (at?.parts || []).map(t => h('span', {}, t))),
+    h('h3', {}, r.n, fee(r)), r.t && h('p', { class: 'hit-owner' }, 'مالك الفريق: ', h('b', {}, owners.get(r.t) || 'غير مسجل')),
+    rings.length > 0 && h('div', { class: 'hit-ring' }, rings.map(([t, x]) => h('div', {}, h('small', {}, t), h('b', { class: x.length > 14 ? 'long' : '' }, num(x))))),
+    facts.length > 0 && h('dl', {}, facts.map(([t, x]) => h('div', { class: t === 'الشريحة' ? 'whole' : '' }, h('dt', {}, t), h('dd', {}, x)))),
+    h('div', { class: 'row' }, at && button('تسجيل النتيجة', to, 'btn small'), button('تعديل البيانات', () => { leave(); editRecord(r, c); }, 'btn ghost small'), button('نقل ملكية', () => { leave(); ui.deal = { q: chips(r)[0] || r.r, keys: [r.k] }; visit('moves'); }, 'btn ghost small')));
 }
 const allRows = () => DATA.comps.flatMap(c => c.rows.map(r => [c, r]));
 // A request of الدعو or الطلع has a reference number; written in full, or read from its barcode, it brings that request alone.
@@ -1293,11 +1319,9 @@ const matches = (all, q) => { const own = byRef(all, q); if (own.length) return 
 function finder() {
   const all = allRows(), list = h('div', { class: 'cards' }), input = h('input', { type: 'search', placeholder: 'الاسم أو الجوال أو الشريحة أو المرجع', 'aria-label': 'بحث في كل المسابقات', autofocus: true, oninput: e => look(e.target.value) });
   const d = h('dialog', { class: 'ask finder' }, h('div', { class: 'row' }, input, h('button', { type: 'button', class: 'btn gold', onclick: () => scanInto(all, input) }, 'باركود'), h('button', { type: 'button', class: 'btn ghost', onclick: () => d.close() }, 'إغلاق')), list);
-  const to = (c, r, at) => { d.close(); go(c); tabName = 'results'; ui.group[slot(c, 'main')] = at.group; render(); const li = [...view.querySelectorAll('.marks li')].find(x => x.dataset.k === r.k); li?.scrollIntoView({ block: 'center' }); li?.classList.add('flash'); };
   const look = q => {
     const hits = matches(all, q), cache = new Map(); if (!hits) return list.replaceChildren(h('p', { class: 'muted center' }, 'آخر 5 أرقام من الشريحة تكفي'));
-    list.replaceChildren(...hits.slice(0, 20).map(([c, r]) => { const at = standing(c, r, cache); return h('div', { class: 'hit' }, h('b', {}, r.n, fee(r)), h('span', {}, `${nice(c)}${at ? ` · ${at.text}` : ''}`), h('small', {}, [r.r, r.c, r.p].filter(Boolean).map((x, i) => [i ? ' · ' : '', h('bdi', {}, x)])),
-      h('div', { class: 'row' }, at && h('button', { type: 'button', class: 'btn small', onclick: () => to(c, r, at) }, 'تسجيل النتيجة'), h('button', { type: 'button', class: 'btn ghost small', onclick: () => { d.close(); editRecord(r, c); } }, 'تعديل البيانات'), h('button', { type: 'button', class: 'btn ghost small', onclick: () => { d.close(); ui.deal = { q: chips(r)[0] || r.r, keys: [r.k] }; visit('moves'); } }, 'نقل ملكية'))); }),
+    const owners = ownersNow(); list.scrollTop = 0; list.replaceChildren(...hits.slice(0, 20).map(([c, r]) => hitCard(c, r, standing(c, r, cache), owners, () => d.close())),
       h('p', { class: 'muted center' }, !hits.length ? 'لا توجد نتائج' : hits.length > 20 ? `أول 20 من ${hits.length}، اكتب أكثر لتضييق البحث` : `${hits.length} نتيجة`));
   };
   d.addEventListener('close', () => d.remove()); document.body.append(d); look(''); d.showModal(); input.focus(); return input;
@@ -1359,14 +1383,14 @@ function homePage() {
   // Search over every competition at once.
   const found = h('div', { class: 'cards' }), look = q => {
     const found1 = matches(all, q), hits = found1 || [], cache = new Map();
-    found.replaceChildren(...hits.slice(0, 30).map(([c, r]) => h('button', { type: 'button', class: 'record', onclick: () => editRecord(r, c) }, h('b', {}, r.n, fee(r)), h('span', {}, [nice(c), standing(c, r, cache)?.text].filter(Boolean).join(' · ')), h('small', {}, [r.r, r.c, r.p, r.b].filter(Boolean).map((x, i) => [i ? ' · ' : '', h('bdi', {}, x)])), h('i', {}, 'تعديل'))), ...found1 ? [h('p', { class: 'muted center' }, !hits.length ? 'لا توجد نتائج' : hits.length > 30 ? `أول 30 من ${hits.length}، اكتب أكثر لتضييق البحث` : `${hits.length} نتيجة`)] : []);
+    const owners = hits.length ? ownersNow() : null; found.replaceChildren(...hits.slice(0, 30).map(([c, r]) => hitCard(c, r, standing(c, r, cache), owners)), ...found1 ? [h('p', { class: 'muted center' }, !hits.length ? 'لا توجد نتائج' : hits.length > 30 ? `أول 30 من ${hits.length}، اكتب أكثر لتضييق البحث` : `${hits.length} نتيجة`)] : []);
   };
   const h1 = DATA.comps[0], nats = Object.entries(h1.rows.reduce((n, r) => { const x = r.nat || 'غير مسجلة'; n[x] = (n[x] || 0) + 1; return n; }, {})).sort((a, b) => b[1] - a[1]);
   const card = x => h('button', { type: 'button', class: 'comp', onclick: () => open(x.c, x.done ? 'results' : 'draw') }, h('span', { class: 'row between' }, h('b', {}, nice(x.c)), h('strong', {}, x.c.rows.length)),
     h('span', { class: 'meter', role: 'img', 'aria-label': `سُجلت نتيجة ${x.done} من ${x.t.all}` }, h('i', { style: `width:${x.t.all ? x.done / x.t.all * 100 : 0}%` })), h('small', {}, x.done ? `النتائج: ${x.done} من ${x.t.all}` : 'النتائج لم تبدأ', ' · ', !x.d ? 'بدون قرعة' : x.d.approved ? 'القرعة معتمدة' : 'القرعة تنتظر الاعتماد'));
   look(ui.find || '');
   return [h('div', { class: 'head' }, h('h1', {}, 'اللوحة الرئيسية'), button('إضافة مشارك', () => addRecord(DATA.comps[0]), 'btn big')),
-    freshNote(), nextCard(),
+    ...drawChoice() || [], freshNote(), nextCard(),
     h('div', { class: 'tiles' }, [['التسجيلات', birds], ['المشاركون والفرق', owners], ['المسابقات', DATA.comps.length], ['عليها رسوم', fees]].map(([t, v]) => h('div', {}, h('span', {}, t), h('b', {}, v.toLocaleString('en'))))),
     h('section', { class: 'card' }, h('div', { class: 'row find' }, h('label', { class: 'field' }, 'بحث في كل المسابقات', h('input', { type: 'search', value: ui.find || '', placeholder: 'الاسم أو الجوال أو الشريحة أو المرجع', oninput: e => { ui.find = e.target.value; look(ui.find); } })), h('button', { type: 'button', class: 'btn gold', onclick: e => scanInto(all, e.target.closest('.find').querySelector('input')) }, 'مسح باركود')), found),
       h('section', { class: 'card' }, h('h2', {}, 'يحتاج انتباهك'), todo.length ? h('ul', { class: 'log' }, todo.map(([t, b, f]) => h('li', {}, h('span', {}, t), button(b, f, 'btn ghost small')))) : h('p', { class: 'muted' }, 'كل شيء تمام.')),
@@ -1453,7 +1477,7 @@ function render() {
     back(''),
     h('div', { class: 'head' }, h('h1', {}, nice(comp)), h('div', { class: 'stats' }, [[comp.kind === 'saluki' ? 'سلوقي' : 'طير', comp.rows.length], fees && ['منها رسوم', fees], ['مالك وفريق', owners], ['القرعة', d ? d.approved ? 'معتمدة' : 'منفذة' : 'لم تُعمل']].filter(Boolean).map(([t, v]) => h('div', {}, h('b', {}, v), h('span', {}, t))))),
     h('div', { class: 'tabs', role: 'tablist' }, TABS.map(([k, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tabName), onclick: () => { tabName = k; render(); } }, t))),
-    ...TABS.find(([k]) => k === tabName)[2](),
+    ...drawChoice(comp.name) || [], ...TABS.find(([k]) => k === tabName)[2](),
   ].filter(Boolean));
 }
 // A fresh start published with the data: every device clears its own trials once, and keeps them aside in case something was real.
@@ -1481,11 +1505,9 @@ function freshNote(always) {
 async function open(data) {
   DATA = data; saved = load(); comp = DATA.comps[0]; await loadSealed();
   setUp();
-  // A draw published after the one on this device takes its place (approving the published draw keeps its time, so that one stays); the older one stays in the log.
-  const newer = Object.entries(DATA.draws).filter(([k, d]) => { const mine = saved.draws[k]; return mine && d.run && d.at > (mine.edited || mine.at); });
-  if (newer.length) quietly(() => save(s => { for (const [k, d] of newer) { if (JSON.stringify(d.groups) !== JSON.stringify(s.draws[k].groups)) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); delete s.draws[k]; } }));
+  followDraws();
   await freshStart(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261226p').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261226q').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.values(IMAGES).map(([src]) => { const i = new Image(); i.src = url(src).href; return i.decode(); })]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];

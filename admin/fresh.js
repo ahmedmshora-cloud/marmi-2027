@@ -1,8 +1,12 @@
 // Keeps an open or cached page from staying on an old version: it compares its own version with the published one and offers to move on.
 // Entered results, the device's activation and the login are all kept in the browser's storage, so a reload loses none of them.
-const SITE = new URL('../', import.meta.url), TRIED = 'marmi-fresh', GAP = 60e3, EVERY = 5 * 60e3;
+const SITE = new URL('../', import.meta.url), TRIED = 'marmi-fresh', GAP = 60e3, EVERY = 5 * 60e3, QUIET = 2 * 60e3;
 export const VERSION = new URL(import.meta.url).searchParams.get('v') || '';
-let bar, last = 0, later = 0, newer = '';
+let bar, last = 0, later = 0, newer = '', used = Date.now();
+for (const e of ['pointerdown', 'keydown', 'wheel', 'touchmove']) addEventListener(e, () => { used = Date.now(); }, { passive: true, capture: true });
+// A page nobody is working on moves on by itself: no window open, nothing being typed, nothing still unsaved. Once for each version.
+const idle = () => Date.now() - used > QUIET && !document.querySelector('dialog[open], .lost') && !document.activeElement?.closest?.('input, textarea, select');
+function first() { try { const was = sessionStorage.getItem(TRIED) === newer; sessionStorage.setItem(TRIED, newer); return !was; } catch { return false; } }
 
 async function published() {
   const r = await fetch(new URL(`sw.js?t=${Date.now()}`, SITE), { cache: 'no-store' });
@@ -38,7 +42,7 @@ function show() {
 }
 export async function check(force) {
   if (!navigator.onLine || !force && (document.hidden || Date.now() - last < GAP)) return;
-  try { if (await look()) show(); } catch { /* no signal: the next check asks again */ }
+  try { if (await look() && !(idle() && first() && await move().catch(() => false))) show(); } catch { /* no signal: the next check asks again */ }
 }
 // The version, with a button that asks for a newer one at once.
 export function versionLine() {
@@ -57,7 +61,6 @@ export async function start(untouched) {
   addEventListener('visibilitychange', () => check()); addEventListener('focus', () => check()); addEventListener('online', () => check(true));
   try {
     if (!await look()) return;
-    let tried = true; try { tried = sessionStorage.getItem(TRIED) === newer; sessionStorage.setItem(TRIED, newer); } catch { /* storage is off: only the bar */ }
-    if (tried || !untouched() || !await move()) show();
+    if (!untouched() || !first() || !await move()) show();
   } catch { /* no signal */ }
 }

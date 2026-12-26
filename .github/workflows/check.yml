@@ -9,11 +9,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        size: [laptop, phone]
+        run: [site.js laptop, site.js phone, draws.js]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install --no-save --no-package-lock playwright && npx playwright install --with-deps chromium
-      - run: node tests/site.js ${{ matrix.size }}
+      - run: node tests/${{ matrix.run }}
