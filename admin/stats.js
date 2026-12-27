@@ -1,6 +1,6 @@
 // The detailed statistics. Every number is worked out from the registrations and the draws as they stand, so a change anywhere shows here by itself.
 // The view-only login gets the same figures, worked out when the site is published: totals and names of participants only, never phones, IDs or reasons.
-import { h, plural } from './ui.js?v=20261228j';
+import { h, plural } from './ui.js?v=20261228k';
 
 export const KINDS = { hadad: 'هدد التحدي', dawo: 'الدعو', tala: 'الطلع', saluki: 'السلوقي' };
 const NONE = 'غير مسجل', DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];

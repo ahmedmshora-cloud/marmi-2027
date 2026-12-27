@@ -1,11 +1,15 @@
 // The page of the draw's movements, for admin and staff alike: where each bird stood and where it stands now, the reason, the date, and the sheet of it.
-import { h, fold, toast, button, pick } from './ui.js?v=20261228j';
-import { sheetPages, measure } from './sheets.js?v=20261228j';
+import { h, fold, toast, button, pick } from './ui.js?v=20261228k';
+import { sheetPages, measure } from './sheets.js?v=20261228k';
 
 const ui = { comp: '', day: '', find: '' }, INK = '#2A1A1F', GREY = '#6D5C62', MAROON = '#7A1130';
 export const shiftId = x => [x.at, x.slot, x.k].join('|');
 // A move is a bird that left one place for another. The rest of the log (late additions, repeats, new draws) is not one.
 export const moved = list => list.filter(x => x.r && x.slot && x.from && x.to && String(x.from) !== String(x.to));
+
+export const MOVE = 'نقل إلى مجموعة أخرى', UNMOVE = 'تراجع عن النقل';
+// A move that was taken back is no movement any more: both entries go.
+export const settled = list => { const out = []; for (const x of [...list].sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0)) { if (x.why !== UNMOVE) { out.push(x); continue; } const i = out.findLastIndex(y => y.k === x.k && y.slot === x.slot && y.from && y.to); if (i >= 0) out.splice(i, 1); } return out; };
 
 // ---------- how many birds each group holds, and why
 // `sizes` are the counts now and `steps` what went in or out since the draw. What is left when they are taken back is how the draw itself shared the birds.
@@ -68,18 +72,18 @@ export function shiftsView(rows, sizes, store, again, { today, year, exportsRow,
   const cards = h('div', { class: 'shifts' }), look = q => {
     const t = fold(q).trim(), hits = list.filter(r => !t || fold(`${r.name} ${r.chip} ${r.why}`).includes(t));
     cards.replaceChildren(...hits.map(r => h('article', { class: 'card shift' }, h('header', {}, h('h2', {}, r.name), h('bdi', {}, r.chip)), h('div', { class: 'path' }, place(r.from, 'الترتيب السابق', 'was'), h('span', { class: 'to', 'aria-hidden': 'true' }, '←'), place(r.to, 'الترتيب الحالي', 'now')),
-      h('dl', {}, h('div', {}, h('dt', {}, 'سبب التحويل'), h('dd', { class: r.why ? '' : 'none' }, r.why || 'غير مسجل')), h('div', {}, h('dt', {}, 'تاريخ التحويل'), h('dd', {}, r.date.replace('\n', ' '))), button(r.why ? 'تعديل السبب' : 'إضافة السبب', () => reason(r), 'btn ghost small')))));
+      h('dl', {}, h('div', {}, h('dt', {}, 'سبب التحويل'), h('dd', { class: r.why ? '' : 'none' }, r.why || 'غير مسجل')), h('div', {}, h('dt', {}, 'تاريخ التحويل'), h('dd', {}, r.date.replace('\n', ' '))), h('div', { class: 'row' }, r.undo && button('تراجع عن النقل', r.undo, 'btn ghost small'), button(r.why ? 'تعديل السبب' : 'إضافة السبب', () => reason(r), 'btn ghost small'))))));
     if (!hits.length) cards.append(h('p', { class: 'muted center' }, 'لا توجد نتائج'));
   };
   look(ui.find);
   const sized = counts.filter(x => x.rows.length).map(x => h('section', { class: 'card sizes' }, h('h2', {}, `أعداد المجموعات: ${x.comp}`), h('p', { class: 'muted' }, restOf(x).replace(`${x.comp}: `, '')), h('ul', {}, x.rows.map(r => h('li', {}, h('i', { class: r.now > r.usual ? 'more' : r.now < r.usual ? 'less' : '' }, r.now), h('div', {}, h('b', {}, `${r.group}، ${gap(r)}`), h('small', {}, [r.day, r.period].filter(Boolean).join('، ')), r.why.map(t => h('p', {}, t))))))));
-  return [h('div', { class: 'head' }, h('h1', {}, 'تحركات القرعة')),
+  return [h('div', { class: 'head' }, h('h1', {}, 'تحركات القرعة'), store.move && button('نقل طير لمجموعة ثانية', store.move, 'btn big')),
     h('section', { class: 'card' }, !rows.length && !sized.length ? h('p', { class: 'note' }, 'ما في تحركات على القرعة حتى الآن.') : [
       comps.length > 1 && pick('المسابقة', [['', 'الكل'], ...comps.map(c => [c, c])], ui.comp, v => set(() => { ui.comp = v; })),
       h('div', { class: 'fields' }, days.length > 1 && h('label', {}, 'تاريخ التحويل', h('select', { onchange: e => { const v = e.target.value; set(() => { ui.day = v; }); } }, h('option', { value: '' }, 'كل الأيام'), days.map(([d, t]) => h('option', { value: d, selected: d === ui.day }, t)))),
         rows.length > 4 && h('label', {}, 'بحث في التحركات', h('input', { type: 'search', value: ui.find, placeholder: 'الاسم أو الشريحة أو السبب', oninput: e => { ui.find = e.target.value; look(ui.find); } }))),
       h('p', { class: 'note', role: 'status' }, `عدد التحركات: ${list.length}`),
       groups.length ? exportsRow('tala', 'names', groups, o, pages, name) : h('p', { class: 'note' }, 'ما في تحركات بهذا الاختيار.'),
-      !store.linked && store.changed && h('div', { class: 'note bad row between' }, h('span', {}, 'هذا الجهاز غير مربوط بالمزامنة. تعديل السبب يبقى على هذا المتصفح فقط وما يظهر عند باقي الحسابات.'), button('فتح المزامنة', store.link, 'btn ghost small'))]),
+      !store.linked && store.changed && h('div', { class: 'note bad row between' }, h('span', {}, 'هذا الجهاز غير مربوط بالمزامنة. النقل وأسبابه تبقى على هذا المتصفح فقط وما تظهر عند باقي الحسابات.'), button('فتح المزامنة', store.link, 'btn ghost small'))]),
     rows.length > 0 && cards, ...sized, ...pages.length ? preview(pages) : []];
 }

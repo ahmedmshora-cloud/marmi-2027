@@ -1,5 +1,5 @@
 // Results: times, attendance, who goes through and who wins. The rounds follow the Katara 2026 results.
-import { latin } from './ui.js?v=20261228j';
+import { latin } from './ui.js?v=20261228k';
 
 // timed: the fastest go through by themselves. Otherwise the committee names them.
 export const RULES = {
@@ -27,6 +27,12 @@ export const STATUS = { ح: 'حضر', ت: 'متأهل', ع: 'يعاد', غ: 'غ�
 // The number of a place in a group. A draw may carry `seats`, its own list of numbers for a group: a bird that was moved leaves its number empty
 // behind it and carries the same number again in the other group, and nobody else's number changes. Places past the list go on counting.
 export const numberOf = (seats, group, i) => { const list = seats?.[group]; return !list ? i + 1 : i < list.length ? list[i] : list.at(-1) + i - list.length + 1; };
+// One bird taken to another place: its row goes without leaving an empty one, everybody else keeps their number, and it stands right after the last bird whose number is not higher.
+export function moveTurn(groups, seats, k, to, n) {
+  const nums = groups.map((g, i) => g.map((_, j) => numberOf(seats, i + 1, j))), out = groups.map(g => [...g]), from = out.findIndex(g => g.includes(k)), at = out[from].indexOf(k); out[from].splice(at, 1); nums[from].splice(at, 1);
+  const spot = nums[to - 1].findLastIndex(x => x <= n) + 1; out[to - 1].splice(spot, 0, k); nums[to - 1].splice(spot, 0, n);
+  const own = Object.fromEntries(nums.map((l, i) => [i + 1, l]).filter(([, l]) => l.some((x, i) => x !== i + 1))); return { groups: out, seats: Object.keys(own).length ? own : undefined };
+}
 export const birdOf = k => k.split('@')[0];
 export function withRepeats(groups, marks, seats) {
   const turns = new Map(), out = groups.map(g => [...g]), todo = groups.flatMap((g, i) => g.map((k, n) => ({ k, group: i + 1, turn: numberOf(seats, i + 1, n) }))).filter(x => marks[x.k]?.s === 'ع');
