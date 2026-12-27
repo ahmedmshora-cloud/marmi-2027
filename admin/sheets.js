@@ -220,7 +220,7 @@ export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, foo
   const W = size[0] - SIDE * 2 + EDGE * 2, xs = columns(cols, W, size[0] - SIDE + EDGE);
   const room = size[1] - FOOT - (BODY + headHeight(cols, xs) + (footer.tiles ? TILES : 0));
   const lines = rows.map((r, n) => cols.map((c, i) => c.draw ? [] : isWhole(c, c.get(r, n), xs[i].w) ? [String(c.get(r, n) ?? '')] : wrap(c.get(r, n), xs[i].w - (c.pad ?? 4) * 2, c.size || 11, c.bold !== false)));
-  const needs = lines.map(row => Math.max(...row.map((l, i) => l.length > 1 ? l.length * (cols[i].size || 11) * 1.22 + 5 : (cols[i].size || 11) * 1.3)));
+  const needs = lines.map(row => Math.max(...row.map((l, i) => cols[i].tall ? cols[i].tall : l.length > 1 ? l.length * (cols[i].size || 11) * 1.22 + 5 : (cols[i].size || 11) * 1.3)));
   const sizes = rows.map((r, n) => cols.map((c, i) => isWhole(c, c.get?.(r, n), xs[i].w) ? fit(lines[n][i][0], xs[i].w - 6 - (c.pad ?? 4), c.size || 11) : c.size)); // a name stays whole on one line: only one longer than its column is written smaller
   // One page while the rows stay easy to write in, then as few pages as the set font size allows, with the rows as tall as those pages take.
   const easy = Math.min(max, onePage);
@@ -260,6 +260,7 @@ export function listPages({ title, cols, rows, max = 28, tail = 0, drawTail, foo
           const n = c.share(rows[i]), at = s.xs[j], full = at.w - 48;
           p100(s.p, at.x + 6, y + rh / 2, full, n); s.p.text(c.get(rows[i], i), at.x + at.w - 6, y + rh / 2 + 3.6, { size: 11, align: 'r' });
         }
+        if (typeof c.draw === 'function') c.draw(s.p, s.xs[j].x, y, s.xs[j].w, rh, rows[i]);
         if (c.draw === 'time') for (const f of [1 / 3, 2 / 3]) s.p.text(':', s.xs[j].x + s.xs[j].w * f, y + rh / 2 + 4, { size: 12, color: GREY });
       });
       y += rh;
