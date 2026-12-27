@@ -1,5 +1,5 @@
 // Excel and Word versions of the same sheets, in the approved format.
-import { chartPictures, LINE, HEAD, headPicture, factsOf, fit, isWhole, headSize, sectionPicture, BADGE, BADGE_NO, special, totalOf, countText, AGAIN, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, wrap } from './sheets.js?v=20261228d';
+import { chartPictures, LINE, HEAD, headPicture, factsOf, fit, isWhole, headSize, sectionPicture, BADGE, BADGE_NO, special, totalOf, countText, AGAIN, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, wrap } from './sheets.js?v=20261228e';
 const RED = '8A1538', SAND = 'F7EBD6', ZEB = 'FCF8F1', GRID = 'CDBA94', INK = '26161B', GREY = '5B3A30';
 const chipText = s => String(s ?? '');
 
@@ -232,4 +232,32 @@ export async function dataDocx(D, title, heads, rows, o) {
   const info = { count: rows.length }, art = new Map([[headKey(title, info), await headPicture(title, info, 796.89)]]);
   const cols = heads.map((head, i) => ({ head, headSize: 8, size: 8, bold: false, w: Math.max(6, ...rows.map(r => Math.min(26, String(r[i] ?? '').length))) + 1.5, get: r => r[i] }));
   return word(D, [k => [listTable(k, title, cols, rows, 18, info), k.small()]], o, true, [], art);
+}
+
+// ---------- box labels: `list` holds a box for each label, and `made` its picture
+export async function labelsXlsx(ExcelJS, size, list, made) {
+  const wb = new ExcelJS.Workbook(), ids = new Map([...made].map(([b, p]) => [b, wb.addImage({ buffer: p.data, extension: 'jpeg' })])), small = size === 'label', ws = wb.addWorksheet('ليبل الصناديق', { views: [{ rightToLeft: true, showGridLines: false }] });
+  const one = [...made.values()][0], EMU = 36000, across = small ? 3 : 1, w = small ? 66 : one.w, h = small ? 28 : one.h + 1.5, parts = small ? 1 : 2, page = small ? 10 : parts, gap = small ? 1.2 : 0;
+  for (let i = 1; i <= across; i++) ws.getColumn(i).width = ((small ? 65.4 : w) / 25.4 * 96 - 5) / 7;
+  const rows = Math.ceil(list.length / across) * parts, cut = { style: 'dashed', color: { argb: 'FF9A9A9A' } };
+  for (let r = 1; r <= rows; r++) {
+    const row = ws.getRow(r); row.height = h / parts / 25.4 * 72; if (r % page === 0 && r < rows) row.addPageBreak();
+    if (small) for (let i = 1; i <= across; i++) row.getCell(i).border = { top: cut, bottom: cut, left: cut, right: cut };
+  }
+  list.forEach((b, i) => { const p = made.get(b); ws.addImage(ids.get(b), { tl: { nativeCol: i % across, nativeColOff: gap * EMU, nativeRow: Math.floor(i / across) * parts, nativeRowOff: gap * EMU }, ext: { width: p.w / 25.4 * 96, height: p.h / 25.4 * 96 }, editAs: 'oneCell' }); });
+  const side = small ? .1 : .15, top = small ? .3 : .12;
+  ws.pageSetup = { paperSize: size === 'a5' ? 11 : 9, orientation: small ? 'portrait' : 'landscape', scale: 100, horizontalCentered: true, margins: { left: side, right: side, top, bottom: small ? .2 : .08, header: 0, footer: 0 }, printArea: `A1:${letter(across)}${rows}` };
+  return wb.xlsx.writeBuffer();
+}
+export async function labelsDocx(D, size, list, made) {
+  const small = size === 'label', tw = mm => Math.round(mm / 25.4 * 1440), px = mm => mm / 25.4 * 96, tight = { before: 0, after: 0 };
+  const run = b => { const p = made.get(b); return new D.ImageRun({ type: 'jpg', data: p.data, transformation: { width: px(p.w), height: px(p.h) }, altText: { title: b.name, description: `صندوق ${b.n} ${b.name}`, name: `صندوق ${b.n}` } }); };
+  const page = (w, h, top, side, bottom) => ({ page: { size: { width: tw(Math.min(w, h)), height: tw(Math.max(w, h)), orientation: w > h ? D.PageOrientation.LANDSCAPE : D.PageOrientation.PORTRAIT }, margin: { top: tw(top), bottom: tw(bottom), left: tw(side), right: tw(side), header: 0, footer: 0 } } });
+  let children, properties;
+  if (small) {
+    const cut = { style: D.BorderStyle.DASHED, size: 4, color: '9A9A9A' }, borders = { top: cut, bottom: cut, left: cut, right: cut }, rows = [];
+    for (let i = 0; i < list.length; i += 3) rows.push(new D.TableRow({ cantSplit: true, height: { value: tw(28), rule: D.HeightRule.EXACT }, children: [0, 1, 2].map(j => new D.TableCell({ width: { size: tw(66), type: D.WidthType.DXA }, borders, verticalAlign: D.VerticalAlign.CENTER, margins: { left: 0, right: 0, top: 0, bottom: 0 }, children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER, spacing: tight, children: list[i + j] ? [run(list[i + j])] : [] })] })) }));
+    children = [new D.Table({ visuallyRightToLeft: true, layout: D.TableLayoutType.FIXED, alignment: D.AlignmentType.CENTER, width: { size: tw(198), type: D.WidthType.DXA }, columnWidths: [tw(66), tw(66), tw(66)], rows }), new D.Paragraph({ spacing: { ...tight, line: 20, lineRule: D.LineRuleType.EXACT }, children: [] })]; properties = page(210, 297, 8, 6, 5);
+  } else { const k = size === 'a5' ? 210 / 297 : 1; children = list.map((b, i) => new D.Paragraph({ pageBreakBefore: i > 0, alignment: D.AlignmentType.CENTER, spacing: tight, children: [run(b)] })); properties = page(297 * k, 210 * k, 6 * k, 5 * k, 2 * k); }
+  return D.Packer.toBlob(new D.Document({ styles: { default: { document: { run: { font: 'Tajawal' } } } }, sections: [{ properties, children }] }));
 }

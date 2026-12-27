@@ -1,17 +1,17 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261228d';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261228d';
-import { people, pairKey } from './kin.js?v=20261228d';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called } from './records.js?v=20261228d';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261228d';
-import { scan, listen, refIn, digits } from './scan.js?v=20261228d';
-import { check, versionLine } from './fresh.js?v=20261228d';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261228d';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261228d';
-import { findings } from './review.js?v=20261228d';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261228d';
-import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261228d';
-import { SIZES, labelPages, labelName } from './labels.js?v=20261228d';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261228e';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261228e';
+import { people, pairKey } from './kin.js?v=20261228e';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called } from './records.js?v=20261228e';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261228e';
+import { scan, listen, refIn, digits } from './scan.js?v=20261228e';
+import { check, versionLine } from './fresh.js?v=20261228e';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261228e';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261228e';
+import { findings } from './review.js?v=20261228e';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261228e';
+import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261228e';
+import { boxesView } from './boxes.js?v=20261228e';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -101,7 +101,7 @@ function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset
 const DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const dateText = s => { if (!s) return ''; const [y, m, d] = s.split('-').map(Number); return `${DAYS[new Date(y, m - 1, d).getDay()]} ${d} ${MONTHS[m - 1]} ${y}`; };
 const blank = () => ({ v: 1, draws: {}, finalists: {}, archive: [], results: {}, set: {} });
-const none = () => ({ edits: {}, log: [], kin: {}, added: {}, gone: {}, moves: [], teams: {} });
+const none = () => ({ edits: {}, log: [], kin: {}, added: {}, gone: {}, moves: [], teams: {}, boxes: {} });
 const teamsNow = () => teamList(DATA.comps, DATA.teams, sealed.teams);
 let sealed = none(), clash = [];
 function load() { try { const s = JSON.parse(localStorage.getItem(STORE)); if (s?.v === 1) return { ...blank(), ...s }; } catch {} return blank(); }
@@ -162,7 +162,7 @@ async function loadSealed() {
 }
 const crowd = new Map();
 // ---------- work on this device that was not sent yet
-const hasWork = () => !!(Object.keys(saved.draws).length || Object.keys(saved.results).length || sealed.log.length || Object.keys(sealed.kin).length || Object.values(sealed.added).flat().length || Object.keys(sealed.gone).length || Object.keys(sealed.teams).length);
+const hasWork = () => !!(Object.keys(saved.draws).length || Object.keys(saved.results).length || sealed.log.length || Object.keys(sealed.kin).length || Object.values(sealed.added).flat().length || Object.keys(sealed.gone).length || Object.keys(sealed.teams).length || Object.keys(sealed.boxes).length);
 const work = () => ({ draws: saved.draws, finalists: saved.finalists, results: saved.results, set: saved.set, shifts: saved.shifts || [], acts: saved.acts || [], ...sealed });
 const print32 = () => { const t = JSON.stringify(work()); let n = 5381; for (let i = 0; i < t.length; i++) n = (n * 33 ^ t.charCodeAt(i)) | 0; return `${t.length}.${n}`; };
 function pending() {
@@ -172,6 +172,7 @@ function pending() {
   for (const [id, d] of Object.entries(saved.draws)) if ((d.edited || d.at || '') > since) out.push(`قرعة ${title(id)}`);
   const edits = after(sealed.log), added = after(Object.values(sealed.added).flat()), gone = after(Object.values(sealed.gone)), teams = after(Object.values(sealed.teams));
   if (teams) out.push(`بيانات الفرق: ${teams}`);
+  const boxes = after(Object.values(sealed.boxes)); if (boxes) out.push(`أسماء الصناديق: ${boxes}`);
   if (edits) out.push(`تعديل البيانات: ${plural(edits, 'تعديل واحد', 'تعديلين', 'تعديلات', 'تعديل')}`);
   if (added) out.push(`مشاركين جدد: ${added}`);
   if (gone) out.push(`سجلات محذوفة: ${gone}`);
@@ -185,7 +186,7 @@ function paintWork() {
 }
 // ---------- the same work on every device
 let LINK = 'marmi-admin-link', BASE = 'marmi-admin-base', CLASH = 'marmi-admin-clash';
-const EVERY = 15000, HIDDEN = ['edits', 'log', 'kin', 'added', 'gone', 'moves', 'teams'];
+const EVERY = 15000, HIDDEN = ['edits', 'log', 'kin', 'added', 'gone', 'moves', 'teams', 'boxes'];
 let link = '', baseDoc = null, cloud = { at: '', bad: '' }, crossed = [], busy = false, quiet = false, timer = 0, stale = false;
 const snapshot = () => ({ draws: saved.draws, finalists: saved.finalists, results: saved.results, set: saved.set, shifts: saved.shifts || [], wiped: saved.wiped || {}, acts: saved.acts || [], ...sealed });
 const keepSealed = async (k, v) => store(localStorage, k, v == null ? null : JSON.stringify(await seal(v))), readSealed = async k => { const x = store(localStorage, k); return x ? unseal(JSON.parse(x)).catch(() => null) : null; };
@@ -501,7 +502,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20261228d');
+const office = () => import('./office.js?v=20261228e');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -1183,26 +1184,6 @@ function kassPage() {
     daySchedule(day, `مسابقات ${dateText(day)}`), ...pages.length ? preview([...pages, ...phonePages]) : phonePages.length ? preview(phonePages) : []];
 }
 
-// ---------- labels for the numbered boxes, for the admin login only
-let labelsReady;
-function boxesPage() {
-  const all = DATA.boxes.map((name, i) => ({ n: i + 1, name })), on = ui.boxes || all.map(b => b.n), whole = on.length === all.length, size = ui.label || 'label', head = h('div', { class: 'head' }, h('h1', {}, 'ليبل الصناديق'));
-  labelsReady ||= Promise.all([document.fonts.load('900 20px Tajawal', 'مرمي 0'), ...LARGE.map(([id]) => picture(id))]).then(() => { labelsReady.done = true; if (page === 'boxes') render(); }, () => { labelsReady = null; toast('ما قدرت أحمل تصميم الليبل. تأكد من النت وافتح الصفحة من جديد', true); });
-  if (!labelsReady.done) return [head, h('section', { class: 'card' }, h('p', { class: 'muted' }, 'جاري تجهيز الليبل...'))];
-  const show = list => { const y = scrollY; ui.boxes = list && list.sort((a, b) => a - b); render(); scrollTo(0, y); };
-  // The same way as choosing groups: with every box chosen, a tap starts a new choice with that box alone.
-  const tap = n => show(whole ? [n] : on.includes(n) ? on.length > 1 ? on.filter(x => x !== n) : on : [...on, n]);
-  const picked = all.filter(b => on.includes(b.n)), pages = labelPages(size, picked), name = labelName(size, picked);
-  return [head,
-    h('section', { class: 'card' }, pick('المقاس', SIZES, size, v => { ui.label = v; render(); }),
-      h('p', { class: 'muted' }, size === 'label' ? 'كل ورقة A4 لصندوق واحد مكرر 30 مرة، ومعها خطوط القص.' : `كل ورقة ${size.toUpperCase()} بالعرض لصندوق واحد.`),
-      h('fieldset', { class: 'choose' }, h('legend', {}, 'اختر صندوق أو أكثر'), h('div', { class: 'chips boxes' }, h('button', { type: 'button', 'aria-pressed': String(whole), onclick: () => show(whole ? [1] : null) }, 'الكل'), all.map(b => h('button', { type: 'button', 'aria-pressed': String(!whole && on.includes(b.n)), onclick: () => tap(b.n) }, h('b', {}, b.n), ' ', b.name))),
-        h('p', { class: 'muted' }, `المختار: ${whole ? `كل الصناديق (${all.length})` : picked.length === 1 ? `صندوق ${picked[0].n} ${picked[0].name}` : plural(picked.length, '', 'صندوقين', 'صناديق', 'صندوق')}`)),
-      h('div', { class: 'row exports' }, button('طباعة', () => print(pages, name), 'btn big'), button('PDF', () => pdf(pages, name))),
-      h('p', { class: 'muted' }, 'اطبع بمقاس 100% (الحجم الفعلي) حتى يطلع القص مضبوط.')),
-    ...preview(pages)];
-}
-
 // ---------- transfers of ownership: those recorded before the site, then those made here
 const dayMonth = s => s.slice(0, 10).split('-').reverse().map(Number).join('-');
 function transfers() {
@@ -1549,7 +1530,7 @@ function backup() {
     const own = o => Object.entries(o || {}).filter(([k]) => names.has(k.split('|')[0])), count = [`${own(x.draws).length} قرعة`, `${own(x.results).length} نتيجة`, `${Object.keys(x.edits || {}).length} سجل معدل`].join('، ');
     if (!await ask({ title: 'استرجاع من ملف', body: `الملف فيه ${count}. يحل محل نفس القرعات والنتائج والتعديلات على هذا الجهاز، والباقي ما يتغير. القرعات القديمة تنحفظ في السجل.`, yes: 'استرجاع', danger: true })) return;
     save(s => { for (const [k, d] of own(x.draws)) { if (s.draws[k]) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); s.draws[k] = { groups: d.groups, label: d.label === 'الشوط' ? 'الشوط' : 'المجموعة', at: String(d.at || ''), approved: !!d.approved, ...(d.edited ? { edited: String(d.edited) } : {}) }; } for (const [k, v] of own(x.finalists)) if (Array.isArray(v)) s.finalists[k] = v.filter(i => typeof i === 'string'); for (const [k, v] of own(x.results)) if (v?.marks) s.results[k] = v; for (const [k, v] of own(x.set)) s.set[k] = v; const seen = new Set((s.shifts || []).map(y => y.at + y.k)); s.shifts = [...s.shifts || [], ...(x.shifts || []).filter(y => !seen.has(y.at + y.k))]; const did = new Set((s.acts || []).map(y => y.at + y.k + y.col)); s.acts = [...s.acts || [], ...(x.acts || []).filter(y => !did.has(y.at + y.k + y.col))].sort((a, b) => a.at < b.at ? -1 : 1); });
-    if (x.edits) await saveSealed(s => { for (const [k, v] of Object.entries(x.edits)) s.edits[k] = { ...s.edits[k], ...v }; const has = new Set(s.log.map(l => l.at + l.k + l.col)); s.log = [...s.log, ...(x.log || []).filter(l => !has.has(l.at + l.k + l.col))].sort((a, b) => a.at < b.at ? 1 : -1); Object.assign(s.kin, x.kin); Object.assign(s.teams, x.teams); Object.assign(s.gone, x.gone); for (const [c, list] of Object.entries(x.added || {})) s.added[c] = [...(s.added[c] || []).filter(a => !list.some(b => b.k === a.k)), ...list]; const seen = new Set(s.moves.map(m => m.at + m.k)); s.moves = [...s.moves, ...(x.moves || []).filter(m => !seen.has(m.at + m.k))].sort((a, b) => a.at < b.at ? 1 : -1); });
+    if (x.edits) await saveSealed(s => { for (const [k, v] of Object.entries(x.edits)) s.edits[k] = { ...s.edits[k], ...v }; const has = new Set(s.log.map(l => l.at + l.k + l.col)); s.log = [...s.log, ...(x.log || []).filter(l => !has.has(l.at + l.k + l.col))].sort((a, b) => a.at < b.at ? 1 : -1); Object.assign(s.kin, x.kin); Object.assign(s.teams, x.teams); Object.assign(s.boxes, x.boxes); Object.assign(s.gone, x.gone); for (const [c, list] of Object.entries(x.added || {})) s.added[c] = [...(s.added[c] || []).filter(a => !list.some(b => b.k === a.k)), ...list]; const seen = new Set(s.moves.map(m => m.at + m.k)); s.moves = [...s.moves, ...(x.moves || []).filter(m => !seen.has(m.at + m.k))].sort((a, b) => a.at < b.at ? 1 : -1); });
     render(); toast('رجعت البيانات من الملف');
   } });
   const due = pending();
@@ -1628,7 +1609,7 @@ function trials() {
     const x = hasA && a.checked, y = hasB && b.checked, z = hasC && c.checked; if (!x && !y && !z) throw new Error('اختر وش تمسح أولًا');
     if (!await ask({ title: 'مسح التجارب', body: [`ينمسح من ${link ? 'كل أجهزتك المربوطة' : 'هذا الجهاز'}: ${[x && 'النتائج', y && 'تعديلات البيانات', z && 'القرعات غير المعتمدة'].filter(Boolean).join('، ')}.`, kept.length ? `تبقى القرعة المعتمدة: ${names(kept)}.` : 'ما في قرعة معتمدة على هذا الجهاز.', 'البيانات المنشورة على الموقع ما تتغير.'], yes: 'مسح', danger: true })) return;
     if (!store(localStorage, TRASH, JSON.stringify(await seal({ saved, sealed })))) throw new Error('المتصفح رفض حفظ نسخة للتراجع، فما مسحت شيء');
-    if (y) await saveSealed(() => { sealed = { ...none(), teams: sealed.teams }; });
+    if (y) await saveSealed(() => { sealed = { ...none(), teams: sealed.teams, boxes: sealed.boxes }; });
     save(s => { if (x) { s.results = {}; s.finalists = {}; for (const id of Object.keys(s.draws)) if (!base(id)) delete s.draws[id]; } if (y) s.shifts = []; const at = new Date().toISOString(); s.wiped = { ...s.wiped, ...(x ? { results: at } : {}), ...(y ? { data: at } : {}) }; if (z) for (const [id] of loose) delete s.draws[id]; });
     ui.group = {}; render(); toast('انمسحت التجارب');
   };
@@ -1641,17 +1622,23 @@ function trials() {
 const TABS = [['draw', 'القرعة', drawTab], ['sheets', 'الكشوف', sheetsTab], ['results', 'النتائج', resultsTab], ['data', 'البيانات', dataTab], ['keep', 'الحفظ', () => [linkCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]]];
 let page = 'home';
 function go(c) { page = ''; comp = c; stage = 'main'; ui.search = ''; render(); scrollTo(0, 0); }
-const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], enter: ['إدخال النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], review: ['مراجعة البيانات', () => reviewPage()], teams: ['كشف الفرق', () => teamsPage()], boxes: ['ليبل الصناديق', () => boxesPage()], staff: ['شغل الموظفين', () => staffPage()], keep: ['حفظ وإرسال', () => [h('div', { class: 'head' }, h('h1', {}, 'حفظ الشغل وإرساله')), linkCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]] };
+const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], enter: ['إدخال النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], review: ['مراجعة البيانات', () => reviewPage()], teams: ['كشف الفرق', () => teamsPage()], boxes: ['ليبل الصناديق', () => boxesView({ names: DATA.boxes, edits: sealed.boxes, linked: !!link, link: () => visit('keep'), keep: async (id, x) => { await saveSealed(s => { s.boxes = { ...s.boxes, [id]: { ...x, at: new Date().toISOString(), by: me.name } }; }); render(); } }, () => page === 'boxes' && render(), { picture, print, pdf, preview, waButton, download, lib, office, XLSX })], staff: ['شغل الموظفين', () => staffPage()], keep: ['حفظ وإرسال', () => [h('div', { class: 'head' }, h('h1', {}, 'حفظ الشغل وإرساله')), linkCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]] };
 const MENU = [['شغل اليوم', ['home', 'enter', 'day', 'kass']], ['إدارة المهرجان', ['plan', 'teams', 'boxes', 'moves', 'review', 'staff', 'keep']]];
-const menu = () => MENU.map(([t, list]) => [t, list.filter(k => k === 'staff' ? !me.staff && DATA.staff : k !== 'boxes' || !me.staff && DATA.boxes)]);
+const menu = () => MENU.map(([t, list]) => [t, list.filter(k => k === 'staff' ? !me.staff && DATA.staff : k !== 'boxes' || DATA.boxes)]);
 const ICON = { back: '<path d="M5 12h14M13 6l6 6-6 6"/>', enter: '<path d="M9 5h11v15H4V5h5zM9 3h6v4H9zM8 14l3 3 5-6"/>', home: '<path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/>', find: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>', day: '<path d="M5 20V11M12 20V4M19 20v-6"/>', kass: '<path d="M3 11.500L21 4l-6 17-4-7z"/>', keep: '<path d="M12 15V4M7.500 8.500L12 4l4.500 4.500M4 14v6h16v-6"/>' };
 const icon = k => { const s = h('span', { class: 'ic', 'aria-hidden': 'true' }); s.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`; return s; };
+// After the site moved itself to a newer version, the page that was open opens again.
+function comeBack() {
+  const was = store(sessionStorage, 'marmi-return') && store(sessionStorage, 'marmi-at'), c = DATA.comps.find(x => x.name === was); store(sessionStorage, 'marmi-return', null);
+  if (c) { page = ''; comp = c; } else if (menu().some(([, list]) => list.includes(was))) page = was;
+}
 // The way back to the dashboard, on every page but the dashboard itself. The device's own back button does the same instead of leaving the site.
 const goHome = () => { document.activeElement?.blur(); visit('home'); };
 const back = cls => h('button', { type: 'button', class: `btn ghost back ${cls}`, 'aria-label': 'رجوع للوحة الرئيسية', onclick: goHome }, icon('back'), h('span', {}, cls === 'on-phone' ? 'رجوع' : 'اللوحة الرئيسية'));
 const onBack = () => { const d = document.querySelector('dialog[open]'); if (d) { d.close(); if (page !== 'home') history.pushState({ marmi: 1 }, ''); } else if (page !== 'home') goHome(); };
 const visit = p => { page = p; ui.day = ui.kass = ui.date = ui.enter = ''; ui.find = ''; render(); scrollTo(0, 0); }, openDay = () => visit('day');
 function render() {
+  store(sessionStorage, 'marmi-at', page || comp.name);
   for (const b of root.querySelectorAll('nav button')) b.setAttribute('aria-current', String(b.dataset.c === (page || comp.name)));
   for (const b of dock.querySelectorAll('[data-p]')) b.setAttribute('aria-current', String(b.dataset.p === page));
   paintWork();
@@ -1697,7 +1684,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261228d').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261228e').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
@@ -1713,5 +1700,5 @@ async function open(data) {
   hearReader(); addEventListener('online', signal); addEventListener('offline', signal); signal();
   navigator.storage?.persist?.().catch(() => {}); navigator.serviceWorker?.register(url('sw.js'), { updateViaCache: 'none' }).catch(e => console.warn(e));
   addEventListener('storage', async e => { if (e.key !== STORE && e.key !== SEALED) return; saved = latest(); if (e.key === SEALED && !lost.sealed) { await loadSealed(); setUp(); } if (!document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input'))) render(); });
-  addEventListener('popstate', onBack); root.append(h('footer', {}, versionLine())); render(); startSync(); check(true);
+  addEventListener('popstate', onBack); root.append(h('footer', {}, versionLine())); comeBack(); render(); startSync(); check(true);
 }

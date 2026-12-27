@@ -21,7 +21,7 @@ function lists(base = [], mine = [], theirs = [], path, clash) {
   return out;
 }
 // Values that only make sense whole: a draw, the marks of one bird, one corrected field.
-const whole = p => p[0] === 'draws' && p.length === 2 || p[0] === 'results' && (p[2] === 'marks' && p.length === 4 || p[2] === 'undo' && p.length === 4) || p[0] === 'edits' && p.length === 3 || p[0] === 'gone' && p.length === 2;
+const whole = p => p[0] === 'draws' && p.length === 2 || p[0] === 'results' && (p[2] === 'marks' && p.length === 4 || p[2] === 'undo' && p.length === 4) || p[0] === 'edits' && p.length === 3 || ['gone', 'boxes'].includes(p[0]) && p.length === 2;
 function three(base, mine, theirs, path, clash) {
   if (same(mine, theirs) || same(base, theirs)) return mine;
   if (same(base, mine)) return theirs;
@@ -33,6 +33,8 @@ function three(base, mine, theirs, path, clash) {
   if (mine === undefined) return theirs; if (theirs === undefined) return mine;
   // An approved draw is never replaced by one that is still a trial.
   if (path[0] === 'draws') { const take = !mine.approved === !theirs.approved ? stampOf(theirs) > stampOf(mine) : !!theirs.approved, [win, lose] = take ? [theirs, mine] : [mine, theirs]; if (!same(win.groups, lose.groups)) clash.push({ path, draw: true, lose }); return win; }
+  // The name of a box is a small thing: the newest one stays, without asking.
+  if (path[0] === 'boxes') return stampOf(theirs) > stampOf(mine) ? theirs : mine;
   if (path[0] === 'wiped' || path[0] === 'results' && path[2] === 'at') return mine > theirs ? mine : theirs;
   if (path[0] === 'results' && path[2] === 'done') return false;
   if (path[0] === 'results' && path[2] !== 'marks') return mine;
@@ -51,7 +53,7 @@ export function forget(doc, w, base) {
   if ((w.fresh || '') > (had.fresh || '')) { for (const [id, d] of Object.entries(x.draws)) if (!d.approved && stampOf(d) <= w.fresh) delete x.draws[id]; for (const z of Object.values(x.set)) { delete z.days; delete z.periods; } }
   return x;
 }
-const EMPTY = { draws: {}, finalists: {}, results: {}, set: {}, shifts: [], wiped: {}, edits: {}, log: [], kin: {}, added: {}, gone: {}, moves: [], acts: [], teams: {} };
+const EMPTY = { draws: {}, finalists: {}, results: {}, set: {}, shifts: [], wiped: {}, edits: {}, log: [], kin: {}, added: {}, gone: {}, moves: [], acts: [], teams: {}, boxes: {} };
 export const full = x => ({ ...structuredClone(EMPTY), ...x });
 export function join(base, mine, theirs) {
   // A device on an older version does not know a newer list, so what it leaves out is unchanged, not removed.

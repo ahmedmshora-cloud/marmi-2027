@@ -418,8 +418,8 @@ export function toSvg(p) {
 
 // ---------- pictures of the title bar and the block headings, for Excel and Word
 const loaded = new Map(), load = id => { if (!loaded.has(id)) loaded.set(id, new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = new URL(IMAGES[id][0], document.baseURI); })); return loaded.get(id); };
-async function picture(p, w, h) {
-  const k = 2.6, canvas = document.createElement('canvas'), c = canvas.getContext('2d'); canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); c.scale(k, k);
+export async function picture(p, w, h, k = 2.6, type = 'image/png') {
+  const canvas = document.createElement('canvas'), c = canvas.getContext('2d'); canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); c.scale(k, k); if (type === 'image/jpeg') { c.fillStyle = '#FFFFFF'; c.fillRect(0, 0, w, h); }
   for (const o of p.ops) {
     if (o.t === 'img') {
       const i = await load(o.id), s = i.naturalHeight / o.h, cap = Math.min(110, o.w / 2 - 1);
@@ -428,9 +428,9 @@ async function picture(p, w, h) {
       else { const n = i.naturalWidth, e = cap * s; c.drawImage(i, 0, 0, e, i.naturalHeight, o.x, o.y, cap, o.h); c.drawImage(i, e, 0, n - 2 * e, i.naturalHeight, o.x + cap - .2, o.y, o.w - 2 * cap + .4, o.h); c.drawImage(i, n - e, 0, e, i.naturalHeight, o.x + o.w - cap, o.y, cap, o.h); }
     } else if (o.t === 'rect') { c.beginPath(); c.roundRect(o.x, o.y, o.w, o.h, o.r || 0); if (o.fill) { c.fillStyle = o.fill; c.fill(); } if (o.stroke) { c.strokeStyle = o.stroke; c.lineWidth = .7; c.stroke(); } }
     else if (o.t === 'line') { c.strokeStyle = o.color; c.lineWidth = o.width; c.beginPath(); c.moveTo(o.x1, o.y1); c.lineTo(o.x2, o.y2); c.stroke(); }
-    else if (o.t === 'txt') { c.font = `${o.bold ? 700 : 400} ${o.size}px Tajawal`; c.fillStyle = o.color; c.direction = o.ltr ? 'ltr' : 'rtl'; c.textAlign = o.align === 'r' ? 'right' : o.align === 'l' ? 'left' : 'center'; c.fillText(o.s, o.x, o.y); }
+    else if (o.t === 'txt') { c.font = `${o.heavy ? 900 : o.bold ? 700 : 400} ${o.size}px Tajawal`; c.fillStyle = o.color; c.direction = o.ltr ? 'ltr' : 'rtl'; c.textAlign = o.align === 'r' ? 'right' : o.align === 'l' ? 'left' : 'center'; c.fillText(o.s, o.x, o.y); }
   }
-  const blob = await new Promise(ok => canvas.toBlob(ok, 'image/png'));
+  const blob = await new Promise(ok => canvas.toBlob(ok, type, .92));
   return { data: await blob.arrayBuffer(), w, h };
 }
 // The whole head of a page, `w` wide on paper, as one picture: Excel and Word show it above the table.
