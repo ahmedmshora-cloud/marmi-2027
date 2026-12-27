@@ -14,6 +14,8 @@ import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './
 import { boxesView } from './boxes.js?v=20261228m';
 import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, sizesOf, sizeLine } from './shifts.js?v=20261228m';
 import { moveBird } from './move.js?v=20261228m';
+import { openPurse } from './purse.js?v=20261228m';
+import { financeView, leaveFinance } from './finance.js?v=20261228m';
 import { figures, statsView, statsSheets } from './stats.js?v=20261228m';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
@@ -1688,9 +1690,35 @@ function trials() {
 const TABS = [['draw', 'القرعة', drawTab], ['sheets', 'الكشوف', sheetsTab], ['results', 'النتائج', resultsTab], ['data', 'البيانات', dataTab], ['keep', 'الحفظ', () => [linkCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]]];
 let page = 'home';
 function go(c) { page = ''; comp = c; stage = 'main'; ui.search = ''; render(); scrollTo(0, 0); }
-const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], stats: ['الإحصائيات', () => statsPage()], enter: ['إدخال النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], shifts: ['تحركات القرعة', () => shiftsPage()], review: ['مراجعة البيانات', () => reviewPage()], teams: ['كشف الفرق', () => teamsPage()], boxes: ['ليبل الصناديق', () => boxesView({ names: DATA.boxes, edits: sealed.boxes, linked: !!link, link: () => visit('keep'), keep: async (id, x) => { await saveSealed(s => { s.boxes = { ...s.boxes, [id]: { ...x, at: new Date().toISOString(), by: me.name } }; }); render(); } }, () => page === 'boxes' && render(), { picture, print, pdf, preview, waButton, download, lib, office, XLSX })], staff: ['شغل الموظفين', () => staffPage()], keep: ['حفظ وإرسال', () => [h('div', { class: 'head' }, h('h1', {}, 'حفظ الشغل وإرساله')), linkCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]] };
-const MENU = [['شغل اليوم', ['home', 'stats', 'enter', 'day', 'kass']], ['إدارة المهرجان', ['plan', 'shifts', 'teams', 'boxes', 'moves', 'review', 'staff', 'keep']]];
-const menu = () => MENU.map(([t, list]) => [t, list.filter(k => k === 'staff' ? !me.staff && DATA.staff : k !== 'boxes' || DATA.boxes)]);
+// ---------- المالية: for the admin login only. Staff do not get the prizes, the page or the key.
+let purse = null;
+async function openMoney() {
+  if (me.staff || !DATA.finance) return;
+  const again = () => { if (page === 'money' && !document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input,select,textarea'))) { const y = scrollY; render(); scrollTo(0, y); } };
+  try { purse = await openPurse({ secret: vault.secret, token: () => link, changed: again }); } catch (e) { console.warn(e); toast(e.message, true); return; }
+  setInterval(() => { if (page === 'money' && document.visibilityState === 'visible') purse.sync(); }, 20000);
+}
+// Shows another competition and round to the pages that work on the open one, and puts the open one back.
+function during(c, s, work) { const was = [comp, stage]; [comp, stage] = [c, s]; try { return work(); } finally { [comp, stage] = was; } }
+// The winners of a competition as its results stand now: the last round, and in هدد التحدي everyone who went through as well.
+function prizeWinners(name) {
+  const c = DATA.comps.find(x => x.name === name); if (!c) return null;
+  const last = stagesOf(c).at(-1), w = winners(c.kind, orderOf(c, last), marksOf(c, last)), map = byKey.get(c.name), line = (k, more) => { const r = map.get(birdOf(k)), x = personOf(c, r.v); return { key: `${birdOf(k)}${more.kind ? '|t' : ''}`, name: x.o || x.n, team: x.t, nid: x.id, ...more }; };
+  const lines = w.keys.map((k, i) => k && map.has(birdOf(k)) && line(k, { kind: '', rank: i + 1 })).filter(Boolean), done = !!saved.results[slot(c, last)]?.done;
+  if (c.kind !== 'hadad') return { lines, done, tie: w.tie };
+  const groups = orderOf(c, 'main'), went = passed(c, 'main').keys.map(k => line(k, { kind: 'through', group: groups.findIndex(g => g.includes(k)) + 1 }));
+  return { lines: [...lines, ...went], done: lines.length ? done : !!saved.results[slot(c, 'main')]?.done };
+}
+// The results that go with a payment letter, as the results page prints them.
+function prizeResults(name) {
+  const c = DATA.comps.find(x => x.name === name); if (!c) return []; const last = stagesOf(c).at(-1), make = (s, types) => during(c, s, () => types.flatMap(t => { const y = resultTable(t); if (!y.rows.length) return []; return sheetPages(c.kind, 'names', [{ title: y.title, tab: 'النتائج', rows: y.rows, foot: y.foot }], { ...options(), noun: '', date: dayOf(c, s, 1) ? dateText(dayOf(c, s, 1)) : '', cols: y.cols }); }));
+  return [...winners(c.kind, orderOf(c, last), marksOf(c, last)).keys.some(Boolean) ? make(last, ['win', 'full']) : [], ...c.kind === 'hadad' ? make('main', ['main']) : []];
+}
+const moneyPage = () => financeView({ prizes: DATA.finance, purse, site: prizeWinners, races: DATA.comps.map(c => [c.name, nice(c)]), names: () => new Map(DATA.comps.flatMap(c => c.rows.map(r => personOf(c, r.v))).filter(x => x.o || x.n).map(x => [x.o || x.n, x])), today, dateText, again: () => page === 'money' && render(), link: () => visit('keep') },
+  { print, pdfFile, preview, download, lib, office, results: prizeResults, XLSX, year: YEAR });
+const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], stats: ['الإحصائيات', () => statsPage()], enter: ['إدخال النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], shifts: ['تحركات القرعة', () => shiftsPage()], review: ['مراجعة البيانات', () => reviewPage()], teams: ['كشف الفرق', () => teamsPage()], boxes: ['ليبل الصناديق', () => boxesView({ names: DATA.boxes, edits: sealed.boxes, linked: !!link, link: () => visit('keep'), keep: async (id, x) => { await saveSealed(s => { s.boxes = { ...s.boxes, [id]: { ...x, at: new Date().toISOString(), by: me.name } }; }); render(); } }, () => page === 'boxes' && render(), { picture, print, pdf, preview, waButton, download, lib, office, XLSX })], money: ['المالية', () => moneyPage()], staff: ['شغل الموظفين', () => staffPage()], keep: ['حفظ وإرسال', () => [h('div', { class: 'head' }, h('h1', {}, 'حفظ الشغل وإرساله')), linkCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]] };
+const MENU = [['شغل اليوم', ['home', 'stats', 'enter', 'day', 'kass']], ['إدارة المهرجان', ['plan', 'shifts', 'teams', 'boxes', 'moves', 'review', 'money', 'staff', 'keep']]];
+const menu = () => MENU.map(([t, list]) => [t, list.filter(k => k === 'money' ? !!purse : k === 'staff' ? !me.staff && DATA.staff : k !== 'boxes' || DATA.boxes)]);
 const ICON = { back: '<path d="M5 12h14M13 6l6 6-6 6"/>', enter: '<path d="M9 5h11v15H4V5h5zM9 3h6v4H9zM8 14l3 3 5-6"/>', home: '<path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/>', find: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>', day: '<path d="M5 20V11M12 20V4M19 20v-6"/>', kass: '<path d="M3 11.500L21 4l-6 17-4-7z"/>', keep: '<path d="M12 15V4M7.500 8.500L12 4l4.500 4.500M4 14v6h16v-6"/>' };
 const icon = k => { const s = h('span', { class: 'ic', 'aria-hidden': 'true' }); s.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`; return s; };
 // After the site moved itself to a newer version, the page that was open opens again.
@@ -1702,7 +1730,7 @@ function comeBack() {
 const goHome = () => { document.activeElement?.blur(); visit('home'); };
 const back = cls => h('button', { type: 'button', class: `btn ghost back ${cls}`, 'aria-label': 'رجوع للوحة الرئيسية', onclick: goHome }, icon('back'), h('span', {}, cls === 'on-phone' ? 'رجوع' : 'اللوحة الرئيسية'));
 const onBack = () => { const d = document.querySelector('dialog[open]'); if (d) { d.close(); if (page !== 'home') history.pushState({ marmi: 1 }, ''); } else if (page !== 'home') goHome(); };
-const visit = p => { page = p; ui.day = ui.kass = ui.date = ui.enter = ''; ui.find = ''; render(); scrollTo(0, 0); }, openDay = () => visit('day');
+const visit = p => { leaveFinance(); page = p; ui.day = ui.kass = ui.date = ui.enter = ''; ui.find = ''; render(); scrollTo(0, 0); }, openDay = () => visit('day');
 function render() {
   store(sessionStorage, 'marmi-at', page || comp.name);
   for (const b of root.querySelectorAll('nav button')) b.setAttribute('aria-current', String(b.dataset.c === (page || comp.name)));
@@ -1753,6 +1781,7 @@ async function open(data) {
   await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261228m').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
+  await openMoney();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
   const out = () => { store(sessionStorage, SESSION, null); store(sessionStorage, 'marmi', null); location.reload(); };
   view = h('main');

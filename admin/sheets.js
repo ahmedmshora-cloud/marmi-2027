@@ -437,7 +437,7 @@ export async function picture(p, w, h, k = 2.6, type = 'image/png') {
 // The whole head of a page, `w` wide on paper, as one picture: Excel and Word show it above the table.
 export const HEAD = BRAND + 7.5 + HERO + 3;
 export const headPicture = (title, facts, w = PORTRAIT[0] - SIDE * 2) => { const p = new Page([w, HEAD]); headOf(p, w, title, facts); for (const o of p.ops) { o.x -= SIDE; o.y -= TOP; } return picture(p, w, HEAD); };
-export { factsOf, fit };
+export { factsOf, fit, PORTRAIT };
 export const sectionPicture = (title, look, h = 25, w = PORTRAIT[0] - SIDE * 2) => { const p = new Page([w, h]); section(p, 0, 0, w, h, title, look); return picture(p, w, h); };
 
 // ---------- PDF
@@ -459,7 +459,7 @@ export async function toPdf(pages, { PDFLib, fontkit, title }) {
   doc.registerFontkit(fontkit); doc.setTitle(title); doc.setLanguage('ar'); doc.catalog.getOrCreateViewerPreferences().setReadingDirection('R2L'); // pages side by side start from the right
   const get = async u => (await fetch(new URL(u, document.baseURI))).arrayBuffer();
   const used = [...new Set(pages.flatMap(p => p.ops.filter(o => o.t === 'img').map(o => o.id)))], dark = pages.some(p => p.ops.some(o => o.heavy)), [reg, bold, black, ...files] = await Promise.all([get('admin/fonts/Tajawal-Regular.ttf'), get('admin/fonts/Tajawal-Bold.ttf'), dark && get('admin/fonts/Tajawal-Black.ttf'), ...used.map(id => get(IMAGES[id][0]))]);
-  const fonts = { r: await doc.embedFont(reg), b: await doc.embedFont(bold), ...(dark ? { h: await doc.embedFont(black) } : {}) }, img = {}; for (const [i, id] of used.entries()) img[id] = await doc.embedPng(files[i]);
+  const fonts = { r: await doc.embedFont(reg), b: await doc.embedFont(bold), ...(dark ? { h: await doc.embedFont(black) } : {}) }, img = {}; for (const [i, id] of used.entries()) img[id] = await (new Uint8Array(files[i])[0] === 0xff ? doc.embedJpg(files[i]) : doc.embedPng(files[i])); // photographs are JPEG
   const col = h => rgb(...[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255));
   for (const p of pages) {
     const page = doc.addPage([p.w, p.h]), Y = y => p.h - y;
