@@ -1,22 +1,22 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261228r';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261228r';
-import { people, pairKey } from './kin.js?v=20261228r';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called } from './records.js?v=20261228r';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261228r';
-import { scan, listen, refIn, digits } from './scan.js?v=20261228r';
-import { check, versionLine } from './fresh.js?v=20261228r';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261228r';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261228r';
-import { findings } from './review.js?v=20261228r';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261228r';
-import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261228r';
-import { boxesView } from './boxes.js?v=20261228r';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, sizesOf, sizeLine } from './shifts.js?v=20261228r';
-import { moveBird } from './move.js?v=20261228r';
-import { openPurse } from './purse.js?v=20261228r';
-import { financeView, leaveFinance } from './finance.js?v=20261228r';
-import { figures, statsView, statsSheets } from './stats.js?v=20261228r';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261228s';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261228s';
+import { people, pairKey } from './kin.js?v=20261228s';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called } from './records.js?v=20261228s';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261228s';
+import { scan, listen, refIn, digits } from './scan.js?v=20261228s';
+import { check, versionLine } from './fresh.js?v=20261228s';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261228s';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261228s';
+import { findings } from './review.js?v=20261228s';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261228s';
+import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261228s';
+import { boxesView } from './boxes.js?v=20261228s';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, sizesOf, sizeLine } from './shifts.js?v=20261228s';
+import { moveBird } from './move.js?v=20261228s';
+import { openPurse } from './purse.js?v=20261228s';
+import { financeView, leaveFinance } from './finance.js?v=20261228s';
+import { figures, statsView, statsSheets } from './stats.js?v=20261228s';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -510,7 +510,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20261228r');
+const office = () => import('./office.js?v=20261228s');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -979,11 +979,11 @@ function tradedWith(k) {
   const b = mine.find(x => x.at === a.at && x.k !== k && x.from[0] === a.to[0] && x.from[1] === a.to[1]), here = placeIn(G, k); if (!b || last(b.k) !== b) return null;
   const there = placeIn(G, b.k); return here && there && here[0] === a.to[0] && here[1] === a.to[1] && there[0] === a.from[0] && there[1] === a.from[1] && !marksOf()[b.k] ? b.k : null;
 }
-// A bird with any result but absent has taken part. Its chip is not offered again, even where the participant registered the same chip twice.
+// A bird with any result but absent has taken part. It is not offered again. Where the participant registered one chip twice, the other entry stays until it has a result too.
 const tookPart = m => !!m && m.s !== 'غ';
 function chooseBird(k, done) {
   const map = byKey.get(comp.name), r = map.get(k), label = drawOf().label, M = marksOf(), groups = drawOf().groups;
-  const others = otherBirds(k), ran = new Set([k, ...others].filter(z => tookPart(M[z])).flatMap(z => chips(map.get(z)))), over = z => tookPart(M[z]) || chips(map.get(z)).some(x => ran.has(x)), gone = others.filter(over).map(z => chipText(map.get(z)));
+  const others = otherBirds(k), over = z => tookPart(M[z]), gone = others.filter(over).map(z => chipText(map.get(z)));
   const list = others.filter(z => !over(z)).map(z => { const [g, n] = placeIn(groups, z), m = M[z], day = dayOf(comp, stage, g); return { z, r: map.get(z), done: m && (STATUS[m.s] || 'له نتيجة'), where: `${label} ${g}، الترتيب ${n}${day ? ` · ${dateText(day).replace(/ \d{4}$/, '')}` : ''}` }; }).sort((a, b) => !!a.done - !!b.done);
   const cards = h('div', { class: 'cards' }), look = q => { const w = fold(q).trim(), hits = list.filter(x => !w || fold(`${x.r.c} ${x.r.no} ${x.where}`).includes(w));
     cards.replaceChildren(...hits.map(x => h('button', { type: 'button', class: 'record bird-pick', disabled: !!x.done, onclick: () => { d.close(); done(x.z); } }, h('b', {}, h('bdi', { dir: 'ltr' }, chipText(x.r))), h('span', {}, x.where), h('small', {}, `${x.r.b} · طلب ${x.r.no}${x.done ? ` · ${x.done}، له نتيجة مسجلة` : ''}`))), hits.length ? '' : h('p', { class: 'muted center' }, w && gone.some(x => fold(x).includes(w)) ? 'هذي الشريحة شاركت، وما تنفع للتبديل' : list.length ? 'ما في شريحة بهذا الرقم لنفس المشارك' : 'ما بقت شرائح لهذا المشارك، كلها شاركت')); };
@@ -1781,7 +1781,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261228r').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261228s').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney();
