@@ -1,0 +1,92 @@
+// The detailed statistics. Every number is worked out from the registrations and the draws as they stand, so a change anywhere shows here by itself.
+// The view-only login gets the same figures, worked out when the site is published: totals and names of participants only, never phones, IDs or reasons.
+import { h, plural } from './ui.js?v=20261228j';
+
+export const KINDS = { hadad: 'هدد التحدي', dawo: 'الدعو', tala: 'الطلع', saluki: 'السلوقي' };
+const NONE = 'غير مسجل', DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const dayText = (d, full = true) => { const [y, m, n] = d.split('-').map(Number); return `${full ? DAYS[new Date(y, m - 1, n).getDay()] + ' ' : ''}${n} ${MONTHS[m - 1]}`; };
+const tally = (list, of) => { const n = new Map(); for (const x of list) { const k = of(x) || NONE; n.set(k, (n.get(k) || 0) + 1); } return [...n].sort((a, b) => (a[0] === NONE) - (b[0] === NONE) || b[1] - a[1]); };
+const isoDay = v => { const s = String(v || ''), a = s.match(/^(\d{4})-(\d\d)-(\d\d)/), b = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return a ? a[0] : b ? `${b[3]}-${b[2].padStart(2, '0')}-${b[1].padStart(2, '0')}` : ''; };
+// One name for a colour written in two ways.
+const COLORS = { حمراء: 'أحمر', حمرى: 'أحمر', صفراء: 'أصفر', صفرى: 'أصفر', زرقاء: 'أزرق', سودا: 'أسود', سوداء: 'أسود', بيضاء: 'أبيض', مخططة: 'مخطط' };
+const SOURCES = ['تسجيل مبكر', 'تسجيل الإمارات', 'تسجيل الكويت', 'تسجيل اليوم الأول', 'تسجيل اليوم الثاني', 'تسجيل اليوم الثالث', 'تسجيل اليوم الرابع'];
+
+// `title` names a competition, and `groups` gives its groups as [birds, day, 'am' or 'pm'].
+export function figures(comps, { title, groups }) {
+  const every = comps.flatMap(c => c.rows.map(r => ({ c, r, who: r.t || r.n }))), who = l => new Set(l.map(x => x.who)).size, val = (c, r, col) => String(r.v[c.cols.indexOf(col)] ?? '').trim(), of = kind => every.filter(x => x.c.kind === kind), days = new Map();
+  const list = comps.map(c => {
+    const mine = every.filter(x => x.c === c), g = groups(c), on = [...new Set(g.map(x => x[1]).filter(Boolean))].sort();
+    for (const [n, d, p] of g) if (d) { const x = days.get(d) || [0, 0]; x[p === 'pm' ? 1 : 0] += n; days.set(d, x); }
+    return { title: title(c), kind: c.kind, n: mine.length, people: who(mine), groups: g.length, from: on[0] || '', to: on.at(-1) || '', days: on.length };
+  });
+  const H = of('hadad'), src = x => val(x.c, x.r, 'الكشف') || NONE, sources = tally(H, src).sort((a, b) => (SOURCES.indexOf(a[0]) + 1 || 99) - (SOURCES.indexOf(b[0]) + 1 || 99));
+  const teams = tally(every.filter(x => x.r.t), x => x.r.t).map(([t, n]) => { const k = every.filter(x => x.r.t === t); return [t, n, ...Object.keys(KINDS).map(z => k.filter(x => x.c.kind === z).length)]; }).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ar'));
+  const people = tally(every, x => x.who), band = [['مشاركة واحدة', 1, 1], ['مشاركتين', 2, 2], ['3 إلى 5', 3, 5], ['6 إلى 10', 6, 10], ['أكثر من 10', 11, 1e9]];
+  return {
+    total: every.length, birds: new Set(every.map(x => x.r.k)).size, people: new Set(every.filter(x => !x.r.t).map(x => x.who)).size, teams, list,
+    kinds: Object.keys(KINDS).map(k => [k, of(k).length]), nats: tally(H, x => val(x.c, x.r, 'الجنسية')).map(([t, n]) => [t, n, sources.map(([s]) => H.filter(x => src(x) === s && (val(x.c, x.r, 'الجنسية') || NONE) === t).length)]), sources,
+    dates: tally(every.filter(x => x.c.kind !== 'hadad'), x => isoDay(val(x.c, x.r, 'تاريخ التسجيل'))).sort((a, b) => a[0] < b[0] ? -1 : 1), days: [...days].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([d, x]) => [d, ...x]),
+    bands: band.map(([t, a, b]) => [t, people.filter(([, n]) => n >= a && n <= b).length]), top: tally(every.filter(x => !x.r.t), x => x.who).slice(0, 10),
+    types: tally(of('dawo'), x => val(x.c, x.r, 'نوع الصقر')), colors: tally(of('saluki'), x => (c => COLORS[c] || c)(val(x.c, x.r, 'اللون'))), sexes: tally(of('saluki'), x => val(x.c, x.r, 'الجنس')),
+  };
+}
+const pct = (n, all) => { const x = all ? n / all * 100 : 0; return `${x && x < 10 ? x.toFixed(1) : Math.round(x)}%`; };
+const spanOf = x => !x.from ? 'بدون موعد' : x.from === x.to ? dayText(x.from) : `${dayText(x.from, false)} إلى ${dayText(x.to, false)}`;
+
+// ---------- the page, the same in both logins
+const CSS = `.stx{--s-hadad:light-dark(#a81f4d,#d9557f);--s-dawo:light-dark(#b8801c,#b3801f);--s-tala:light-dark(#128a68,#2f9a7c);--s-saluki:light-dark(#7b5fc4,#8f78d8);--track:light-dark(#efe6da,#3a2f2d);display:grid;gap:16px;line-height:1.5}.stx *{box-sizing:border-box;min-width:0}
+.stx section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;scroll-margin-top:12px}.stx h2{margin:0 0 4px;font-size:23px;font-weight:700}.stx h3{margin:0 0 10px;font-size:18px;font-weight:700}.stx .hint{margin:0 0 14px;color:var(--mute);font-size:16px}
+.stx .hero{background:linear-gradient(120deg,#5f0c25,#8a1538 60%,#a3214a);color:#fff;border:0;border-bottom:4px solid #d3a248;display:grid;grid-template-columns:minmax(200px,1fr) 2.4fr;gap:16px 30px;align-items:center}.stx .hero>div:first-child b{display:block;font-size:clamp(52px,8vw,78px);line-height:1;color:#f6d88f;font-weight:700}.stx .hero>div:first-child span{font-size:20px;font-weight:700}
+.stx .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stx .facts div{background:#ffffff1a;border-radius:13px;padding:11px 14px 8px}.stx .facts b{display:block;font-size:28px;line-height:1.15;font-weight:700}.stx .facts span{font-size:16px}
+.stx .jump{display:flex;flex-wrap:wrap;gap:8px}.stx .jump button{font:inherit;font-weight:700;font-size:17px;min-height:46px;padding:4px 18px;border:1px solid var(--line);border-radius:24px;background:var(--card);color:var(--ink);cursor:pointer}.stx .jump button:hover{border-color:#c08a35}
+.stx .split{display:flex;gap:2px;height:46px;border-radius:10px;overflow:hidden}.stx .split i{background:var(--c)}.stx .key{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}.stx .key div{border-inline-start:5px solid var(--c);padding-inline-start:12px}.stx .key b{display:block;font-size:26px;line-height:1.2;font-weight:700}.stx .key span{font-size:16.5px}
+.stx .two{display:grid;grid-template-columns:1fr 1fr;gap:26px 40px}.stx .cols{columns:2;column-gap:40px}.stx .cols .b{break-inside:avoid}
+.stx .b{display:grid;grid-template-columns:var(--n,170px) 1fr auto;gap:4px 14px;align-items:center;padding:7px 0;font-size:17px}.stx .b>span{overflow-wrap:anywhere}.stx .b u{display:flex;gap:2px;height:16px;border-radius:4px;background:var(--track);text-decoration:none;overflow:hidden}.stx .b u i{background:var(--c,var(--s-hadad));border-radius:0;min-width:3px}.stx .b>b{display:flex;gap:8px;align-items:baseline;font-weight:700;font-variant-numeric:tabular-nums}.stx .b>b span{min-width:34px}.stx .b>b small{min-width:44px;font-weight:400;color:var(--mute);font-size:15.5px}.stx .b em{grid-column:1/-1;font-style:normal;color:var(--mute);font-size:15.5px;margin-top:-4px}
+.stx .kind{margin:18px 0 2px;display:flex;align-items:center;gap:10px}.stx .kind::before{content:'';width:13px;height:13px;border-radius:4px;background:var(--c)}.stx .lg{display:flex;gap:8px 24px;flex-wrap:wrap;margin-bottom:10px;font-size:16px}.stx .lg span::before{content:'';display:inline-block;width:13px;height:13px;border-radius:4px;background:var(--c);margin-inline-end:8px;vertical-align:-1px}
+.stx .wide{overflow-x:auto;margin-top:20px}.stx table{border-collapse:collapse;width:100%;background:none}.stx th,.stx td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:center;font-size:16.5px;font-weight:400;line-height:1.5;white-space:nowrap;font-variant-numeric:tabular-nums}.stx th{background:var(--sand);color:var(--ink);font-weight:700}.stx th:first-child,.stx td:first-child{text-align:start;font-weight:700}.stx tfoot td{font-weight:700;border-top:2px solid #c08a35;border-bottom:0}.stx td.z{color:var(--mute)}
+.stx details{margin-top:14px}.stx summary{cursor:pointer;font-weight:700;color:light-dark(#8a1538,#f3d88f);min-height:44px;display:flex;align-items:center}.stx summary::before{content:'▾';margin-inline-end:8px}
+@media(max-width:760px){.stx section{padding:18px 15px}.stx .hero,.stx .two{grid-template-columns:1fr}.stx .facts{grid-template-columns:1fr 1fr}.stx .key{grid-template-columns:1fr 1fr}.stx .cols{columns:1}.stx .b{grid-template-columns:1fr auto;gap:3px 12px}.stx .b u{grid-column:1/-1;grid-row:2}.stx .b>b span,.stx .b>b small{min-width:0}.stx .b em{margin-top:0}}`;
+const color = k => `--c:var(--s-${k})`;
+// One line of a chart: its name, the bar and the number. `parts` are [number, colour].
+const bar = (name, n, top, all, c = 'hadad', { note, parts = [[n, c]], w } = {}) => h('div', { class: 'b', style: w ? `--n:${w}px` : '', title: `${name}: ${n}${all ? ` (${pct(n, all)})` : ''}` }, h('span', {}, name), h('u', { 'aria-hidden': 'true' }, parts.filter(p => p[0]).map(([v, k]) => h('i', { style: `width:${v / top * 100}%;${color(k)}` }))), h('b', {}, h('span', {}, n), all > 0 && h('small', {}, pct(n, all))), note && h('em', {}, note));
+const bars = (list, all, c, o) => { const top = Math.max(1, ...list.map(x => x[1])); return list.map(([t, n]) => bar(t, n, top, all, c, o)); };
+const table = (heads, rows, foot) => h('div', { class: 'wide', tabIndex: 0 }, h('table', {}, h('thead', {}, h('tr', {}, heads.map(t => h('th', {}, t)))), h('tbody', {}, rows.map(r => h('tr', {}, r.map(v => h('td', { class: v ? '' : 'z' }, v || '--'))))), foot && h('tfoot', {}, h('tr', {}, foot.map(v => h('td', {}, v || '--'))))));
+const short = s => s.replace(/^تسجيل /, '').replace(/^مبكر$/, 'المبكر');
+
+export function statsView(F, { note, extra, results = [] } = {}) {
+  if (!document.getElementById('stx')) document.head.append(h('style', { id: 'stx' }, CSS));
+  const n = Object.fromEntries(F.kinds), rest = F.list.filter(x => x.kind !== 'hadad'), top = Math.max(1, ...rest.map(x => x.n)), H = F.list.find(x => x.kind === 'hadad'), most = Math.max(1, ...F.days.map(d => d[1] + d[2])), busy = F.days.find(d => d[1] + d[2] === most), groups = F.list.reduce((a, x) => a + x.groups, 0);
+  const part = (id, title, hint, ...kids) => [id, title, h('section', { id: 'st-' + id }, h('h2', {}, title), hint && h('p', { class: 'hint' }, hint), ...kids)];
+  const detail = x => `المشاركون والفرق ${x.people}، المجموعات ${x.groups}، ${spanOf(x)}`;
+  const parts = [
+    part('comps', 'المسابقات', `${F.list.length} مسابقة، والنسبة من كل المشاركات (${F.total}).`, H && [bar(H.title, H.n, F.total, F.total, 'hadad', { note: detail(H), w: 250 })],
+      ['dawo', 'tala', 'saluki'].filter(k => n[k]).map(k => [h('h3', { class: 'kind', style: color(k) }, `${KINDS[k]}: ${n[k]}`), rest.filter(x => x.kind === k).map(x => bar(x.title, x.n, top, F.total, k, { note: detail(x), w: 250 }))]), h('p', { class: 'hint' }, 'أعمدة الدعو والطلع والسلوقي على مقياس واحد، وهدد التحدي على مقياس كل المشاركات.')),
+    n.hadad && part('hadad', 'هدد التحدي بالتفصيل', `${n.hadad} طير من ${plural(F.nats.filter(x => x[0] !== NONE).length, 'جنسية واحدة', 'جنسيتين', 'جنسيات', 'جنسية')}.`, h('div', { class: 'two' }, h('div', {}, h('h3', {}, 'حسب الجنسية'), bars(F.nats, n.hadad, 'hadad', { w: 100 })), h('div', {}, h('h3', {}, 'حسب فترة التسجيل'), bars(F.sources.map(([t, v]) => [short(t), v]), n.hadad, 'dawo', { w: 110 }))),
+      table(['الجنسية', ...F.sources.map(x => short(x[0])), 'المجموع'], F.nats.map(([t, v, s]) => [t, ...s, v]), ['المجموع', ...F.sources.map(x => x[1]), n.hadad])),
+    F.days.length && part('days', 'المشاركات في كل يوم', `${F.days.length} يوم فيها سباقات، وأكثرها ${dayText(busy[0])} بعدد ${most}. التصفيات والمجموعات الأولى فقط.`, h('div', { class: 'lg' }, h('span', { style: color('dawo') }, 'الفترة الصباحية'), h('span', { style: color('hadad') }, 'الفترة المسائية')), h('div', { class: 'cols' }, F.days.map(([d, a, p]) => bar(dayText(d), a + p, most, 0, 'hadad', { parts: [[a, 'dawo'], [p, 'hadad']], w: 130 })))),
+    F.dates.length && part('dates', 'التسجيل حسب التاريخ', `الدعو والطلع والسلوقي (${F.total - (n.hadad || 0)} مشاركة).`, bars(F.dates.map(([d, v]) => [d === NONE ? d : dayText(d), v]), F.total - (n.hadad || 0), 'tala', { w: 170 })),
+    F.teams.length && part('teams', 'الفرق', `${plural(F.teams.length, 'فريق واحد', 'فريقين', 'فرق', 'فريق')} بمجموع ${F.teams.reduce((a, x) => a + x[1], 0)} مشاركة. الأكثر مشاركة:`, bars(F.teams.slice(0, 10), 0, 'dawo', { w: 190 }), h('details', {}, h('summary', {}, `كل الفرق (${F.teams.length})`), table(['الفريق', ...Object.values(KINDS), 'المجموع'], F.teams.map(([t, v, ...k]) => [t, ...k, v])))),
+    part('people', 'المشاركون', `${F.people} مشارك باسمه الشخصي و${F.teams.length} فريق.`, h('div', { class: 'two' }, h('div', {}, h('h3', {}, 'حسب عدد المشاركات'), bars(F.bands, F.people + F.teams.length, 'saluki', { w: 130 })), h('div', {}, h('h3', {}, 'الأكثر مشاركة بأسمائهم'), bars(F.top, 0, 'saluki', { w: 250 })))),
+    (F.types.length || F.colors.length) && part('kinds', 'أنواع الطيور والسلوقي', '', h('div', { class: 'two' }, F.types.length > 0 && h('div', {}, h('h3', {}, 'الدعو حسب نوع الطير'), bars(F.types, n.dawo, 'dawo', { w: 170 })), F.colors.length > 0 && h('div', {}, h('h3', {}, 'السلوقي حسب اللون'), bars(F.colors, n.saluki, 'saluki', { w: 110 }), h('h3', { style: 'margin-top:18px' }, 'السلوقي حسب الجنس'), bars(F.sexes, n.saluki, 'saluki', { w: 110 })))),
+    results.length && part('results', 'النتائج المسجلة', 'تتحدث أول بأول مع إدخال النتائج.', table(['المسابقة', 'المشاركات', 'سُجلت نتيجته', 'باقي'], results)),
+  ].filter(Boolean);
+  const facts = [[F.birds, 'طير وسلوقي'], [F.people, 'مشارك'], [F.teams.length, 'فريق'], [F.list.length, 'مسابقة'], [groups, 'مجموعة'], [F.days.length, 'يوم سباقات']];
+  return h('div', { class: 'stx' }, h('section', { class: 'hero' }, h('div', {}, h('b', {}, F.total), h('span', {}, 'إجمالي المشاركات'), note && h('div', {}, note)), h('div', { class: 'facts' }, facts.map(([v, t]) => h('div', {}, h('b', {}, v), h('span', {}, t))))), extra,
+    h('div', { class: 'jump', role: 'group', 'aria-label': 'أقسام الإحصائيات' }, parts.map(([id, t]) => h('button', { type: 'button', onclick: () => document.getElementById('st-' + id).scrollIntoView({ behavior: 'smooth', block: 'start' }) }, t))),
+    h('section', {}, h('h2', {}, 'توزيع المشاركات'), h('div', { class: 'split', 'aria-hidden': 'true', style: 'margin-top:12px' }, F.kinds.filter(x => x[1]).map(([k, v]) => h('i', { style: `flex:${v} 1 0;${color(k)}`, title: `${KINDS[k]}: ${v}` }))), h('div', { class: 'key' }, F.kinds.filter(x => x[1]).map(([k, v]) => h('div', { style: color(k) }, h('b', {}, v), h('span', {}, `${KINDS[k]}، ${pct(v, F.total)}`))))),
+    ...parts.map(x => x[2]));
+}
+
+// ---------- the report: the same numbers as sheets
+export function statsSheets(F, date, YEAR) {
+  const n = Object.fromEntries(F.kinds), no = { head: 'م', w: 6, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, num = (head, get, w = 12, size = 12.5) => ({ head, headSize: 10.5, w, size, get: r => get(r) || '--' }), name = (head, get, w) => ({ head, w, size: 12, align: 'r', pad: 8, get }), share = (of, w = 24) => ({ head: 'النسبة', w, size: 11, draw: 'bar', share: r => of(r)[1] ? of(r)[0] / of(r)[1] : 0, get: r => pct(...of(r)) });
+  const badge = label => ({ label, n: '' }), sumOf = (cols, first, get) => cols.map((c, i) => i === 0 ? '' : i === 1 ? first : get(c) ?? ''), add = (l, i) => l.reduce((a, x) => a + x[i], 0), groups = [];
+  { const cols = [no, name('المسابقة', r => r.title, 46), num('العدد', r => r.n), share(r => [r.n, F.total]), num('المشاركون والفرق', r => r.people, 14), num('المجموعات', r => r.groups, 13), num('الموعد', spanOf, 26, 10.5)];
+    groups.push({ title: 'الإحصائيات بالتفصيل', tab: 'المسابقات', badge: badge('كل المسابقات'), tiles: [['المشاركات', F.total, '#8A1538'], ['طير وسلوقي', F.birds, '#8C6A2B'], ['مشارك', F.people, '#4C6B3C'], ['فريق', F.teams.length, '#8C6A2B'], ['يوم سباقات', F.days.length, '#8A1538']].map(([t, v, c]) => [t, String(v), c]), cols, rows: F.list, sum: sumOf(cols, 'المجموع', c => c.head === 'العدد' ? F.total : c.head === 'المجموعات' ? F.list.reduce((a, x) => a + x.groups, 0) : c.draw ? '100%' : ''), foot: '' }); }
+  if (n.hadad) { const cols = [no, name('الجنسية', r => r[0], 18), ...F.sources.map(([t], i) => num(short(t), r => r[2][i], 11, 12)), num('المجموع', r => r[1], 12), share(r => [r[1], n.hadad], 22)]; groups.push({ title: 'هدد التحدي حسب الجنسية', tab: 'الجنسية', badge: badge('الجنسية'), cols, rows: F.nats, sum: ['', 'المجموع', ...F.sources.map(x => x[1]), n.hadad, '100%'], foot: '' }); }
+  if (F.days.length) { const top = Math.max(...F.days.map(d => d[1] + d[2])), cols = [no, name('اليوم', r => dayText(r[0]), 26), num('الفترة الصباحية', r => r[1], 14), num('الفترة المسائية', r => r[2], 14), num('المجموع', r => r[1] + r[2], 13), { ...share(r => [r[1] + r[2], F.days.reduce((a, d) => a + d[1] + d[2], 0)], 30), share: r => (r[1] + r[2]) / top }]; groups.push({ title: 'المشاركات في كل يوم', tab: 'الأيام', badge: badge('كل الأيام'), cols, rows: F.days, sum: ['', 'المجموع', add(F.days, 1), add(F.days, 2), add(F.days, 1) + add(F.days, 2), '100%'], foot: '' }); }
+  if (F.teams.length) { const cols = [no, name('الفريق', r => r[0], 34), ...Object.values(KINDS).map((t, i) => num(t, r => r[i + 2], 13)), num('المجموع', r => r[1], 13)]; groups.push({ title: 'مشاركات الفرق', tab: 'الفرق', badge: badge('كل الفرق'), cols, rows: F.teams, sum: ['', 'المجموع', ...Object.keys(KINDS).map((_, i) => add(F.teams, i + 2)), add(F.teams, 1)], foot: '' }); }
+  const lines = (of, list, all) => list.map(([t, v]) => ({ of, t, v, all })), more = [...lines('التسجيل حسب التاريخ', F.dates.map(([d, v]) => [d === NONE ? d : dayText(d), v]), F.total - (n.hadad || 0)), ...lines('المشاركون حسب عدد المشاركات', F.bands, F.people + F.teams.length), ...lines('الدعو حسب نوع الطير', F.types, n.dawo), ...lines('السلوقي حسب اللون', F.colors, n.saluki), ...lines('السلوقي حسب الجنس', F.sexes, n.saluki)];
+  groups.push({ title: 'التسجيل والمشاركون والأنواع', tab: 'تفاصيل أخرى', badge: badge('كل المسابقات'), rows: more, cols: [no, name('القسم', r => r.of, 44), name('البيان', r => r.t, 28), num('العدد', r => r.v), share(r => [r.v, r.all], 28)], foot: '' });
+  return { groups, o: { date, name: '', noun: '', cols: groups[0].cols }, name: `الإحصائيات بالتفصيل ${YEAR}` };
+}
