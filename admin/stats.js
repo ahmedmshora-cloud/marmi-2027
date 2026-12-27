@@ -1,6 +1,6 @@
 // The detailed statistics. Every number is worked out from the registrations and the draws as they stand, so a change anywhere shows here by itself.
 // The view-only login gets the same figures, worked out when the site is published: totals and names of participants only, never phones, IDs or reasons.
-import { h, plural } from './ui.js?v=20261228m';
+import { h, plural } from './ui.js?v=20261228n';
 
 export const KINDS = { hadad: 'هدد التحدي', dawo: 'الدعو', tala: 'الطلع', saluki: 'السلوقي' };
 // The two statistics the user chose. The other sections are kept: `ALL = true` brings them back, on the page and in the files.
