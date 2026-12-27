@@ -5,7 +5,9 @@ export const INK = '#26161B', MAROON = '#8A1538', SAND = '#F7EBD6', ZEBRA = '#FC
 const PORTRAIT = [595.28, 841.89], SIDE = 22.5, TOP = 17.25, FOOT = 43, BRAND = 58.5, HERO = 85.5, BODY = TOP + BRAND + 7.5 + HERO + 9; // where the table starts
 export const FEST = 'مهرجان قطر الدولي للصقور والصيد', EDITION = '«مرمي 2027» · «النسخة 18»';
 const [FEST1, FEST2] = ['مهرجان قطر الدولي', 'للصقور والصيد'];
-export const IMAGES = Object.fromEntries([['marmi', 'marmi', 1200 / 437], ['band', 'band', 734 / 114], ['wide', 'band-wide', 1062 / 114], ['feather', 'feather', 378 / 27.3], ['section', 'section', 734 / 32], ['green', 'section-green', 734 / 32], ['sand', 'section-sand', 734 / 32], ['gannas', 'gannas-mark', 301 / 201]].map(([id, f, ratio]) => [id, [`admin/img/${f}.png`, ratio]]));
+// Only the box labels use these, so they load with that page and not at the start.
+export const LARGE = [['label', 'box-label', 63 / 25], ['plate', 'box-plate', 283 / 196]];
+export const IMAGES = Object.fromEntries([['marmi', 'marmi', 1200 / 437], ['band', 'band', 734 / 114], ['wide', 'band-wide', 1062 / 114], ['feather', 'feather', 378 / 27.3], ['section', 'section', 734 / 32], ['green', 'section-green', 734 / 32], ['sand', 'section-sand', 734 / 32], ['gannas', 'gannas-mark', 301 / 201], ...LARGE].map(([id, f, ratio]) => [id, [`admin/img/${f}.png`, ratio]]));
 
 const ctx = document.createElement('canvas').getContext('2d');
 const widths = new Map();
@@ -14,6 +16,7 @@ export function measure(text, size, bold) {
   if (!widths.has(key)) { ctx.font = `${bold ? 700 : 400} 100px Tajawal`; widths.set(key, ctx.measureText(text).width / 100); }
   return widths.get(key) * size;
 }
+export const heavy = (text, size) => { ctx.font = '900 100px Tajawal'; return ctx.measureText(text).width / 100 * size; };
 export function wrap(text, width, size, bold) {
   const lines = [];
   for (const part of String(text ?? '').split('\n')) {
@@ -405,10 +408,10 @@ const f = n => +n.toFixed(2);
 export function toSvg(p) {
   const out = p.ops.map(o => {
     if (o.t === 'rect') return `<rect x="${f(o.x)}" y="${f(o.y)}" width="${f(o.w)}" height="${f(o.h)}" fill="${o.fill || 'none'}"${o.stroke ? ` stroke="${o.stroke}" stroke-width=".7"` : ''}${o.r ? ` rx="${f(o.r)}"` : ''}/>`;
-    if (o.t === 'line') return `<path d="M${f(o.x1)} ${f(o.y1)}H${f(o.x2)}" stroke="${o.color}" stroke-width="${o.width}"/>`;
+    if (o.t === 'line') return `<path d="M${f(o.x1)} ${f(o.y1)}L${f(o.x2)} ${f(o.y2)}" stroke="${o.color}" stroke-width="${o.width}"${o.dash ? ` stroke-dasharray="${o.dash.join(' ')}"` : ''}/>`;
     if (o.t === 'img') return `<image href="${IMAGES[o.id][0]}" x="${f(o.x)}" y="${f(o.y)}" width="${f(o.w)}" height="${f(o.h)}" preserveAspectRatio="none"/>`;
     const dir = o.ltr ? 'ltr' : 'rtl', anchor = o.align === 'c' ? 'middle' : (o.align === 'r') === (dir === 'rtl') ? 'start' : 'end';
-    return `<text x="${f(o.x)}" y="${f(o.y)}" font-size="${o.size}" font-weight="${o.bold ? 700 : 400}" fill="${o.color}" direction="${dir}" text-anchor="${anchor}">${esc(o.s)}</text>`;
+    return `<text x="${f(o.x)}" y="${f(o.y)}" font-size="${o.size}" font-weight="${o.heavy ? 900 : o.bold ? 700 : 400}" fill="${o.color}" direction="${dir}" text-anchor="${anchor}">${esc(o.s)}</text>`;
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${p.w} ${p.h}" font-family="Tajawal">${out.join('')}</svg>`;
 }
@@ -454,8 +457,8 @@ export async function toPdf(pages, { PDFLib, fontkit, title }) {
   const { PDFDocument, rgb } = PDFLib, doc = await PDFDocument.create();
   doc.registerFontkit(fontkit); doc.setTitle(title); doc.setLanguage('ar'); doc.catalog.getOrCreateViewerPreferences().setReadingDirection('R2L'); // pages side by side start from the right
   const get = async u => (await fetch(new URL(u, document.baseURI))).arrayBuffer();
-  const used = [...new Set(pages.flatMap(p => p.ops.filter(o => o.t === 'img').map(o => o.id)))], [reg, bold, ...files] = await Promise.all([get('admin/fonts/Tajawal-Regular.ttf'), get('admin/fonts/Tajawal-Bold.ttf'), ...used.map(id => get(IMAGES[id][0]))]);
-  const fonts = { r: await doc.embedFont(reg), b: await doc.embedFont(bold) }, img = {}; for (const [i, id] of used.entries()) img[id] = await doc.embedPng(files[i]);
+  const used = [...new Set(pages.flatMap(p => p.ops.filter(o => o.t === 'img').map(o => o.id)))], dark = pages.some(p => p.ops.some(o => o.heavy)), [reg, bold, black, ...files] = await Promise.all([get('admin/fonts/Tajawal-Regular.ttf'), get('admin/fonts/Tajawal-Bold.ttf'), dark && get('admin/fonts/Tajawal-Black.ttf'), ...used.map(id => get(IMAGES[id][0]))]);
+  const fonts = { r: await doc.embedFont(reg), b: await doc.embedFont(bold), ...(dark ? { h: await doc.embedFont(black) } : {}) }, img = {}; for (const [i, id] of used.entries()) img[id] = await doc.embedPng(files[i]);
   const col = h => rgb(...[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255));
   for (const p of pages) {
     const page = doc.addPage([p.w, p.h]), Y = y => p.h - y;
@@ -463,10 +466,10 @@ export async function toPdf(pages, { PDFLib, fontkit, title }) {
       if (o.t === 'rect' && o.r) { // pdf-lib draws a path from its top left corner, downwards
         const { w, h, r } = o, k = r * .4477; page.drawSvgPath(`M${r} 0H${w - r}C${w - k} 0 ${w} ${k} ${w} ${r}V${h - r}C${w} ${h - k} ${w - k} ${h} ${w - r} ${h}H${r}C${k} ${h} 0 ${h - k} 0 ${h - r}V${r}C0 ${k} ${k} 0 ${r} 0Z`, { x: o.x, y: Y(o.y), ...(o.fill ? { color: col(o.fill) } : {}), ...(o.stroke ? { borderColor: col(o.stroke), borderWidth: .7 } : {}) });
       } else if (o.t === 'rect') page.drawRectangle({ x: o.x, y: Y(o.y + o.h), width: o.w, height: o.h, ...(o.fill ? { color: col(o.fill) } : { opacity: 0 }), ...(o.stroke ? { borderColor: col(o.stroke), borderWidth: .6 } : {}) });
-      else if (o.t === 'line') page.drawLine({ start: { x: o.x1, y: Y(o.y1) }, end: { x: o.x2, y: Y(o.y2) }, color: col(o.color), thickness: o.width });
+      else if (o.t === 'line') page.drawLine({ start: { x: o.x1, y: Y(o.y1) }, end: { x: o.x2, y: Y(o.y2) }, color: col(o.color), thickness: o.width, ...(o.dash ? { dashArray: o.dash } : {}) });
       else if (o.t === 'img') page.drawImage(img[o.id], { x: o.x, y: Y(o.y + o.h), width: o.w, height: o.h });
       else {
-        const font = fonts[o.bold ? 'b' : 'r'], runs = visualRuns(o.s, o.ltr || /^\d+%$/.test(o.s)).map(r => ({ ...r, w: font.widthOfTextAtSize(r.s, o.size) }));
+        const font = fonts[o.heavy ? 'h' : o.bold ? 'b' : 'r'], runs = visualRuns(o.s, o.ltr || /^\d+%$/.test(o.s)).map(r => ({ ...r, w: font.widthOfTextAtSize(r.s, o.size) }));
         const w = runs.reduce((n, r) => n + r.w, 0); let x = o.align === 'c' ? o.x - w / 2 : o.align === 'r' ? o.x - w : o.x;
         for (const r of runs) { page.drawText(r.s, { x, y: Y(o.y), size: o.size, font, color: col(o.color) }); x += r.w; }
       }
