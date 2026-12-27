@@ -1,6 +1,6 @@
 // The page of the draw's movements, for admin and staff alike: where each bird stood and where it stands now, the reason, the date, and the sheet of it.
-import { h, fold, toast, button, pick } from './ui.js?v=20261228n';
-import { sheetPages, measure } from './sheets.js?v=20261228n';
+import { h, fold, toast, button, pick } from './ui.js?v=20261228o';
+import { sheetPages, measure } from './sheets.js?v=20261228o';
 
 const ui = { comp: '', day: '', find: '' }, INK = '#2A1A1F', GREY = '#6D5C62', MAROON = '#7A1130';
 export const shiftId = x => [x.at, x.slot, x.k].join('|');
