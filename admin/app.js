@@ -1,20 +1,20 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261228k';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261228k';
-import { people, pairKey } from './kin.js?v=20261228k';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called } from './records.js?v=20261228k';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261228k';
-import { scan, listen, refIn, digits } from './scan.js?v=20261228k';
-import { check, versionLine } from './fresh.js?v=20261228k';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261228k';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261228k';
-import { findings } from './review.js?v=20261228k';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261228k';
-import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261228k';
-import { boxesView } from './boxes.js?v=20261228k';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, sizesOf, sizeLine } from './shifts.js?v=20261228k';
-import { moveBird } from './move.js?v=20261228k';
-import { figures, statsView, statsSheets } from './stats.js?v=20261228k';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261228l';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261228l';
+import { people, pairKey } from './kin.js?v=20261228l';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called } from './records.js?v=20261228l';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261228l';
+import { scan, listen, refIn, digits } from './scan.js?v=20261228l';
+import { check, versionLine } from './fresh.js?v=20261228l';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261228l';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261228l';
+import { findings } from './review.js?v=20261228l';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261228l';
+import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261228l';
+import { boxesView } from './boxes.js?v=20261228l';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, sizesOf, sizeLine } from './shifts.js?v=20261228l';
+import { moveBird } from './move.js?v=20261228l';
+import { figures, statsView, statsSheets } from './stats.js?v=20261228l';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -508,7 +508,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20261228k');
+const office = () => import('./office.js?v=20261228l');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -1076,7 +1076,7 @@ const shiftsPage = () => shiftsView(shiftRows(), countsNow(), { linked: !!link, 
 function statsPage() {
   const F = figures(DATA.comps, { title: nice, groups: c => drawOf(c, 'main') ? orderOf(c, 'main').map((g, i) => [g.length, dayOf(c, 'main', i + 1), periodOf(c, 'main', i + 1)]) : [] }), x = statsSheets(F, dateText(today()), YEAR), pages = sheetPages('tala', 'names', x.groups, x.o);
   const results = DATA.comps.filter(c => drawOf(c, 'main')).map(c => { const m = marksOf(c, 'main'), t = tally(once(orderOf(c, 'main').flat(), m), m); return { c, t }; }).filter(r => r.t.all > r.t.blank);
-  return [h('div', { class: 'head' }, h('h1', {}, 'الإحصائيات بالتفصيل')), statsView(F, { note: `محدثة من بيانات الموقع، ${dateText(today())}`, results: results.map(({ c, t }) => [nice(c), t.all, t.all - t.blank, t.blank]),
+  return [h('div', { class: 'head' }, h('h1', {}, 'الإحصائيات')), statsView(F, { note: `محدثة من بيانات الموقع، ${dateText(today())}`, results: results.map(({ c, t }) => [nice(c), t.all, t.all - t.blank, t.blank]),
     extra: h('section', {}, exportsRow('tala', 'names', x.groups, x.o, pages, x.name), h('details', {}, h('summary', {}, 'معاينة الكشف قبل الطباعة'), preview(pages)), !link && h('p', { class: 'hint', style: 'margin:12px 0 0' }, 'الأرقام تتغير مباشرة مع أي تعديل على هذا الجهاز. باقي الأجهزة تشوفه بعد ربط الأجهزة أو الإرسال من «حفظ وإرسال».')) })];
 }
 // The groups of one day, the morning ones first.
@@ -1573,7 +1573,7 @@ function homePage() {
   const card = x => h('button', { type: 'button', class: 'comp', onclick: () => open(x.c, x.done ? 'results' : 'draw') }, h('span', { class: 'row between' }, h('b', {}, nice(x.c)), h('strong', {}, x.c.rows.length)),
     h('span', { class: 'meter', role: 'img', 'aria-label': `سُجلت نتيجة ${x.done} من ${x.t.all}` }, h('i', { style: `width:${x.t.all ? x.done / x.t.all * 100 : 0}%` })), h('small', {}, x.done ? `النتائج: ${x.done} من ${x.t.all}` : 'النتائج لم تبدأ', ' · ', !x.d ? 'بدون قرعة' : x.d.approved ? 'القرعة معتمدة' : 'القرعة تنتظر الاعتماد'));
   look(ui.find || '');
-  return [h('div', { class: 'head' }, h('h1', {}, 'اللوحة الرئيسية'), h('div', { class: 'row' }, button('الإحصائيات بالتفصيل', () => visit('stats'), 'btn gold big'), button('إضافة مشارك', () => addRecord(DATA.comps[0]), 'btn big'))),
+  return [h('div', { class: 'head' }, h('h1', {}, 'اللوحة الرئيسية'), h('div', { class: 'row' }, button('الإحصائيات', () => visit('stats'), 'btn gold big'), button('إضافة مشارك', () => addRecord(DATA.comps[0]), 'btn big'))),
     ...drawChoice() || [], freshNote(), clearedNote(), nextCard(),
     h('div', { class: 'tiles' }, [['التسجيلات', birds], ['المشاركون والفرق', owners], ['المسابقات', DATA.comps.length], ['عليها رسوم', fees]].map(([t, v]) => h('div', {}, h('span', {}, t), h('b', {}, v.toLocaleString('en'))))),
     h('section', { class: 'card' }, h('div', { class: 'row find' }, h('label', { class: 'field' }, 'بحث في كل المسابقات', h('input', { type: 'search', value: ui.find || '', placeholder: 'الاسم أو الجوال أو الشريحة أو المرجع', oninput: e => { ui.find = e.target.value; look(ui.find); } })), h('button', { type: 'button', class: 'btn gold', onclick: e => scanInto(all, e.target.closest('.find').querySelector('input')) }, 'مسح باركود')), found),
@@ -1750,7 +1750,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261228k').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261228l').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
