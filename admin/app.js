@@ -1,17 +1,17 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261228e';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261228e';
-import { people, pairKey } from './kin.js?v=20261228e';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called } from './records.js?v=20261228e';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261228e';
-import { scan, listen, refIn, digits } from './scan.js?v=20261228e';
-import { check, versionLine } from './fresh.js?v=20261228e';
-import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, birdOf, once } from './outcome.js?v=20261228e';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261228e';
-import { findings } from './review.js?v=20261228e';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261228e';
-import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261228e';
-import { boxesView } from './boxes.js?v=20261228e';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261228f';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261228f';
+import { people, pairKey } from './kin.js?v=20261228f';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called } from './records.js?v=20261228f';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261228f';
+import { scan, listen, refIn, digits } from './scan.js?v=20261228f';
+import { check, versionLine } from './fresh.js?v=20261228f';
+import { STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261228f';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261228f';
+import { findings } from './review.js?v=20261228f';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261228f';
+import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261228f';
+import { boxesView } from './boxes.js?v=20261228f';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -338,17 +338,18 @@ function drawChoice(only) {
 const drawOf = (c = comp, s = stage) => saved.draws[slot(c, s)] || (s === 'main' ? DATA.draws[c.name] : null) || null;
 const marksOf = (c = comp, s = stage) => saved.results[slot(c, s)]?.marks || {};
 const known = (c, keys) => { const m = byKey.get(c.name); return keys.map(k => m.get(k)).filter(Boolean); };
+const seated = new WeakMap(); // the groups that number their places in their own way
 // The order the birds run in: the draw, or the registration order while there is no draw.
 function orderOf(c = comp, s = stage) {
   const map = byKey.get(c.name), groups = drawOf(c, s)?.groups.map(g => g.filter(k => map.has(k))) || [pool(c, s).map(r => r.k)];
   if (c.kind !== 'hadad') return groups;
-  const x = withRepeats(groups, marksOf(c, s));
+  const seats = drawOf(c, s)?.seats, x = withRepeats(groups, marksOf(c, s), seats); if (seats) x.groups.forEach((g, i) => seated.set(g, [seats, i + 1]));
   for (const [id, t] of x.turns) map.set(id, { ...map.get(birdOf(id)), k: id, again: true, ...t });
   return x.groups;
 }
 // The numbers of a group's turns: 1, 2, 3, «3 مكرر», 4.
 const turnIn = (c, s, g, k) => drawOf(c, s) ? numbers(c, g)[g.indexOf(k)] : '--';
-const numbers = (c, g) => { let n = 0; return g.map(k => k.includes('@') ? `${byKey.get(c.name).get(k).turn} مكرر` : ++n); };
+const numbers = (c, g) => { let n = 0; const [seats, at] = seated.get(g) || []; return g.map(k => k.includes('@') ? `${byKey.get(c.name).get(k).turn} مكرر` : numberOf(seats, at, n++)); };
 const passCount = (c = comp, s = stage) => setting(slot(c, s)).through ?? (s === 'semi' ? 1 : RULES[c.kind].through);
 const passed = (c, s) => through(c.kind, orderOf(c, s), marksOf(c, s), passCount(c, s));
 function pool(c = comp, s = stage) {
@@ -502,7 +503,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20261228e');
+const office = () => import('./office.js?v=20261228f');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -533,7 +534,7 @@ async function removeRecord(row, c) {
   if (me.staff) return false;
   const others = compsOf(row.k).filter(x => x !== c);
   if (!await ask({ title: `حذف ${row.n}`, body: [`ينشال من ${nice(c)} فقط، من القائمة والكشوف والنتائج.${others.length ? ` ويبقى في ${others.map(nice).join('، ')}.` : ''}`, 'تقدر ترجعه في أي وقت من تبويب «البيانات».'], yes: 'حذف', danger: true })) return false;
-  await saveSealed(s => { s.gone[`${c.name}|${row.k}`] = { at: new Date().toISOString(), n: row.n, no: row.no, from: placeIn(orderOf(c, 'main'), row.k) }; });
+  await saveSealed(s => { s.gone[`${c.name}|${row.k}`] = { at: new Date().toISOString(), n: row.n, no: row.no, from: placeIn(orderOf(c, 'main'), row.k, drawOf(c, 'main')) }; });
   render(); await toDraw(c, 'انحذف المشارك'); return true;
 }
 function editRecord(row, c = comp) {
@@ -674,7 +675,7 @@ function familyList() {
 function drawTab() {
   const d = drawOf(), list = pool(), n = list.length, map = byKey.get(comp.name), out = [stageBar()];
   if (me.staff) return [...out, !n ? noPool() : !d ? h('section', { class: 'card empty' }, h('p', {}, 'القرعة ما انعملت بعد، ويعملها admin.')) : h('section', { class: 'card result' }, h('div', { class: 'row between' }, h('h2', {}, 'القرعة'), h('span', { class: 'tag' + (d.approved ? ' ok' : '') }, d.approved ? 'معتمدة' : 'غير معتمدة')),
-    h('div', { class: 'groups' }, d.groups.map((g, i) => h('article', {}, h('h3', {}, d.groups.length > 1 ? `${d.label} ${i + 1}` : nice(comp), h('span', {}, g.length)), h('ol', {}, g.map((k, n) => { const r = map.get(k); return h('li', { 'data-n': n + 1 }, r ? [h('span', {}, r.n, fee(r)), h('bdi', {}, comp.kind === 'saluki' ? r.b : r.r || chips(r)[0] || '')] : h('em', {}, 'لم يعد مسجلًا')); }))))))];
+    h('div', { class: 'groups' }, d.groups.map((g, i) => h('article', {}, h('h3', {}, d.groups.length > 1 ? `${d.label} ${i + 1}` : nice(comp), h('span', {}, g.length)), h('ol', {}, g.map((k, n) => { const r = map.get(k); return h('li', { 'data-n': numberOf(d.seats, i + 1, n) }, r ? [h('span', {}, r.n, fee(r)), h('bdi', {}, comp.kind === 'saluki' ? r.b : r.r || chips(r)[0] || '')] : h('em', {}, 'لم يعد مسجلًا')); }))))))];
   if (!n) return [...out, noPool(), backup()];
   const cfg = setting(), groups = Math.min(n, cfg.groups || d?.groups.length || usual(n)), auto = usual(n), sizes = groupSizes(n, cfg.groups ? groups : auto), label = cfg.label ?? d?.label ?? 'المجموعة', fees = list.filter(r => r.fee).length, spread = cfg.spread !== false;
   const locked = d?.approved;
@@ -732,7 +733,7 @@ function drawTab() {
       h('div', { class: 'row' }, !locked && button('اعتماد القرعة', async () => { if (await ask({ title: 'اعتماد القرعة', body: 'بعد الاعتماد تنقفل القرعة، ولا تتغير إلا بتأكيد منك.', yes: 'اعتماد' })) { save(s => { s.draws[slot()] = { ...structuredClone(drawOf()), approved: true }; }); ui.fix = null; render(); toast('اعتمدت القرعة'); } }, 'btn gold'), button('طباعة الكشوف', () => { tabName = 'sheets'; render(); scrollTo(0, 0); }, locked ? 'btn' : 'btn ghost'))),
       h('section', { class: 'card result' }, h('div', { class: 'row between' }, h('h2', {}, 'نتيجة القرعة'), !fixing && button('تعديل القرعة يدويًا', startFix, 'btn ghost')),
       fixing && h('div', { class: 'fixbar' }, h('b', {}), h('div', { class: 'row' }, h('input', { type: 'search', placeholder: 'ابحث بالاسم أو الشريحة أو الحجل', 'aria-label': 'بحث في القرعة', value: ui.seek || '', oninput: e => { ui.seek = e.target.value; paintFix(); } }), button('خلصت', () => { ui.fix = null; ui.held = null; render(); }))),
-      h('div', { class: 'groups' + (fresh ? ' fresh' : '') }, d.groups.map((g, i) => h('article', { style: `--i:${Math.min(i, 24)}` }, h('h3', {}, d.groups.length > 1 ? `${d.label} ${i + 1}` : nice(comp), h('span', {}, g.length)), h('ol', {}, g.map((k, n) => { const r = map.get(k), bird = fixing && r; return h('li', { 'data-n': n + 1 }, r ? [bird ? h('button', { type: 'button', class: 'bird', 'data-k': k, onclick: () => tapBird(k) }, 'تبديل') : '', h('span', {}, r.n, fee(r)), h('bdi', {}, comp.kind === 'saluki' ? r.b : r.r || chips(r)[0] || '')] : h('em', {}, 'لم يعد مسجلًا')); })))))));
+      h('div', { class: 'groups' + (fresh ? ' fresh' : '') }, d.groups.map((g, i) => h('article', { style: `--i:${Math.min(i, 24)}` }, h('h3', {}, d.groups.length > 1 ? `${d.label} ${i + 1}` : nice(comp), h('span', {}, g.length)), h('ol', {}, g.map((k, n) => { const r = map.get(k), bird = fixing && r; return h('li', { 'data-n': numberOf(d.seats, i + 1, n) }, r ? [bird ? h('button', { type: 'button', class: 'bird', 'data-k': k, onclick: () => tapBird(k) }, 'تبديل') : '', h('span', {}, r.n, fee(r)), h('bdi', {}, comp.kind === 'saluki' ? r.b : r.r || chips(r)[0] || '')] : h('em', {}, 'لم يعد مسجلًا')); })))))));
   }
   out.push(oldDraws());
   if (ui.fix === slot()) queueMicrotask(paintFix);
@@ -855,7 +856,7 @@ function resultsTab() {
   const rule = RULES[comp.kind], groups = orderOf(), final = isFinal(), d = drawOf(), out = [stageBar()], map = byKey.get(comp.name);
   if (!groups.flat().length) return [...out, noPool()];
   if (comp.kind === 'dawo' && stage === 'main' && !direct()) out[0] ||= null;
-  const shut = !!saved.results[slot()]?.done, G = groups.length, at = Math.min(ui.group[slot()] ?? 0, G - 1), g = groups[at].filter(k => map.has(k));
+  const shut = !!saved.results[slot()]?.done, G = groups.length, at = Math.min(ui.group[slot()] ?? 0, G - 1), g = groups[at];
   const put = (k, x) => save(s => { const r = s.results[slot()] ||= { marks: {} }, m = { ...r.marks[k], ...x }; for (const z of Object.keys(m)) if (m[z] === '' || m[z] == null) delete m[z]; if (Object.keys(m).length) r.marks[k] = m; else delete r.marks[k]; r.at = new Date().toISOString(); (r.on ||= {})[at + 1] ??= workday(); });
   const total = h('div', { class: 'tally' }), here = h('div', { class: 'tally small' }), outcome = h('div'), lines = h('ol', { class: 'marks' });
   const counts = t => [['المشاركون', t.all], ['الحضور', t.here], ...rule.timed || final ? [] : [['المتأهلون', t.through]], ...comp.kind === 'hadad' && !final ? [['يعاد', t.again]] : [], ['الغياب', t.away], ['المستبعد', t.out], ['لم يُسجل', t.blank]].map(([x, n]) => h('div', {}, h('b', {}, n), h('span', {}, x)));
@@ -999,7 +1000,7 @@ function* everyGroup() {
   }
 }
 // Every change in the groups: repeats, birds swapped by hand, late additions, removals and new draws.
-const placeIn = (groups, k) => { const g = groups.findIndex(x => x.includes(k)); return g < 0 ? null : [g + 1, groups[g].indexOf(k) + 1, drawOf()?.label]; };
+const placeIn = (groups, k, d = drawOf()) => { const g = groups.findIndex(x => x.includes(k)); return g < 0 ? null : [g + 1, numberOf(d?.seats, g + 1, groups[g].filter(x => !x.includes('@')).indexOf(k)), drawOf()?.label]; };
 function shift(s, why, k = '', from = null, to = null) { (s.shifts ||= []).push({ at: new Date().toISOString(), by: me.name, slot: slot(), why, k, from, to }); }
 // A repeat belongs to the day its group runs; every other change to the day it was made.
 const movedOn = x => x.day || workday(x.at);
@@ -1193,11 +1194,11 @@ function transfers() {
 // Where the bird of a transfer stands in the draw. The transfers made before the site name the bird by its chip or ring.
 function drawPlace(m) {
   const both = m.k ? DATA.comps.filter(x => x.full.some(r => r.k === m.k)) : []; if (both.length > 1 && !m.one) return both.map(x => drawPlace({ ...m, comp: x.name, one: true })).join('\n');
-  const c = DATA.comps.find(x => x.name === m.comp), r = c.full.find(x => m.k ? x.k === m.k : m.chip ? chips(x).includes(m.chip) : x.r === m.ring), d = drawOf(c, 'main'), at = r && d && placeIn(orderOf(c, 'main'), r.k);
-  return nice(c) + (at ? `\n${d.groups.length > 1 ? `${d.label} ${at[0]}\n` : ''}الترتيب ${numbers(c, orderOf(c, 'main')[at[0] - 1])[at[1] - 1]}` : '');
+  const c = DATA.comps.find(x => x.name === m.comp), r = c.full.find(x => m.k ? x.k === m.k : m.chip ? chips(x).includes(m.chip) : x.r === m.ring), d = drawOf(c, 'main'), at = r && d && placeIn(orderOf(c, 'main'), r.k, d);
+  return nice(c) + (at ? `\n${d.groups.length > 1 ? `${d.label} ${at[0]}\n` : ''}الترتيب ${at[1]}` : '');
 }
 // A request to move a bird to a buyer: the bird by its chip, then the buyer by name or personal number, or as someone new.
-const placeOf = (c, k) => { const at = drawOf(c, 'main') && placeIn(orderOf(c, 'main'), k), d = drawOf(c, 'main'); return at ? `${d.groups.length > 1 ? `${d.label} ${at[0]}، ` : ''}الترتيب ${numbers(c, orderOf(c, 'main')[at[0] - 1])[at[1] - 1]}` : 'بدون ترتيب في القرعة'; };
+const placeOf = (c, k) => { const at = drawOf(c, 'main') && placeIn(orderOf(c, 'main'), k, drawOf(c, 'main')), d = drawOf(c, 'main'); return at ? `${d.groups.length > 1 ? `${d.label} ${at[0]}، ` : ''}الترتيب ${at[1]}` : 'بدون ترتيب في القرعة'; };
 const facts = (c, r) => usedCols(c).map(([t, i]) => [t, visible(r, t, r.v[i])]).filter(([t, v]) => v && !(t === 'اسم الفريق' && v === r.n));
 function dealCard() {
   const st = ui.deal ||= { q: '', keys: [] }, box = h('div', { class: 'deal' }), list = directory(DATA.comps, [...transfersAll(), ...Object.values(sealed.teams).filter(x => !x.gone).map(x => ({ to: { n: x.t, t: x.t, o: x.o, id: x.id, p: x.p } }))]);
@@ -1255,7 +1256,7 @@ function meets(c, k, v) {
   for (const s of stagesOf(c)) {
     const d = drawOf(c, s); if (!d) continue; const g = d.groups.findIndex(x => x.includes(k)); if (g < 0) continue;
     const near = d.groups[g].map((x, i) => [x, i]).filter(([x]) => x !== k && P.of.has(x) && (P.of.get(x) === me || P.kin[me].has(P.of.get(x)))), at = d.groups[g].indexOf(k), where = `${nice(c)}${s === 'main' ? '' : ` (${STAGE[s]})`}`;
-    for (const [x, i] of near) { const gap = Math.abs(i - at) - 1; if (d.groups.length < 2 && gap >= BETWEEN) continue; const who = P.of.get(x) === me ? 'للمشتري طير ثاني' : `قريب للمشتري، ${name.get(x)}،`; out.push(d.groups.length > 1 ? `${where}: ${who} في نفس المجموعة ${g + 1}، الترتيب ${i + 1}` : `${where}: ${who} قريب منه في الترتيب ${i + 1}، وبينهم ${gap ? birdsText(gap) : 'صفر'}`); }
+    for (const [x, i] of near) { const gap = Math.abs(i - at) - 1; if (d.groups.length < 2 && gap >= BETWEEN) continue; const who = P.of.get(x) === me ? 'للمشتري طير ثاني' : `قريب للمشتري، ${name.get(x)}،`; out.push(d.groups.length > 1 ? `${where}: ${who} في نفس المجموعة ${g + 1}، الترتيب ${numberOf(d.seats, g + 1, i)}` : `${where}: ${who} قريب منه في الترتيب ${i + 1}، وبينهم ${gap ? birdsText(gap) : 'صفر'}`); }
   }
   return out;
 }
@@ -1529,7 +1530,7 @@ function backup() {
     if (!good) return toast('هذا ليس ملف نسخة صحيح', true);
     const own = o => Object.entries(o || {}).filter(([k]) => names.has(k.split('|')[0])), count = [`${own(x.draws).length} قرعة`, `${own(x.results).length} نتيجة`, `${Object.keys(x.edits || {}).length} سجل معدل`].join('، ');
     if (!await ask({ title: 'استرجاع من ملف', body: `الملف فيه ${count}. يحل محل نفس القرعات والنتائج والتعديلات على هذا الجهاز، والباقي ما يتغير. القرعات القديمة تنحفظ في السجل.`, yes: 'استرجاع', danger: true })) return;
-    save(s => { for (const [k, d] of own(x.draws)) { if (s.draws[k]) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); s.draws[k] = { groups: d.groups, label: d.label === 'الشوط' ? 'الشوط' : 'المجموعة', at: String(d.at || ''), approved: !!d.approved, ...(d.edited ? { edited: String(d.edited) } : {}) }; } for (const [k, v] of own(x.finalists)) if (Array.isArray(v)) s.finalists[k] = v.filter(i => typeof i === 'string'); for (const [k, v] of own(x.results)) if (v?.marks) s.results[k] = v; for (const [k, v] of own(x.set)) s.set[k] = v; const seen = new Set((s.shifts || []).map(y => y.at + y.k)); s.shifts = [...s.shifts || [], ...(x.shifts || []).filter(y => !seen.has(y.at + y.k))]; const did = new Set((s.acts || []).map(y => y.at + y.k + y.col)); s.acts = [...s.acts || [], ...(x.acts || []).filter(y => !did.has(y.at + y.k + y.col))].sort((a, b) => a.at < b.at ? -1 : 1); });
+    save(s => { for (const [k, d] of own(x.draws)) { if (s.draws[k]) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); s.draws[k] = { groups: d.groups, label: d.label === 'الشوط' ? 'الشوط' : 'المجموعة', at: String(d.at || ''), approved: !!d.approved, ...(d.seats ? { seats: d.seats } : {}), ...(d.edited ? { edited: String(d.edited) } : {}) }; } for (const [k, v] of own(x.finalists)) if (Array.isArray(v)) s.finalists[k] = v.filter(i => typeof i === 'string'); for (const [k, v] of own(x.results)) if (v?.marks) s.results[k] = v; for (const [k, v] of own(x.set)) s.set[k] = v; const seen = new Set((s.shifts || []).map(y => y.at + y.k)); s.shifts = [...s.shifts || [], ...(x.shifts || []).filter(y => !seen.has(y.at + y.k))]; const did = new Set((s.acts || []).map(y => y.at + y.k + y.col)); s.acts = [...s.acts || [], ...(x.acts || []).filter(y => !did.has(y.at + y.k + y.col))].sort((a, b) => a.at < b.at ? -1 : 1); });
     if (x.edits) await saveSealed(s => { for (const [k, v] of Object.entries(x.edits)) s.edits[k] = { ...s.edits[k], ...v }; const has = new Set(s.log.map(l => l.at + l.k + l.col)); s.log = [...s.log, ...(x.log || []).filter(l => !has.has(l.at + l.k + l.col))].sort((a, b) => a.at < b.at ? 1 : -1); Object.assign(s.kin, x.kin); Object.assign(s.teams, x.teams); Object.assign(s.boxes, x.boxes); Object.assign(s.gone, x.gone); for (const [c, list] of Object.entries(x.added || {})) s.added[c] = [...(s.added[c] || []).filter(a => !list.some(b => b.k === a.k)), ...list]; const seen = new Set(s.moves.map(m => m.at + m.k)); s.moves = [...s.moves, ...(x.moves || []).filter(m => !seen.has(m.at + m.k))].sort((a, b) => a.at < b.at ? 1 : -1); });
     render(); toast('رجعت البيانات من الملف');
   } });
@@ -1684,7 +1685,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261228e').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261228f').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];

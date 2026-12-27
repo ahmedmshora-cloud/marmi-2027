@@ -1,5 +1,5 @@
 // Results: times, attendance, who goes through and who wins. The rounds follow the Katara 2026 results.
-import { latin } from './ui.js?v=20261228e';
+import { latin } from './ui.js?v=20261228f';
 
 // timed: the fastest go through by themselves. Otherwise the committee names them.
 export const RULES = {
@@ -24,15 +24,18 @@ export const STATUS = { ح: 'حضر', ت: 'متأهل', ع: 'يعاد', غ: 'غ�
 
 // A bird that runs again has a second turn in the group chosen for it. That turn has its own key, `bird@group`, and its own result,
 // and stands right after the bird of the group that has the same number: 7 is followed by «7 مكرر».
+// The number of a place in a group. A draw may carry `seats`, its own list of numbers for a group: a bird that was moved leaves its number empty
+// behind it and carries the same number again in the other group, and nobody else's number changes. Places past the list go on counting.
+export const numberOf = (seats, group, i) => { const list = seats?.[group]; return !list ? i + 1 : i < list.length ? list[i] : list.at(-1) + i - list.length + 1; };
 export const birdOf = k => k.split('@')[0];
-export function withRepeats(groups, marks) {
-  const turns = new Map(), out = groups.map(g => [...g]), todo = groups.flatMap((g, i) => g.map((k, n) => ({ k, group: i + 1, turn: n + 1 }))).filter(x => marks[x.k]?.s === 'ع');
+export function withRepeats(groups, marks, seats) {
+  const turns = new Map(), out = groups.map(g => [...g]), todo = groups.flatMap((g, i) => g.map((k, n) => ({ k, group: i + 1, turn: numberOf(seats, i + 1, n) }))).filter(x => marks[x.k]?.s === 'ع');
   for (const x of todo) {
     const to = marks[x.k].to, id = `${birdOf(x.k)}@${to}`; if (!to || !out[to - 1] || turns.has(id)) continue;
     turns.set(id, { from: x.group, turn: x.turn }); if (marks[id]?.s === 'ع') todo.push({ k: id, group: to, turn: x.turn });
   }
   for (const [id, x] of turns) {
-    const g = out[id.split('@')[1] - 1], main = groups[id.split('@')[1] - 1][x.turn - 1]; let at = main ? g.indexOf(main) + 1 : g.length;
+    const g = out[id.split('@')[1] - 1], to = +id.split('@')[1], main = groups[to - 1].findLast((_, i) => numberOf(seats, to, i) === x.turn); let at = main ? g.indexOf(main) + 1 : g.length;
     while (main && at < g.length && g[at].includes('@')) at++;
     g.splice(at, 0, id);
   }
