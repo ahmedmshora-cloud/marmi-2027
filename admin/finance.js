@@ -1,13 +1,13 @@
 // المالية, for the admin login only: the approved prizes, the winners from the recorded results, their bank details and documents, and a payment letter for each competition.
 // The prizes and the wording come with the encrypted data. What is entered here is kept by purse.js.
 import { h, plural, fold, latin, toast, ask, button, pick } from './ui.js?v=20261228n';
-import { letterPages, letterDocx, withGuide, imagePages, useImage, inWords, money } from './letter.js?v=20261228n';
+import { blankLetter, letterPages, letterDocx, withGuide, imagePages, useImage, inWords, money } from './letter.js?v=20261228n';
 import { LIMIT } from './purse.js?v=20261228n';
 
 const PLACE = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر'], COUNT = { 1: 'المركز الأول', 2: 'المركزين الأول والثاني', 3: 'المراكز الثلاثة الأولى', 5: 'المراكز الخمسة الأولى' };
 const DOCS = [['card', 'صورة البطاقة الشخصية'], ['iban', 'شهادة الآيبان'], ['bank', 'صورة البيانات البنكية']], CHEQUE = 'يرجى إصدار شيك لعدم توافر بيانات بنكية حسب طلب المشارك';
 const STATE = { wait: ['بانتظار النتائج', ''], less: ['ناقص بيانات', ''], ready: ['جاهز للإصدار', 'ok'], sent: ['صدر الكتاب', 'ok'], paid: ['تم الصرف', 'ok'] };
-const ui = { open: '', filter: '', which: '', groups: [] };
+const ui = { blank: 3, open: '', filter: '', which: '', groups: [] };
 export const leaveFinance = () => { ui.open = ui.which = ''; ui.groups = []; };
 
 // ---------- the bank account
@@ -56,6 +56,11 @@ export function financeView({ prizes, purse, site, races, names, today, dateText
       note: [held.length && fill(L.withheld, { الجائزة: `${['جائزة المركز', 'جائزتي المركزين'][held.length - 1] || 'جوائز المراكز'} ${held.join(' و')}` }), w.comp.note].filter(Boolean).join('\n'),
       banks: list.filter(x => { const k = x.p?.id || x.name; return !seen.has(k) && seen.add(k); }).map(x => ({ en: x.p?.en || x.name, id: x.p?.nid || x.nid || '', iban: x.p?.iban || '', swift: x.p?.swift || '', cheque: x.p?.cheque ? CHEQUE : '' })),
       closing: L.closing, attach: lines(w.comp.attach || L.attach), sign: lines(L.sign), top: +L.top, bottom: +L.bottom, head: head ? heads.get(head.id)?.id : '' };
+  }
+  // The empty form carries the wording and the settings of the other letters.
+  function blankForm() {
+    const race = `مسابقة ${'.'.repeat(44)}`, o = { المهرجان: L.fest, المسابقة: race, من: 'الفائزين' }, head = heads.get(drawnHead?.id)?.id || '';
+    return blankLetter({ to: lines(L.to), respect: L.respect, greeting: L.greeting, of: race, subject: fill(L.subject, o), body: fill(L.few, o), long: fill(L.few, o), closing: L.closing, attach: lines(L.attach), sign: lines(L.sign), top: +L.top, bottom: +L.bottom, head }, ui.blank, PLACE);
   }
   const nameOf = it => `كتاب صرف جوائز ${it.name.replace(/[()]/g, '')} ${year}`;
   const drawnHead = files.find(f => f.to === 'head'); if (drawnHead && !heads.has(drawnHead.id)) { heads.set(drawnHead.id, null); loadPicture(purse, drawnHead).then(x => { heads.set(drawnHead.id, x); again(); }, e => { heads.delete(drawnHead.id); toast(e.message, true); }); }
@@ -178,6 +183,7 @@ export function financeView({ prizes, purse, site, races, names, today, dateText
   // ---------- every competition
   const all = prizes.items.map(x => [x, of(x)]), sum = f => all.reduce((n, [, w]) => n + f(w), 0), paid = sum(w => w.letters.filter(x => x.paid).reduce((n, x) => n + x.total, 0)), kinds = [['', 'الكل'], ...Object.entries(STATE).filter(([k]) => all.some(([, w]) => w.state === k)).map(([k, [t]]) => [k, `${t} (${all.filter(([, w]) => w.state === k).length})`])], filter = kinds.some(([k]) => k === ui.filter) ? ui.filter : '';
   const due = all.map(([x, w]) => [x, w, w.left]).filter(([, , l]) => l.length), names1 = `كتب صرف جوائز كل المسابقات ${year}`, letters = async () => { if (!due.length) throw new Error('ما في كتب جاهزة. الكتاب يظهر بعد تسجيل نتائج المسابقة.'); return await askGaps(due.flatMap(([, , l]) => l)) ? due.flatMap(([x, , l]) => letterPages(letterOf(x, l))) : null; };
+  const blankName = `نموذج كتاب صرف جوائز ${ui.blank} فائزين ${year}`;
   const sections = [...new Set(prizes.items.map(x => x.sec))].map(t => [t, all.filter(([x, w]) => x.sec === t && (!filter || w.state === filter))]).filter(([, l]) => l.length);
   return [h('div', { class: 'head' }, h('h1', {}, 'المالية'), button('إعدادات الكتب', settings, 'btn ghost')), keepNote,
     h('div', { class: 'tiles' }, [['الجوائز المعتمدة بدون هدد التحدي', money(prizes.approved)], ['مستحق حتى الآن', money(sum(w => w.sum))], ['تم صرفه', money(paid)], ['فائزين ناقصة بياناتهم', sum(w => w.count.filter(x => x.need.length).length)]].map(([t, v]) => h('div', {}, h('b', {}, v), h('span', {}, t)))),
@@ -186,6 +192,8 @@ export function financeView({ prizes, purse, site, races, names, today, dateText
       button('كل الكتب مع المرفقات PDF', async () => { if (!await letters()) return; const parts = []; for (const [x, , l] of due) parts.push(...await bundle(x, l)); const f = await bundleFile(parts, `${names1} مع المرفقات`); download(f.name, f); }, 'btn gold'),
       button('كشف المالية إكسل', async () => { const rows = all.flatMap(([x, w]) => w.count.map(y => [x.name, y.place, shown(y), y.prize, y.p?.en || '', y.p?.nid || y.nid || '', y.p?.cheque ? 'شيك' : y.p?.iban || '', y.p?.swift || '', y.need.join('، ') || 'مكتمل', w.letters.some(z => z.paid && z.rows.some(r => r.k === y.id)) ? 'تم الصرف' : w.done.has(y.id) ? 'صدر الكتاب' : ''])); if (!rows.length) throw new Error('ما في فائزين مسجلين بعد'); download(`كشف المالية ${year}.xlsx`, await (await office()).dataXlsx(await lib('exceljs.min.js', 'ExcelJS'), [{ name: 'المالية', title: `كشف المالية ${year}`, heads: ['المسابقة', 'المركز', 'اسم الفائز', 'الجائزة', 'Beneficiary Name', 'ID.NO', 'IBAN', 'Swift Code', 'البيانات', 'الصرف'], rows }], { name: `كشف المالية ${year}`, date: '' }), XLSX); }, 'btn ghost')),
       h('p', { class: 'muted' }, 'كل كتاب يبدأ في صفحة جديدة. الكتب اللي صدرت ما تنطبع هنا، وتعيد طباعتها من صفحة المسابقة.'), pick('الحالة', kinds, filter, v => set(() => { ui.filter = v; }))),
+    h('section', { class: 'card' }, h('h2', {}, 'نموذج كتاب فاضي'), h('p', { class: 'muted' }, 'نفس كتاب الصرف بأماكن فاضية للمسابقة والفائزين والمبالغ والبيانات البنكية. اطبعه واكتب عليه، أو عبيه في Word.'), pick('عدد الفائزين', [[3, '3 فائزين'], [5, '5 فائزين']], ui.blank, v => set(() => { ui.blank = v; })),
+      h('div', { class: 'row exports' }, button('طباعة النموذج', () => print(letterPages(blankForm()), blankName), 'btn big'), button('نموذج PDF', async () => { const f = await pdfFile(letterPages(blankForm()), blankName); download(f.name, f); }), button('نموذج Word', async () => { const m = blankForm(); download(`${blankName}.docx`, await letterDocx(await lib('docx.min.js', 'docx'), m, m.head && await wordHead(heads.get(drawnHead.id)))); }))),
     ...sections.map(([t, l]) => h('section', { class: 'block' }, h('h2', {}, t), h('div', { class: 'comps' }, l.map(([x, w]) => { const full = w.count.filter(y => !y.need.length).length; return h('button', { type: 'button', class: 'comp', 'data-f': x.id, onclick: () => { leaveFinance(); ui.open = x.id; again(); scrollTo(0, 0); } }, h('div', { class: 'row between' }, h('b', {}, x.name), tag(w.state)), h('strong', {}, x.each ? w.count.length ? money(w.sum) : `${money(x.each)} لكل متأهل` : money(x.prizes.reduce((a, b) => a + b, 0))), h('small', {}, w.count.length ? `بيانات مكتملة: ${full} من ${w.count.length}` : w.race ? 'الفائزون من نتائج الموقع' : 'تسجيل يدوي')); })))),
     h('details', { class: 'card' }, h('summary', {}, 'نسخة احتياطية'), h('p', { class: 'muted' }, 'ملف واحد مشفر فيه كل البيانات والمرفقات، وما يفتح إلا بحساب admin.'), h('div', { class: 'row' }, button('تنزيل نسخة', async () => { const x = await purse.backup(); download(`نسخة المالية ${year} ${today()}.json`, x.text, 'application/json'); if (x.lost) toast(`${x.lost} من الملفات ما وصلت لهذا الجهاز، فما دخلت النسخة`, true); }, 'btn ghost'),
       h('label', { class: 'btn ghost' }, 'استرجاع نسخة', h('input', { type: 'file', accept: '.json,application/json', class: 'sr', onchange: async e => { const f = e.target.files[0]; if (!f) return; try { await purse.restore(await f.text()); toast('رجعت النسخة'); } catch (err) { toast(err.message, true); } } }))))];

@@ -41,7 +41,7 @@ function table(p, y, bottom, turn, { heads, widths, rows, ltr, size, least, righ
   if (foot) { const [x, w] = at.at(-1); cell(p, x, y, w, least + 4, foot[1], { size: size + .5, fill: SAND }); cell(p, x + w, y, width - w, least + 4, foot[0], { size: size + .5, fill: SAND }); y += least + 4; }
   return [p, y];
 }
-const winnersTable = (m, size, least) => ({ size, least, heads: ['م', 'اسم الفائز', m.placeHead || 'المركز', 'المبلغ'], widths: [6, 52, 22, 20], rows: m.rows.map((r, i) => [String(i + 1), r.name, r.place, r.amount]), foot: [`الإجمالي (${m.words})`, money(m.total)] });
+const winnersTable = (m, size, least) => ({ size, least, heads: ['م', 'اسم الفائز', m.placeHead || 'المركز', 'المبلغ'], widths: [6, 52, 22, 20], rows: m.rows.map((r, i) => [String(i + 1), r.name, r.place, r.amount]), foot: [`الإجمالي (${m.words})`, m.blank ? '' : money(m.total)] });
 const bankTable = (m, size, least) => ({ size, least, right: W - 26, width: W - 52, heads: ['Swift Code', 'Beneficiary IBAN', 'ID.NO', 'Beneficiary Name'], widths: [16, 35, 17, 32], ltr: [true, true, true, true], rows: m.banks.map(b => b.cheque ? [b.cheque, null, b.id, b.en] : [b.swift, b.iban, b.id, b.en]) });
 
 // One try at the letter with everything on one page. Returns how far down it reaches.
@@ -54,9 +54,9 @@ function lay(m, k, whole) {
   for (const t of wrap(`الموضوع: ${m.subject}`, wide, s(15), true)) { const w = measure(t, s(15), true); text(p, t, W / 2, y, { size: s(15), align: 'c' }); p.ops.push({ t: 'line', x1: W / 2 - w / 2, x2: W / 2 + w / 2, y1: y + s(4.4), y2: y + s(4.4), color: INK, width: .8 }); y += s(21); } y += s(9);
   for (const t of wrap(m.body, wide, s(14), false)) { text(p, t, right, y, { size: s(14), bold: false }); y += s(whole ? 21 : 25); } y += s(whole ? -4 : 14);
   if (whole) {
-    [, y] = table(p, y, 1e9, null, winnersTable(m, s(12), s(24))); y += s(19);
+    [, y] = table(p, y, 1e9, null, winnersTable(m, s(12), s(m.blank ? m.room : 24))); y += s(19);
     if (m.note) { for (const t of wrap(m.note, wide, s(12.5), true)) { text(p, t, right, y, { size: s(12.5) }); y += s(18); } y += s(5); }
-    if (m.banks.length) { text(p, 'البيانات البنكية:', right, y, { size: s(13), color: RED }); [, y] = table(p, y + s(8), 1e9, null, bankTable(m, s(9.6), s(21))); y += s(26); }
+    if (m.banks.length) { text(p, 'البيانات البنكية:', right, y, { size: s(13), color: RED }); [, y] = table(p, y + s(8), 1e9, null, bankTable(m, s(9.6), s(m.blank ? m.room - 2 : 21))); y += s(26); }
   } else if (m.note) { for (const t of wrap(m.note, wide, s(13), true)) { text(p, t, right, y, { size: s(13) }); y += s(20); } y += s(12); }
   text(p, m.closing, W / 2, y, { size: s(15), align: 'c' }); y += s(29);
   text(p, 'المرفقات:', right, y, { size: s(10.5) }); y += s(15); for (const t of m.attach) { text(p, `- ${t}`, right, y, { size: s(10.5), bold: false }); y += s(14.5); }
@@ -78,6 +78,12 @@ export function letterPages(model) {
 // On the screen the place of the letterhead is shown, but it is not printed.
 export const withGuide = (pages, top, bottom) => pages.map(p => ({ ...p, ops: [{ t: 'rect', x: 0, y: 0, w: W, h: top * MM - 4, fill: '#F3EEE8' }, { t: 'rect', x: 0, y: H - bottom * MM + 16, w: W, h: bottom * MM - 16, fill: '#F3EEE8' }, { t: 'txt', s: 'مكان ترويسة الجمعية، ما ينطبع', x: W / 2, y: top * MM / 2, size: 13, bold: true, color: '#9A8A80', align: 'c' }, ...p.ops] }));
 
+// An empty letter to fill in by hand: the same wording and layout, with room to write.
+export function blankLetter(m, count, places) {
+  const dots = n => '.'.repeat(n), rows = Array.from({ length: count }, (_, i) => ({ name: '', place: places[i], amount: '' }));
+  return { ...m, blank: true, room: count > 3 ? 25 : 31, date: `${dots(8)} / ${dots(8)} / ${dots(10)}`, ref: '', rows, total: 0, words: `فقط ${dots(40)} ريال قطري لا غير`, note: '', banks: rows.map(() => ({ en: '', id: '', iban: '', swift: '', cheque: '' })) };
+}
+
 // ---------- the documents of the winners: each picture on a page, the two sides of a card together
 let made = 0;
 export function useImage(blob, ratio) { const id = `up${++made}`; IMAGES[id] = [URL.createObjectURL(blob), ratio]; return id; }
@@ -96,8 +102,8 @@ export async function letterDocx(D, model, art) {
   const run = (s, { size = 13, bold = true, color = INK, ltr, underline } = {}) => new D.TextRun({ text: s, size: Math.round(size * 2), bold, color: color.slice(1), font: 'Tajawal', rightToLeft: !ltr, ...(underline ? { underline: {} } : {}) });
   const par = (kids, align = 'START', after = 80, more = {}) => new D.Paragraph({ children: [kids].flat(), bidirectional: true, alignment: D.AlignmentType[align], spacing: { before: 0, after }, ...more });
   const side = { style: D.BorderStyle.SINGLE, size: 6, color: LINE.slice(1) }, borders = { top: side, bottom: side, left: side, right: side };
-  const make = ({ heads, widths, rows, ltr, foot }, size) => {
-    const sum = widths.reduce((a, b) => a + b, 0), w = widths.map(x => Math.round(x / sum * full)), tc = (s, i, o = {}) => new D.TableCell({ width: { size: o.w || w[i], type: D.WidthType.DXA }, columnSpan: o.span, borders, verticalAlign: D.VerticalAlign.CENTER, margins: { left: 60, right: 60, top: 30, bottom: 30 }, ...(o.fill ? { shading: { type: D.ShadingType.CLEAR, color: 'auto', fill: SAND.slice(1) } } : {}), children: [new D.Paragraph({ bidirectional: !o.ltr, alignment: D.AlignmentType.CENTER, spacing: { before: 0, after: 0 }, children: [run(s, { size, color: o.color, ltr: o.ltr })] })] }), tr = (children, head) => new D.TableRow({ children, cantSplit: true, tableHeader: head });
+  const make = ({ heads, widths, rows, ltr, foot }, size) => { // rows that are filled in by hand (m.room) are taller
+    const sum = widths.reduce((a, b) => a + b, 0), w = widths.map(x => Math.round(x / sum * full)), tc = (s, i, o = {}) => new D.TableCell({ width: { size: o.w || w[i], type: D.WidthType.DXA }, columnSpan: o.span, borders, verticalAlign: D.VerticalAlign.CENTER, margins: { left: 60, right: 60, top: 30, bottom: 30 }, ...(o.fill ? { shading: { type: D.ShadingType.CLEAR, color: 'auto', fill: SAND.slice(1) } } : {}), children: [new D.Paragraph({ bidirectional: !o.ltr, alignment: D.AlignmentType.CENTER, spacing: { before: 0, after: 0 }, children: [run(s, { size, color: o.color, ltr: o.ltr })] })] }), tr = (children, head) => new D.TableRow({ children, cantSplit: true, tableHeader: head, ...(m.blank && !head ? { height: { value: m.room * 18, rule: D.HeightRule.ATLEAST } } : {}) });
     return new D.Table({ width: { size: full, type: D.WidthType.DXA }, columnWidths: w, layout: D.TableLayoutType.FIXED, visuallyRightToLeft: true, rows: [tr(heads.map((t, i) => tc(t, i, { fill: true, color: MAROON, ltr: ltr?.[i] })), true), ...rows.map(r => tr(r.flatMap((s, i) => s === null ? [] : [r[i + 1] === null ? tc(s, i, { span: 2, w: w[i] + w[i + 1] }) : tc(s, i, { ltr: ltr?.[i] })]))), ...(foot ? [tr([tc(foot[0], 0, { span: w.length - 1, w: full - w.at(-1), fill: true }), tc(foot[1], 0, { w: w.at(-1), fill: true })])] : [])] });
   };
   const winners = make(winnersTable(m), 11.5), banks = m.banks.length ? [par(run('البيانات البنكية:', { size: 13, color: RED }), 'START', 60, { spacing: { before: 160, after: 60 } }), make(bankTable(m), 9)] : [], left = { tabStops: [{ type: 'right', position: full - 200 }] };
