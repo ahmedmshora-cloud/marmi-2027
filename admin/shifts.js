@@ -1,11 +1,30 @@
 // The page of the draw's movements, for admin and staff alike: where each bird stood and where it stands now, the reason, the date, and the sheet of it.
-import { h, fold, toast, button, pick } from './ui.js?v=20261228g';
-import { sheetPages, measure } from './sheets.js?v=20261228g';
+import { h, fold, toast, button, pick } from './ui.js?v=20261228h';
+import { sheetPages, measure } from './sheets.js?v=20261228h';
 
 const ui = { comp: '', day: '', find: '' }, INK = '#2A1A1F', GREY = '#6D5C62', MAROON = '#7A1130';
 export const shiftId = x => [x.at, x.slot, x.k].join('|');
 // A move is a bird that left one place for another. The rest of the log (late additions, repeats, new draws) is not one.
 export const moved = list => list.filter(x => x.r && x.slot && x.from && x.to && String(x.from) !== String(x.to));
+
+// ---------- how many birds each group holds, and why
+// `sizes` are the counts now and `steps` what went in or out since the draw. What is left when they are taken back is how the draw itself shared the birds.
+export function sizesOf({ comp, slot, label, sizes, steps, normal, when }) {
+  const start = sizes.map((n, i) => n - steps.filter(x => x.to?.[0] === i + 1).length + steps.filter(x => x.from?.[0] === i + 1 && !x.again).length), total = start.reduce((a, b) => a + b, 0), G = start.length, low = Math.floor(total / G), usual = normal || [...start].sort((a, b) => a - b)[G >> 1];
+  const place = (p, c) => `${c ? c + ' ' : ''}${label} ${p[0]}`, tail = x => [x.day, x.reason].filter(Boolean).join('، ');
+  const rows = sizes.map((now, i) => {
+    const n = i + 1, why = []; if (start[i] !== usual) why.push(total % G && (start[i] === low || start[i] === low + 1) ? `من أصل القرعة: ${total} طير على ${G} مجموعة ما تنقسم بالتساوي` : `عددها في أصل القرعة ${start[i]}، والسبب غير مسجل`);
+    for (const x of steps) {
+      if (x.to?.[0] === n) why.push(x.again ? `زاد إعادة ${x.name} من ${place(x.was)}` : x.was ? `زاد ${x.name}، انتقل من ${place(x.was, x.fromComp)}\n${tail(x)}` : `زاد ${x.name}، انضاف بعد القرعة برقم ${x.to[1]}\n${tail(x)}`);
+      if (x.from?.[0] === n && !x.again) why.push(x.will ? `نقص ${x.name}، انتقل إلى ${place(x.will, x.toComp)}\n${tail(x)}` : `نقص ${x.name}، انحذف\n${tail(x)}`);
+    }
+    return { n, comp, group: `${label} ${n}`, now, usual, why, ...when(n) };
+  });
+  return { comp, slot, usual, total: sizes.reduce((a, b) => a + b, 0), groups: G, rows: rows.filter(r => r.now !== usual || r.why.length) };
+}
+const gap = r => r.now === r.usual ? 'بدون فرق' : r.now > r.usual ? `زيادة ${r.now - r.usual}` : `نقص ${r.usual - r.now}`;
+export const sizeLine = r => `${gap(r)}: ${r.why.join('. ').replace(/\n/g, '، ')}`;
+const restOf = x => `${x.comp}: ${x.groups === x.rows.length ? '' : `باقي المجموعات (${x.groups - x.rows.length}) عددها ${x.usual}، و`}الإجمالي ${x.total}`;
 
 // ---------- the sheet
 const small = (t, w, size, least = 8) => { while (size > least && measure(t, size, true) > w) size -= .25; return size; };
@@ -21,19 +40,24 @@ const drawWho = (p, x, y, w, rh, r) => {
   for (const [t, size, color, ltr] of lines) { p.text(t, right, ty, { size: small(t, w - 15, size), color, align: 'r', ltr }); ty += 15; }
 };
 const placeText = (z, r) => [`رقم ${z.n}`, inPlace(z, r), z.group, z.period, z.day].filter(Boolean).join('\n');
-export function shiftSheet(rows, date, badge) {
+const drawCount = (p, x, y, w, rh, r) => { const s = 32, more = r.now > r.usual, less = r.now < r.usual; p.rect(x + (w - s) / 2, y + (rh - s) / 2, s, s, more ? MAROON : less ? '#8C6A2B' : '#FFFFFF', more || less ? null : '#CDB9A6', 8); p.text(r.now, x + w / 2, y + rh / 2 + 6, { size: 17, color: more ? '#F6D88F' : less ? '#FFFFFF' : INK }); };
+function sizeSheet(counts) {
+  const many = counts.length > 1, cols = [{ head: 'المجموعة', w: 23, size: 12, align: 'r', pad: 8, get: r => [r.group, many && r.comp].filter(Boolean).join('\n') }, { head: 'الموعد', w: 21, size: 10.5, get: r => [r.day, r.period].filter(Boolean).join('\n') || '--' }, { head: 'العدد المعتاد', headSize: 10.5, w: 12, size: 13, get: r => r.usual }, { head: 'العدد الحالي', headSize: 10.5, w: 12, size: 13, tall: 44, draw: drawCount, color: MAROON, get: r => r.now }, { head: 'الفرق', w: 13, size: 11.5, get: gap }, { head: 'السبب', w: 49, size: 10.5, align: 'r', pad: 8, get: r => r.why.join('\n') || 'غير مسجل' }];
+  return { title: 'أعداد المجموعات وسبب الزيادة والنقص', tab: 'أعداد المجموعات', rows: counts.flatMap(x => x.rows), cols, foot: many ? `المجموعات غير المذكورة بالعدد المعتاد. الإجمالي: ${counts.map(x => `${x.comp.replace(/^سباق /, '')} ${x.total}`).join('، ')}` : counts.map(restOf).join() };
+}
+export function shiftSheet(rows, date, badge, counts = []) {
   const tall = 66, cols = [{ head: 'م', w: 5, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, { head: 'المشارك والشريحة', w: 31, size: 11, align: 'r', pad: 5, tall, draw: drawWho, color: INK, get: r => [r.name, r.chip, r.comp].filter(Boolean).join('\n') },
     { head: 'الترتيب السابق', w: 22, size: 11, tall, draw: drawPlace(r => r.from), color: INK, get: r => placeText(r.from, r) }, { head: 'الترتيب الحالي', w: 22, size: 11, tall, draw: drawPlace(r => r.to, true), color: MAROON, tile: () => '#F7EBD6', get: r => placeText(r.to, r) },
     { head: 'سبب التحويل', w: 17, size: 11.5, get: r => r.why }, { head: 'تاريخ التحويل', headSize: 10.5, w: 13, size: 10.5, get: r => r.date }];
-  const o = { date, name: '', noun: '', cols }, groups = [{ title: 'كشف تحركات القرعة', tab: 'تحركات القرعة', ...(badge ? { badge: { label: badge, n: '' } } : {}), rows, foot: `عدد التحركات: ${rows.length}` }];
-  return { groups, o, pages: rows.length ? sheetPages('tala', 'names', groups, o) : [] };
+  const o = { date, name: '', noun: '', cols }, sized = sizeSheet(counts), groups = [rows.length && { title: 'كشف تحركات القرعة', tab: 'تحركات القرعة', ...(badge ? { badge: { label: badge, n: '' } } : {}), rows, foot: `عدد التحركات: ${rows.length}` }, sized.rows.length && { ...sized, ...(badge ? { badge: { label: badge, n: '' } } : {}) }].filter(Boolean);
+  return { groups, o, pages: groups.length ? sheetPages('tala', 'names', groups, o) : [] };
 }
 
 // ---------- the page. `rows` come ready to show, the newest first. `store` keeps a reason.
-export function shiftsView(rows, store, again, { today, year, exportsRow, preview }) {
-  const comps = [...new Set(rows.map(r => r.comp))], days = [...new Map(rows.map(r => [r.day, r.date.replace('\n', ' ')])).entries()]; if (!comps.includes(ui.comp)) ui.comp = ''; if (!days.some(([d]) => d === ui.day)) ui.day = '';
+export function shiftsView(rows, sizes, store, again, { today, year, exportsRow, preview }) {
+  const comps = [...new Set([...rows.map(r => r.comp), ...sizes.map(x => x.comp)])], days = [...new Map(rows.map(r => [r.day, r.date.replace('\n', ' ')])).entries()]; if (!comps.includes(ui.comp)) ui.comp = ''; if (!days.some(([d]) => d === ui.day)) ui.day = '';
   const list = rows.filter(r => (!ui.comp || r.comp === ui.comp) && (!ui.day || r.day === ui.day)), set = act => { const y = scrollY; act(); again(); scrollTo(0, y); };
-  const { groups, o, pages } = shiftSheet(list, today, ui.comp), name = `كشف تحركات القرعة${ui.comp ? ' ' + ui.comp : ''} ${year}`;
+  const counts = sizes.filter(x => !ui.comp || x.comp === ui.comp), { groups, o, pages } = shiftSheet(list, today, ui.comp, counts), name = `كشف تحركات القرعة${ui.comp ? ' ' + ui.comp : ''} ${year}`;
   const reason = r => {
     const text = h('input', { value: r.why, maxLength: 60, autocomplete: 'off', placeholder: 'مثال: عن طريق اللجنة', list: 'whys' }), used = [...new Set(rows.map(x => x.why).filter(Boolean))];
     const d = h('dialog', { class: 'ask' }, h('form', { method: 'dialog', onsubmit: async e => { e.preventDefault(); d.close(); await store.keep(r.id, text.value.trim().replace(/\s+/g, ' ')); toast('انحفظ السبب'); } }, h('h2', {}, 'سبب التحويل'), h('p', {}, r.name), h('label', {}, 'السبب', text), h('datalist', { id: 'whys' }, used.map(t => h('option', { value: t }))),
@@ -48,13 +72,14 @@ export function shiftsView(rows, store, again, { today, year, exportsRow, previe
     if (!hits.length) cards.append(h('p', { class: 'muted center' }, 'لا توجد نتائج'));
   };
   look(ui.find);
+  const sized = counts.filter(x => x.rows.length).map(x => h('section', { class: 'card sizes' }, h('h2', {}, `أعداد المجموعات: ${x.comp}`), h('p', { class: 'muted' }, restOf(x).replace(`${x.comp}: `, '')), h('ul', {}, x.rows.map(r => h('li', {}, h('i', { class: r.now > r.usual ? 'more' : r.now < r.usual ? 'less' : '' }, r.now), h('div', {}, h('b', {}, `${r.group}، ${gap(r)}`), h('small', {}, [r.day, r.period].filter(Boolean).join('، ')), r.why.map(t => h('p', {}, t))))))));
   return [h('div', { class: 'head' }, h('h1', {}, 'تحركات القرعة')),
-    h('section', { class: 'card' }, !rows.length ? h('p', { class: 'note' }, 'ما في تحركات على القرعة حتى الآن.') : [
+    h('section', { class: 'card' }, !rows.length && !sized.length ? h('p', { class: 'note' }, 'ما في تحركات على القرعة حتى الآن.') : [
       comps.length > 1 && pick('المسابقة', [['', 'الكل'], ...comps.map(c => [c, c])], ui.comp, v => set(() => { ui.comp = v; })),
       h('div', { class: 'fields' }, days.length > 1 && h('label', {}, 'تاريخ التحويل', h('select', { onchange: e => { const v = e.target.value; set(() => { ui.day = v; }); } }, h('option', { value: '' }, 'كل الأيام'), days.map(([d, t]) => h('option', { value: d, selected: d === ui.day }, t)))),
         rows.length > 4 && h('label', {}, 'بحث في التحركات', h('input', { type: 'search', value: ui.find, placeholder: 'الاسم أو الشريحة أو السبب', oninput: e => { ui.find = e.target.value; look(ui.find); } }))),
       h('p', { class: 'note', role: 'status' }, `عدد التحركات: ${list.length}`),
-      list.length ? exportsRow('tala', 'names', groups, o, pages, name) : h('p', { class: 'note' }, 'ما في تحركات بهذا الاختيار.'),
+      groups.length ? exportsRow('tala', 'names', groups, o, pages, name) : h('p', { class: 'note' }, 'ما في تحركات بهذا الاختيار.'),
       !store.linked && store.changed && h('div', { class: 'note bad row between' }, h('span', {}, 'هذا الجهاز غير مربوط بالمزامنة. تعديل السبب يبقى على هذا المتصفح فقط وما يظهر عند باقي الحسابات.'), button('فتح المزامنة', store.link, 'btn ghost small'))]),
-    rows.length > 0 && cards, ...pages.length ? preview(pages) : []];
+    rows.length > 0 && cards, ...sized, ...pages.length ? preview(pages) : []];
 }
