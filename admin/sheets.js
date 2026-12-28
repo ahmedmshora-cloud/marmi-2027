@@ -127,7 +127,7 @@ function start(size, title, cols, footer) {
   cols.forEach((c, i) => { const { x, w } = xs[i]; p.rect(x + EDGE, y, w - EDGE * 2, hh - 1.5, LINE, null, 6); p.rect(x + EDGE, y, w - EDGE * 2, hh - 3, MAROON, null, 6); const s = headSize(c, w), l = wrap(c.head, w - 5, s, true); l.forEach((t, k) => p.text(t, x + w / 2, y + (hh - 3) / 2 + s * .33 + (k - (l.length - 1) / 2) * 13.5, { size: s, color: '#FFFFFF' })); });
   const fy = p.h - 36;
   p.rect(SIDE, fy, W, 1.2, MAROON); p.rect(right - 112, fy - .8, 112, 2.5, '#C08A35', null, 1.2);
-  if (footer.date) { p.text('التاريخ:', right, fy + 15, { size: 10.5, color: MAROON, align: 'r' }); p.text(footer.date, right - measure('التاريخ: ', 10.5, true) - 1, fy + 15, { size: 10.5, bold: false, align: 'r' }); }
+  if (footer.date) { const t = `${footer.dateName || 'التاريخ'}:`; p.text(t, right, fy + 15, { size: 10.5, color: MAROON, align: 'r' }); p.text(footer.date, right - measure(`${t} `, 10.5, true) - 1, fy + 15, { size: 10.5, bold: false, align: 'r' }); }
   if (footer.total) p.text(footer.total, SIDE, fy + 15, { size: 10.5, color: MAROON, align: 'l' });
   if (footer.page) p.text(footer.page, p.w / 2, fy + 15, { size: 10.5, bold: false });
   return { p, y: y + hh, xs };
@@ -339,6 +339,7 @@ export const countText = (noun, g) => { const again = g.rows.filter(r => r.again
 export const totalOf = (kind, type, g, o) => special(kind, o) && !o.cols && !g.cols ? countText('المجموع', g) + (g.rows.some(r => r.again) ? '' : ' طير') : '';
 // What stands under the title: the number of birds, the repeats and, on a names sheet, every nationality.
 function factsOf(kind, type, g, o) {
+  if (g.facts) return g.facts;
   if (o.cols || g.cols) return [];
   const own = g.rows.filter(r => !r.again), nats = type === 'names' ? [...own.reduce((m, r) => r.nat ? m.set(r.nat, (m.get(r.nat) || 0) + 1) : m, new Map())].sort((a, b) => b[1] - a[1]) : [];
   if (!g.badge && !nats.length) return [];
@@ -350,7 +351,7 @@ export function sheetPages(kind, type, groups, o) {
     if (g.o) ({ kind, o } = g);
     const cols = g.cols || sheetColumns(kind, type, o);
     const mark = pages => { for (const p of pages) p.group = at; return pages; };
-    const base = { title: g.title, cols, rows: g.rows, footer: { badge: g.badge, mark: g.mark, count: g.rows.length, facts: factsOf(kind, type, g, o), tiles: g.tiles, date: g.date ?? o.date, total: totalOf(kind, type, g, o) }, split: g.split, even: g.even, first: g.first, max: o.cols ? 34 : g.even || g.first ? type === 'taf' ? 34 : 32 : kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
+    const base = { title: g.title, cols, rows: g.rows, footer: { badge: g.badge, mark: g.mark, count: g.rows.length, facts: factsOf(kind, type, g, o), tiles: g.tiles, date: g.date ?? o.date, dateName: g.dateName, total: totalOf(kind, type, g, o) }, split: g.split, even: g.even, first: g.first, max: o.cols ? 34 : g.even || g.first ? type === 'taf' ? 34 : 32 : kind === 'tala' ? 42 : type === 'taf' ? 42 : 28 };
     if (kind === 'hadad' && !o.cols && !g.cols && special(kind, o)) {
       const taf = type === 'taf', pages = listPages({ ...base, two: true, max: 32, tight: 25.5, more: taf ? 1 : 0 });
       return mark(taf ? [...pages, hadadReport(g, base.footer, `صفحة ${pages.length + 1} من ${pages.length + 1}`)] : pages);

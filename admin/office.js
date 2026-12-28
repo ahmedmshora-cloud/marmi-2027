@@ -1,5 +1,5 @@
 // Excel and Word versions of the same sheets, in the approved format.
-import { chartPictures, LINE, HEAD, headPicture, factsOf, fit, isWhole, headSize, sectionPicture, BADGE, BADGE_NO, special, totalOf, countText, AGAIN, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, wrap } from './sheets.js?v=20261229a';
+import { chartPictures, LINE, HEAD, headPicture, factsOf, fit, isWhole, headSize, sectionPicture, BADGE, BADGE_NO, special, totalOf, countText, AGAIN, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, wrap } from './sheets.js?v=20261229b';
 const RED = '8A1538', SAND = 'F7EBD6', ZEB = 'FCF8F1', GRID = 'CDBA94', INK = '26161B', GREY = '5B3A30';
 const chipText = s => String(s ?? '');
 
@@ -45,7 +45,7 @@ function begin(b, name, title, heads, widths, o, landscape) {
   widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
   top(b, ws, 1, title, heads, o.info, o.sizes);
   ws.pageSetup = { paperSize: 9, orientation: landscape ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: { left: .3, right: .3, top: .4, bottom: .6, header: .2, footer: .3 }, ...(landscape ? { printTitlesRow: '1:5' } : {}) };
-  ws.headerFooter.oddFooter = `&C&"Tajawal,Regular"&9${landscape ? '&P' : ''}${o.total ? `&L&"Tajawal,Bold"&11${o.total}` : ''}&R&"Tajawal,Bold"&10${o.date ? 'التاريخ: ' + o.date : ''}`;
+  ws.headerFooter.oddFooter = `&C&"Tajawal,Regular"&9${landscape ? '&P' : ''}${o.total ? `&L&"Tajawal,Bold"&11${o.total}` : ''}&R&"Tajawal,Bold"&10${o.date ? `${o.dateName || 'التاريخ'}: ${o.date}` : ''}`;
   return ws;
 }
 function band(ws, r, c1, c2, text, { red, h, plain } = {}) {
@@ -85,7 +85,7 @@ export async function sheetsXlsx(ExcelJS, kind, type, groups, o, plans) {
     const info = infoOf(kind, type, g, o), report = type === 'taf' && special(kind, o) && { ...info }, make = (t, x) => b.add(headKey(t, x), () => headPicture(t, x)); await make(g.title, info); if (report) await make(reportTitle(g.title), report);
     for (const [t, look, h] of type === 'taf' ? headings(kind, o) : []) await b.add(`${t}|${look}`, () => sectionPicture(t, look, h));
     // Every printed page gets its own block with the logos, because Excel does not repeat pictures from page to page.
-    const plan = plans[gi].filter(p => !p.chart && !p.report), breaks = new Map(plan.slice(1).map(p => [p.list[0], p])), widths = firstWide(cols.map(c => c.w / total * 118), kind === 'hadad' ? null : g.badge), sizes = cols.map(c => headSize(c, c.w / total * 550)), ws = begin(b, g.tab, g.title, cols.map(c => c.head), widths, { ...o, info, sizes, date: g.date ?? o.date, total: totalOf(kind, type, g, o) });
+    const plan = plans[gi].filter(p => !p.chart && !p.report), breaks = new Map(plan.slice(1).map(p => [p.list[0], p])), widths = firstWide(cols.map(c => c.w / total * 118), kind === 'hadad' ? null : g.badge), sizes = cols.map(c => headSize(c, c.w / total * 550)), ws = begin(b, g.tab, g.title, cols.map(c => c.head), widths, { ...o, info, sizes, date: g.date ?? o.date, dateName: g.dateName, total: totalOf(kind, type, g, o) });
     // A sheet of several pages is printed at 82%, so its rows are given the room that is left on the fullest page.
     const highs = g.rows.map((x, i) => Math.max(plan[0].rowHeight, 4 + 14 * Math.max(1, ...cols.map(c => { const v = c.draw === 'time' ? '' : c.get(x, i); return isWhole(c, v, c.w / total * 554) ? 1 : wrap(String(v ?? ''), c.w / total * 540 - 8, c.size || 11, true).length; }))));
     const res = type === 'taf' && !report && resultRows(o), closing = type !== 'taf' ? 18 : report ? 0 : 190 + (res ? 70 + res.rows.length * 42 : 0);
@@ -172,7 +172,7 @@ async function word(D, sections, o, landscape, feet = [], art = new Map()) {
   const px = n => n / 20 / 72 * 96, wide = (p, text, span) => { const s = p.h / p.w; return new D.TableCell({ width: { size: W, type: D.WidthType.DXA }, columnSpan: span, borders: nob, margins: { left: 0, right: 0, top: 0, bottom: 0 }, children: [new D.Paragraph({ bidirectional: true, spacing: { before: 0, after: 0 }, run: { size: 2 }, children: [new D.ImageRun({ type: 'png', data: p.data, transformation: { width: Math.round(px(W)), height: Math.round(px(W) * s) }, altText: { title: text, description: text, name: text } })] })] }); };
   const small = () => new D.Paragraph({ children: [new D.TextRun({ text: '', size: 8 })], spacing: { before: 0, after: 0 } });
   const kit = { D, W, run, par, cell, row, table, small, wide, art };
-  const foot = f => [...(f.date ? [run('التاريخ: ', { size: 9.5, color: RED }), run(f.date, { size: 9.5, bold: false })] : [run('')]), ...(f.total ? [run('\t'), run(f.total, { size: 11, color: RED })] : [])];
+  const foot = f => [...(f.date ? [run(`${f.dateName || 'التاريخ'}: `, { size: 9.5, color: RED }), run(f.date, { size: 9.5, bold: false })] : [run('')]), ...(f.total ? [run('\t'), run(f.total, { size: 11, color: RED })] : [])];
   const doc = new D.Document({
     creator: 'جمعية القناص القطرية', title: o.name, fonts: [{ name: 'Tajawal', data: new Uint8Array(reg) }],
     styles: { default: { document: { run: { font: 'Tajawal', size: 22 } } } },
@@ -226,7 +226,7 @@ export async function sheetsDocx(D, kind, type, groups, o, plans) {
     if (g.even) out.push(k.small(), k.table([k.row([k.cell('ملاحظات اللجنة', k.W * .22, { fill: SAND, gold: true }), k.cell('', k.W * .78)], 48)], [k.W * .22, k.W * .78]), k.small());
     else out.push(k.small(), k.table([block(k, 'ملاحظات اللجنة', 'section', 1, 25), k.row([k.cell('', k.W)], 78)], [k.W]), k.small());
     return out;
-  }), o, false, groups.map(g => ({ date: g.date ?? o.date, total: totalOf(kind, type, g, o) })), art);
+  }), o, false, groups.map(g => ({ date: g.date ?? o.date, dateName: g.dateName, total: totalOf(kind, type, g, o) })), art);
 }
 export async function dataDocx(D, title, heads, rows, o) {
   const info = { count: rows.length }, art = new Map([[headKey(title, info), await headPicture(title, info, 796.89)]]);
