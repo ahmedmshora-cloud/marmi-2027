@@ -1,5 +1,5 @@
 // The payment letters: one page to print on the letterhead of the association, with the list of winners and their bank details, as positioned pages and as a Word file.
-import { measure, wrap, IMAGES, INK, MAROON, SAND, GRID, PORTRAIT } from './sheets.js?v=20261229c';
+import { measure, wrap, IMAGES, INK, MAROON, SAND, GRID, PORTRAIT } from './sheets.js?v=20261229d';
 
 const [W, H] = PORTRAIT, MM = 72 / 25.4, EDGE = 48, LINE = '#6E5A52', RED = '#A3201A';
 export const money = n => n.toLocaleString('en-US');
