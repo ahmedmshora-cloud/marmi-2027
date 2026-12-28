@@ -1,23 +1,24 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261229b';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261229b';
-import { people, pairKey } from './kin.js?v=20261229b';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called } from './records.js?v=20261229b';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261229b';
-import { scan, listen, refIn, digits } from './scan.js?v=20261229b';
-import { check, versionLine } from './fresh.js?v=20261229b';
-import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261229b';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261229b';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261229b';
-import { findings } from './review.js?v=20261229b';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261229b';
-import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261229b';
-import { boxesView } from './boxes.js?v=20261229b';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, sizesOf, sizeLine } from './shifts.js?v=20261229b';
-import { moveBird } from './move.js?v=20261229b';
-import { openPurse } from './purse.js?v=20261229b';
-import { financeView, leaveFinance } from './finance.js?v=20261229b';
-import { figures, statsView, statsSheets } from './stats.js?v=20261229b';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261229c';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261229c';
+import { people, pairKey } from './kin.js?v=20261229c';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20261229c';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261229c';
+import { knownBox, calmEnter } from './known.js?v=20261229c';
+import { scan, listen, refIn, digits } from './scan.js?v=20261229c';
+import { check, versionLine } from './fresh.js?v=20261229c';
+import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261229c';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261229c';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261229c';
+import { findings } from './review.js?v=20261229c';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261229c';
+import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261229c';
+import { boxesView } from './boxes.js?v=20261229c';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, sizesOf, sizeLine } from './shifts.js?v=20261229c';
+import { moveBird } from './move.js?v=20261229c';
+import { openPurse } from './purse.js?v=20261229c';
+import { financeView, leaveFinance } from './finance.js?v=20261229c';
+import { figures, statsView, statsSheets } from './stats.js?v=20261229c';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -101,9 +102,10 @@ export async function resume() {
 
 // ---------- state
 let DATA, comp, tabName = 'draw', stage = 'main', root, view, saved;
-const ui = { type: 'names', fees: true, date: '', search: '', group: {}, report: 'main' };
+const ui = { type: 'names', fees: true, search: '', group: {}, report: 'main' };
 const byKey = new Map();
-function today() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); }
+// The date in Qatar, which every report carries at its foot as the day it is issued. The day a report is about stands in its band.
+const today = () => new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
 const DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const dateText = s => { if (!s) return ''; const [y, m, d] = s.split('-').map(Number); return `${DAYS[new Date(y, m - 1, d).getDay()]} ${d} ${MONTHS[m - 1]} ${y}`; };
 const blank = () => ({ v: 1, draws: {}, finalists: {}, archive: [], results: {}, set: {} });
@@ -452,11 +454,11 @@ const dayOf = (c, s, n) => { const id = slot(c, s); return saved.set[id]?.days?.
 const periodOf = (c, s, n) => saved.set[slot(c, s)]?.periods?.[n] ?? planned(c, s, n)[1];
 const dayLine = (day, period) => [dateText(day), PERIOD[period]].filter(Boolean).join('، ');
 const groupDate = n => { const day = dayOf(comp, stage, n); return day ? dayLine(day, periodOf(comp, stage, n)) : '.......... / .......... / 2027'; };
-// One line for several groups when they all run together, otherwise nothing.
-const sharedDate = keys => { const all = [...new Set(keys.map(n => dayOf(comp, stage, n) && groupDate(n)))]; return all.length === 1 ? all[0] : ''; };
+// The day of the whole competition when its groups all run on one day, otherwise nothing.
+const sharedDay = () => { const all = [...new Set((drawOf()?.groups || [0]).map((_, i) => dayOf(comp, stage, i + 1)))]; return all.length === 1 ? all[0] : ''; };
 const moveTo = (x, id, ns, day, period) => { const z = x.set[id] = { ...x.set[id] }; z.days = { ...z.days, ...Object.fromEntries(ns.map(n => [n, day])) }; if (period !== undefined) z.periods = { ...z.periods, ...Object.fromEntries(ns.map(n => [n, period])) }; };
 const qualify = () => comp.kind === 'hadad' && setting().through == null ? 0 : comp.kind === 'dawo' && setting().box == null ? 0 : comp.kind === 'dawo' ? setting().box : passCount();
-const options = () => ({ date: dateText(ui.date || today()), fees: ui.fees, name: `${stageWord()}${nice(comp)} ${YEAR}`, noun: noun(comp), stage: isFinal() ? 'final' : 'main', qualify: isFinal() ? 0 : qualify(), birdHead: { saluki: 'اسم السلوقي', hadad: 'ملاحظات' }[comp.kind] || 'اسم الطير', ringHead: comp.kind === 'hadad' ? 'الشريحة' : 'الحجل' });
+const options = () => ({ date: dateText(today()), fees: ui.fees, name: `${stageWord()}${nice(comp)} ${YEAR}`, noun: noun(comp), stage: isFinal() ? 'final' : 'main', qualify: isFinal() ? 0 : qualify(), birdHead: { saluki: 'اسم السلوقي', hadad: 'ملاحظات' }[comp.kind] || 'اسم الطير', ringHead: comp.kind === 'hadad' ? 'الشريحة' : 'الحجل' });
 const inName = groups => groups && ' ' + groups.replace(/(\d+)-(\d+)/g, '$1 إلى $2');
 const fileName = (what = SHEET[ui.type]) => `${what} ${stageWord()}${nice(comp)} ${YEAR}${inName(wantedText())}`;
 const drift = () => {
@@ -513,7 +515,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20261229b');
+const office = () => import('./office.js?v=20261229c');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -530,10 +532,10 @@ function peopleKnown() {
   return all;
 }
 const common = (c, i) => { const n = new Map(); for (const r of c.rows) n.set(r.v[i], (n.get(r.v[i]) || 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] || ''; };
-function addRecord(c = comp) {
+function addRecord(c = comp, kept) {
   const day = today().split('-').reverse().join('/'), count = Object.values(sealed.added).flat().length + 1;
   const v = c.cols.map((t, i) => ({ 'الكشف': c.source.at(-1)?.v[i], 'رقم الطلب': `جديد ${count}`, 'رقم التسجيل': `جديد ${count}`, 'تاريخ التسجيل': day, 'نوع الصقر': common(c, i), 'نوع السباق': called(c.name) }[t] ?? ''));
-  editRecord({ k: `N${Date.now().toString(36)}`, no: '', c: '', v, base: v, fresh: true }, c);
+  editRecord({ k: `N${Date.now().toString(36)}`, no: '', c: '', v, base: v, fresh: true }, c, kept);
 }
 // After the list changes, the draw that was already made is brought up to date from its own tab.
 async function toDraw(c, text) {
@@ -547,31 +549,36 @@ async function removeRecord(row, c) {
   await saveSealed(s => { s.gone[`${c.name}|${row.k}`] = { at: new Date().toISOString(), n: row.n, no: row.no, from: placeIn(orderOf(c, 'main'), row.k, drawOf(c, 'main')) }; });
   render(); await toDraw(c, 'انحذف المشارك'); return true;
 }
-function editRecord(row, c = comp) {
+function editRecord(row, c = comp, kept) {
   const fresh = !!row.fresh, fields = [...fresh ? NEW[c.kind] : [], ...FIELDS[c.kind]].map(col => [col, c.cols.indexOf(col)]).filter(([, i]) => i >= 0), inputs = {};
   const form = h('form', { method: 'dialog' }), warn = h('ul', { class: 'found', role: 'alert' }), ok = h('button', { type: 'submit', class: 'btn' }, 'حفظ');
   const rest = usedCols(c).filter(([t, i]) => !FIELDS[c.kind].includes(t) && row.v[i]);
   let agreed = false;
-  const same = fresh ? peopleKnown() : new Map(), touched = () => { agreed = false; warn.replaceChildren(); ok.textContent = fresh ? 'إضافة' : 'حفظ'; why.hidden = fresh || !fields.some(([col, i]) => OWNER.includes(col) && tidy(col, inputs[col].value) !== row.v[i]); };
+  const same = fresh ? peopleKnown() : new Map(), touched = () => { agreed = false; warn.replaceChildren(); ok.textContent = fresh ? 'إضافة' : 'حفظ'; const v = values(); why.hidden = fresh || !fields.some(([col, i]) => OWNER.includes(col) && v[i] !== row.v[i]); };
   const fill = name => { const x = same.get(tidy('', name)); if (x) for (const [col] of fields) { const to = /الجوال/.test(col) ? x.p : /الشخصي|الهوية/.test(col) ? x.id : col === 'الجنسية' ? x.nat : ''; if (to && !inputs[col].value) inputs[col].value = to; } };
   const moved = h('input', { type: 'radio', name: 'why', checked: true }), why = h('fieldset', { class: 'why', hidden: true }, h('legend', {}, 'سبب تغيير الاسم'), h('label', { class: 'check' }, moved, 'نقل ملكية، ينكتب في كشف نقل الملكية'), h('label', { class: 'check' }, h('input', { type: 'radio', name: 'why' }), 'تصحيح كتابة الاسم'));
   const owes = h('input', { type: 'checkbox' }), first = c.kind === 'hadad' ? 'الاسم' : 'اسم المالك';
-  // The owner of a team stays folded away. A note shown without the owner's name keeps its full text unless it is changed.
-  const plain = (col, i) => /ملاحظات/.test(col) ? visible(row, col, row.v[i]) : row.v[i], tucked = ([col, i]) => !fresh && (col === 'مالك الفريق' || holdsOwner(row, col, row.v[i])), before = (col, i) => row.v[i] !== row.base[i] && h('small', {}, `قبل: ${tucked([col, i]) ? row.base[i] || 'فاضي' : inLog(row, col, row.base[i])}`);
+  // One name and one team are asked for. The person of a team is kept as its owner, and the sheets show the team alone. A note shown without the owner's name keeps its full text unless it is changed.
+  const WHO = c.kind === 'hadad' ? { 'الاسم': 'person', 'اسم الفريق': 'team', 'مالك الفريق': '' } : {}, asked = fields.filter(([col]) => WHO[col] !== ''), read = (col, i, v) => WHO[col] ? whoOf(c.cols, v)[WHO[col]] : v[i];
+  const plain = (col, i) => /ملاحظات/.test(col) ? visible(row, col, row.v[i]) : read(col, i, row.v), isOwner = ([col, i]) => OWNER.includes(col) && (WHO[col] === 'person' || holdsOwner(row, col, row.v[i])), before = (col, i) => read(col, i, row.v) !== read(col, i, row.base) && h('small', {}, `قبل: ${isOwner([col, i]) || WHO[col] ? read(col, i, row.base) || 'فاضي' : inLog(row, col, row.base[i])}`);
   // Whether the bird still needs an inspection: two words in the notes, chosen from a list. A bird that needs one is an early registration.
   const NOTE = 'الملاحظات', note = c.kind === 'hadad' && fields.find(([col]) => col === NOTE), was = note ? plain(...note) || '' : '', lookTo = (text, need) => need === needsLook(was) ? text : setLook(text, need, fresh ? '' : dayDigits());
   const state = note && h('select', { onchange: () => { inputs[NOTE].value = lookTo(was, !!state.value); early(); touched(); } }, [['', 'تمت المعاينة'], ['1', 'يحتاج معاينة']].map(([v, t]) => h('option', { value: v, selected: !!v === needsLook(was) }, t)));
   const early = () => { const x = fresh && inputs['الكشف']; if (!x) return; if (state.value) x.value = EARLY; x.disabled = !!state.value; };
   const box = (col, i) => col === 'الكشف' ? h('select', { onchange: touched }, [...new Set([...c.source.map(r => r.v[i]), ...note ? [EARLY] : []])].map(x => h('option', { selected: x === row.v[i] }, x)))
     : h('input', { value: plain(col, i), inputMode: isNumber(col) ? 'numeric' : 'text', dir: isNumber(col) ? 'ltr' : 'auto', autocomplete: 'off', ...(fresh && col === first ? { list: 'people', onchange: e => fill(e.target.value) } : {}), oninput: () => { if (note && col === NOTE) { state.value = needsLook(inputs[NOTE].value) ? '1' : ''; early(); } touched(); } });
-  const values = () => { const v = [...row.v]; for (const [col, i] of fields) { const t = tidy(col, inputs[col].value); if (t !== tidy(col, plain(col, i))) v[i] = note && col === NOTE && t === tidy(col, lookTo(was, !!state.value)) ? lookTo(row.v[i], !!state.value) : t; } return v; };
-  const cell = ([col, i]) => h('label', {}, col, inputs[col] = box(col, i), before(col, i));
-  ok.textContent = fresh ? 'إضافة' : 'حفظ';
+  const values = () => { const v = [...row.v]; if (WHO['الاسم']) setWho(c.cols, v, tidy('', inputs['الاسم'].value), tidy('', inputs['اسم الفريق'].value)); for (const [col, i] of asked.filter(([col]) => !WHO[col])) { const t = tidy(col, inputs[col].value); if (t !== tidy(col, plain(col, i))) v[i] = note && col === NOTE && t === tidy(col, lookTo(was, !!state.value)) ? lookTo(row.v[i], !!state.value) : t; } return v; };
+  const cell = ([col, i]) => h('label', {}, col, inputs[col] = box(col, i), /الفريق$/.test(col) && h('small', {}, 'لو مكتوب، الكشوف تظهر اسم الفريق فقط'), before(col, i));
+  // The parts of a participant under one name in every competition, for the search above the form and for a change of competition.
+  const PART = { person: first, team: /الفريق$/, id: /الشخصي|الهوية/, p: /الجوال/, nat: 'الجنسية', chip: /^(رقم الشريحة|الشريحة 1)$/ }, partBox = k => inputs[asked.find(([col]) => PART[k] === col || PART[k].test?.(col))?.[0]];
+  const part = { get: () => Object.fromEntries(Object.keys(PART).map(k => [k, partBox(k)?.value.trim() || ''])), put: x => { for (const [k, v] of Object.entries(x)) { const b = partBox(k); if (b) b.value = k === 'p' && ['tala', 'dawo'].includes(c.kind) && /^\d{8}$/.test(v) ? '974' + v : k === 'p' && !['tala', 'dawo'].includes(c.kind) ? v.replace(/^974(?=\d{8}$)/, '') : v; } touched(); } };
+  ok.textContent = fresh ? 'إضافة' : 'حفظ'; calmEnter(form);
   form.append(h('h2', {}, fresh ? 'مشارك جديد' : ['تعديل السجل ', h('bdi', {}, row.no)]),
-    fresh ? h('label', { class: 'field' }, 'المسابقة', h('select', { onchange: e => { d.close(); addRecord(DATA.comps.find(x => x.name === e.target.value)); } }, DATA.comps.map(x => h('option', { value: x.name, selected: x === c }, nice(x))))) : h('p', { class: 'muted' }, compsOf(row.k).map(nice).join('، ')),
+    fresh ? knownBox({ comps: DATA.comps, form: part, scan, focus: !handheld, where: (c, r) => `${nice(c)}، ${placeOf(c, r.k)}` }) : '',
+    fresh ? h('label', { class: 'field' }, 'المسابقة', h('select', { onchange: e => { const now = part.get(); d.close(); addRecord(DATA.comps.find(x => x.name === e.target.value), now); } }, DATA.comps.map(x => h('option', { value: x.name, selected: x === c }, nice(x))))) : h('p', { class: 'muted' }, compsOf(row.k).map(nice).join('، ')),
     !fresh && row.t ? h('p', { class: 'who-team' }, row.t) : '',
     note && h('label', { class: 'field look-state' }, 'المعاينة', state),
-    h('div', { class: 'fields' }, fields.filter(f => !tucked(f)).map(cell)), fields.some(tucked) ? h('details', { class: 'tucked' }, h('summary', {}, 'مالك الفريق (مخفي)'), h('div', { class: 'fields' }, fields.filter(tucked).map(cell))) : '',
+    h('div', { class: 'fields' }, asked.map(cell)),
     fresh ? h('datalist', { id: 'people' }, [...same.keys()].sort().map(x => h('option', { value: x }))) : '',
     fresh && ['tala', 'dawo'].includes(c.kind) ? h('label', { class: 'check' }, owes, 'عليه رسوم لم تُدفع') : '', why,
     rest.length && !fresh ? h('details', {}, h('summary', {}, 'باقي بيانات السجل'), h('dl', {}, rest.map(([t, i]) => [h('dt', {}, t), h('dd', {}, h('bdi', {}, row.v[i]))]))) : '',
@@ -591,6 +598,7 @@ function editRecord(row, c = comp) {
     await saveSealed(s => { for (const [col, i] of diff) change(s, row, col, i, v[i], at); if (move) s.moves.unshift(move); });
     d.close(); render(); toast('انحفظ التعديل');
   });
+  if (kept) part.put(kept);
   d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
 }
 function change(s, row, col, i, to, at) {
@@ -626,7 +634,7 @@ function dataTab() {
     more.hidden = rows.length <= limit; more.textContent = `عرض المزيد (${rows.length - limit})`;
   };
   more.onclick = () => { limit += 300; fillRows(); };
-  const name = `بيانات ${nice(comp)} ${YEAR}`, o = { name: `${nice(comp)} ${YEAR}`, date: '' }, warn = checks(comp);
+  const name = `بيانات ${nice(comp)} ${YEAR}`, o = { name: `${nice(comp)} ${YEAR}`, date: dateText(today()) }, warn = checks(comp);
   const full = c => { const t = table(c, c.rows); return c.rows.some(r => r.fee) ? { heads: [...t.heads, 'الحالة'], rows: t.rows.map((v, i) => [...v, c.rows[i].fee ? 'رسوم' : 'معتمد']) } : t; };
   const part = c => ({ name: nice(c), title: `بيانات ${nice(c)}`, ...full(c) }), t = full(comp);
   fillRows();
@@ -639,7 +647,7 @@ function dataTab() {
       button('إكسل', async () => download(name + '.xlsx', await (await office()).dataXlsx(await lib('exceljs.min.js', 'ExcelJS'), [part(comp)], o), XLSX)),
       button('PDF', () => pdf(dataPages(`بيانات ${nice(comp)}`, t.heads, t.rows, o), name)), waButton(() => [dataPages(`بيانات ${nice(comp)}`, t.heads, t.rows, o), name]),
       button('Word', async () => download(name + '.docx', await (await office()).dataDocx(await lib('docx.min.js', 'docx'), `بيانات ${nice(comp)}`, t.heads, t.rows, o))),
-      button('كل المسابقات في ملف إكسل واحد', async () => download(`بيانات كل المسابقات ${YEAR}.xlsx`, await (await office()).dataXlsx(await lib('exceljs.min.js', 'ExcelJS'), DATA.comps.map(part), { name: `بيانات المسابقات ${YEAR}`, date: '' }), XLSX), 'btn ghost'))),
+      button('كل المسابقات في ملف إكسل واحد', async () => download(`بيانات كل المسابقات ${YEAR}.xlsx`, await (await office()).dataXlsx(await lib('exceljs.min.js', 'ExcelJS'), DATA.comps.map(part), { name: `بيانات المسابقات ${YEAR}`, date: dateText(today()) }), XLSX), 'btn ghost'))),
   ];
 }
 
@@ -779,7 +787,6 @@ function preview(pages) {
   rest.onclick = () => add(40); add(phone.matches ? 2 : 6);
   return [h('p', { class: 'muted center' }, 'معاينة ' + plural(pages.length, 'صفحة واحدة', 'صفحتين', 'صفحات', 'صفحة')), shown, rest];
 }
-const dateField = o => h('label', {}, 'التاريخ في الكشف', h('input', { type: 'date', value: ui.date || (o.day ?? today()), onchange: e => { ui.date = e.target.value; render(); } }), h('small', {}, o.date));
 // One date for all the chosen groups.
 function whenField(on) {
   const days = [...new Set(on.map(n => dayOf(comp, stage, n)))], periods = [...new Set(on.map(n => periodOf(comp, stage, n)))], day = days.length === 1 ? days[0] : '', all = on.length > 1 ? 'لكل المجموعات المختارة' : '';
@@ -833,6 +840,7 @@ function resultTable(type) {
   const sorted = rule.timed ? byTime(groups.flat(), marks) : [], rest = groups.flat().filter(k => !sorted.includes(k));
   return { title: `نتائج ${stageWord()}${nice(comp)}`, rows: rows([...sorted, ...rest]), foot, cols: [...rule.timed ? [num] : [], ...many ? [{ head: label, w: 11, size: 11, get: r => place.get(r.key)[0] }] : [], turn, ...who, ...time, { head: 'الحالة', w: comp.kind === 'hadad' ? 17 : 11, size: 11.5, get: r => say(r.key) }] };
 }
+const resultGroup = y => { const day = sharedDay(); return { title: y.title, tab: 'النتائج', ...(day ? { badge: { label: dateText(day), n: '' } } : {}), rows: y.rows, foot: y.foot }; };
 // Clearing one group's results, to enter them again. The last cleared result of each group is kept and can be put back.
 // A bird that was sent to run again leaves the other group too, together with the result of that second turn.
 function clearedKeys(g, marks) {
@@ -957,9 +965,9 @@ function resultsTab() {
   const kinds = final ? ['win', 'full'] : G > 1 ? ['main', 'groups', 'full'] : ['main', 'full'], type = kinds.includes(ui.report) ? ui.report : kinds[0], x = resultTable(type), box = h('section', { class: 'card' }, h('h2', {}, 'طباعة النتائج'), pick('نوع التقرير', kinds.map(k => [k, REPORTS[k]]), type, v => { ui.report = v; render(); view.querySelector('.reports').scrollIntoView({ block: 'start' }); }));
   box.classList.add('reports');
   // The report is worked out when it is opened or printed, so that it always holds the last entries.
-  const together = sharedDate(groups.map((_, i) => i + 1)), o = { ...options(), noun: '', ...(together && !ui.date ? { date: together, day: dayOf(comp, stage, 1) } : {}) }, make = () => { const y = resultTable(type), groups = [{ title: y.title, tab: 'النتائج', rows: y.rows, foot: y.foot }], opts = { ...o, cols: y.cols }; return { groups, opts, pages: sheetPages(comp.kind, 'names', groups, opts), name: `${y.title} ${YEAR}` }; };
+  const make = () => { const y = resultTable(type), groups = [resultGroup(y)], opts = { ...options(), noun: '', cols: y.cols }; return { groups, opts, pages: sheetPages(comp.kind, 'names', groups, opts), name: `${y.title} ${YEAR}` }; };
   const see = h('div', { class: 'previews' }), act = (t, fn, cls) => button(t, () => { const m = make(); if (!m.groups[0].rows.length) throw new Error('ما في نتائج مسجلة لهذا التقرير بعد'); return fn(m); }, cls);
-  box.append(h('div', { class: 'fields' }, dateField(o)), h('div', { class: 'row exports' }, act('طباعة', m => print(m.pages), 'btn big'), act('PDF', m => pdf(m.pages, m.name)), act('واتساب', m => whats(m.pages, m.name), 'btn wa'),
+  box.append(h('div', { class: 'row exports' }, act('طباعة', m => print(m.pages), 'btn big'), act('PDF', m => pdf(m.pages, m.name)), act('واتساب', m => whats(m.pages, m.name), 'btn wa'),
     act('إكسل', async m => download(m.name + '.xlsx', await (await office()).sheetsXlsx(await lib('exceljs.min.js', 'ExcelJS'), comp.kind, 'names', m.groups, m.opts, planOf(m.groups, m.pages)), XLSX)), act('Word', async m => download(m.name + '.docx', await (await office()).sheetsDocx(await lib('docx.min.js', 'docx'), comp.kind, 'names', m.groups, m.opts, planOf(m.groups, m.pages)))),
     act('معاينة', m => { see.replaceChildren(...preview(m.pages)); }, 'btn ghost'), button('كل الفائزين في ملف واحد', () => allWinners(), 'btn ghost'), button('كل الفائزين واتساب', () => allWinners(whats), 'btn wa'), button('التقرير اليومي', openDay, 'btn ghost')), see);
   out.push(box);
@@ -1128,7 +1136,7 @@ function daySheet(day, rows) {
   const trail = ui.trail === false ? [] : movements(day), spot = p => p ? `${p[2] || 'المجموعة'} ${p[0]}\nالترتيب ${p[1]}` : '--';
   if (trail.length) groups.push({ title: 'كشف الحركات والتغييرات', tab: 'الحركات', badge: { label: dateText(day), n: '' }, rows: trail, foot: `عدد الحركات: ${trail.length}`, cols: [{ head: 'م', w: 5, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, { head: 'المسابقة', w: 14, size: 11, get: x => nice(x.c) }, { head: 'الاسم', w: 28, size: 11.5, align: 'r', pad: 5, get: x => x.r ? x.r.n : 'كل المسابقة' }, { head: 'الشريحة أو الحجل', headSize: 10, w: 19, size: 10.5, ltr: true, get: x => x.r ? chips(x.r).join('\n') || x.r.r || '' : '' }, { head: 'الحركة', w: 13, size: 11, get: x => `${x.why}\n${new Date(x.at).toLocaleTimeString('ar-QA-u-nu-latn', { hour: 'numeric', minute: '2-digit' })}` }, { head: 'من', w: 17, size: 11, get: x => spot(x.from) }, { head: 'إلى', w: 17, size: 11, get: x => spot(x.to) }] });
   if (withPlan()) groups.push(...planSheet(day).groups);
-  const o = { date: dateText(day), name: `إحصائية الحضور والغياب ${dayName(day)} ${YEAR}`, noun: '', cols };
+  const o = { date: dateText(today()), name: `إحصائية الحضور والغياب ${dayName(day)} ${YEAR}`, noun: '', cols };
   return { groups, o, all, pages: sheetPages('tala', 'names', groups, o) };
 }
 function dayPage() {
@@ -1193,7 +1201,7 @@ function planSheet(mark = '') {
     return [...out, ...rest.map(x => x.text)].join('\n') || '--';
   };
   const cols = [{ head: 'اليوم', w: 11, size: 11.5, get: r => DAYS[new Date(...r.day.split('-').map((v, i) => i === 1 ? v - 1 : +v)).getDay()] }, { head: 'التاريخ', w: 13, size: 11.5, get: r => dayMonth(r.day) }, { head: 'الفترة الصباحية\nالتواجد 5:00 فجرًا', headSize: 10.5, w: 42, size: 10.5, pad: 2, get: r => names([...r.am, ...r['']]) }, { head: 'الفترة المسائية\nالتواجد 11:00 صباحًا', headSize: 10.5, w: 34, size: 10.5, pad: 2, get: r => names(r.pm) }];
-  const o = { date: dateText(mark || today()), name: '', noun: '', cols }, rows = days.filter(([, x]) => x.am.length + x.pm.length + x[''].length).map(([day, x]) => ({ day, ...x, again: day === mark }));
+  const o = { date: dateText(today()), name: '', noun: '', cols }, rows = days.filter(([, x]) => x.am.length + x.pm.length + x[''].length).map(([day, x]) => ({ day, ...x, again: day === mark }));
   return { o, groups: [{ title, mark: 'مواعيد البطولة', tab: title, rows, cols, kind: 'tala', o, date: o.date, foot: mark ? '' : DATA.schedule?.note || (none.length ? `بدون موعد: ${none.map(x => x.text).join('، ')}` : ''), onePage: 14 }] };
 }
 const withPlan = () => !!DATA.schedule && ui.withPlan !== false;
@@ -1248,7 +1256,7 @@ function kassPhones(day) {
   const c = DATA.comps.find(x => x.kind === 'hadad'), rows = [];
   for (const g of [...everyGroup()].filter(g => g.c === c && !isFinal(c, g.s) && (ui.every || dayOf(c, g.s, g.n) === day))) for (const k of passed(c, g.s).keys.filter(k => g.keys.includes(k))) rows.push({ g, r: byKey.get(c.name).get(k) });
   const cols = [{ head: 'م', w: 6, pad: 2, size: 11, bold: false, get: (x, i) => i + 1 }, { head: 'المجموعة', w: 11, size: 12, get: x => x.g.n }, { head: 'ترتيب القرعة', headSize: 10, w: 11, size: 12, get: x => turnIn(c, x.g.s, x.g.keys, x.r.k) }, { head: 'الاسم', w: 38, size: 12, align: 'r', pad: 6, whole: true, get: x => x.r.n }, { head: 'الشريحة', w: 21, size: 10.5, ltr: true, get: x => chips(x.r).join('\n') }, { head: 'الجوال', w: 21, size: 12.5, ltr: true, get: x => String(x.r.p || '--').replace(/^\+?974(?=\d{8}$)/, '') }];
-  const o = { date: dateText(day), name: '', noun: '', cols };
+  const o = { date: dateText(today()), name: '', noun: '', cols };
   return { rows, o, groups: [{ title: 'المتأهلون في هدد التحدي', tab: 'المتأهلون', ...(ui.every ? {} : { badge: { label: dateText(day), n: '' } }), rows, foot: `عدد المتأهلين: ${rows.length}` }] };
 }
 let ready = null; // the files made for sharing; a phone only shares files that exist when the button is tapped
@@ -1260,7 +1268,7 @@ function kassPage() {
   // A page knows its group by its place in the file, so the file of one competition counts its groups from its own first.
   const excel = f => makeXlsx(f.groups, {}, sheetPages('tala', 'names', f.groups, {}), f.name), pdfs = files.map(f => ['PDF', () => makePdf(f.pages, f.name)]), books = files.map(f => ['إكسل', () => excel(f)]);
   const calls = phones.rows.length ? [['جوالات PDF', () => makePdf(phonePages, b)], ['جوالات إكسل', () => makeXlsx(phones.groups, phones.o, phonePages, b)]] : [], jobs = [...pdfs, ...books, ...calls];
-  const save1 = async make => { const f = await make(); download(f.name, f); }, saveAll = async list => { const made = []; for (const [, make] of list) made.push(await make()); await downloadAll(made); }, stamp = JSON.stringify([day, ui.every, sheets.map(g => [g.tab, g.rows.map(r => r.v || [r.day, r.am.map(x => x.text), r.pm.map(x => x.text)])]), phones.rows.map(x => x.r.v)]), done = ready?.stamp === stamp && ready.files;
+  const save1 = async make => { const f = await make(); download(f.name, f); }, saveAll = async list => { const made = []; for (const [, make] of list) made.push(await make()); await downloadAll(made); }, stamp = JSON.stringify([today(), day, ui.every, sheets.map(g => [g.tab, g.rows.map(r => r.v || [r.day, r.am.map(x => x.text), r.pm.map(x => x.text)])]), phones.rows.map(x => x.r.v)]), done = ready?.stamp === stamp && ready.files;
   return [h('div', { class: 'head' }, h('h1', {}, 'ملفات قناة الكأس')),
     h('section', { class: 'card' }, h('div', { class: 'fields' }, h('label', {}, 'كشوف يوم', h('input', { type: 'date', value: day, onchange: e => { if (e.target.value) { ui.kass = e.target.value; render(); } } }), h('small', {}, dateText(day)))),
       jobs.length > 0 && !handheld ? laptopSend(jobs, `كشوف مسابقات ${dateText(day)}`)
@@ -1517,7 +1525,7 @@ const refFrom = (all, text) => {
 const showCode = (all, text, input) => { const n = refFrom(all, text); input.value = n; input.dispatchEvent(new Event('input')); input.focus(); input.select(); if (!byRef(all, n).length) toast(`المرجع ${n} غير موجود في طلبات مرمي 2027`, true); };
 const scanInto = async (all, input) => { const text = await scan(); if (text) showCode(all, text, input); };
 // The reader works on any page: with no search box in use it opens the quick search.
-const hearReader = () => listen((text, input) => { if (!input) { document.querySelector('.finder')?.remove(); input = finder(); } showCode(allRows(), text, input); });
+const hearReader = () => listen((text, input) => { if (input?.scanned) return input.scanned(text); if (!input) { document.querySelector('.finder')?.remove(); input = finder(); } showCode(allRows(), text, input); });
 const matches = (all, q) => { const own = byRef(all, q); if (own.length) return own; const w = fold(q).split(/\s+/).filter(Boolean); return w.length ? all.filter(([, r]) => { const t = fold(r.v.join(' ')); return w.every(x => t.includes(x)); }) : null; };
 function finder() {
   const all = allRows(), list = h('div', { class: 'cards' }), input = h('input', { type: 'search', placeholder: 'الاسم أو الجوال أو الشريحة أو المرجع', 'aria-label': 'بحث في كل المسابقات', autofocus: true, oninput: e => look(e.target.value) });
@@ -1733,7 +1741,7 @@ function prizeWinners(name) {
 }
 // The results that go with a payment letter, as the results page prints them.
 function prizeResults(name) {
-  const c = DATA.comps.find(x => x.name === name); if (!c) return []; const last = stagesOf(c).at(-1), make = (s, types) => during(c, s, () => types.flatMap(t => { const y = resultTable(t); if (!y.rows.length) return []; return sheetPages(c.kind, 'names', [{ title: y.title, tab: 'النتائج', rows: y.rows, foot: y.foot }], { ...options(), noun: '', date: dayOf(c, s, 1) ? dateText(dayOf(c, s, 1)) : '', cols: y.cols }); }));
+  const c = DATA.comps.find(x => x.name === name); if (!c) return []; const last = stagesOf(c).at(-1), make = (s, types) => during(c, s, () => types.flatMap(t => { const y = resultTable(t); if (!y.rows.length) return []; return sheetPages(c.kind, 'names', [resultGroup(y)], { ...options(), noun: '', cols: y.cols }); }));
   return [...winners(c.kind, orderOf(c, last), marksOf(c, last)).keys.some(Boolean) ? make(last, ['win', 'full']) : [], ...c.kind === 'hadad' ? make('main', ['main']) : []];
 }
 const moneyPage = () => financeView({ prizes: DATA.finance, purse, site: prizeWinners, races: DATA.comps.map(c => [c.name, nice(c)]), names: () => new Map(DATA.comps.flatMap(c => c.rows.map(r => personOf(c, r.v))).filter(x => x.o || x.n).map(x => [x.o || x.n, x])), today, dateText, again: () => page === 'money' && render(), link: () => visit('keep') },
@@ -1752,8 +1760,13 @@ function comeBack() {
 const goHome = () => { document.activeElement?.blur(); visit('home'); };
 const back = cls => h('button', { type: 'button', class: `btn ghost back ${cls}`, 'aria-label': 'رجوع للوحة الرئيسية', onclick: goHome }, icon('back'), h('span', {}, cls === 'on-phone' ? 'رجوع' : 'اللوحة الرئيسية'));
 const onBack = () => { const d = document.querySelector('dialog[open]'); if (d) { d.close(); if (page !== 'home') history.pushState({ marmi: 1 }, ''); } else if (page !== 'home') goHome(); };
-const visit = p => { leaveFinance(); page = p; ui.day = ui.kass = ui.date = ui.enter = ''; ui.find = ''; render(); scrollTo(0, 0); }, openDay = () => visit('day');
+const visit = p => { leaveFinance(); page = p; ui.day = ui.kass = ui.enter = ''; ui.find = ''; render(); scrollTo(0, 0); }, openDay = () => visit('day');
+// A page left open past midnight is drawn again, so that its reports carry the new day.
+let drawnOn = '';
+const newDay = () => { if (!drawnOn || document.hidden || drawnOn === today() || document.querySelector('dialog[open]') || document.activeElement?.matches('input, textarea, select')) return; const y = scrollY; render(); scrollTo(0, y); };
+setInterval(newDay, 30000); addEventListener('visibilitychange', newDay); addEventListener('focus', newDay);
 function render() {
+  drawnOn = today();
   store(sessionStorage, 'marmi-at', page || comp.name);
   for (const b of root.querySelectorAll('nav button')) b.setAttribute('aria-current', String(b.dataset.c === (page || comp.name)));
   for (const b of dock.querySelectorAll('[data-p]')) b.setAttribute('aria-current', String(b.dataset.p === page));
@@ -1801,7 +1814,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261229b').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261229c').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney();

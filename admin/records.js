@@ -1,5 +1,5 @@
 // Corrections made by the admin. The registration file stays as it came; corrections are laid over it, so both the old and the new value are always known.
-import { latin } from './ui.js?v=20261229b';
+import { latin } from './ui.js?v=20261229c';
 
 const FALCON = ['اسم المالك', 'اسم الفريق', 'الجوال', 'رقم الهوية', 'حجل القناص', 'حجل المزرعة', 'الشريحة 1', 'الشريحة 2', 'إسم الصقر', 'ملاحظات'];
 export const FIELDS = {
@@ -32,6 +32,19 @@ const shown = (person, team) => ({ n: team || person, t: team, o: person });
 export const teamFirst = r => { if (r.o === undefined) Object.assign(r, shown(r.n, r.t || '')); };
 const PERSON = ['الاسم', 'اسم المالك'], TEAMOWNER = 'مالك الفريق';
 export const holdsOwner = (r, col, value) => !!value && (col === TEAMOWNER || !!r.t && PERSON.includes(col) && value !== r.t && !value.startsWith('فريق'));
+// هدد التحدي writes a person in three columns: the name, the team and the team's owner. The form asks for the person and the team only: `whoOf` reads the two out of a row, and `setWho` writes them back, touching no column that already says so.
+export function whoOf(cols, v) {
+  const at = c => v[cols.indexOf(c)] || '', name = at('الاسم'), team = at('اسم الفريق') || (name.startsWith('فريق') ? name : '');
+  return { person: at(TEAMOWNER) || (name === team ? '' : name), team };
+}
+export function setWho(cols, v, person, team) {
+  if (!team && person.startsWith('فريق')) [person, team] = ['', person];
+  const was = whoOf(cols, v), at = c => v[cols.indexOf(c)] || '', set = (c, to) => { const i = cols.indexOf(c); if (i >= 0 && at(c) !== to) v[i] = to; }; if (was.person === person && was.team === team) return v;
+  if (!team) { set('الاسم', person); set('اسم الفريق', ''); set(TEAMOWNER, ''); return v; }
+  if (team === was.team && person && !at(TEAMOWNER) && at('الاسم') !== team) { set('الاسم', person); return v; }
+  if (team !== was.team || at('الاسم') !== team) { set('الاسم', team); set('اسم الفريق', team); }
+  set(TEAMOWNER, person); return v;
+}
 // Notes name the owners too, in more than one spelling.
 const spelled = name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[اأإآ]/g, '[اأإآ]').replace(/[يى]/g, '[يى]').replace(/[هة]/g, '[هة]').replace(/ /g, '\\s+');
 let owners = null, short = new Map();
