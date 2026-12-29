@@ -6,10 +6,10 @@ import { order, startOf } from './core.js';
 export const hero = (cls, inside, sun) => h('div', { class: 'hero ' + cls }, h('div', { class: 'sun' + (sun ? '' : ' feathers') }, sun || h('marmi-edition', { n: EDITION })), h('i', { class: 'dunes' }), h('div', { class: 'wrap' }, inside));
 
 // The heading of the results stands on a stage: its words come in one after the other, and two lights sweep over them. The page is drawn anew with every result, so the time already played is handed on and nothing starts over.
-let act = '', since = 0;
-export function lit(words, big) {
-  const key = words.join() + big; if (act !== key) { act = key; since = performance.now(); }
-  return [h('div', { class: 'lights', style: `--at:${Math.round(since - performance.now())}ms` }, h('i'), h('i')), h('h1', { class: 'lit', style: `--at:${Math.round(since - performance.now())}ms` }, words.map((w, i) => [h('span', { style: `--i:${i}` }, w), ' ']), h('span', { class: 'big', style: `--i:${words.length}` }, big))];
+const since = new Map();
+export function lit(words, big, lights = true) {
+  const key = words.join() + big; if (!since.has(key)) since.set(key, performance.now()); const style = `--at:${Math.round(since.get(key) - performance.now())}ms`;
+  return [lights && h('div', { class: 'lights', style }, h('i'), h('i')), h('h1', { class: 'lit', style }, words.map((w, i) => [h('span', { style: `--i:${i}` }, w), ' ']), h('span', { class: 'big', style: `--i:${words.length}` }, big))];
 }
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), PARTS = [['d', 864e5, 1e4, 'يوم'], ['h', 36e5, 24, 'ساعة'], ['m', 6e4, 60, 'دقيقة'], ['s', 1e3, 60, 'ثانية']];

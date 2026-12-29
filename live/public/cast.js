@@ -1,7 +1,7 @@
 // The page of the broadcast.
 import { h, foot, masthead, dayName, dayText, PERIOD } from './ui.js';
 import { sign } from './art.js';
-import { countdown, hero, lines, opening } from './stage.js';
+import { countdown, hero, lines, lit, opening } from './stage.js';
 import { castOf, qatarDay } from './core.js';
 export function casting(root, { go = () => {}, logo } = {}) {
   let v = null, plan = null, live = false, shown = '';
@@ -16,7 +16,7 @@ export function casting(root, { go = () => {}, logo } = {}) {
     return h('div', { class: 'cast' }, h('div', { class: 'screen' }, h('h2', {}, h('i'), 'مباشر الآن'), c.id ? h('iframe', { src: `https://www.youtube-nocookie.com/embed/${c.id}?playsinline=1`, title: 'البث المباشر لمهرجان مرمي', allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' }) : h('p', {}, 'يفتح البث في صفحة المهرجان.'), out), next());
   }
   // Drawn again only when the broadcast itself changes, so that a player that is running is not restarted.
-  function draw() { shown = JSON.stringify(v); root.replaceChildren(h('div', { class: 'board' }, masthead({ live, on: 'cast', go, logo }), hero('slim', h('h1', {}, 'البث المباشر')), h('main', { class: 'wrap theatre' }, v ? body() : 'جارٍ التحميل'), foot())); }
+  function draw() { shown = JSON.stringify(v); root.replaceChildren(h('div', { class: 'board' }, masthead({ live, on: 'cast', go, logo }), hero('slim', lit(['البث'], 'المباشر', false)), h('main', { class: 'wrap theatre' }, v ? body() : 'جارٍ التحميل'), foot())); }
   return {
     take(x) { v = { on: !!x.on, link: x.link || '' }; document.documentElement.classList.toggle('on-air', v.on && !!castOf(v.link)); if (!root.hidden && shown !== JSON.stringify(v)) draw(); },
     // The draw may arrive after the page: added without touching a player that is running.
