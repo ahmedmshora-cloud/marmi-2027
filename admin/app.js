@@ -13,6 +13,7 @@ import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './s
 import { findings } from './review.js?v=20261229h';
 import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261229h';
 import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261229h';
+import { envelopePages, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20261229h';
 import { boxesView } from './boxes.js?v=20261229h';
 import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, sizesOf, sizeLine } from './shifts.js?v=20261229h';
 import { moveBird } from './move.js?v=20261229h';
@@ -433,7 +434,8 @@ function checks(c) {
 
 // ---------- groups for the sheets
 // Which sheets go out: the names, the تفريغ, or both, each group's names followed by its تفريغ.
-const SHEETS = [['names', 'كشف الأسماء'], ['taf', 'كشف التفريغ'], ['both', 'الأسماء والتفريغ معًا']], SHEET = { names: 'كشف أسماء', taf: 'كشف تفريغ', both: 'كشف أسماء وتفريغ' };
+const SHEETS = [['names', 'كشف الأسماء'], ['taf', 'كشف التفريغ'], ['both', 'الأسماء والتفريغ معًا']], SHEET = { names: 'كشف أسماء', taf: 'كشف تفريغ', both: 'كشف أسماء وتفريغ', env: 'أظرف' };
+const ENVELOPES = ['env', 'طباعة الأظرف'], PAPER = 'marmi-envelope';
 // Asked for by name: `split` puts a long race on that many pages instead of the usual two at most, `birds` puts that many on each page and `even` shares them over that many pages, both with taller rows. `first` fills one page with that many and leaves the rest for about half a page.
 const LAYOUT = { 'دعو فرخ جير شاهين': { split: 3 }, 'دعو قرناس جير': { birds: 17 }, 'دعو قرناس جير شاهين': { even: 3 }, 'دعو فرخ جير': { even: 3 }, 'دعو قرناس حر': { first: 18 }, 'دعو قرناس شاهين': { first: 18 } };
 const layoutOf = n => { const x = LAYOUT[comp.name]; return stage !== 'main' || !x ? {} : x.first ? n > x.first + 2 && n <= x.first + 13 ? { first: x.first } : {} : x.even ? n > 34 ? { even: x.even } : {} : x.split ? n > 40 ? { split: x.split } : {} : n > x.birds ? { even: Math.max(2, Math.round(n / x.birds)) } : {}; };
@@ -484,7 +486,7 @@ const picture = id => { const i = new Image(); i.src = url(IMAGES[id][0]).href; 
 // The page takes the sheet's name while it prints, so that saving it as a PDF from the print window keeps that name. Tells whether the window was already closed on return.
 function print(pages, name) {
   document.querySelector('.print')?.remove();
-  const css = h('style', {}, `@page{size:${Math.min(pages[0].w, pages[0].h) < 500 ? 'A5' : 'A4'} ${pages[0].w > pages[0].h ? 'landscape' : 'portrait'};margin:0}`), box = h('div', { class: 'print' }, css), title = print.title ??= document.title;
+  const css = h('style', {}, `@page{size:${pages[0].paper ? pages[0].paper.map(n => n + 'mm').join(' ') : `${Math.min(pages[0].w, pages[0].h) < 500 ? 'A5' : 'A4'} ${pages[0].w > pages[0].h ? 'landscape' : 'portrait'}`};margin:0}`), box = h('div', { class: 'print' }, css), title = print.title ??= document.title;
   for (const p of pages) { const d = h('div', { class: 'sheet' }); d.innerHTML = toSvg(p); box.append(d); }
   document.body.append(box); if (name) document.title = fileSafe(name);
   return new Promise(ok => setTimeout(() => { let closed = false; addEventListener('afterprint', () => { closed = true; document.title = title; }, { once: true }); window.print(); ok(closed); }, 150));
@@ -803,22 +805,33 @@ function whenField(on) {
   return [h('label', {}, 'تاريخ المنافسة', h('input', { type: 'date', value: day, onchange: e => keep(e.target.value) }), h('small', {}, days.length > 1 ? 'للمجموعات المختارة تواريخ مختلفة، وكل كشف عليه تاريخه. اختيار تاريخ هنا يوحدها.' : day ? [dateText(day), all].filter(Boolean).join('، ') : 'ما لها موعد في الجدول. تبقى الخانة فاضية للكتابة باليد.')),
     h('label', {}, 'الفترة', h('select', { onchange: e => keep(null, e.target.value) }, periods.length > 1 && h('option', { selected: true, disabled: true, value: '' }, 'فترات مختلفة'), [['', 'بدون'], ['am', 'الصباحية'], ['pm', 'المسائية']].map(([v, t]) => h('option', { value: v, selected: periods.length === 1 && (periods[0] || '') === v }, t))))];
 }
+// One envelope for each group, with the day it takes part. A group without a day leaves room to write it.
+const paperSet = () => envelopeSet(store(localStorage, PAPER));
+const envelopeOf = (c, s, n) => { const d = drawOf(c, s), day = dayOf(c, s, n); return { name: stageWord(s) + nice(c), label: d?.label || 'المجموعة', n: d?.groups.length > 1 ? n : 0, day: day ? dateText(day) : '.......... / .......... / 2027', period: day ? PERIOD[periodOf(c, s, n)] : '' }; };
+function envelopeCard(tag, choose, on) {
+  const set = paperSet(), pages = envelopePages(on.map(n => envelopeOf(comp, stage, n)), set), name = fileName(), redo = () => { const y = scrollY; render(); scrollTo(0, y); };
+  return [h('section', { class: 'card' }, tag, choose, h('div', { class: 'fields' }, whenField(on)), envelopeFields(set, x => { store(localStorage, PAPER, JSON.stringify(envelopeSet(JSON.stringify(x)))); redo(); }),
+    h('div', { class: 'row exports' }, button('طباعة', () => print(pages, name), 'btn big'), button('PDF', () => pdf(pages, name)), waButton(() => [pages, name])),
+    h('p', { class: 'muted' }, 'صورة الظرف للمعاينة فقط. الطباعة تطلع الكتابة لوحدها على ظرف الجمعية.')), ...preview(onEnvelope(pages))];
+}
 function sheetsTab() {
   const d = drawOf(), out = [stageBar()];
   if (!pool().length && !d) return [...out, noPool()];
   if (!d && comp.kind === 'hadad') return [...out, h('section', { class: 'card empty' }, h('p', {}, 'كشوف هدد التحدي تنطبع لكل مجموعة على حدة، فاعمل القرعة أولًا.'), h('div', { class: 'row center' }, button('فتح القرعة', () => { tabName = 'draw'; render(); })))];
-  const all = sheetGroups(), groups = chosen(), o = options(), name = fileName(), on = wanted(), types = ui.type === 'both' ? ['names', 'taf'] : [ui.type];
+  const all = sheetGroups(), groups = chosen(), o = options(), name = fileName(), on = wanted(), types = ui.type === 'both' ? ['names', 'taf'] : ui.type === 'env' ? [] : [ui.type];
   const set = (k, v) => { ui[k] = v; render(); }, show = list => { const y = scrollY; (ui.only ||= {})[slot()] = list.sort((a, b) => a - b); render(); scrollTo(0, y); };
   // With every group chosen, a tap starts a new choice with that group alone; after that each tap adds or removes one.
   const tap = n => show(on.length === all.length ? [n] : on.includes(n) ? on.length > 1 ? on.filter(x => x !== n) : on : [...on, n]);
+  const head = h('div', { class: 'row between' }, pick('نوع الكشف', [...SHEETS, ENVELOPES], ui.type, v => set('type', v)), h('span', { class: 'tag' + (d?.approved ? ' ok' : '') }, !d ? 'بترتيب التسجيل، بدون قرعة' : d.approved ? 'من القرعة المعتمدة' : 'من قرعة غير معتمدة'));
+  const choose = all.length > 1 && h('fieldset', { class: 'choose' }, h('legend', {}, 'اختر مجموعة أو أكثر'), h('div', { class: 'chips' }, h('button', { type: 'button', 'aria-pressed': String(on.length === all.length), onclick: () => show(on.length === all.length ? [1] : all.map(g => g.n)) }, 'الكل'), all.map(g => h('button', { type: 'button', 'aria-label': `${d.label} ${g.n}`, 'aria-pressed': String(on.length < all.length && on.includes(g.n)), onclick: () => tap(g.n) }, g.n))),
+    h('p', { class: 'muted' }, `المختار: ${wantedText() || `كل المجموعات (${all.length})`}`));
+  if (ui.type === 'env') return [...out, ...envelopeCard(head, choose, on)];
   const parts = types.map(type => { const groups = chosen(type), pages = sheetPages(comp.kind, type, groups, o); return { type, groups, pages, plan: planOf(groups, pages), name: fileName(SHEET[type]) }; });
   const pages = parts.length < 2 ? parts[0].pages : parts[0].plan.flatMap((p, i) => [...p, ...parts[1].plan[i]]);
   // Excel and Word keep a file for each kind, since their columns differ.
   const each = make => async () => { const files = []; for (const x of parts) files.push(await make(x)); await downloadAll(files); };
   out.push(h('section', { class: 'card' },
-    h('div', { class: 'row between' }, pick('نوع الكشف', SHEETS, ui.type, v => set('type', v)), h('span', { class: 'tag' + (d?.approved ? ' ok' : '') }, !d ? 'بترتيب التسجيل، بدون قرعة' : d.approved ? 'من القرعة المعتمدة' : 'من قرعة غير معتمدة')),
-    all.length > 1 && h('fieldset', { class: 'choose' }, h('legend', {}, 'اختر مجموعة أو أكثر'), h('div', { class: 'chips' }, h('button', { type: 'button', 'aria-pressed': String(on.length === all.length), onclick: () => show(on.length === all.length ? [1] : all.map(g => g.n)) }, 'الكل'), all.map(g => h('button', { type: 'button', 'aria-label': `${d.label} ${g.n}`, 'aria-pressed': String(on.length < all.length && on.includes(g.n)), onclick: () => tap(g.n) }, g.n))),
-      h('p', { class: 'muted' }, `المختار: ${wantedText() || `كل المجموعات (${all.length})`}`)),
+    head, choose,
     h('div', { class: 'fields' }, whenField(on),
       ui.type !== 'names' && !isFinal() && ['tala', 'saluki'].includes(comp.kind) && h('label', {}, 'عدد المتأهلين', h('input', { type: 'number', min: 0, max: 8, value: qualify(), inputMode: 'numeric', onchange: e => setSetting('through', Math.max(0, Math.min(8, Math.round(+e.target.value) || 0))) }), h('small', {}, 'صفر يخفي الخانة'))),
     groups.some(g => g.rows.some(r => r.fee)) && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ui.fees, onchange: e => set('fees', e.target.checked) }), 'كتابة «رسوم» بجانب الأسماء اللي عليها رسوم'),
@@ -1569,6 +1582,7 @@ function dayPrint(day, ...more) {
       [button('طباعة الكل', () => printEach(files), 'btn small'), button('PDF للكل', async () => downloadAll(await pdfFiles(files)), 'btn ghost small'), button('واتساب للكل', () => whatsAll(files, `${KINDS[type]} ${dayName(day)} ${YEAR}`), 'btn wa small')]) : h('p', { class: 'muted' }, 'ما في كشوف لهذا اليوم'),
     more.some(Boolean) && h('div', { class: 'row' }, ...more));
 }
+const dayEnvelopes = day => [envelopePages(onDay(day).map(g => envelopeOf(g.c, g.s, g.n)), paperSet()), `أظرف ${dayName(day)} ${YEAR}`];
 async function sensorDay(day) {
   const list = kassSheets(day).filter(g => g.kind === 'dawo');
   for (const g of list) download(`كشف أسماء ${g.from.name} ${YEAR} بدون تنسيق.xlsx`, await (await office()).sensorXlsx(await lib('exceljs.min.js', 'ExcelJS'), [g], g.o), XLSX);
@@ -1583,7 +1597,7 @@ function enterPage() {
       extras(day).length > 0 && h('p', { class: 'note' }, `في الجدول أيضًا: ${extras(day).map(([, p, t]) => `${t} (${PERIOD[p]})`).join('، ')}`),
       old.length > 0 && h('div', { class: 'note bad' }, h('p', {}, 'أيام سابقة ما خلصت نتائجها:'), h('div', { class: 'row' }, old.map(([d, n]) => button(`${short(d)} (${groupsText(n)})`, () => turn(d), 'btn ghost small')))), fixButtons(list), ...daySections(day)),
     h('section', { class: 'card' }, h('h2', {}, 'خطوات اليوم'), h('ol', { class: 'steps' },
-      step(1, 'اطبع الكشوف قبل البداية', dayPrint(day, list.some(g => g.c.kind === 'dawo') && button('إكسل جهاز الحساس للدعو', () => sensorDay(day), 'btn ghost small'))),
+      step(1, 'اطبع الكشوف والأظرف قبل البداية', dayPrint(day, list.length > 0 && button(`طباعة أظرف اليوم (${list.length})`, () => print(...dayEnvelopes(day)), 'btn ghost small'), list.length > 0 && button('PDF للأظرف', () => pdf(...dayEnvelopes(day)), 'btn ghost small'), list.some(g => g.c.kind === 'dawo') && button('إكسل جهاز الحساس للدعو', () => sensorDay(day), 'btn ghost small'))),
       step(2, 'أدخل النتائج', h('p', { class: 'muted' }, full === list.length ? 'كل المجموعات خلصت.' : `خلصت ${full} من ${list.length}.`)),
       step(3, 'اطبع التقرير اليومي', h('div', { class: 'row' }, button('التقرير اليومي', () => { visit('day'); ui.day = day; render(); }, 'btn ghost small'))),
       step(4, 'أرسل ملفات بكرة لقناة الكأس', h('div', { class: 'row' }, button('ملفات قناة الكأس', () => { visit('kass'); ui.kass = nextDay(day); render(); }, 'btn ghost small')))))];
