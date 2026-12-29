@@ -52,7 +52,7 @@ export function publicRace(race) {
     // Who goes through is known only when everybody has run. A tie on the last place takes them all.
     if (race.pubDone && !final) for (const r of rows) r.q = r.place <= kind.through;
   } else rows.sort((a, b) => (a.w || 9) - (b.w || 9) || b.q - a.q || a.n - b.n);
-  return { id: race.id, date: race.date, period: race.period, comp: race.comp, kind: race.kind, group: race.group, groups: race.groups, stage: race.stage, count: race.entries.length, done: !!race.pubDone, at: race.at || '', rows };
+  return { id: race.id, date: race.date, period: race.period, come: race.come || '', comp: race.comp, kind: race.kind, group: race.group, groups: race.groups, stage: race.stage, count: race.entries.length, done: !!race.pubDone, at: race.at || '', rows };
 }
 // The draw: who takes part, where and when. Everything of the draw sheet, and no results.
 export const publicDraw = races => races.filter(r => r.entries.length).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : order(a, b)).map(r => ({ id: r.id, date: r.date, period: r.period, come: r.come || '', comp: r.comp, group: r.group, groups: r.groups, stage: r.stage, rows: r.entries.map(e => ({ n: e.n, name: e.name, ring: e.ring || '', chip: e.chip || '', ...(e.bird && { bird: e.bird }) })) }));

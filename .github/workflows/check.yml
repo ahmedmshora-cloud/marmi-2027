@@ -15,5 +15,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-save --no-package-lock playwright && npx playwright install --with-deps chromium
+      # The browser install sometimes hangs on the runner until the job is cancelled: give it two minutes, then try again.
+      - run: npm install --no-save --no-package-lock playwright && for i in 1 2 3; do timeout -k 5 120 npx playwright install --with-deps chromium && exit 0; done; exit 1
       - run: node tests/${{ matrix.run }}
