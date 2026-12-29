@@ -44,6 +44,8 @@ try {
   // With approval, the public waits for the head.
   await post('/api/mode', { direct: false }, head); await e.locator('#td2').fill('18000'); await e.locator('#td2').press('Enter'); await e.getByText('بانتظار الاعتماد، لم تظهر للجمهور').waitFor(); assert.equal(await a.locator('.race .num', { hasText: '18.000' }).count(), 0);
   assert.equal((await post('/api/approve', { id: 'd' }, clerk)).status, 403); await post('/api/approve', { id: 'd' }, head); await a.locator('.race .num', { hasText: '18.000' }).waitFor(); assert.match(await a.locator('.race li').first().innerText(), /d3/);
+  // Files of two versions at once, as while publishing: the page opens itself again until it is whole.
+  { const p = await (await browser.newContext(phone)).newPage(); let n = 0; await p.route('**/stage.js', r => n++ ? r.continue() : r.fulfill({ contentType: 'text/javascript', body: 'export const old = 1;' })); await p.goto(at + '/'); await p.getByText('جارٍ تحديث الموقع').waitFor(); await p.getByRole('heading', { name: 'قرعة مرمي' }).waitFor(); await p.close(); }
   // A new draw keeps the results with the bird.
   program.races[0].entries.reverse().forEach((x, i) => { x.n = i + 1; }); await post('/api/program', program, head); const day = await (await fetch(at + '/api/day?d=2027-01-02')).json(); assert.equal(day.races.find(r => r.id === 'd').rows[0].name, 'متسابق تجريبي d3'); assert.ok(!JSON.stringify(day).includes('"k"'));
   await b.goto(at + '/2027'); await b.getByRole('button', { name: /السبت 2 يناير/ }).click(); await b.getByRole('heading', { name: 'نتائج السبت 2 يناير' }).waitFor(); assert.ok(b.url().endsWith('/2027/01-02'));
