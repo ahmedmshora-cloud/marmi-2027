@@ -1,24 +1,24 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261229e';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261229e';
-import { people, pairKey } from './kin.js?v=20261229e';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20261229e';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261229e';
-import { knownBox, calmEnter } from './known.js?v=20261229e';
-import { scan, listen, refIn, digits } from './scan.js?v=20261229e';
-import { check, versionLine } from './fresh.js?v=20261229e';
-import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261229e';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261229e';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261229e';
-import { findings } from './review.js?v=20261229e';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261229e';
-import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261229e';
-import { boxesView } from './boxes.js?v=20261229e';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, sizesOf, sizeLine } from './shifts.js?v=20261229e';
-import { moveBird } from './move.js?v=20261229e';
-import { openPurse } from './purse.js?v=20261229e';
-import { financeView, leaveFinance } from './finance.js?v=20261229e';
-import { figures, statsView, statsSheets } from './stats.js?v=20261229e';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261229f';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261229f';
+import { people, pairKey } from './kin.js?v=20261229f';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20261229f';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261229f';
+import { knownBox, calmEnter } from './known.js?v=20261229f';
+import { scan, listen, refIn, digits } from './scan.js?v=20261229f';
+import { check, versionLine } from './fresh.js?v=20261229f';
+import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261229f';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261229f';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261229f';
+import { findings } from './review.js?v=20261229f';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261229f';
+import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261229f';
+import { boxesView } from './boxes.js?v=20261229f';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, sizesOf, sizeLine } from './shifts.js?v=20261229f';
+import { moveBird } from './move.js?v=20261229f';
+import { openPurse } from './purse.js?v=20261229f';
+import { financeView, leaveFinance } from './finance.js?v=20261229f';
+import { figures, statsView, statsSheets } from './stats.js?v=20261229f';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -262,6 +262,15 @@ async function connect(token) {
   if (!/^(github_pat_|ghp_)\w{20,}$/.test(token)) throw new Error('المفتاح يبدأ بـ github_pat_، انسخه كامل من GitHub');
   await space(token).read(); link = token; await keepSealed(LINK, token); cloud = { at: '', bad: '' }; await syncNow(); if (cloud.bad) throw new Error(cloud.bad); render(); toast('انربط هذا الجهاز');
 }
+// The same site is also served at marmi.live/admin. A browser keeps its activation and its work for each address on its own, so this device takes both along: what is not sent yet goes to the shared space first, and the link carries the activation, with the way to that space still sealed.
+const TWIN = 'https://marmi.live/admin/', urlSafe = x => btoa(JSON.stringify(x)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function toTwin() {
+  if (!navigator.onLine) throw new Error('ما في إنترنت. جرب لما يرجع.');
+  await syncNow(); for (let i = 0; i < 20 && (busy || pending().length); i++) { await new Promise(ok => setTimeout(ok, 500)); if (!busy && pending().length) await syncNow(); }
+  if (cloud.bad) throw new Error(cloud.bad); if (busy || pending().length || !cloud.at) throw new Error('فيه شغل لسه ما انرسل. انتظر لين يكتب «متزامن» وجرب مرة ثانية.');
+  location.href = `${TWIN}#${me.staff ? 'staff' : 'admin'}=${store(localStorage, me.staff ? STAFF : DEVICE)}.${urlSafe(me.staff ? await sealShared(link) : await seal(link))}`;
+}
+const twinCard = () => link && location.host !== new URL(TWIN).host && h('section', { class: 'card' }, h('h2', {}, 'الموقع على marmi.live'), h('p', {}, 'نفس الموقع ونفس الحسابات، وأي شغل هنا يظهر هناك والعكس. اضغط مرة واحدة على كل جهاز، وبعدها ادخل بنفس اسمك وكلمة مرورك.'), h('div', { class: 'row' }, button('فتح marmi.live/admin على هذا الجهاز', toTwin, 'btn gold big')));
 function linkCard() {
   if (me.staff) return h('section', { class: 'card' }, h('h2', {}, 'المزامنة'), h('p', { class: `note link-state${link ? '' : ' bad'}`, role: 'status' }, link ? linkState() : 'هذا الجهاز غير مربوط، وشغلك ما يوصل لجهاز admin. اطلب رابط تفعيل جديد وافتحه هنا.'),
     link && h('p', {}, 'شغلك يوصل لجهاز admin خلال ثواني. لازم يكون الموقع مفتوح والنت شغال.'), link && h('div', { class: 'row' }, button('مزامنة الآن', async () => { await syncNow(); render(); }, 'btn ghost')));
@@ -515,7 +524,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20261229e');
+const office = () => import('./office.js?v=20261229f');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -1717,7 +1726,7 @@ function trials() {
 }
 
 // ---------- frame
-const TABS = [['draw', 'القرعة', drawTab], ['sheets', 'الكشوف', sheetsTab], ['results', 'النتائج', resultsTab], ['data', 'البيانات', dataTab], ['keep', 'الحفظ', () => [linkCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]]];
+const TABS = [['draw', 'القرعة', drawTab], ['sheets', 'الكشوف', sheetsTab], ['results', 'النتائج', resultsTab], ['data', 'البيانات', dataTab], ['keep', 'الحفظ', () => [linkCard(), twinCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]]];
 let page = 'home';
 function go(c) { page = ''; comp = c; stage = 'main'; ui.search = ''; render(); scrollTo(0, 0); }
 // ---------- المالية: for the admin login only. Staff do not get the prizes, the page or the key.
@@ -1746,7 +1755,7 @@ function prizeResults(name) {
 }
 const moneyPage = () => financeView({ prizes: DATA.finance, purse, site: prizeWinners, races: DATA.comps.map(c => [c.name, nice(c)]), names: () => new Map(DATA.comps.flatMap(c => c.rows.map(r => personOf(c, r.v))).filter(x => x.o || x.n).map(x => [x.o || x.n, x])), today, dateText, again: () => page === 'money' && render(), link: () => visit('keep') },
   { print, pdfFile, preview, download, lib, office, results: prizeResults, XLSX, year: YEAR });
-const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], stats: ['الإحصائيات', () => statsPage()], look: ['طيور تحتاج معاينة', () => lookPage()], enter: ['إدخال النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], shifts: ['تحركات القرعة', () => shiftsPage()], review: ['مراجعة البيانات', () => reviewPage()], teams: ['كشف الفرق', () => teamsPage()], boxes: ['ليبل الصناديق', () => boxesView({ names: DATA.boxes, edits: sealed.boxes, linked: !!link, link: () => visit('keep'), keep: async (id, x) => { await saveSealed(s => { s.boxes = { ...s.boxes, [id]: { ...x, at: new Date().toISOString(), by: me.name } }; }); render(); } }, () => page === 'boxes' && render(), { picture, print, pdf, preview, waButton, download, lib, office, XLSX })], money: ['المالية', () => moneyPage()], staff: ['شغل الموظفين', () => staffPage()], keep: ['حفظ وإرسال', () => [h('div', { class: 'head' }, h('h1', {}, 'حفظ الشغل وإرساله')), linkCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]] };
+const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], stats: ['الإحصائيات', () => statsPage()], look: ['طيور تحتاج معاينة', () => lookPage()], enter: ['إدخال النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], shifts: ['تحركات القرعة', () => shiftsPage()], review: ['مراجعة البيانات', () => reviewPage()], teams: ['كشف الفرق', () => teamsPage()], boxes: ['ليبل الصناديق', () => boxesView({ names: DATA.boxes, edits: sealed.boxes, linked: !!link, link: () => visit('keep'), keep: async (id, x) => { await saveSealed(s => { s.boxes = { ...s.boxes, [id]: { ...x, at: new Date().toISOString(), by: me.name } }; }); render(); } }, () => page === 'boxes' && render(), { picture, print, pdf, preview, waButton, download, lib, office, XLSX })], money: ['المالية', () => moneyPage()], staff: ['شغل الموظفين', () => staffPage()], keep: ['حفظ وإرسال', () => [h('div', { class: 'head' }, h('h1', {}, 'حفظ الشغل وإرساله')), linkCard(), twinCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]] };
 const MENU = [['شغل اليوم', ['home', 'stats', 'enter', 'day', 'look', 'kass']], ['إدارة المهرجان', ['plan', 'shifts', 'teams', 'boxes', 'moves', 'review', 'money', 'staff', 'keep']]];
 const menu = () => MENU.map(([t, list]) => [t, list.filter(k => k === 'money' ? !!purse : k === 'staff' ? !me.staff && DATA.staff : k !== 'boxes' || DATA.boxes)]);
 const ICON = { back: '<path d="M5 12h14M13 6l6 6-6 6"/>', enter: '<path d="M9 5h11v15H4V5h5zM9 3h6v4H9zM8 14l3 3 5-6"/>', home: '<path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/>', find: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>', day: '<path d="M5 20V11M12 20V4M19 20v-6"/>', kass: '<path d="M3 11.500L21 4l-6 17-4-7z"/>', keep: '<path d="M12 15V4M7.500 8.500L12 4l4.500 4.500M4 14v6h16v-6"/>' };
@@ -1814,7 +1823,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261229e').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261229f').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney();
