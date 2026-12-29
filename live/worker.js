@@ -44,7 +44,7 @@ export class Board extends DurableObject {
     return { type: 'day', open: this.open, today, years, year, days, date: day, races: this.races(day).map(publicRace), events: this.events(day) };
   }
   // The draw of the newest year. Kept in memory until a new one arrives, since every visitor asks for the same.
-  draw() { const year = this.years()[0] || ''; return { year, races: publicDraw(this.sql.exec('SELECT doc FROM races WHERE date LIKE ?', `${year}-%`).toArray().map(x => JSON.parse(x.doc))) }; }
+  draw() { const year = this.years()[0] || ''; return { year, events: this.sql.exec('SELECT date, period, title FROM events WHERE date LIKE ? ORDER BY date', `${year}-%`).toArray(), races: publicDraw(this.sql.exec('SELECT doc FROM races WHERE date LIKE ?', `${year}-%`).toArray().map(x => JSON.parse(x.doc))) }; }
   checkSeason(s) { checkYear(s.year); if (!Array.isArray(s.titles) || !s.reg) throw new Wrong('ملف السنة غير صحيح'); }
   season(year) { const x = this.sql.exec('SELECT doc FROM seasons WHERE year = ?', year).toArray()[0]; return x ? JSON.parse(x.doc) : emptySeason(year); }
   keep(s) { this.sql.exec('INSERT OR REPLACE INTO seasons VALUES (?, ?)', s.year, JSON.stringify(s)); for (const ws of this.ctx.getWebSockets()) try { ws.send('{"type":"archive"}'); } catch { /* already gone */ } }

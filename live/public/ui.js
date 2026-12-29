@@ -9,6 +9,11 @@ export const people = n => n === 1 ? 'مشارك واحد' : n === 2 ? 'مشار
 export const PERIOD = { am: 'الفترة الصباحية', pm: 'الفترة المسائية' };
 export const raceTitle = r => r.comp + (r.stage === 'final' ? ' (النهائي)' : r.stage === 'semi' ? ' (نصف النهائي)' : '') + (r.groups > 1 ? `، المجموعة ${r.group}` : '');
 export const clock = at => new Intl.DateTimeFormat('ar-QA-u-nu-latn', { timeZone: 'Asia/Qatar', hour: 'numeric', minute: '2-digit' }).format(new Date(at));
-const NAV = [['draw', 'القرعة', '/'], ['live', 'النتائج', '/results'], ['champions', 'الأبطال', '/champions'], ['stats', 'الإحصائيات', '/stats']];
-export const masthead = ({ live, on, go, logo = '/marmi.png' }) => [h('div', { class: 'top wrap' }, h('img', { src: logo, alt: 'مرمي، مهرجان قطر الدولي للصقور والصيد' }), h('span', { class: 'state' + (live ? ' on' : '') }, h('i'), live ? 'مباشر' : 'جارٍ الاتصال')),
+// The day and the time in Doha now, at the top of every page, whatever the clock of the visitor's device is set to.
+const DOHA = { timeZone: 'Asia/Qatar' }, nowText = () => { const d = new Date(), day = new Intl.DateTimeFormat('en-CA', DOHA).format(d); return [`${dayName(day)} ${dayText(day)} ${day.slice(0, 4)}`, clock(d)]; };
+const now = () => { const [day, time] = nowText(); return h('span', { class: 'now' }, h('b', {}, time), h('span', {}, day), h('small', {}, 'بتوقيت الدوحة')); };
+setInterval(() => { const [day, time] = nowText(); for (const e of document.querySelectorAll('.now')) if (e.children[0].textContent !== time) { e.children[0].textContent = time; e.children[1].textContent = day; } }, 1000);
+const NAV = [['draw', 'القرعة', '/'], ['live', 'النتائج', '/results'], ['schedule', 'الجدول', '/schedule'], ['champions', 'الأبطال', '/champions'], ['stats', 'الإحصائيات', '/stats']];
+export const masthead = ({ live, on, go, logo = '/marmi.png' }) => [h('div', { class: 'top wrap' }, h('img', { src: logo, alt: 'مرمي، مهرجان قطر الدولي للصقور والصيد' }), h('div', { class: 'side' }, now(), h('span', { class: 'state' + (live ? ' on' : '') }, h('i'), live ? 'مباشر' : 'جارٍ الاتصال'))),
   h('nav', { class: 'site', 'aria-label': 'أقسام الموقع' }, h('div', { class: 'wrap' }, NAV.map(([k, t, path]) => h('a', { href: path, 'aria-current': k === on && 'page', onclick: e => { e.preventDefault(); go(path, true); } }, t))))];
+export const foot = () => h('footer', {}, h('div', { class: 'wrap' }, 'مهرجان قطر الدولي للصقور والصيد - مرمي النسخة 18'));

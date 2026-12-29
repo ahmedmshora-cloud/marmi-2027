@@ -1,6 +1,6 @@
 // Past and present years: the champions of each competition and the numbers of the registration. Used by the server, the pages and the tests.
 import { Wrong } from './core.js';
-export const GROUPS = ['الدعو المحلي', 'الدعو الدولي والنخبة', 'الطلع', 'سباق السلوقي', 'الصقار الواعد', 'المزاين'];
+export const GROUPS = ['الطلع', 'الدعو المحلي', 'الدعو الدولي والنخبة', 'الصقار الواعد', 'سباق السلوقي', 'المزاين'];
 export const groupOf = comp => /مزاين/.test(comp) ? 'المزاين' : /سلوقي/.test(comp) ? 'سباق السلوقي' : /صقار/.test(comp) ? 'الصقار الواعد' : /طلع/.test(comp) ? 'الطلع' : /دولي|نخبة/.test(comp) ? 'الدعو الدولي والنخبة' : 'الدعو المحلي';
 export const UNITS = { s: 'ثانية', p: 'درجة' };
 export const fold = s => String(s).replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/عبد\s+ال/g, 'عبدال').replace(/\s+/g, ' ').trim();

@@ -1,24 +1,24 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261229f';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261229f';
-import { people, pairKey } from './kin.js?v=20261229f';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20261229f';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261229f';
-import { knownBox, calmEnter } from './known.js?v=20261229f';
-import { scan, listen, refIn, digits } from './scan.js?v=20261229f';
-import { check, versionLine } from './fresh.js?v=20261229f';
-import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261229f';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261229f';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261229f';
-import { findings } from './review.js?v=20261229f';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261229f';
-import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261229f';
-import { boxesView } from './boxes.js?v=20261229f';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, sizesOf, sizeLine } from './shifts.js?v=20261229f';
-import { moveBird } from './move.js?v=20261229f';
-import { openPurse } from './purse.js?v=20261229f';
-import { financeView, leaveFinance } from './finance.js?v=20261229f';
-import { figures, statsView, statsSheets } from './stats.js?v=20261229f';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261229g';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261229g';
+import { people, pairKey } from './kin.js?v=20261229g';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20261229g';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261229g';
+import { knownBox, calmEnter } from './known.js?v=20261229g';
+import { scan, listen, refIn, digits } from './scan.js?v=20261229g';
+import { check, versionLine } from './fresh.js?v=20261229g';
+import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261229g';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261229g';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261229g';
+import { findings } from './review.js?v=20261229g';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261229g';
+import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261229g';
+import { boxesView } from './boxes.js?v=20261229g';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, sizesOf, sizeLine } from './shifts.js?v=20261229g';
+import { moveBird } from './move.js?v=20261229g';
+import { openPurse } from './purse.js?v=20261229g';
+import { financeView, leaveFinance } from './finance.js?v=20261229g';
+import { figures, statsView, statsSheets } from './stats.js?v=20261229g';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -257,7 +257,7 @@ async function takeTheirs(x) {
 }
 const crossCard = () => crossed.length > 0 && h('section', { class: 'card' }, h('h2', {}, `تغيرت على الجهازين (${crossed.length})`), h('p', { class: 'muted' }, 'نفس الشيء انكتب بشكل مختلف على الجهازين. اختر الصح.'),
   h('ul', { class: 'log' }, crossed.map(x => { const [t, a, b] = crossText(x); return h('li', {}, h('span', {}, h('b', {}, t), x.draw && h('small', { class: 'lines' }, a)), h('div', { class: 'row' }, x.draw ? button('تمام', () => dropCrossed(x), 'btn ghost small') : [button(`هذا الجهاز: ${a}`, () => dropCrossed(x), 'btn small'), button(`الجهاز الثاني: ${b}`, () => takeTheirs(x), 'btn ghost small')])); })));
-const linkState = () => cloud.bad || (!navigator.onLine ? 'بدون إنترنت. شغلك محفوظ هنا وينتقل أول ما يرجع النت.' : !cloud.at ? 'جاري المزامنة...' : pending().length ? 'جاري إرسال آخر تعديل...' : `كل شيء متزامن، آخر مرة ${new Date(cloud.at).toLocaleTimeString('ar-QA-u-nu-latn', { hour: 'numeric', minute: '2-digit' })}`);
+const linkState = () => cloud.bad || (!navigator.onLine ? 'بدون إنترنت. شغلك محفوظ هنا وينتقل أول ما يرجع النت.' : !cloud.at ? 'جاري المزامنة...' : pending().length ? 'جاري إرسال آخر تعديل...' : `كل شيء متزامن، آخر مرة ${new Date(cloud.at).toLocaleTimeString('ar-QA-u-nu-latn', { timeZone: 'Asia/Qatar', hour: 'numeric', minute: '2-digit' })}`);
 async function connect(token) {
   if (!/^(github_pat_|ghp_)\w{20,}$/.test(token)) throw new Error('المفتاح يبدأ بـ github_pat_، انسخه كامل من GitHub');
   await space(token).read(); link = token; await keepSealed(LINK, token); cloud = { at: '', bad: '' }; await syncNow(); if (cloud.bad) throw new Error(cloud.bad); render(); toast('انربط هذا الجهاز');
@@ -308,7 +308,7 @@ async function startSync() {
 // One tap: the encrypted copy goes to the phone's share sheet, or is downloaded where files cannot be shared.
 async function sendWork(share = true) {
   if (!hasWork()) throw new Error('ما في قرعات أو نتائج أو تعديلات على هذا الجهاز بعد');
-  const at = new Date(), print = print32(), text = JSON.stringify({ kind: VERSION, v: 2, at: at.toISOString(), box: await seal(work()) }), name = `نسخة إدارة ${YEAR} ${today()} ${String(at.getHours()).padStart(2, '0')}${String(at.getMinutes()).padStart(2, '0')}`;
+  const at = new Date(), print = print32(), text = JSON.stringify({ kind: VERSION, v: 2, at: at.toISOString(), box: await seal(work()) }), name = `نسخة إدارة ${YEAR} ${today()} ${new Date(+at + 3 * 36e5).toISOString().slice(11, 16).replace(':', '')}`;
   const files = share && handheld ? [['.json', 'application/json'], ['.txt', 'text/plain']].map(([e, type]) => [new File([text], name + e, { type })]).find(x => navigator.canShare?.({ files: x })) : null;
   if (files) { try { await navigator.share({ files }); } catch (e) { if (e.name === 'AbortError') return; download(files[0].name, files[0]); } } else download(name + '.json', text, 'application/json');
   save(s => { s.kept = at.toISOString(); s.print = print; }); render(); toast(files ? 'انحفظت النسخة' : 'نزلت النسخة على الجهاز');
@@ -524,7 +524,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20261229f');
+const office = () => import('./office.js?v=20261229g');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -764,7 +764,7 @@ function drawTab() {
       comp.kind === 'dawo' && stage === 'main' && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: direct(), onchange: e => setSetting('direct', e.target.checked, comp.name) }), 'نهائي مباشر بدون تصفيات'))));
   if (d) {
     const odd = stage === 'main' ? countsNow().find(x => x.slot === comp.name)?.rows || [] : [], fresh = ui.fresh, fixing = ui.fix === slot(); ui.fresh = false;
-    out.push(driftNote(), late.added.length || late.gone.length ? h('div', { class: 'row' }, button('تحديث القرعة بدون إعادتها', catchUp)) : null, editNote(), step(3, 'المراجعة والاعتماد', locked, h('span', { class: 'tag' + (locked ? ' ok' : '') }, d.official && locked ? `القرعة الرسمية ${dateText(d.at.slice(0, 10))}` : locked ? 'معتمدة' : d.edited ? 'معدلة يدويًا، غير معتمدة' : d.run ? `نفذت ${dateText(d.at.slice(0, 10))}` : 'غير معتمدة'), !d.official && verdict(d),
+    out.push(driftNote(), late.added.length || late.gone.length ? h('div', { class: 'row' }, button('تحديث القرعة بدون إعادتها', catchUp)) : null, editNote(), step(3, 'المراجعة والاعتماد', locked, h('span', { class: 'tag' + (locked ? ' ok' : '') }, d.official && locked ? `القرعة الرسمية ${dateText(new Date(+new Date(d.at) + 3 * 36e5).toISOString().slice(0, 10))}` : locked ? 'معتمدة' : d.edited ? 'معدلة يدويًا، غير معتمدة' : d.run ? `نفذت ${dateText(new Date(+new Date(d.at) + 3 * 36e5).toISOString().slice(0, 10))}` : 'غير معتمدة'), !d.official && verdict(d),
       h('div', { class: 'row' }, !locked && button('اعتماد القرعة', async () => { if (await ask({ title: 'اعتماد القرعة', body: 'بعد الاعتماد تنقفل القرعة، ولا تتغير إلا بتأكيد منك.', yes: 'اعتماد' })) { save(s => { s.draws[slot()] = { ...structuredClone(drawOf()), approved: true }; }); ui.fix = null; render(); toast('اعتمدت القرعة'); } }, 'btn gold'), button('طباعة الكشوف', () => { tabName = 'sheets'; render(); scrollTo(0, 0); }, locked ? 'btn' : 'btn ghost'))),
       h('section', { class: 'card result' }, h('div', { class: 'row between' }, h('h2', {}, 'نتيجة القرعة'), !fixing && h('div', { class: 'row' }, moved(movements()).some(x => x.slot === slot()) && button('كشف التحركات', () => visit('shifts'), 'btn ghost'), comp.kind === 'hadad' && stage === 'main' && button('نقل طير لمجموعة ثانية', () => startMove(), 'btn gold'), button('تعديل القرعة يدويًا', startFix, 'btn ghost'))),
       fixing && h('div', { class: 'fixbar' }, h('b', {}), h('div', { class: 'row' }, h('input', { type: 'search', placeholder: 'ابحث بالاسم أو الشريحة أو الحجل', 'aria-label': 'بحث في القرعة', value: ui.seek || '', oninput: e => { ui.seek = e.target.value; paintFix(); } }), button('خلصت', () => { ui.fix = null; ui.held = null; render(); }))),
@@ -1027,8 +1027,8 @@ async function allWinners(send = pdf) {
 }
 
 // ---------- the day's report: attendance of every group that ran on one day
-// Results entered after midnight still belong to the day before.
-const workday = (at = Date.now()) => { const d = new Date(new Date(at) - 5 * 36e5); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+// Results entered after midnight still belong to the day before. Doha time (three hours ahead, less the five of the night), whatever the device is set to.
+const workday = (at = Date.now()) => { return new Date(+new Date(at) - 2 * 36e5).toISOString().slice(0, 10); };
 const setDay = (c, s, n, day) => save(x => moveTo(x, slot(c, s), [n], day));
 // Every group of every round, in the order of the festival's report.
 function* everyGroup() {
@@ -1143,7 +1143,7 @@ function daySheet(day, rows) {
   const called = rows.flatMap(r => { const m = byKey.get(r.c.name), at = k => m.get(k), turn = k => turnIn(r.c, r.s, r.keys, k); return [...r.list.map(k => [r, at(k), 'متأهل', turn(k)]), ...r.places.map((k, i) => k && [r, at(k), ['الأول', 'الثاني', 'الثالث'][i], turn(k)]).filter(Boolean)]; }).map(([r, x, state, turn]) => ({ r, x, state, turn }));
   if (called.length && ui.phones !== false) groups.push({ title: 'المتأهلون وأرقام الجوالات', tab: 'المتأهلون', badge: { label: dateText(day), n: '' }, rows: called, foot: `العدد: ${called.length}`, cols: [{ head: 'م', w: 6, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, { head: 'المسابقة', w: 25, size: 11, align: 'r', pad: 5, get: z => z.r.name }, { head: 'ترتيب القرعة', headSize: 9.5, w: 11, size: 12, get: z => z.turn }, { head: 'الاسم', w: 38, size: 12, align: 'r', pad: 5, whole: true, get: z => z.x.n }, { head: 'الجوال', w: 21, size: 12.5, ltr: true, get: z => tel(z.x.p) || '--' }, { head: 'النتيجة', w: 12, size: 11.5, get: z => z.state }] });
   const trail = ui.trail === false ? [] : movements(day), spot = p => p ? `${p[2] || 'المجموعة'} ${p[0]}\nالترتيب ${p[1]}` : '--';
-  if (trail.length) groups.push({ title: 'كشف الحركات والتغييرات', tab: 'الحركات', badge: { label: dateText(day), n: '' }, rows: trail, foot: `عدد الحركات: ${trail.length}`, cols: [{ head: 'م', w: 5, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, { head: 'المسابقة', w: 14, size: 11, get: x => nice(x.c) }, { head: 'الاسم', w: 28, size: 11.5, align: 'r', pad: 5, get: x => x.r ? x.r.n : 'كل المسابقة' }, { head: 'الشريحة أو الحجل', headSize: 10, w: 19, size: 10.5, ltr: true, get: x => x.r ? chips(x.r).join('\n') || x.r.r || '' : '' }, { head: 'الحركة', w: 13, size: 11, get: x => `${x.why}\n${new Date(x.at).toLocaleTimeString('ar-QA-u-nu-latn', { hour: 'numeric', minute: '2-digit' })}` }, { head: 'من', w: 17, size: 11, get: x => spot(x.from) }, { head: 'إلى', w: 17, size: 11, get: x => spot(x.to) }] });
+  if (trail.length) groups.push({ title: 'كشف الحركات والتغييرات', tab: 'الحركات', badge: { label: dateText(day), n: '' }, rows: trail, foot: `عدد الحركات: ${trail.length}`, cols: [{ head: 'م', w: 5, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, { head: 'المسابقة', w: 14, size: 11, get: x => nice(x.c) }, { head: 'الاسم', w: 28, size: 11.5, align: 'r', pad: 5, get: x => x.r ? x.r.n : 'كل المسابقة' }, { head: 'الشريحة أو الحجل', headSize: 10, w: 19, size: 10.5, ltr: true, get: x => x.r ? chips(x.r).join('\n') || x.r.r || '' : '' }, { head: 'الحركة', w: 13, size: 11, get: x => `${x.why}\n${new Date(x.at).toLocaleTimeString('ar-QA-u-nu-latn', { timeZone: 'Asia/Qatar', hour: 'numeric', minute: '2-digit' })}` }, { head: 'من', w: 17, size: 11, get: x => spot(x.from) }, { head: 'إلى', w: 17, size: 11, get: x => spot(x.to) }] });
   if (withPlan()) groups.push(...planSheet(day).groups);
   const o = { date: dateText(today()), name: `إحصائية الحضور والغياب ${dayName(day)} ${YEAR}`, noun: '', cols };
   return { groups, o, all, pages: sheetPages('tala', 'names', groups, o) };
@@ -1292,7 +1292,7 @@ function kassPage() {
 // ---------- transfers of ownership: those recorded before the site, then those made here
 const dayMonth = s => s.slice(0, 10).split('-').reverse().map(Number).join('-');
 function transfers() {
-  const mine = sealed.moves.map(m => ({ ...m, day: m.day || new Date(new Date(m.at) - new Date().getTimezoneOffset() * 6e4).toISOString(), own: m }));
+  const mine = sealed.moves.map(m => ({ ...m, day: m.day || new Date(+new Date(m.at) + 3 * 36e5).toISOString(), own: m }));
   return [...DATA.transfers || [], ...mine.reverse()].filter(m => !ui.moves || DATA.comps.find(c => c.name === m.comp).kind === ui.moves);
 }
 // Where the bird of a transfer stands in the draw. The transfers made before the site name the bird by its chip or ring.
@@ -1486,7 +1486,7 @@ function deeds() {
   return out.sort((a, b) => a.at < b.at ? 1 : -1);
 }
 function staffPage() {
-  const every = deeds(), days = [...new Set(every.map(x => workday(x.at)))].sort(), day = ui.staffDay ?? workday(), who = ui.staffWho || '', list = every.filter(x => (!day || workday(x.at) === day) && (!who || x.by === who)), names = [...new Set([...DATA.staff?.names || [], ...every.map(x => x.by)])], clock = x => new Date(x.at).toLocaleTimeString('ar-QA-u-nu-latn', { hour: 'numeric', minute: '2-digit' }), of = (n, k) => list.filter(x => x.by === n && (k == null || x.kind === k)).length;
+  const every = deeds(), days = [...new Set(every.map(x => workday(x.at)))].sort(), day = ui.staffDay ?? workday(), who = ui.staffWho || '', list = every.filter(x => (!day || workday(x.at) === day) && (!who || x.by === who)), names = [...new Set([...DATA.staff?.names || [], ...every.map(x => x.by)])], clock = x => new Date(x.at).toLocaleTimeString('ar-QA-u-nu-latn', { timeZone: 'Asia/Qatar', hour: 'numeric', minute: '2-digit' }), of = (n, k) => list.filter(x => x.by === n && (k == null || x.kind === k)).length;
   const used = DEEDS.map((t, k) => [t, k]).filter(([, k]) => list.some(x => x.kind === k)), badge = { label: day ? dateText(day) : 'كل الأيام', n: '' }, title = 'ملخص شغل الموظفين', name = `${title} ${day ? dayName(day) : 'كل الأيام'}${who ? ' ' + who : ''} ${YEAR}`, rows = names.filter(n => !who || n === who).map(n => ({ n }));
   const cols = [{ head: 'الوقت', w: 13, size: 10.5, get: x => (day ? '' : short(workday(x.at)) + '\n') + clock(x) }, { head: 'الموظف', w: 12, size: 11, ltr: true, get: x => x.by }, { head: 'العمل', w: 15, size: 11, get: x => [DEEDS[x.kind], x.what].filter(Boolean).join('\n') }, { head: 'المشارك والمسابقة', w: 32, size: 10.5, align: 'r', pad: 5, get: x => [x.who, x.where].filter(Boolean).join('\n') }, { head: 'قبل', w: 19, size: 10.5, get: x => x.from || '--' }, { head: 'بعد', w: 19, size: 10.5, get: x => x.to || '--' }];
   const o = { date: dateText(today()), name: '', noun: '', cols }, groups = [{ title, tab: 'الملخص', badge, rows, foot: `الإجمالي: ${list.length}`, cols: [{ head: 'الموظف', w: 18, size: 13, ltr: true, get: r => r.n }, ...used.map(([t, k]) => ({ head: t, headSize: 9.5, w: 13, size: 13, get: r => of(r.n, k) || '--' })), { head: 'الإجمالي', w: 13, size: 13, get: r => of(r.n) }] }, { title: 'تفاصيل شغل الموظفين', tab: 'التفاصيل', badge, rows: [...list].reverse(), foot: `العدد: ${list.length}` }];
@@ -1823,7 +1823,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261229f').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261229g').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney();
