@@ -103,3 +103,6 @@
 .board .when{text-align:end;line-height:1.35}.board .when b{display:block;color:var(--mar);white-space:nowrap}.board .when small{color:var(--mute);font-size:14px;display:block;max-width:170px}
 .board .lot li{grid-template-columns:40px minmax(0,1fr)}.board .lot .who small{overflow-wrap:anywhere}
 .board .more.alone{border:1px solid var(--line);border-radius:12px;margin-top:16px}
+.board .sec.first{margin-top:0}.board .two .sub{min-height:0;margin-bottom:8px;font-weight:700}.board .here-is{margin-top:24px;min-height:0;font-weight:700}
+.board .two .pair li{grid-template-columns:minmax(0,150px) minmax(0,1fr)}
+@media(max-width:700px){.board .two .pair li{grid-template-columns:minmax(0,1fr)}}
