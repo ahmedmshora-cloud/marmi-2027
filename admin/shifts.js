@@ -1,6 +1,6 @@
 // The page of the draw's movements, for admin and staff alike: where each bird stood and where it stands now, the reason, the date, and the sheet of it.
-import { h, fold, toast, button, pick } from './ui.js?v=20261229n';
-import { sheetPages, measure } from './sheets.js?v=20261229n';
+import { h, fold, toast, button, pick } from './ui.js?v=20261229o';
+import { sheetPages, measure } from './sheets.js?v=20261229o';
 
 const ui = { comp: '', day: '', find: '' }, INK = '#2A1A1F', GREY = '#6D5C62', MAROON = '#7A1130';
 export const shiftId = x => [x.at, x.slot, x.k].join('|');
@@ -11,11 +11,12 @@ export const MOVE = 'نقل إلى مجموعة أخرى', UNMOVE = 'تراجع 
 // A move that was taken back is no movement any more: both entries go.
 export const settled = list => { const out = []; for (const x of [...list].sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0)) { if (x.why !== UNMOVE) { out.push(x); continue; } const i = out.findLastIndex(y => y.k === x.k && y.slot === x.slot && y.from && y.to); if (i >= 0) out.splice(i, 1); } return out; };
 
-// Trades the committee cancelled (`struck` in the data: the draw, the two birds and the day). They go from the movements only when every bird is back where it stood before them; the staff report keeps them.
-export const unstruck = (list, struck, trades, dayOf) => (struck || []).reduce((l, s) => {
+// Trades the committee cancelled (`struck` in the data: the draw, the two birds and the day). They go from the movements once every bird is back where it stood before them; the staff report keeps them.
+export const unstruck = (list, struck, trades, dayOf, home = () => false) => (struck || []).reduce((l, s) => {
   const mine = x => x.slot === s.slot && s.keys.includes(x.k) && trades.includes(x.why) && dayOf(x.at) === s.day;
-  const back = s.keys.every(k => { const own = l.filter(x => mine(x) && x.k === k).sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0); return own.length && [0, 1].every(i => own[0].from[i] === own.at(-1).to[i]); });
-  return back ? l.filter(x => !mine(x)) : l;
+  const own = new Map(s.keys.map(k => [k, l.filter(x => mine(x) && x.k === k).sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0)])); if (![...own.values()].every(z => z.length)) return l;
+  const back = [...own.values()].every(z => [0, 1].every(i => z[0].from[i] === z.at(-1).to[i]));
+  return back || home(s, k => own.get(k)[0].from.slice(0, 2)) ? l.filter(x => !mine(x)) : l;
 }, list);
 
 // ---------- how many birds each group holds, and why

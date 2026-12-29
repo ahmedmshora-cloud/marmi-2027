@@ -1,25 +1,25 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261229n';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261229n';
-import { people, pairKey } from './kin.js?v=20261229n';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20261229n';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261229n';
-import { knownBox, calmEnter } from './known.js?v=20261229n';
-import { scan, listen, refIn, digits } from './scan.js?v=20261229n';
-import { check, versionLine } from './fresh.js?v=20261229n';
-import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261229n';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261229n';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261229n';
-import { findings } from './review.js?v=20261229n';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261229n';
-import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261229n';
-import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20261229n';
-import { boxesView } from './boxes.js?v=20261229n';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, sizesOf, sizeLine, unstruck } from './shifts.js?v=20261229n';
-import { moveBird } from './move.js?v=20261229n';
-import { openPurse } from './purse.js?v=20261229n';
-import { financeView, leaveFinance } from './finance.js?v=20261229n';
-import { figures, statsView, statsSheets } from './stats.js?v=20261229n';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261229o';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261229o';
+import { people, pairKey } from './kin.js?v=20261229o';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20261229o';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261229o';
+import { knownBox, calmEnter } from './known.js?v=20261229o';
+import { scan, listen, refIn, digits } from './scan.js?v=20261229o';
+import { check, versionLine } from './fresh.js?v=20261229o';
+import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261229o';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261229o';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261229o';
+import { findings } from './review.js?v=20261229o';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261229o';
+import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261229o';
+import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20261229o';
+import { boxesView } from './boxes.js?v=20261229o';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, sizesOf, sizeLine, unstruck } from './shifts.js?v=20261229o';
+import { moveBird } from './move.js?v=20261229o';
+import { openPurse } from './purse.js?v=20261229o';
+import { financeView, leaveFinance } from './finance.js?v=20261229o';
+import { figures, statsView, statsSheets } from './stats.js?v=20261229o';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -353,7 +353,21 @@ const isFinal = (c = comp, s = stage) => s === 'final' || direct(c);
 const surpassed = () => Object.entries(DATA.draws).filter(([k, d]) => { const x = saved.draws[k]; return x && d.run && x.passed !== d.at && (d.at > x.at || d.at === x.at && !x.edited && !same(d.groups, x.groups)); }).map(([k]) => k);
 const marked = k => Object.keys(saved.results[k]?.marks || {}).length, held = k => marked(k) > 0 || (saved.draws[k].edited || '') > DATA.draws[k].at;
 function takeDraw(s, k) { const { [k]: old } = s.draws; if (!same(old.groups, DATA.draws[k].groups)) s.archive.unshift({ ...old, slot: k, closed: new Date().toISOString() }); delete s.draws[k]; if (s.results[k]?.done) s.results[k].done = false; }
-function followDraws() { const go = surpassed().filter(k => !held(k)); if (go.length) quietly(() => save(s => { for (const k of go) takeDraw(s, k); })); return go.length > 0; }
+// A cancelled trade that is still in force on some device: the two birds go back to where the published draw has them, each with its result. One traded or moved again on a later day is left alone.
+const laterShift = x => (saved.shifts || []).some(y => y.slot === x.slot && x.keys.includes(y.k) && workday(y.at) > x.day);
+function undoStruck() {
+  for (const x of DATA.struck || []) {
+    const pub = DATA.draws[x.slot], d = saved.draws[x.slot], [a, b] = x.keys; if (!pub || !d || laterShift(x)) continue;
+    const at = (z, k) => String((placeIn(z.groups, k, z) || []).slice(0, 2)); if (!at(pub, a) || !at(pub, b) || at(d, a) !== at(pub, b) || at(d, b) !== at(pub, a)) continue;
+    const swap = z => z === a ? b : z === b ? a : z;
+    quietly(() => save(s => {
+      s.draws[x.slot] = { ...d, groups: d.groups.map(g => g.map(swap)), edited: new Date().toISOString() };
+      const R = s.results[x.slot], M = R?.marks; if (M?.[a] || M?.[b]) { const [p, q] = [M[a], M[b]]; delete M[a]; delete M[b]; if (p) M[b] = p; if (q) M[a] = q; R.at = new Date().toISOString(); }
+    }));
+  }
+}
+function followDraws() { try { return takePublished(); } finally { undoStruck(); } }
+function takePublished() { const go = surpassed().filter(k => !held(k)); if (go.length) quietly(() => save(s => { for (const k of go) takeDraw(s, k); })); return go.length > 0; }
 function drawChoice(only) {
   if (me.staff) return null;
   return surpassed().filter(k => held(k) && (!only || k === only)).map(k => { const c = DATA.comps.find(x => x.name === k), n = marked(k); return h('section', { class: 'card note-card' }, h('h2', {}, `قرعة جديدة: ${nice(c)}`), h('p', {}, `نزلت قرعة أحدث من اللي على هذا الجهاز، و${n ? `عندك ${plural(n, 'نتيجة واحدة', 'نتيجتين', 'نتائج', 'نتيجة')} على القديمة` : 'القديمة عليها تعديل منك'}. القديمة تبقى في سجل القرعات السابقة، والنتائج ما تنمسح.`),
@@ -531,7 +545,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20261229n');
+const office = () => import('./office.js?v=20261229o');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -1065,6 +1079,7 @@ const placeIn = (groups, k, d = drawOf()) => { const g = groups.findIndex(x => x
 function shift(s, why, k = '', from = null, to = null) { (s.shifts ||= []).push({ at: new Date().toISOString(), by: me.name, slot: slot(), why, k, from, to }); }
 // A repeat belongs to the day its group runs; every other change to the day it was made.
 const movedOn = x => x.day || workday(x.at);
+const struckHome = (x, first) => { const d = saved.draws[x.slot] || DATA.draws[x.slot]; return !!d && !laterShift(x) && x.keys.every(k => String((placeIn(d.groups, k, d) || []).slice(0, 2)) === String(first(k))); };
 function movements(day) {
   const out = [], full = (c, k) => c.full.find(r => r.k === birdOf(k)), at = id => DATA.comps.find(c => c.name === id.split('|')[0]);
   for (const x of saved.shifts || []) { const c = at(x.slot); if (c) out.push({ ...x, c, r: x.k && full(c, x.k) }); }
@@ -1075,7 +1090,7 @@ function movements(day) {
     const groups = orderOf(c, s), marks = marksOf(c, s);
     groups.forEach((g, i) => numbers(c, g).forEach((n, j) => { const m = marks[g[j]]; if (m?.s === 'ع' && m.to && m.at) out.push({ at: m.at, day: dayOf(c, s, i + 1), again: slot(c, s), c, r: full(c, g[j]), why: 'إعادة', from: [i + 1, n], to: [m.to, `${String(n).split(' ')[0]} مكرر`] }); }));
   }
-  return unstruck(out, DATA.struck, [TRADE, UNTRADE], workday).filter(x => !day || movedOn(x) === day).sort((a, b) => a.at < b.at ? -1 : 1);
+  return unstruck(out, DATA.struck, [TRADE, UNTRADE], workday, struckHome).filter(x => !day || movedOn(x) === day).sort((a, b) => a.at < b.at ? -1 : 1);
 }
 // A bird of هدد التحدي taken to another group by hand. The draw keeps its approval, as with a trade, and the reason goes to the movements.
 async function relocate(k, to, n, why, reason) {
@@ -1850,7 +1865,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261229n').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261229o').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney();
