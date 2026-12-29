@@ -122,7 +122,7 @@
 .on-air .board nav.site .to-cast::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff5a6e;margin-inline-end:6px}
 .board nav.site .wrap{overflow-x:auto;scrollbar-width:none}.board nav.site a{white-space:nowrap;flex:none}@media(max-width:700px){.board nav.site a{font-size:14.5px;padding-inline:4px}}
 /* The draw: one row white, one a light tint of the festival's gold, under a maroon header. */
-.board .lot li:nth-child(even){background:#fdf1cf}.board .lot header,.board .lot[open] summary{background:var(--mar);color:#fff}.board .lot header *,.board .lot[open] summary *{color:#fff}.board .lot header .when b,.board .lot[open] summary .when b{color:#ffdf9c}
+.board .lot li:nth-child(even){background:#f6e9d9}.board .lot header,.board .lot[open] summary{background:var(--mar);color:#fff}.board .lot header *,.board .lot[open] summary *{color:#fff}.board .lot header .when b,.board .lot[open] summary .when b{color:#ffdf9c}
 /* The moving line. In Arabic it runs to the right, so that each sentence is met from its beginning. */
 .ticker{position:fixed;inset-inline:0;bottom:0;z-index:20;height:54px;display:flex;align-items:stretch;background:var(--deep);color:#fff;border-top:3px solid var(--gold);box-shadow:0 -6px 18px #4d0a1f33;font-size:17px}.ticker[hidden]{display:none}.has-ticker .board{padding-bottom:54px}
 .ticker strong{flex:none;display:flex;align-items:center;padding:0 18px 0 30px;background:var(--gold);color:var(--deep);font-weight:900;font-size:18px;clip-path:polygon(0 0,100% 0,100% 100%,18px 100%);z-index:1}
