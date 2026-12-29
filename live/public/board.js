@@ -1,5 +1,5 @@
 // The public page: one day at a time, and every published result as it arrives.
-import { h, dayName, dayText, PERIOD, raceTitle, clock, masthead } from './ui.js';
+import { h, dayName, dayText, PERIOD, raceTitle, clock, people, masthead } from './ui.js';
 import { order } from './core.js';
 const PLACE = ['', 'الأول', 'الثاني', 'الثالث'], SHORT = 10;
 
@@ -14,7 +14,7 @@ export function board(root, { go = () => {}, logo } = {}) {
   }
   function card(r) {
     const all = open.has(r.id) || r.rows.length <= SHORT + 2, rows = all ? r.rows : r.rows.slice(0, SHORT);
-    return h('section', { class: 'race' }, h('header', {}, h('h3', {}, raceTitle(r)), h('span', { class: 'tag ' + (r.done ? 'end' : r.rows.length ? 'go' : '') }, r.done ? 'انتهت' : r.rows.length ? 'جارية الآن' : `${r.count} مشاركًا`)),
+    return h('section', { class: 'race' }, h('header', {}, h('h3', {}, raceTitle(r)), h('span', { class: 'tag ' + (r.done ? 'end' : r.rows.length ? 'go' : '') }, r.done ? 'انتهت' : r.rows.length ? 'جارية الآن' : people(r.count))),
       r.rows.length ? h('ol', {}, rows.map(x => row(r, x))) : h('p', { class: 'none' }, r.done ? 'لا يوجد متأهلون في هذه المجموعة' : 'لم تُعلن نتائج بعد'),
       !all && h('button', { class: 'more', onclick: () => { open.add(r.id); draw(); } }, `عرض كل النتائج (${r.rows.length})`));
   }

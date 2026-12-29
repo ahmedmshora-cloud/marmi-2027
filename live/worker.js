@@ -1,7 +1,7 @@
 // marmi.live: serves the pages, keeps the results in one durable object, and sends every published result to all open pages at once.
 import { DurableObject } from 'cloudflare:workers';
 import { putTitle, dropTitle, emptySeason, checkYear, groupOf } from './public/seasons.js';
-import { enter, close, approve, publicRace, waiting, order, summary, qatarDay, startDay, Wrong } from './public/core.js';
+import { enter, close, approve, publicRace, publicDraw, waiting, order, summary, qatarDay, startDay, Wrong } from './public/core.js';
 
 const json = (x, status = 200, headers = {}) => new Response(JSON.stringify(x), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
 const DATA = new Set(['/api/title', '/api/season', '/api/file', '/api/program']);
@@ -43,6 +43,8 @@ export class Board extends DurableObject {
     const day = DAY.test(date || '') ? date : startDay(days, today);
     return { type: 'day', open: this.open, today, years, year, days, date: day, races: this.races(day).map(publicRace), events: this.events(day) };
   }
+  // The draw of the newest year. Kept in memory until a new one arrives, since every visitor asks for the same.
+  draw() { const year = this.years()[0] || ''; return { year, races: publicDraw(this.sql.exec('SELECT doc FROM races WHERE date LIKE ?', `${year}-%`).toArray().map(x => JSON.parse(x.doc))) }; }
   checkSeason(s) { checkYear(s.year); if (!Array.isArray(s.titles) || !s.reg) throw new Wrong('ملف السنة غير صحيح'); }
   season(year) { const x = this.sql.exec('SELECT doc FROM seasons WHERE year = ?', year).toArray()[0]; return x ? JSON.parse(x.doc) : emptySeason(year); }
   keep(s) { this.sql.exec('INSERT OR REPLACE INTO seasons VALUES (?, ?)', s.year, JSON.stringify(s)); for (const ws of this.ctx.getWebSockets()) try { ws.send('{"type":"archive"}'); } catch { /* already gone */ } }
@@ -82,7 +84,7 @@ export class Board extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url), at = url.pathname, date = url.searchParams.get('d');
-    const free = at === '/ws' || request.method === 'GET' && (at === '/api/day' || at === '/api/archive');
+    const free = at === '/ws' || request.method === 'GET' && ['/api/day', '/api/archive', '/api/draw'].includes(at);
     if (free && !this.open && !await this.role(request)) return json({ error: 'الموقع مغلق حاليًا', closed: true }, 403);
     if (at === '/ws') {
       if (request.headers.get('upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });
@@ -91,6 +93,7 @@ export class Board extends DurableObject {
     }
     if (at === '/api/day' && request.method === 'GET') return json(this.view(date));
     if (at === '/api/archive' && request.method === 'GET') return json(this.archive());
+    if (at === '/api/draw' && request.method === 'GET') return json(this.drawn ||= this.draw());
     try {
       if (request.method !== 'GET' && !(request.headers.get('content-type') || '').startsWith('application/json')) return json({ error: 'json only' }, 415);
       const body = request.method === 'GET' ? {} : await request.json();
@@ -130,7 +133,8 @@ export class Board extends DurableObject {
     } catch (e) { if (e instanceof Wrong) return json({ error: e.message }, 400); if (e instanceof SyntaxError) return json({ error: 'bad json' }, 400); throw e; }
   }
   // A new draw for one year. Results follow the bird, not its number, and a group or a bird with results is never dropped.
-  program({ year, races, events = [] }) {
+  program(x) { const done = this.place(x); this.drawn = null; for (const ws of this.ctx.getWebSockets()) try { ws.send('{"type":"draw"}'); } catch { /* already gone */ } return done; }
+  place({ year, races, events = [] }) {
     if (!/^\d{4}$/.test(year) || !Array.isArray(races) || races.some(r => !r.id || !DAY.test(r.date) || !r.date.startsWith(year) || !Array.isArray(r.entries))) throw new Wrong('ملف البرنامج غير صحيح');
     return this.ctx.storage.transactionSync(() => {
       const old = new Map(this.sql.exec('SELECT doc FROM races WHERE date LIKE ?', `${year}-%`).toArray().map(x => { const r = JSON.parse(x.doc); return [r.id, r]; })), kept = [];
