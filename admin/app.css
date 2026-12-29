@@ -277,3 +277,9 @@ main:not(.pg) .pg-no{display:none!important}
 
 /* every bird of one participant or team */
 .who-list{display:grid;gap:8px}.who-list button{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:50px;padding:8px 14px;border:1.5px solid #e6dacb;border-radius:12px;background:#fff;color:var(--ink);text-align:start;font:inherit;cursor:pointer}.who-list button:hover{background:#faf1f3}.who-list [aria-pressed=true]{border-color:var(--mar);background:#fbf1f3}.who-list span{flex:none;color:#6d5148;font-size:15.5px}
+
+/* The edition reached, beside the countdown */
+.hm-ed{position:absolute;z-index:1;inset-inline-end:clamp(24px,3.4vw,64px);top:clamp(26px,2.6vw,44px);width:min(410px,100vw - 1060px)}
+.hm-hero:has(.hm-ed) .hm-hero-art{opacity:.2}
+@media (max-width:1290px){.hm-ed{width:108px;top:9px;inset-inline-end:20px}}
+@media (max-width:860px){.hm-ed{width:102px;top:9px;inset-inline-end:12px}.hm-hero:has(.hm-ed) .hm-hero-say p,.hm-hero:has(.hm-ed) .hm-hero-say h1{max-width:calc(100% - 116px)}.hm-hero:has(.hm-ed) .hm-hero-say h1.ct-in b{font-size:64px}}

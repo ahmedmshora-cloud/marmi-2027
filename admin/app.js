@@ -14,6 +14,7 @@ import { findings } from './review.js?v=20261229u';
 import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261229u';
 import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261229u';
 import { personView } from './person.js?v=20261229u';
+import './edition.js?v=20261229u'; // <marmi-edition>, the same file as marmi.live
 import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20261229u';
 import { boxesView } from './boxes.js?v=20261229u';
 import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20261229u';
@@ -1680,7 +1681,7 @@ function homePage() {
   const first = DATA.schedule?.first, last = DATA.schedule?.last, zero = first ? opening() : 0, soon = Date.now() < zero, now = soon ? today() : workday(), gapOf = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5), left = first ? gapOf(now, first) : 0, day = focusDay(), list = onDay(day), states = list.map(stateOf), some = states.some(x => x.state), open1 = states.filter(x => x.left).length;
   const names = [...new Set(list.map(g => stageWord(g.s) + nice(g.c)))], sessions = [...new Set(list.map(g => PERIOD[g.period]).filter(Boolean))].join(' و'), birdsNow = states.reduce((n, x) => n + x.t.all, 0), doneNow = birdsNow - states.reduce((n, x) => n + x.left, 0);
   const lead = !first ? ['', 'اللوحة الرئيسية'] : last && now > last ? ['', 'اكتمل المهرجان'] : [gapOf(first, now) + 1, `من ${gapOf(first, last) + 1} يومًا`, 'اليوم'];
-  const hero = h('section', { class: 'hm-hero' }, h('div', { class: 'hm-hero-art', 'aria-hidden': 'true' }), h('div', { class: 'hm-hero-in' },
+  const hero = h('section', { class: 'hm-hero' }, h('div', { class: 'hm-hero-art', 'aria-hidden': 'true' }), h('div', { class: 'hm-ed' }, h('marmi-edition', { n: '18' })), h('div', { class: 'hm-hero-in' },
     h('div', { class: 'hm-hero-say' }, h('p', {}, 'مهرجان قطر الدولي للصقور والصيد'), soon ? [h('h1', { class: 'ct-title' }, 'العد التنازلي للانطلاق'), countdown(zero, left)] : h('h1', { class: 'ct-in' }, lead[2] && h('span', {}, lead[2]), lead[0] !== '' && h('b', {}, lead[0]), h('span', {}, lead[1]))),
     list.length > 0 && h('div', { class: 'hm-ticket' }, h('div', { class: 'hm-ticket-day' }, h('small', {}, day === now ? 'اليوم' : left > 0 ? 'يوم الافتتاح' : 'الموعد القادم'), h('strong', {}, +day.slice(8)), h('span', {}, dateText(day).split(' ')[0]), h('span', {}, dateText(day).split(' ').slice(2).join(' '))),
       h('div', { class: 'hm-ticket-what' }, h('h2', {}, names.slice(0, 3).join('، ') + (names.length > 3 ? ` و${names.length - 3} غيرها` : '')), h('p', {}, [`${list.length === 1 && list[0].name.includes('المجموعة') ? `المجموعة ${list[0].n}` : groupsText(list.length)}`, birdsText(birdsNow), sessions].filter(Boolean).join('، ')),
