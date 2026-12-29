@@ -1886,9 +1886,16 @@ const ABOUT = {
 };
 const boxCount = () => view.querySelectorAll('.chips.boxes button').length - 1;
 const PAPER_PAGES = ['person', 'day', 'kass', 'moves', 'boxes', 'comp'];
+// A title comes in word by word, once, when its page is opened; a page drawn again after an entry stays still.
+let shownAt = '';
+function entrance(h1, head) {
+  const at = page || comp.name, first = at !== shownAt; shownAt = at; if (!first || !h1) return;
+  h1.replaceChildren(...h1.textContent.trim().split(/\s+/).flatMap((w, i) => [i ? ' ' : '', h('span', { class: 'tt-w', style: `--i:${i}` }, w)]));
+  head.classList.add('tt-in');
+}
 function dress(k) {
-  view.className = k === 'home' ? '' : 'pg pg-' + k; if (k === 'home') return;
-  const head = view.querySelector(':scope>.head'), about = ABOUT[k], h1 = head?.querySelector('h1'); if (!h1) return;
+  view.className = k === 'home' ? '' : 'pg pg-' + k; if (k === 'home') return entrance(view.querySelector('.hm-hero h1'), view.querySelector('.hm-hero'));
+  const head = view.querySelector(':scope>.head'), about = ABOUT[k], h1 = head?.querySelector('h1'); if (!h1) return; entrance(h1, head);
   const way = view.querySelector(':scope>.back'), acts = [...head.children].filter(x => x !== h1 && !x.contains(h1) && !x.classList.contains('stats')), own = head.querySelector('.stats'), inner = h1.parentElement !== head ? h1.parentElement : null;
   // The figures the page already shows move up to its head.
   const mine = k === 'comp' ? [...own.children] : k === 'money' ? [...view.querySelectorAll(':scope>.tiles>div')] : ['enter', 'teams', 'review'].includes(k) ? [...view.querySelectorAll('.card>.tally>div')] : [];
