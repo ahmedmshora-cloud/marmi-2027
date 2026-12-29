@@ -17,3 +17,14 @@ const NAV = [['draw', 'القرعة', '/'], ['live', 'النتائج', '/results
 export const masthead = ({ live, on, go, logo = '/marmi.png' }) => [h('div', { class: 'top wrap' }, h('img', { src: logo, alt: 'مرمي، مهرجان قطر الدولي للصقور والصيد' }), h('div', { class: 'side' }, now(), h('span', { class: 'state' + (live ? ' on' : '') }, h('i'), live ? 'مباشر' : 'جارٍ الاتصال'))),
   h('nav', { class: 'site', 'aria-label': 'أقسام الموقع' }, h('div', { class: 'wrap' }, NAV.map(([k, t, path]) => h('a', { href: path, class: k === 'cast' && 'to-cast', 'aria-current': k === on && 'page', onclick: e => { e.preventDefault(); go(path, true); } }, t))))];
 export const foot = () => h('footer', {}, h('div', { class: 'wrap' }, 'مهرجان قطر الدولي للصقور والصيد - مرمي النسخة 18'));
+
+// The competitions, in one row that stays in sight while the list scrolls. The arrows show only where there is more to reach.
+export function strip(items, on, pick, label, every) {
+  const row = h('div', { class: 'chips', role: 'group', 'aria-label': label }, ['', ...items].map(c => h('button', { value: c, 'aria-pressed': String(c === on), onclick: () => pick(c) }, c || every)));
+  const move = way => h('button', { class: 'go ' + (way < 0 ? 'next' : 'prev'), 'aria-label': way < 0 ? 'التالي' : 'السابق', onclick: () => row.scrollBy({ left: way * row.clientWidth * 0.7, behavior: 'smooth' }) }, way < 0 ? '‹' : '›');
+  const box = h('div', { class: 'comps' }, move(1), row, move(-1)), ends = () => { const at = Math.abs(row.scrollLeft); box.classList.toggle('back', at > 4); box.classList.toggle('more-on', at < row.scrollWidth - row.clientWidth - 4); };
+  row.addEventListener('scroll', ends); new ResizeObserver(ends).observe(row); return box;
+}
+// After a choice: the list from its beginning when the row is already at the top, and the chosen button in sight.
+export const up = root => { const b = root.querySelector('.comps'); if (b.getBoundingClientRect().top <= 0) b.nextElementSibling.scrollIntoView(); };
+export const near = root => { const r = root.querySelector('.comps .chips'), b = r?.querySelector('[aria-pressed=true]'); if (b) { const x = b.getBoundingClientRect(), y = r.getBoundingClientRect(); r.scrollBy({ left: x.left + x.width / 2 - y.left - y.width / 2, behavior: 'smooth' }); } };
