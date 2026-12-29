@@ -64,6 +64,12 @@ try {
   // The prepared files go in through the entry screen.
   await f.getByRole('button', { name: 'رجوع' }).click(); await f.locator('#desk-file').setInputFiles({ name: 'p.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(program)) }); await f.getByText('القرعة: 2 مجموعة').waitFor(); assert.equal((await post('/api/file', program, clerk)).status, 403);
   await f.locator('#desk-file').setInputFiles({ name: 's.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ seasons: [{ year: '2024', titles: [], reg: { 'هدد التحدي': 3 } }] })) }); await f.getByText('نتائج السنوات: 1').waitFor();
+  // The broadcast: only the head turns it on, the page follows at once, and YouTube alone plays inside.
+  await b.getByRole('link', { name: 'بث مباشر' }).click(); await b.getByText('البث لم يبدأ').waitFor(); assert.equal((await post('/api/cast', { on: true, link: 'https://youtu.be/abcdefghijk' }, clerk)).status, 403); assert.equal((await post('/api/cast', { on: true, link: 'javascript:alert(1)' }, head)).status, 400);
+  await f.getByLabel('رابط البث').fill('https://www.instagram.com/example/live/'); await f.getByRole('button', { name: 'تشغيل البث' }).click(); await b.getByRole('link', { name: 'شاهد البث على إنستجرام' }).waitFor(); assert.equal(await b.locator('iframe').count(), 0);
+  await post('/api/cast', { on: true, link: 'https://www.youtube.com/live/abcdefghijk?feature=share' }, head); await b.locator('iframe[src^="https://www.youtube-nocookie.com/embed/abcdefghijk"]').waitFor(); await post('/api/cast', { on: false, link: '' }, head); await b.getByText('البث لم يبدأ').waitFor();
+  // The moving line speaks of the next day with a programme, and a result joins it by itself.
+  assert.ok((await b.locator('.ticker .half').first().innerText()).includes('دعو تجريبي')); await b.getByRole('button', { name: 'إيقاف الشريط' }).click(); assert.equal(await b.locator('.track').evaluate(x => getComputedStyle(x).animationPlayState), 'paused'); await b.getByRole('button', { name: 'تشغيل الشريط' }).click();
   // A final that closes on the live board becomes that year's champions.
   await post('/api/mode', { direct: true }, head); program.races.push({ id: 'z', date: '2027-01-17', period: 'am', comp: 'دعو النهائي التجريبي', kind: 'dawo', group: 1, groups: 1, stage: 'final', entries: entries('z', 3) }); await post('/api/program', program, head);
   for (const [k, t] of [['z0', '18000'], ['z1', '17000']]) await post('/api/enter', { id: 'z', k, t }, clerk); await post('/api/close', { id: 'z', done: true }, clerk);

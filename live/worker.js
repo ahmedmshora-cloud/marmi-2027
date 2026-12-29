@@ -1,7 +1,7 @@
 // marmi.live: serves the pages, keeps the results in one durable object, and sends every published result to all open pages at once.
 import { DurableObject } from 'cloudflare:workers';
 import { putTitle, dropTitle, emptySeason, checkYear, groupOf } from './public/seasons.js';
-import { enter, close, approve, publicRace, publicDraw, waiting, order, summary, qatarDay, startDay, Wrong } from './public/core.js';
+import { castOf, enter, close, approve, publicRace, publicDraw, waiting, order, summary, qatarDay, startDay, Wrong } from './public/core.js';
 
 const json = (x, status = 200, headers = {}) => new Response(JSON.stringify(x), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
 const DATA = new Set(['/api/title', '/api/season', '/api/file', '/api/program']);
@@ -36,6 +36,8 @@ export class Board extends DurableObject {
   get direct() { return this.sql.exec("SELECT v FROM meta WHERE k = 'mode'").toArray()[0]?.v !== 'approve'; }
   // Closed until the head opens it: without a code nothing but the empty page is served.
   get open() { return this.sql.exec("SELECT v FROM meta WHERE k = 'open'").toArray()[0]?.v === 'yes'; }
+  // The broadcast of the festival: a link, and whether it is on.
+  get cast() { const x = this.sql.exec("SELECT v FROM meta WHERE k = 'cast'").toArray()[0]; return x ? JSON.parse(x.v) : { on: false, link: '' }; }
   days(year) { return this.sql.exec('SELECT date FROM races WHERE date LIKE ?1 UNION SELECT date FROM events WHERE date LIKE ?1 ORDER BY date', `${year}-%`).toArray().map(({ date }) => summary(date, this.races(date), this.events(date).map(e => e.title))); }
   years() { return this.sql.exec('SELECT DISTINCT substr(date, 1, 4) AS y FROM races ORDER BY y DESC').toArray().map(x => x.y); }
   view(date) {
@@ -84,7 +86,7 @@ export class Board extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url), at = url.pathname, date = url.searchParams.get('d');
-    const free = at === '/ws' || request.method === 'GET' && ['/api/day', '/api/archive', '/api/draw'].includes(at);
+    const free = at === '/ws' || request.method === 'GET' && ['/api/day', '/api/archive', '/api/draw', '/api/cast'].includes(at);
     if (free && !this.open && !await this.role(request)) return json({ error: 'الموقع مغلق حاليًا', closed: true }, 403);
     if (at === '/ws') {
       if (request.headers.get('upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });
@@ -94,13 +96,14 @@ export class Board extends DurableObject {
     if (at === '/api/day' && request.method === 'GET') return json(this.view(date));
     if (at === '/api/archive' && request.method === 'GET') return json(this.archive());
     if (at === '/api/draw' && request.method === 'GET') return json(this.drawn ||= this.draw());
+    if (at === '/api/cast' && request.method === 'GET') return json(this.cast);
     try {
       if (request.method !== 'GET' && !(request.headers.get('content-type') || '').startsWith('application/json')) return json({ error: 'json only' }, 415);
       const body = request.method === 'GET' ? {} : await request.json();
       if (at === '/api/login') return await this.login(request, body.code);
       let role = await this.role(request); if (!role) { const wrong = await this.helper(request); if (wrong) return json({ error: wrong }, 401); role = 'data'; }
       const head = role === 'head', now = new Date().toISOString(), how = { direct: this.direct, at: now }, full = r => ({ role, direct: this.direct, race: r });
-      if (at === '/api/desk') { const v = this.view(date); return json({ role, open: this.open, direct: this.direct, today: v.today, date: v.date, days: v.days, races: this.races(v.date) }); }
+      if (at === '/api/desk') { const v = this.view(date); return json({ role, open: this.open, direct: this.direct, cast: this.cast, today: v.today, date: v.date, days: v.days, races: this.races(v.date) }); }
       if (at === '/api/enter') { const r = enter(this.race(body.id), body, how); this.save(r); if (how.direct) this.tell(r); return json(full(r)); }
       if (at === '/api/close') { const r = close(this.race(body.id), body.done, how); this.save(r); if (how.direct) this.tell(r); return json(full(r)); }
       if (!head && !(role === 'data' && DATA.has(at))) return json({ error: 'هذه الخطوة لرئيس اللجنة' }, 403);
@@ -127,6 +130,11 @@ export class Board extends DurableObject {
         for (const x of this.sql.exec('SELECT doc FROM races WHERE date LIKE ?', `${body.year}-%`).toArray()) this.save({ ...JSON.parse(x.doc), marks: {}, pub: {}, done: false, pubDone: false, at: '' });
         for (const ws of this.ctx.getWebSockets()) try { ws.close(1012, 'again'); } catch { /* already gone */ }
         return json({ said: 'مُسحت نتائج التجربة' });
+      }
+      if (at === '/api/cast') {
+        const link = String(body.link || '').trim().slice(0, 500), on = body.on === true; if ((on || link) && !castOf(link)) throw new Wrong('الرابط غير صحيح. انسخ رابط البث كاملًا، ويبدأ بـ https');
+        this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('cast', ?)", JSON.stringify({ on, link })); for (const ws of this.ctx.getWebSockets()) try { ws.send(JSON.stringify({ type: 'cast', on, link })); } catch { /* already gone */ }
+        return json({ cast: this.cast });
       }
       if (at === '/api/program') return json(this.program(body));
       return json({ error: 'not found' }, 404);
