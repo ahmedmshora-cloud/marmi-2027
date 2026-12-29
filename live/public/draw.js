@@ -1,5 +1,5 @@
 // The draw of the year: every group with its day, and a search in everything the draw sheet holds.
-import { h, foot, masthead, dayName, dayText, near, PERIOD, raceTitle, people, strip, up } from './ui.js';
+import { edition, h, foot, masthead, dayName, dayText, near, PERIOD, raceTitle, people, strip, up } from './ui.js';
 import { order, place, qatarDay } from './core.js';
 import { fold } from './seasons.js';
 const MOST = 60;
@@ -58,7 +58,7 @@ export function drawing(root, { go = () => {}, logo } = {}) {
   function draw() {
     const x = root.querySelector('.chips')?.scrollLeft, plan = view === 'schedule';
     root.replaceChildren(h('div', { class: 'board' }, masthead({ live, on: view, go, logo }), !v ? h('main', { class: 'wrap' }, 'جارٍ التحميل') : [
-      h('div', { class: 'hero' }, h('div', { class: 'wrap' }, h('h1', {}, `${plan ? 'جدول مهرجان مرمي' : 'قرعة مرمي'} ${v.year}`), lead())),
+      h('div', { class: 'hero' }, edition(), h('div', { class: 'wrap' }, h('h1', {}, `${plan ? 'جدول مهرجان مرمي' : 'قرعة مرمي'} ${v.year}`), lead())),
       plan ? schedule() : h('main', { class: 'wrap' }, !v.races.length ? h('p', { class: 'none' }, 'تظهر القرعة هنا بعد إعلانها.') : [
         h('div', { class: 'find' }, h('label', { for: 'lot' }, 'ابحث عن موعدك'), h('input', { id: 'lot', type: 'search', autocomplete: 'off', placeholder: 'الاسم أو الحجل أو الشريحة أو اسم الطير', value: q, oninput: e => { q = e.target.value; all = false; fill(); } }), h('p', { class: 'key' }, 'يمكنك البحث أيضًا بالمسابقة أو المجموعة أو التاريخ، مثل: المجموعة 4، أو 2 يناير.')),
         now(), bar(), h('div', { class: 'found' })])], foot()));

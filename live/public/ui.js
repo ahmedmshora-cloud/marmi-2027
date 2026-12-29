@@ -16,7 +16,10 @@ setInterval(() => { const [day, time] = nowText(); for (const e of document.quer
 const NAV = [['draw', 'القرعة', '/'], ['live', 'النتائج', '/results'], ['schedule', 'الجدول', '/schedule'], ['champions', 'الأبطال', '/champions'], ['stats', 'الإحصائيات', '/stats'], ['cast', 'بث مباشر', '/live']];
 export const masthead = ({ live, on, go, logo = '/marmi.png' }) => [h('div', { class: 'top wrap' }, h('a', { class: 'home', href: '/', 'aria-label': 'مرمي، الصفحة الرئيسية', onclick: e => { e.preventDefault(); go('/', true); } }, h('img', { src: logo, alt: '' })), h('div', { class: 'side' }, now(), h('span', { class: 'state' + (live ? ' on' : '') }, h('i'), live ? 'مباشر' : 'جارٍ الاتصال'))),
   h('nav', { class: 'site', 'aria-label': 'أقسام الموقع' }, h('div', { class: 'wrap' }, NAV.map(([k, t, path]) => h('a', { href: path, class: k === 'cast' && 'to-cast', 'aria-current': k === on && 'page', onclick: e => { e.preventDefault(); go(path, true); } }, t))))];
-export const foot = () => h('footer', {}, h('div', { class: 'wrap' }, 'مهرجان قطر الدولي للصقور والصيد - مرمي النسخة 18'));
+// The edition of the festival, on the maroon arc at the left of the heading.
+const EDITION = 18;
+export const edition = () => h('p', { class: 'edition' }, h('span', {}, 'النسخة'), ' ', h('b', {}, EDITION));
+export const foot = () => h('footer', {}, h('div', { class: 'wrap' }, 'مهرجان قطر الدولي للصقور والصيد - مرمي النسخة ' + EDITION));
 
 // The competitions, in one row that stays in sight while the list scrolls. The arrows show only where there is more to reach.
 export function strip(items, on, pick, label, every) {
