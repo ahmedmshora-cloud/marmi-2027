@@ -4,6 +4,7 @@ import { putTitle, dropTitle, emptySeason, checkYear, groupOf } from './public/s
 import { enter, close, approve, publicRace, waiting, order, summary, qatarDay, startDay, Wrong } from './public/core.js';
 
 const json = (x, status = 200, headers = {}) => new Response(JSON.stringify(x), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
+const DATA = new Set(['/api/title', '/api/season', '/api/file', '/api/program']);
 const DAY = /^\d{4}-\d\d-\d\d$/;
 
 export default {
@@ -64,6 +65,11 @@ export class Board extends DurableObject {
     const t = (request.headers.get('cookie') || '').match(/(?:^|;\s*)marmi=([\w.]+)/)?.[1], [role, until] = (t || '').split('.');
     return ['entry', 'head'].includes(role) && +until > Date.now() && await equal(this.key, t, await this.token(role, until)) ? role : null;
   }
+  // The committee's assistant sends corrections with its own key: names, draws and results only, never opening, wiping, approving or the publishing mode.
+  async helper(request) {
+    const { DATA_KEY } = this.env, t = (request.headers.get('authorization') || '').match(/^Bearer (.+)$/)?.[1];
+    return !!t && (DATA_KEY || '').length >= 24 && await equal(this.key, t, DATA_KEY);
+  }
   async login(request, code) {
     const { HEAD_CODE, ENTRY_CODE } = this.env, SESSION_KEY = this.key; if (!HEAD_CODE || !ENTRY_CODE || HEAD_CODE === ENTRY_CODE) return json({ error: 'الرموز لم تُضبط على الخادم بعد' }, 503);
     const ip = request.headers.get('cf-connecting-ip') || '-', since = Date.now() - 15 * 60e3; this.sql.exec('DELETE FROM tries WHERE at < ?', since);
@@ -88,12 +94,12 @@ export class Board extends DurableObject {
       if (request.method !== 'GET' && !(request.headers.get('content-type') || '').startsWith('application/json')) return json({ error: 'json only' }, 415);
       const body = request.method === 'GET' ? {} : await request.json();
       if (at === '/api/login') return await this.login(request, body.code);
-      const role = await this.role(request); if (!role) return json({ error: 'سجّل الدخول أولًا' }, 401);
+      const role = await this.role(request) || (await this.helper(request) ? 'data' : null); if (!role) return json({ error: 'سجّل الدخول أولًا' }, 401);
       const head = role === 'head', now = new Date().toISOString(), how = { direct: this.direct, at: now }, full = r => ({ role, direct: this.direct, race: r });
       if (at === '/api/desk') { const v = this.view(date); return json({ role, open: this.open, direct: this.direct, today: v.today, date: v.date, days: v.days, races: this.races(v.date) }); }
       if (at === '/api/enter') { const r = enter(this.race(body.id), body, how); this.save(r); if (how.direct) this.tell(r); return json(full(r)); }
       if (at === '/api/close') { const r = close(this.race(body.id), body.done, how); this.save(r); if (how.direct) this.tell(r); return json(full(r)); }
-      if (!head) return json({ error: 'هذه الخطوة لرئيس اللجنة' }, 403);
+      if (!head && !(role === 'data' && DATA.has(at))) return json({ error: 'هذه الخطوة لرئيس اللجنة' }, 403);
       if (at === '/api/approve') { const r = this.race(body.id); if (waiting(r)) { approve(r, now); this.save(r); this.tell(r); } return json(full(r)); }
       if (at === '/api/mode') { this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('mode', ?)", body.direct ? 'direct' : 'approve'); return json({ role, direct: this.direct }); }
       if (at === '/api/title') { const s = this.season(checkYear(body.year)); this.keep(body.drop ? dropTitle(s, body.drop) : putTitle(s, body.title || {}, body.was)); return json(this.archive()); }

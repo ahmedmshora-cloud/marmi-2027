@@ -5,7 +5,7 @@ import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const port = 8799, at = `http://localhost:${port}`, dir = mkdtempSync('/tmp/marmi-live-');
-const server = spawn('npx', ['wrangler', 'dev', '--port', port, '--persist-to', dir, '--var', 'ENTRY_CODE:entry-test', '--var', 'HEAD_CODE:head-test'], { detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
+const server = spawn('npx', ['wrangler', 'dev', '--port', port, '--persist-to', dir, '--var', 'ENTRY_CODE:entry-test', '--var', 'HEAD_CODE:head-test', '--var', 'DATA_KEY:data-test-key-long-enough-1'], { detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
 let log = ''; server.stdout.on('data', x => { log += x; }); server.stderr.on('data', x => { log += x; });
 let browser;
 try {
@@ -16,6 +16,11 @@ try {
   assert.equal((await post('/api/program', program)).status, 401); assert.equal((await post('/api/login', { code: 'no' })).status, 401);
   const cookie = async code => (await post('/api/login', { code })).headers.get('set-cookie').split(';')[0], head = await cookie('head-test'), clerk = await cookie('entry-test');
   assert.equal((await post('/api/program', program, clerk)).status, 403); assert.deepEqual(await (await post('/api/program', program, head)).json(), { races: 2, kept: [] });
+  // The assistant's key changes data and nothing else, and does not open the closed pages.
+  const send = (path, body, key = 'data-test-key-long-enough-1') => fetch(at + path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` }, body: JSON.stringify(body) });
+  assert.equal((await send('/api/program', program)).status, 200); assert.equal((await send('/api/desk', {})).status, 200); for (const k of ['data-test-key-long-enough-2', 'undefined', 'x']) assert.equal((await send('/api/program', program, k)).status, 401);
+  for (const p of ['/api/open', '/api/reset', '/api/mode', '/api/approve']) assert.equal((await send(p, { open: true, year: '2027', direct: true, id: 'd' })).status, 403, p);
+  assert.equal((await fetch(at + '/api/day', { headers: { authorization: 'Bearer data-test-key-long-enough-1' } })).status, 403);
   // Closed: no name leaves the server without a code, by any road.
   for (const p of ['/api/day', '/api/day?d=2027-01-02', '/api/archive', '/api/desk', '/ws']) { const r = await fetch(at + p); assert.ok([401, 403].includes(r.status), p); assert.ok(!(await r.text()).includes('متسابق')); }
   assert.equal((await post('/api/open', { open: true }, clerk)).status, 403); assert.equal((await post('/api/reset', { year: '2027' }, clerk)).status, 403);
