@@ -1,7 +1,7 @@
 // The draw of the year: every group with its day, and a search in everything the draw sheet holds.
-import { h, foot, masthead, dayName, dayText, near, PERIOD, raceTitle, people, strip, up } from './ui.js';
+import { count, h, foot, masthead, dayName, dayText, near, PERIOD, raceTitle, people, strip, up } from './ui.js';
 import { sign } from './art.js';
-import { atZero, countdown, hero, lines, opening, title, today as now } from './stage.js';
+import { atZero, countdown, hero, lines, lit, opening, title, today as now } from './stage.js';
 import { order, place, qatarDay } from './core.js';
 import { fold } from './seasons.js';
 const MOST = 60;
@@ -32,7 +32,7 @@ export function drawing(root, { go = () => {}, logo } = {}) {
   function deck() {
     return h('div', { class: 'deck' }, comps().map(c => {
       const rs = v.races.filter(r => r.comp === c), n = rs.reduce((x, r) => x + r.rows.length, 0), a = rs[0].date, b = rs.at(-1).date;
-      return h('button', { class: rs.length > 1 ? 'big' : '', onclick: () => choose(c) }, h('strong', {}, c), h('span', { class: 'sum' }, h('span', {}, h('b', { class: 'num' }, n.toLocaleString('en-US')), n > 10 ? ' مشاركًا' : ' مشاركين'), rs.length > 1 && h('span', {}, h('b', { class: 'num' }, rs.length), rs.length > 10 ? ' مجموعة' : ' مجموعات')), h('span', { class: 'dates' }, sign('schedule'), a === b ? `${dayName(a)} ${dayText(a)}` : `من ${dayText(a)} إلى ${dayText(b)}`), sign('go'));
+      return h('button', { class: rs.length > 1 ? 'big' : '', onclick: () => choose(c) }, h('strong', {}, c), h('span', { class: 'sum' }, h('span', {}, h('b', {}, count(n, `n${c}`)), n > 10 ? ' مشاركًا' : ' مشاركين'), rs.length > 1 && h('span', {}, h('b', {}, count(rs.length, `g${c}`)), rs.length > 10 ? ' مجموعة' : ' مجموعات')), h('span', { class: 'dates' }, sign('schedule'), a === b ? `${dayName(a)} ${dayText(a)}` : `من ${dayText(a)} إلى ${dayText(b)}`), sign('go'));
     }));
   }
   // Few hits are shown as tickets: the whole answer to "when is my turn" on one card.
@@ -72,7 +72,7 @@ export function drawing(root, { go = () => {}, logo } = {}) {
   function draw() {
     const x = root.querySelector('.chips')?.scrollLeft, plan = view === 'schedule';
     root.replaceChildren(h('div', { class: 'board' }, masthead({ live, on: view, go, logo }), !v ? h('main', { class: 'wrap' }, 'جارٍ التحميل') : [
-      hero(plan ? 'slim' : 'front', [h('h1', {}, `${plan ? 'جدول مهرجان مرمي' : 'قرعة مرمي'} ${v.year}`), lead(plan)]),
+      hero(plan ? 'slim' : 'front', [lit(plan ? ['جدول', 'مهرجان', 'مرمي'] : ['قرعة', 'مرمي'], v.year, false), lead(plan)]),
       plan ? schedule() : h('main', { class: 'wrap' }, !v.races.length ? h('p', { class: 'none' }, 'تظهر القرعة هنا بعد إعلانها.') : [
         h('div', { class: 'find over' }, h('label', { for: 'lot' }, 'ابحث عن موعدك'), h('div', { class: 'box' }, sign('find'), h('input', { id: 'lot', type: 'search', autocomplete: 'off', placeholder: 'الاسم أو الحجل أو الشريحة', value: q, oninput: e => { q = e.target.value; all = false; fill(); } })), h('p', { class: 'key' }, 'يمكنك البحث أيضًا باسم الطير أو المسابقة أو المجموعة أو التاريخ، مثل: المجموعة 4، أو 2 يناير.')),
         turn(), bar(), h('div', { class: 'found' })])], foot()));

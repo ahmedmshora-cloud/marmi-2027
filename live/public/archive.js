@@ -1,7 +1,8 @@
 // The champions of every year, and the statistics.
-import { h, foot, masthead, near, strip } from './ui.js';
+import { h, count, foot, masthead, near, strip } from './ui.js';
 import { cup, podium, sign, whole } from './art.js';
-import { hero } from './stage.js';
+import { hero, lit } from './stage.js';
+import './show.js';
 import { place } from './core.js';
 import { GROUPS, crowned, fold, search } from './seasons.js';
 const HADAD = 'هدد التحدي', PLACE = ['', 'الأول', 'الثاني', 'الثالث'], num = n => h('span', { class: 'num' }, n.toLocaleString('en-US'));
@@ -39,7 +40,7 @@ export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = 
   }
   function champions() {
     const s = season() || { year, titles: [] }, groups = [s.cars?.length && HADAD, ...GROUPS.filter(g => s.titles.some(t => t.group === g))].filter(Boolean), years = [...new Set([...list.map(x => x.year)])].sort().reverse(), any = s.titles.length || s.cars?.length;
-    return [hero('champs', [h('h1', {}, `أبطال مرمي ${year}`), any ? h('p', {}, h('b', {}, s.titles.length), ' بطولة، و', h('b', {}, s.titles.reduce((n, t) => n + t.rows.length, 0)), ' مركز تتويج') : h('p', {}, 'تظهر أسماء الأبطال هنا مع إعلان النهائيات.'),
+    return [hero('champs', [lit(['أبطال', 'مرمي'], year, false), any ? h('p', {}, h('b', {}, count(s.titles.length, `t${year}`)), ' بطولة، و', h('b', {}, count(s.titles.reduce((n, t) => n + t.rows.length, 0), `p${year}`)), ' مركز تتويج') : h('p', {}, 'تظهر أسماء الأبطال هنا مع إعلان النهائيات.'),
       h('div', { class: 'years', role: 'group', 'aria-label': 'السنة' }, years.map(y => h('button', { 'aria-pressed': String(y === year), onclick: () => pick(y) }, y)))], cup(1, 'plain')),
     h('main', { class: 'wrap' }, h('div', { class: 'find over' }, field()), q.trim().length > 1 ? found() : !any ? h('div', { class: 'soon-cups' }, h('div', {}, [2, 1, 3].map(w => cup(w))), h('h2', {}, +year === Math.max(...years) ? 'قريبًا' : `أبطال ${year}`), h('p', {}, +year === Math.max(...years) ? 'الكؤوس في انتظار أصحابها. يظهر كل بطل هنا فور إعلان نتيجة النهائي.' : 'لم تُسجَّل نتائج هذه السنة بعد.')) : [
       groups.length > 1 && strip(groups, group, choose, 'نوع البطولة', 'كل البطولات'),
@@ -48,10 +49,17 @@ export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = 
       !group && most(s))])];
   }
   const NAT = [['qa', 'قطر', 'a'], ['ae', 'الإمارات', 'b'], ['rest', 'باقي الدول', 'c']];
+  // One show for the whole visit: the same numbers leave it where it is when the page is drawn anew.
+  const told = document.createElement('marmi-show');
+  function tale(s) {
+    const of = (name, is, line) => { const items = Object.entries(s.reg).filter(([c]) => is(c)).sort((x, y) => rank(x[0]) - rank(y[0])).map(([c, n]) => [c.replace(/^(دعو|سباق السلوقي) /, ''), n]); return { title: name, value: items.reduce((n, x) => n + x[1], 0), items, line }; };
+    const nat = s.nat, rest = nat && Object.values(nat).reduce((x, y) => x + y, 0) - nat.qa - nat.ae;
+    told.data = [of(HADAD, c => c === HADAD, nat && `قطر ${nat.qa}، الإمارات ${nat.ae}، باقي الدول ${rest}`), of('الطلع', c => c === 'الطلع', 'طيرًا مسجلًا'), ...FAMILIES.slice(1).map(([name, is]) => of(name, is))]; return told;
+  }
   function stats() {
     const all = [...list].filter(s => s.reg['هدد التحدي']).sort((a, b) => a.year - b.year), now = all.at(-1), old = all.at(-2), totals = all.map(s => [s.year, sum(s.reg, SHARED)]), hadad = all.map(s => [s.year, s.reg['هدد التحدي']]);
     if (!old) return [h('main', { class: 'wrap' }, h('p', { class: 'none' }, 'لا توجد إحصائيات كافية بعد.'))];
-    const a = totals.at(-1)[1], b = totals.at(-2)[1], pct = (x, y) => Math.abs((x / y - 1) * 100).toFixed(1).replace(/\.0$/, ''), columns = rows => { const m = Math.max(...rows.map(x => x[1])); return h('ol', { class: 'cols' }, rows.map(([y, n], i) => h('li', { class: i === rows.length - 1 ? 'on' : '' }, h('b', {}, num(n)), h('i', { style: `height:${n / m * 190}px` }), h('span', {}, y)))); };
+    const a = totals.at(-1)[1], b = totals.at(-2)[1], pct = (x, y) => Math.abs((x / y - 1) * 100).toFixed(1).replace(/\.0$/, ''), columns = rows => { const m = Math.max(...rows.map(x => x[1])); return h('ol', { class: 'cols' }, rows.map(([y, n], i) => h('li', { class: i === rows.length - 1 ? 'on' : '' }, h('b', {}, count(n, `c${y}${n}`)), h('i', { style: `height:${n / m * 190}px` }), h('span', {}, y)))); };
     const nat = all.filter(s => s.nat), parts = s => { const t = Object.values(s.nat).reduce((x, y) => x + y, 0); return { t, qa: s.nat.qa, ae: s.nat.ae, rest: t - s.nat.qa - s.nat.ae }; };
     // One competition or family: its years, and next to them each of its classes against the year before.
     const family = ([name, is, short, sub]) => {
@@ -59,12 +67,12 @@ export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = 
       return h('section', { class: 'panel' }, h('h2', { class: 'sec' }, name), h('div', { class: 'two' }, h('div', {}, h('p', { class: 'sub' }, sub), columns(all.map(s => [s.year, sum(s.reg, c => is(c) && SHARED(c))]))),
         both.length > 1 && h('div', {}, h('p', { class: 'legend' }, h('span', {}, h('i', { class: 'a' }), now.year), h('span', {}, h('i', { class: 'b' }), old.year)), h('ol', { class: 'bars pair' }, both.map(c => h('li', {}, h('span', { class: 'lab' }, c.replace(short, '')), h('span', { class: 'track' }, [[now, 'a'], [old, 'b']].map(([s, k]) => h('span', { class: 'line' }, h('i', { class: k, style: `width:${s.reg[c] / m * 86}%` }), h('small', {}, s.reg[c]))))))))));
     };
-    return [hero('stats', [h('h1', {}, a > b ? `المشاركات في ${now.year} أعلى من ${old.year}` : `المشاركات في ${now.year} و${old.year}`), h('div', { class: 'figs' }, h('p', {}, h('b', {}, num(a)), 'مشاركة في البطولات المشتركة'), h('p', {}, h('b', {}, h('span', { class: 'num' }, `${a >= b ? '+' : '-'}${pct(a, b)}%`)), `عن مرمي ${old.year}`), h('p', {}, h('b', {}, num(now.reg['هدد التحدي'])), 'طيرًا في هدد التحدي'))]),
+    return [hero('stats', [lit(['المشاركات', 'في', 'مرمي'], now.year), tale(now)]),
     h('main', { class: 'wrap panels' }, h('section', { class: 'panel' }, h('h2', { class: 'sec first' }, 'هدد التحدي'), h('div', { class: 'two' }, h('div', {}, h('p', { class: 'sub' }, 'عدد الطيور المسجلة كل سنة'), columns(hadad)),
       nat.length > 0 && h('div', {}, h('p', { class: 'sub' }, 'جنسيات المشاركين'), h('p', { class: 'legend' }, NAT.map(([, t, k]) => h('span', {}, h('i', { class: k }), t))), h('ol', { class: 'stack' }, [...nat].reverse().map(s => { const p = parts(s); return h('li', {}, h('b', {}, s.year), h('span', { class: 'whole' }, NAT.map(([k, t, c]) => h('i', { class: c, style: `flex-grow:${p[k]}`, title: `${t}: ${p[k]}` }, p[k] / p.t > 0.12 && p[k]))), h('small', {}, `باقي الدول: ${p.rest}`)); })))),
       all.some(s => s.attend) && h('div', {}, h('p', { class: 'sub here-is' }, 'نسبة الحضور'), h('div', { class: 'here' }, all.filter(s => s.attend).map(s => { const [x, y] = s.attend; const c = (x / (x + y) * 100).toFixed(1).replace(/\.0$/, ''); return h('p', {}, h('b', { class: 'ring-at num', style: `--at:${c}%` }, h('span', {}, `${c}%`)), h('span', {}, `مرمي ${s.year}`), h('small', {}, `حضر ${x} من ${x + y}`)); })))),
       FAMILIES.map(family),
-      h('section', { class: 'panel' }, h('h2', { class: 'sec' }, 'مجموع البطولات المشتركة'), h('div', { class: 'two' }, h('div', {}, h('p', { class: 'sub' }, 'هدد التحدي، والطلع، والدعو المحلي بسبع فئات، والسلوقي'), columns(totals)))),
+      h('section', { class: 'panel' }, h('h2', { class: 'sec' }, 'مجموع البطولات المشتركة'), h('div', { class: 'two' }, h('div', {}, h('p', { class: 'sub' }, 'هدد التحدي، والطلع، والدعو المحلي بسبع فئات، والسلوقي'), columns(totals)), h('div', { class: 'gain' }, h('b', { class: 'num' }, `${a >= b ? '+' : '-'}${pct(a, b)}%`), h('p', {}, num(a), ` مشاركة في ${now.year}، مقابل `, num(b), ` في ${old.year}`), h('small', {}, 'النسبة على البطولات الموجودة في كل السنوات')))),
       now.note && h('p', { class: 'key' }, now.note))];
   }
   function draw() {

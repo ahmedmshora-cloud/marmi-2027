@@ -19,6 +19,13 @@ export const masthead = ({ live, on, go, logo = '/marmi.png' }) => [h('div', { c
   h('nav', { class: 'site', 'aria-label': 'أقسام الموقع' }, h('div', { class: 'wrap' }, NAV.map(([k, t, path]) => h('a', { href: path, class: k === 'cast' && 'to-cast', 'aria-current': k === on && 'page', onclick: e => { e.preventDefault(); go(path, true); } }, sign(k), h('span', {}, t)))))];
 // The edition of the festival, on the sun of every heading and at the foot.
 export const EDITION = 18;
+// A number that climbs to its value once, the first time it is on the screen.
+const climbed = new Set(), calm = matchMedia('(prefers-reduced-motion: reduce)');
+export function count(n, key) {
+  const text = x => x.toLocaleString('en-US'), e = h('span', { class: 'num' }, text(n)); if (climbed.has(key) || calm.matches) return e;
+  const eye = new IntersectionObserver(es => { if (!es.some(x => x.isIntersecting)) return; eye.disconnect(); if (climbed.has(key)) return; climbed.add(key); const t0 = performance.now(); (function step(t) { const k = Math.min(1, Math.max(0, (t - t0) / 1100)); e.textContent = text(Math.round(n * (1 - (1 - k) ** 3))); if (k < 1) requestAnimationFrame(step); })(t0); });
+  eye.observe(e); return e;
+}
 export const foot = () => h('footer', {}, h('div', { class: 'wrap' }, 'مهرجان قطر الدولي للصقور والصيد - مرمي النسخة ' + EDITION));
 
 // The competitions, in one row that stays in sight while the list scrolls. The arrows show only where there is more to reach.
