@@ -33,12 +33,14 @@ export class Board extends DurableObject {
   events(date) { return this.sql.exec('SELECT period, title FROM events WHERE date = ?', date).toArray(); }
   // Direct unless the committee head's approval was asked for.
   get direct() { return this.sql.exec("SELECT v FROM meta WHERE k = 'mode'").toArray()[0]?.v !== 'approve'; }
+  // Closed until the head opens it: without a code nothing but the empty page is served.
+  get open() { return this.sql.exec("SELECT v FROM meta WHERE k = 'open'").toArray()[0]?.v === 'yes'; }
   days(year) { return this.sql.exec('SELECT date FROM races WHERE date LIKE ?1 UNION SELECT date FROM events WHERE date LIKE ?1 ORDER BY date', `${year}-%`).toArray().map(({ date }) => summary(date, this.races(date), this.events(date).map(e => e.title))); }
   years() { return this.sql.exec('SELECT DISTINCT substr(date, 1, 4) AS y FROM races ORDER BY y DESC').toArray().map(x => x.y); }
   view(date) {
     const today = qatarDay(), years = this.years(), year = date?.slice(0, 4) || (years.includes(today.slice(0, 4)) ? today.slice(0, 4) : years[0] || today.slice(0, 4)), days = this.days(year);
     const day = DAY.test(date || '') ? date : startDay(days, today);
-    return { type: 'day', today, years, year, days, date: day, races: this.races(day).map(publicRace), events: this.events(day) };
+    return { type: 'day', open: this.open, today, years, year, days, date: day, races: this.races(day).map(publicRace), events: this.events(day) };
   }
   checkSeason(s) { checkYear(s.year); if (!Array.isArray(s.titles) || !s.reg) throw new Wrong('ملف السنة غير صحيح'); }
   season(year) { const x = this.sql.exec('SELECT doc FROM seasons WHERE year = ?', year).toArray()[0]; return x ? JSON.parse(x.doc) : emptySeason(year); }
@@ -73,6 +75,8 @@ export class Board extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url), at = url.pathname, date = url.searchParams.get('d');
+    const free = at === '/ws' || request.method === 'GET' && (at === '/api/day' || at === '/api/archive');
+    if (free && !this.open && !await this.role(request)) return json({ error: 'الموقع مغلق حاليًا', closed: true }, 403);
     if (at === '/ws') {
       if (request.headers.get('upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });
       const [client, server] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(server); server.send(JSON.stringify(this.view(date)));
@@ -86,7 +90,7 @@ export class Board extends DurableObject {
       if (at === '/api/login') return await this.login(request, body.code);
       const role = await this.role(request); if (!role) return json({ error: 'سجّل الدخول أولًا' }, 401);
       const head = role === 'head', now = new Date().toISOString(), how = { direct: this.direct, at: now }, full = r => ({ role, direct: this.direct, race: r });
-      if (at === '/api/desk') { const v = this.view(date); return json({ role, direct: this.direct, today: v.today, date: v.date, days: v.days, races: this.races(v.date) }); }
+      if (at === '/api/desk') { const v = this.view(date); return json({ role, open: this.open, direct: this.direct, today: v.today, date: v.date, days: v.days, races: this.races(v.date) }); }
       if (at === '/api/enter') { const r = enter(this.race(body.id), body, how); this.save(r); if (how.direct) this.tell(r); return json(full(r)); }
       if (at === '/api/close') { const r = close(this.race(body.id), body.done, how); this.save(r); if (how.direct) this.tell(r); return json(full(r)); }
       if (!head) return json({ error: 'هذه الخطوة لرئيس اللجنة' }, 403);
@@ -94,8 +98,26 @@ export class Board extends DurableObject {
       if (at === '/api/mode') { this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('mode', ?)", body.direct ? 'direct' : 'approve'); return json({ role, direct: this.direct }); }
       if (at === '/api/title') { const s = this.season(checkYear(body.year)); this.keep(body.drop ? dropTitle(s, body.drop) : putTitle(s, body.title || {}, body.was)); return json(this.archive()); }
       // A prepared file: the draw of a year, or the recorded years.
-      if (at === '/api/file') { if (Array.isArray(body.races)) { const x = this.program(body); return json({ said: `رُفعت ${x.races} مجموعة`, kept: x.kept }); } if (!Array.isArray(body.seasons)) throw new Wrong('الملف غير معروف'); for (const s of body.seasons) this.checkSeason(s); for (const s of body.seasons) this.keep({ ...s, year: String(s.year) }); return json({ said: `رُفعت نتائج ${body.seasons.length} سنوات`, kept: [] }); }
+      if (at === '/api/file') {
+        const { races, seasons } = body, said = []; let kept = []; if (!Array.isArray(races) && !Array.isArray(seasons)) throw new Wrong('الملف غير معروف');
+        for (const x of seasons || []) this.checkSeason(x);
+        if (races) { const x = this.program(body); kept = x.kept; said.push(`القرعة: ${x.races} مجموعة`); }
+        for (const x of seasons || []) this.keep({ ...x, year: String(x.year) }); if (seasons) said.push(`نتائج السنوات: ${seasons.length}`);
+        return json({ said: `رُفع الملف. ${said.join('، ')}`, kept });
+      }
       if (at === '/api/season') { this.checkSeason(body); this.keep({ ...body, year: String(body.year) }); return json(this.archive()); }
+      if (at === '/api/open') {
+        this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('open', ?)", body.open === true ? 'yes' : 'no');
+        // Everyone connects again, and only those who may see the pages get back in.
+        for (const ws of this.ctx.getWebSockets()) try { ws.close(1012, 'again'); } catch { /* already gone */ }
+        return json({ open: this.open });
+      }
+      if (at === '/api/reset') {
+        if (this.open) return json({ error: 'المسح متاح فقط والموقع مغلق' }, 400); checkYear(body.year);
+        for (const x of this.sql.exec('SELECT doc FROM races WHERE date LIKE ?', `${body.year}-%`).toArray()) this.save({ ...JSON.parse(x.doc), marks: {}, pub: {}, done: false, pubDone: false, at: '' });
+        for (const ws of this.ctx.getWebSockets()) try { ws.close(1012, 'again'); } catch { /* already gone */ }
+        return json({ said: 'مُسحت نتائج التجربة' });
+      }
       if (at === '/api/program') return json(this.program(body));
       return json({ error: 'not found' }, 404);
     } catch (e) { if (e instanceof Wrong) return json({ error: e.message }, 400); if (e instanceof SyntaxError) return json({ error: 'bad json' }, 400); throw e; }
