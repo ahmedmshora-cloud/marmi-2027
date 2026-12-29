@@ -35,7 +35,7 @@ export function board(root, { go = () => {}, logo } = {}) {
   function draw() {
     const at = root.querySelector('.days ol')?.scrollLeft;
     root.replaceChildren(h('div', { class: 'board' }, masthead({ live, on: 'live', go, logo }),
-      v ? year ? whole() : day() : h('main', { class: 'wrap' }, 'جارٍ تحميل النتائج'), h('footer', {}, h('div', { class: 'wrap' }, 'مرمي، مهرجان قطر الدولي للصقور والصيد. التوقيت بتوقيت الدوحة.'))));
+      v ? year ? whole() : day() : h('main', { class: 'wrap' }, 'جارٍ تحميل النتائج'), h('footer', {}, h('div', { class: 'wrap' }, 'مرمي، مهرجان قطر الدولي للصقور والصيد. كل الأوقات بتوقيت الدوحة.'))));
     const ol = root.querySelector('.days ol'), on = ol?.querySelector('[aria-current]');
     if (ol) if (strip === v.date) ol.scrollLeft = at; else { strip = v.date; ol.scrollLeft += on.getBoundingClientRect().left + on.offsetWidth / 2 - ol.getBoundingClientRect().left - ol.offsetWidth / 2; }
     fresh = new Set();
