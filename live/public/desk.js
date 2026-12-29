@@ -5,13 +5,17 @@ import { KINDS, isFinal, pending, waiting } from './core.js';
 const PLACE = ['', 'الأول', 'الثاني', 'الثالث'];
 
 export function desk(root, call) {
-  let d = null, at = null, err = '', login = false;
+  let d = null, at = null, err = '', login = false, said = '';
   const race = () => d.races.find(r => r.id === at);
   // Every change goes through here: the server answers with the race as it now stands.
   async function send(path, body, field) {
     err = '';
     try { const x = await call(path, body); if (x.race) d.races = d.races.map(r => r.id === x.race.id ? x.race : r); d.direct = x.direct; typed.delete(field); } catch (e) { if (e.status === 401) login = true; err = e.message || 'لم تُحفظ النتيجة. تأكد من الاتصال وأعد المحاولة'; }
     draw();
+  }
+  async function upload(file) {
+    if (!file) return; said = ''; err = '';
+    try { const x = await call('/api/file', JSON.parse(await file.text())); said = x.said + (x.kept.length ? `. بقيت لوجود نتائج عليها: ${x.kept.join('، ')}` : ''); await load(d.date); } catch (e) { err = e instanceof SyntaxError ? 'الملف غير صالح' : e.message; draw(); scrollTo(0, 0); }
   }
   async function load(date) { try { d = await call('/api/desk' + (date ? `?d=${date}` : '')); login = false; err = ''; } catch (e) { if (e.status === 401) login = true; else err = e.message; } draw(); }
   function person(r, e) {
@@ -40,6 +44,7 @@ export function desk(root, call) {
         ['am', 'pm'].map(p => [p, d.races.filter(r => r.period === p)]).filter(x => x[1].length).map(([p, l]) => [h('h2', { style: 'margin-top:14px' }, PERIOD[p]), h('div', { class: 'list' }, l.map(r => { const n = waiting(r), m = Object.keys(r.marks).length; return h('button', { onclick: () => { at = r.id; err = ''; draw(); scrollTo(0, 0); } }, raceTitle(r), h('small', { class: n ? 'wait' : '' }, n ? `${n} بانتظار الاعتماد` : r.done ? 'انتهت' : m ? `${m} نتيجة` : `${r.entries.length} مشاركًا`)); }))]),
         !d.races.length && h('p', {}, 'لا توجد مجموعات مسجلة في هذا اليوم.'),
         d.role === 'head' && h('div', { class: 'list' }, h('button', { onclick: () => { past(root, call, () => { draw(); load(d.date); }); scrollTo(0, 0); } }, 'نتائج السنوات والأبطال', h('small', {}, 'تسجيل وتعديل'))),
+        d.role === 'head' && h('div', { class: 'mode' }, h('h2', {}, 'رفع ملف البيانات'), h('p', {}, 'ملف القرعة أو ملف نتائج السنوات. النتائج المسجلة لا تُحذف عند رفع قرعة جديدة.'), h('input', { type: 'file', id: 'desk-file', accept: '.json,application/json', 'aria-label': 'ملف البيانات', onchange: e => upload(e.target.files[0]) }), said && h('p', { class: 'note pub', role: 'status' }, said)),
         d.role === 'head' && h('div', { class: 'mode' }, h('h2', {}, 'ظهور النتيجة للجمهور'), h('div', {}, [[true, 'فور كتابتها'], [false, 'بعد اعتماد رئيس اللجنة']].map(([x, t]) => h('button', { class: 'btn wide' + (d.direct === x ? ' on' : ''), 'aria-pressed': String(d.direct === x), onclick: () => send('/api/mode', { direct: x }) }, t)))))];
   }
   function door() {

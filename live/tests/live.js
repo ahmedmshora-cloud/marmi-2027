@@ -5,7 +5,7 @@ import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const port = 8799, at = `http://localhost:${port}`, dir = mkdtempSync('/tmp/marmi-live-');
-const server = spawn('npx', ['wrangler', 'dev', '--port', port, '--persist-to', dir, '--var', 'ENTRY_CODE:entry-test', '--var', 'HEAD_CODE:head-test', '--var', 'SESSION_KEY:test'], { detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
+const server = spawn('npx', ['wrangler', 'dev', '--port', port, '--persist-to', dir, '--var', 'ENTRY_CODE:entry-test', '--var', 'HEAD_CODE:head-test'], { detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
 let log = ''; server.stdout.on('data', x => { log += x; }); server.stderr.on('data', x => { log += x; });
 let browser;
 try {
@@ -40,6 +40,9 @@ try {
   await f.getByRole('button', { name: 'حفظ ونشر' }).click(); await f.getByText('ترتيب المراكز لا يطابق التوقيت أو الدرجة').waitFor(); assert.equal(await f.locator('#p-n2').inputValue(), 'بطل ثاني');
   await f.locator('#p-v2').fill('17.9'); await f.getByRole('button', { name: 'حفظ ونشر' }).click(); await f.getByText('حُفظت نتيجة دعو تجريبي 2025').waitFor(); await b.getByRole('button', { name: '2025' }).click(); await b.getByText('بطل أول').waitFor();
   await b.locator('#find').fill('بطل ثانى'); await b.locator('.people').getByText('المركز الثاني').waitFor(); await b.getByRole('link', { name: 'الإحصائيات' }).click(); await b.getByRole('heading', { name: 'كل بطولة بين 2026 و2027' }).waitFor();
+  // The prepared files go in through the entry screen.
+  await f.getByRole('button', { name: 'رجوع' }).click(); await f.locator('#desk-file').setInputFiles({ name: 'p.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(program)) }); await f.getByText('رُفعت 2 مجموعة').waitFor(); assert.equal((await post('/api/file', program, clerk)).status, 403);
+  await f.locator('#desk-file').setInputFiles({ name: 's.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ seasons: [{ year: '2024', titles: [], reg: { 'هدد التحدي': 3 } }] })) }); await f.getByText('رُفعت نتائج 1 سنوات').waitFor();
   // A final that closes on the live board becomes that year's champions.
   await post('/api/mode', { direct: true }, head); program.races.push({ id: 'z', date: '2027-01-17', period: 'am', comp: 'دعو النهائي التجريبي', kind: 'dawo', group: 1, groups: 1, stage: 'final', entries: entries('z', 3) }); await post('/api/program', program, head);
   for (const [k, t] of [['z0', '18000'], ['z1', '17000']]) await post('/api/enter', { id: 'z', k, t }, clerk); await post('/api/close', { id: 'z', done: true }, clerk);

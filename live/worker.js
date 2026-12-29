@@ -22,6 +22,8 @@ export class Board extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); this.sql = ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS races (id TEXT PRIMARY KEY, date TEXT, doc TEXT); CREATE INDEX IF NOT EXISTS by_date ON races (date); CREATE TABLE IF NOT EXISTS events (date TEXT, period TEXT, title TEXT); CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT); CREATE TABLE IF NOT EXISTS tries (ip TEXT, at INTEGER); CREATE TABLE IF NOT EXISTS seasons (year TEXT PRIMARY KEY, doc TEXT)');
+    // The key that signs the logins is made here once and never leaves.
+    this.sql.exec("INSERT OR IGNORE INTO meta VALUES ('key', ?)", crypto.randomUUID() + crypto.randomUUID()); this.key = this.sql.exec("SELECT v FROM meta WHERE k = 'key'").one().v;
     // Answered without waking the object, so quiet hours cost nothing.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
@@ -38,6 +40,7 @@ export class Board extends DurableObject {
     const day = DAY.test(date || '') ? date : startDay(days, today);
     return { type: 'day', today, years, year, days, date: day, races: this.races(day).map(publicRace), events: this.events(day) };
   }
+  checkSeason(s) { checkYear(s.year); if (!Array.isArray(s.titles) || !s.reg) throw new Wrong('ملف السنة غير صحيح'); }
   season(year) { const x = this.sql.exec('SELECT doc FROM seasons WHERE year = ?', year).toArray()[0]; return x ? JSON.parse(x.doc) : emptySeason(year); }
   keep(s) { this.sql.exec('INSERT OR REPLACE INTO seasons VALUES (?, ?)', s.year, JSON.stringify(s)); for (const ws of this.ctx.getWebSockets()) try { ws.send('{"type":"archive"}'); } catch { /* already gone */ } }
   // The recorded years, with every final that closed on the live board. What was recorded by hand wins.
@@ -54,13 +57,13 @@ export class Board extends DurableObject {
     for (const ws of this.ctx.getWebSockets()) try { ws.send(text); } catch { /* already gone */ }
   }
 
-  async token(role, until) { return `${role}.${until}.${await sign(this.env.SESSION_KEY + (role === 'head' ? this.env.HEAD_CODE : this.env.ENTRY_CODE), `${role}.${until}`)}`; }
+  async token(role, until) { return `${role}.${until}.${await sign(this.key + (role === 'head' ? this.env.HEAD_CODE : this.env.ENTRY_CODE), `${role}.${until}`)}`; }
   async role(request) {
     const t = (request.headers.get('cookie') || '').match(/(?:^|;\s*)marmi=([\w.]+)/)?.[1], [role, until] = (t || '').split('.');
-    return ['entry', 'head'].includes(role) && +until > Date.now() && await equal(this.env.SESSION_KEY, t, await this.token(role, until)) ? role : null;
+    return ['entry', 'head'].includes(role) && +until > Date.now() && await equal(this.key, t, await this.token(role, until)) ? role : null;
   }
   async login(request, code) {
-    const { SESSION_KEY, HEAD_CODE, ENTRY_CODE } = this.env; if (!SESSION_KEY || !HEAD_CODE || !ENTRY_CODE) return json({ error: 'الرموز لم تُضبط على الخادم بعد' }, 503);
+    const { HEAD_CODE, ENTRY_CODE } = this.env, SESSION_KEY = this.key; if (!HEAD_CODE || !ENTRY_CODE || HEAD_CODE === ENTRY_CODE) return json({ error: 'الرموز لم تُضبط على الخادم بعد' }, 503);
     const ip = request.headers.get('cf-connecting-ip') || '-', since = Date.now() - 15 * 60e3; this.sql.exec('DELETE FROM tries WHERE at < ?', since);
     if (this.sql.exec('SELECT count(*) AS n FROM tries WHERE ip = ?', ip).one().n >= 8) return json({ error: 'محاولات كثيرة. جرّب بعد ربع ساعة' }, 429);
     const given = String(code || ''), role = await equal(SESSION_KEY, given, HEAD_CODE) ? 'head' : await equal(SESSION_KEY, given, ENTRY_CODE) ? 'entry' : null;
@@ -90,7 +93,9 @@ export class Board extends DurableObject {
       if (at === '/api/approve') { const r = this.race(body.id); if (waiting(r)) { approve(r, now); this.save(r); this.tell(r); } return json(full(r)); }
       if (at === '/api/mode') { this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('mode', ?)", body.direct ? 'direct' : 'approve'); return json({ role, direct: this.direct }); }
       if (at === '/api/title') { const s = this.season(checkYear(body.year)); this.keep(body.drop ? dropTitle(s, body.drop) : putTitle(s, body.title || {}, body.was)); return json(this.archive()); }
-      if (at === '/api/season') { checkYear(body.year); if (!Array.isArray(body.titles) || !body.reg) throw new Wrong('ملف السنة غير صحيح'); this.keep({ ...body, year: String(body.year) }); return json(this.archive()); }
+      // A prepared file: the draw of a year, or the recorded years.
+      if (at === '/api/file') { if (Array.isArray(body.races)) { const x = this.program(body); return json({ said: `رُفعت ${x.races} مجموعة`, kept: x.kept }); } if (!Array.isArray(body.seasons)) throw new Wrong('الملف غير معروف'); for (const s of body.seasons) this.checkSeason(s); for (const s of body.seasons) this.keep({ ...s, year: String(s.year) }); return json({ said: `رُفعت نتائج ${body.seasons.length} سنوات`, kept: [] }); }
+      if (at === '/api/season') { this.checkSeason(body); this.keep({ ...body, year: String(body.year) }); return json(this.archive()); }
       if (at === '/api/program') return json(this.program(body));
       return json({ error: 'not found' }, 404);
     } catch (e) { if (e instanceof Wrong) return json({ error: e.message }, 400); if (e instanceof SyntaxError) return json({ error: 'bad json' }, 400); throw e; }
