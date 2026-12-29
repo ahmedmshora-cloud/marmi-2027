@@ -1,6 +1,6 @@
 .board{min-height:100vh;display:flex;flex-direction:column}
 .board .top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:14px}
-.board .top img{height:74px;width:auto;display:block}
+.board .home{border-radius:8px}.board .top img{height:74px;width:auto;display:block}
 .board .side{display:flex;align-items:center;gap:10px 26px}.board .now{display:grid;justify-items:end;line-height:1.35;color:var(--deep);font-size:15px;white-space:nowrap}.board .now b{font-size:22px;font-weight:900}.board .now small{color:var(--mute);font-size:13px}
 .board .state{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:15px;color:var(--mute);white-space:nowrap}
 .board .state i{width:10px;height:10px;border-radius:50%;background:#b9a5a0}
@@ -134,3 +134,9 @@
 .ticker.still .track{animation-play-state:paused}@media(hover:hover){.ticker .window:hover .track{animation-play-state:paused}}
 @media(prefers-reduced-motion:reduce){.ticker .track{animation:none}.ticker .window{overflow-x:auto}.ticker .half[aria-hidden]{display:none}.ticker button{display:none}}
 @media(max-width:560px){.ticker{height:48px;font-size:15.5px}.has-ticker .board{padding-bottom:48px}.ticker strong{font-size:15px;padding:0 12px 0 24px}.ticker .item{padding-inline:15px;gap:8px}.ticker .item b{font-size:13px}.ticker button{width:42px}}
+.board .hero:not(.champs){display:grid;align-content:center;min-height:168px}.board .hero:not(.champs) .wrap{padding-left:max(16px,286px - max(0px,50vw - 540px))}
+.board .hero .edition{position:absolute;z-index:1;left:34px;top:26px;width:132px;margin:0;text-align:center;line-height:1}
+.board .edition span{display:flex;align-items:center;gap:9px;font-size:19px;font-weight:700;color:#ffdf9c}.board .edition span::before,.board .edition span::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,transparent,var(--gold))}.board .edition span::after{transform:scaleX(-1)}
+.board .hero .edition b{display:block;margin-top:4px;font-size:88px;line-height:1;letter-spacing:-2px;color:#fff;background:linear-gradient(#fff 32%,#ffdf9c 60%,var(--gold));background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+@media(max-width:700px){.board .hero:not(.champs){min-height:128px}.board .hero:not(.champs)::after{top:-390px;left:-806px}.board .hero:not(.champs) .wrap{padding-left:112px}.board .hero .edition{left:9px;top:28px;width:70px}.board .edition span{gap:0;justify-content:center;font-size:14px}.board .edition span::before,.board .edition span::after{content:none}.board .hero .edition b{margin-top:2px;font-size:50px;letter-spacing:-1px}}
+@media(forced-colors:active){.board .hero .edition b{background:none;-webkit-text-fill-color:currentColor}}
