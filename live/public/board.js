@@ -2,7 +2,7 @@
 import { h, dayName, dayText, PERIOD, raceTitle, clock, people, foot, masthead } from './ui.js';
 import { order } from './core.js';
 import { podium, sign } from './art.js';
-import { hero } from './stage.js';
+import { hero, lines, lit } from './stage.js';
 const PLACE = ['', 'الأول', 'الثاني', 'الثالث'], SHORT = 10;
 
 export function board(root, { go = () => {}, logo } = {}) {
@@ -25,15 +25,16 @@ export function board(root, { go = () => {}, logo } = {}) {
   }
   function day() {
     const n = newest(), list = [...v.races].sort(order), parts = ['am', 'pm'].map(p => [p, list.filter(r => r.period === p), v.events.filter(e => e.period === p)]).filter(x => x[1].length || x[2].length);
-    return [hero('slim', [h('h1', {}, `نتائج ${dayName(v.date)} ${dayText(v.date)}`),
+    return [hero('slim show', [lit(['نتائج', dayName(v.date)], dayText(v.date)),
       h('div', { class: 'latest', 'aria-live': 'polite' }, n ? [h('small', {}, `آخر نتيجة أُعلنت، ${clock(n.x.at)}`), h('strong', {}, n.x.name), h('div', {}, h('span', {}, raceTitle(n.r)), n.x.t && h('span', { class: 'num' }, n.x.t))]
-        : h('span', {}, v.date > v.today ? 'تظهر النتائج هنا لحظة إعلانها.' : 'لم تُعلن نتائج لهذا اليوم بعد.'))]),
+        : h('p', { class: 'wait' }, h('i'), v.date > v.today ? 'تظهر النتائج هنا لحظة إعلانها' : v.date === v.today ? 'بانتظار أول نتيجة' : 'لم تُعلن نتائج لهذا اليوم')),
+      !n && parts.length > 0 && h('ul', { class: 'bill' }, parts.flatMap(([p]) => lines(v, v.date, p).map(x => h('li', {}, sign(p), h('b', {}, x.t), ' ', x.g))))]),
     h('nav', { class: 'days', 'aria-label': 'أيام المهرجان' }, h('ol', { class: 'wrap' }, v.days.map(d => h('li', {}, h('button', { 'aria-current': d.date === v.date && 'date', onclick: () => pick(d.date) }, dayName(d.date), h('b', {}, dayText(d.date))))))),
     h('main', { class: 'wrap' }, h('div', { class: 'bar' }, h('h2', {}, 'نتائج اليوم حسب المسابقة'), h('button', { class: 'link', onclick: () => { year = true; go(`/${v.year}`); draw(); } }, `كل أيام ${v.year}`)),
       parts.length ? parts.map(([p, races, events]) => [h('div', { class: 'period' }, sign(p), PERIOD[p]), events.length > 0 && h('p', { class: 'soon' }, events.map(e => h('b', {}, e.title))), h('div', { class: 'races' }, races.map(card))]) : h('p', { class: 'none' }, 'لا توجد مسابقات في هذا اليوم.'))];
   }
   function whole() {
-    return [hero('slim', [h('h1', {}, `نتائج مرمي ${v.year}`), h('div', { class: 'latest' }, h('span', {}, 'اختر اليوم لعرض نتائجه.'))]),
+    return [hero('slim show', [lit(['نتائج', 'مرمي'], v.year), h('div', { class: 'latest' }, h('span', {}, 'اختر اليوم لعرض نتائجه.'))]),
       h('main', { class: 'wrap year' }, v.years.length > 1 && h('div', { class: 'bar' }, v.years.map(y => h('button', { class: 'link', onclick: () => { go(`/${y}`); api.load(null, y); } }, `مرمي ${y}`))),
         h('ol', {}, v.days.map(d => h('li', {}, h('button', { onclick: () => pick(d.date) }, h('b', {}, `${dayName(d.date)} ${dayText(d.date)}`), h('span', {}, d.comps.join('، ')), h('small', {}, d.shown ? `${d.shown} نتيجة` : ''))))))];
   }
