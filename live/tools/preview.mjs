@@ -22,7 +22,7 @@ const old = archive(rooms[1], { go, logo, shield: ${JSON.stringify(`data:image/p
 const tell = r => page.take({ type: 'race', race: publicRace(r), day: sum(r.date) });
 const screen = desk(document.getElementById('entry'), async (path, b) => {
   const at = new Date().toISOString(), how = { direct, at }, r = b?.id && races.find(x => x.id === b.id), back = () => structuredClone({ role: 'head', direct, race: r || undefined });
-  if (path.startsWith('/api/desk')) { const d = path.split('=')[1] || today; return structuredClone({ role: 'head', direct, today, date: d, days: dates.map(sum), races: of(d) }); }
+  if (path.startsWith('/api/desk')) { const d = path.split('=')[1] || today; return structuredClone({ role: 'head', open: false, direct, today, date: d, days: dates.map(sum), races: of(d) }); }
   if (path === '/api/archive') return archived();
   if (path === '/api/title') { let s = seasons.find(x => x.year === b.year); if (!s) { s = emptySeason(b.year); seasons.push(s); seasons.sort((x, y) => y.year - x.year); } b.drop ? dropTitle(s, b.drop) : putTitle(s, b.title, b.was); old.take(archived()); return archived(); }
   if (path === '/api/enter') enter(r, b, how); if (path === '/api/close') close(r, b.done, how); if (path === '/api/approve') approve(r, at); if (path === '/api/mode') direct = b.direct;

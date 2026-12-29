@@ -9,16 +9,26 @@ const server = spawn('npx', ['wrangler', 'dev', '--port', port, '--persist-to', 
 let log = ''; server.stdout.on('data', x => { log += x; }); server.stderr.on('data', x => { log += x; });
 let browser;
 try {
-  for (let i = 0; ; i++) { try { if ((await fetch(at + '/api/day')).ok) break; } catch { /* starting */ } if (i > 80) throw new Error('server did not start\n' + log); await new Promise(r => setTimeout(r, 500)); }
+  for (let i = 0; ; i++) { try { if ((await fetch(at + '/api/day')).status === 403) break; } catch { /* starting */ } if (i > 80) throw new Error('server did not start\n' + log); await new Promise(r => setTimeout(r, 500)); }
   const post = (path, body, cookie = '') => fetch(at + path, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(body) });
   const entries = (p, n, ring) => Array.from({ length: n }, (_, i) => ({ k: p + i, n: i + 1, name: `متسابق تجريبي ${p}${i + 1}`, ring: ring ? `QA${i}` : '' }));
   const program = { year: '2027', events: [], races: [{ id: 'd', date: '2027-01-02', period: 'am', comp: 'دعو تجريبي', kind: 'dawo', group: 1, groups: 1, stage: 'first', entries: entries('d', 4, true) }, { id: 'h', date: '2027-01-02', period: 'pm', comp: 'هدد التحدي', kind: 'hadad', group: 3, groups: 25, stage: 'first', entries: entries('h', 5) }] };
   assert.equal((await post('/api/program', program)).status, 401); assert.equal((await post('/api/login', { code: 'no' })).status, 401);
   const cookie = async code => (await post('/api/login', { code })).headers.get('set-cookie').split(';')[0], head = await cookie('head-test'), clerk = await cookie('entry-test');
   assert.equal((await post('/api/program', program, clerk)).status, 403); assert.deepEqual(await (await post('/api/program', program, head)).json(), { races: 2, kept: [] });
+  // Closed: no name leaves the server without a code, by any road.
+  for (const p of ['/api/day', '/api/day?d=2027-01-02', '/api/archive', '/api/desk', '/ws']) { const r = await fetch(at + p); assert.ok([401, 403].includes(r.status), p); assert.ok(!(await r.text()).includes('متسابق')); }
+  assert.equal((await post('/api/open', { open: true }, clerk)).status, 403); assert.equal((await post('/api/reset', { year: '2027' }, clerk)).status, 403);
+  assert.equal((await fetch(at + '/api/day?d=2027-01-02', { headers: { cookie: clerk } })).status, 200);
   assert.equal((await post('/api/mode', { direct: false }, clerk)).status, 403); assert.equal((await post('/api/enter', { id: 'd', k: 'd0', t: '1' }, clerk.replace('entry', 'head'))).status, 401);
 
-  browser = await chromium.launch(); const problems = [], open = async (path, o) => { const p = await (await browser.newContext(o)).newPage(); p.on('pageerror', e => problems.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/40[01]/.test(m.text())) problems.push(m.text()); }); await p.goto(at + path); return p; };
+  browser = await chromium.launch(); const problems = [], open = async (path, o) => { const p = await (await browser.newContext(o)).newPage(); p.on('pageerror', e => problems.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/40[013]/.test(m.text())) problems.push(m.text()); }); await p.goto(at + path); return p; };
+  const early = await open('/2027/01-02', { viewport: { width: 390, height: 844 } }); await early.getByRole('heading', { name: 'قريبًا' }).waitFor(); assert.ok(!(await early.content()).includes('متسابق')); await early.close();
+  // Someone with a code sees the real pages while they are closed, and can wipe what was tried.
+  const own = await open('/entry', { viewport: { width: 390, height: 844 } }); await own.getByLabel('رمز الدخول').fill('head-test'); await own.getByRole('button', { name: 'دخول' }).click(); await own.getByText('الموقع مغلق عن الجمهور').waitFor();
+  await post('/api/enter', { id: 'h', k: 'h1', q: true }, clerk); await own.goto(at + '/2027/01-02'); await own.getByText('تجربة خاصة').waitFor(); await own.locator('.race').getByText('متسابق تجريبي h2').waitFor();
+  await own.goto(at + '/entry'); await own.getByRole('button', { name: 'مسح نتائج التجربة' }).click(); await own.getByRole('button', { name: 'تأكيد مسح كل نتائج 2027' }).click(); await own.getByText('مُسحت نتائج التجربة').waitFor();
+  assert.ok(!JSON.stringify(await (await fetch(at + '/api/day?d=2027-01-02', { headers: { cookie: head } })).json()).includes('متسابق')); await own.getByRole('button', { name: 'فتح الموقع للجمهور' }).click(); await own.getByRole('button', { name: 'تأكيد الفتح للجميع' }).click(); await own.getByText('الموقع مفتوح للجمهور').waitFor(); assert.equal((await post('/api/reset', { year: '2027' }, head)).status, 400);
   const phone = { viewport: { width: 390, height: 844 } }, a = await open('/2027/01-02', phone), b = await open('/2027/01-02'), e = await open('/entry', phone);
   await a.getByText('مباشر', { exact: true }).waitFor(); await b.getByText('مباشر', { exact: true }).waitFor();
   await e.getByLabel('رمز الدخول').fill('entry-test'); await e.getByRole('button', { name: 'دخول' }).click(); await e.locator('#desk-day').selectOption('2027-01-02');
@@ -41,8 +51,8 @@ try {
   await f.locator('#p-v2').fill('17.9'); await f.getByRole('button', { name: 'حفظ ونشر' }).click(); await f.getByText('حُفظت نتيجة دعو تجريبي 2025').waitFor(); await b.getByRole('button', { name: '2025' }).click(); await b.getByText('بطل أول').waitFor();
   await b.locator('#find').fill('بطل ثانى'); await b.locator('.people').getByText('المركز الثاني').waitFor(); await b.getByRole('link', { name: 'الإحصائيات' }).click(); await b.getByRole('heading', { name: 'كل بطولة بين 2026 و2027' }).waitFor();
   // The prepared files go in through the entry screen.
-  await f.getByRole('button', { name: 'رجوع' }).click(); await f.locator('#desk-file').setInputFiles({ name: 'p.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(program)) }); await f.getByText('رُفعت 2 مجموعة').waitFor(); assert.equal((await post('/api/file', program, clerk)).status, 403);
-  await f.locator('#desk-file').setInputFiles({ name: 's.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ seasons: [{ year: '2024', titles: [], reg: { 'هدد التحدي': 3 } }] })) }); await f.getByText('رُفعت نتائج 1 سنوات').waitFor();
+  await f.getByRole('button', { name: 'رجوع' }).click(); await f.locator('#desk-file').setInputFiles({ name: 'p.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(program)) }); await f.getByText('القرعة: 2 مجموعة').waitFor(); assert.equal((await post('/api/file', program, clerk)).status, 403);
+  await f.locator('#desk-file').setInputFiles({ name: 's.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ seasons: [{ year: '2024', titles: [], reg: { 'هدد التحدي': 3 } }] })) }); await f.getByText('نتائج السنوات: 1').waitFor();
   // A final that closes on the live board becomes that year's champions.
   await post('/api/mode', { direct: true }, head); program.races.push({ id: 'z', date: '2027-01-17', period: 'am', comp: 'دعو النهائي التجريبي', kind: 'dawo', group: 1, groups: 1, stage: 'final', entries: entries('z', 3) }); await post('/api/program', program, head);
   for (const [k, t] of [['z0', '18000'], ['z1', '17000']]) await post('/api/enter', { id: 'z', k, t }, clerk); await post('/api/close', { id: 'z', done: true }, clerk);

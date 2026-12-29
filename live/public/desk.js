@@ -5,7 +5,7 @@ import { KINDS, isFinal, pending, waiting } from './core.js';
 const PLACE = ['', 'الأول', 'الثاني', 'الثالث'];
 
 export function desk(root, call) {
-  let d = null, at = null, err = '', login = false, said = '';
+  let d = null, at = null, err = '', login = false, said = '', sure = '';
   const race = () => d.races.find(r => r.id === at);
   // Every change goes through here: the server answers with the race as it now stands.
   async function send(path, body, field) {
@@ -13,9 +13,14 @@ export function desk(root, call) {
     try { const x = await call(path, body); if (x.race) d.races = d.races.map(r => r.id === x.race.id ? x.race : r); d.direct = x.direct; typed.delete(field); } catch (e) { if (e.status === 401) login = true; err = e.message || 'لم تُحفظ النتيجة. تأكد من الاتصال وأعد المحاولة'; }
     draw();
   }
+  // Steps that everybody would notice need a second press.
+  async function twice(what, path, body) {
+    if (sure !== what) { sure = what; return draw(); } sure = ''; err = said = '';
+    try { said = (await call(path, body)).said || ''; await load(d.date); } catch (e) { err = e.message; draw(); }
+  }
   async function upload(file) {
     if (!file) return; said = ''; err = '';
-    try { const x = await call('/api/file', JSON.parse(await file.text())); said = x.said + (x.kept.length ? `. بقيت لوجود نتائج عليها: ${x.kept.join('، ')}` : ''); await load(d.date); } catch (e) { err = e instanceof SyntaxError ? 'الملف غير صالح' : e.message; draw(); scrollTo(0, 0); }
+    try { const x = await call('/api/file', JSON.parse(await file.text())); said = x.said + (x.kept.length ? `. بقيت لوجود نتائج عليها: ${x.kept.join('، ')}` : ''); await load(); } catch (e) { err = e instanceof SyntaxError ? 'الملف غير صالح' : e.message; draw(); scrollTo(0, 0); }
   }
   async function load(date) { try { d = await call('/api/desk' + (date ? `?d=${date}` : '')); login = false; err = ''; } catch (e) { if (e.status === 401) login = true; else err = e.message; } draw(); }
   function person(r, e) {
@@ -44,6 +49,10 @@ export function desk(root, call) {
         ['am', 'pm'].map(p => [p, d.races.filter(r => r.period === p)]).filter(x => x[1].length).map(([p, l]) => [h('h2', { style: 'margin-top:14px' }, PERIOD[p]), h('div', { class: 'list' }, l.map(r => { const n = waiting(r), m = Object.keys(r.marks).length; return h('button', { onclick: () => { at = r.id; err = ''; draw(); scrollTo(0, 0); } }, raceTitle(r), h('small', { class: n ? 'wait' : '' }, n ? `${n} بانتظار الاعتماد` : r.done ? 'انتهت' : m ? `${m} نتيجة` : `${r.entries.length} مشاركًا`)); }))]),
         !d.races.length && h('p', {}, 'لا توجد مجموعات مسجلة في هذا اليوم.'),
         d.role === 'head' && h('div', { class: 'list' }, h('button', { onclick: () => { past(root, call, () => { draw(); load(d.date); }); scrollTo(0, 0); } }, 'نتائج السنوات والأبطال', h('small', {}, 'تسجيل وتعديل'))),
+        h('div', { class: 'list' }, h('a', { class: 'btn seen', href: '/', target: '_blank' }, 'فتح صفحة الجمهور')),
+        d.role === 'head' && h('div', { class: 'mode' }, h('h2', {}, d.open ? 'الموقع مفتوح للجمهور' : 'الموقع مغلق عن الجمهور'), h('p', {}, d.open ? 'أي شخص يرى الأسماء والنتائج المنشورة.' : 'لا يرى الأسماء والنتائج إلا من يملك رمزًا.'),
+          h('div', {}, h('button', { class: 'btn wide' + (sure === 'open' ? ' on' : ''), onclick: () => twice('open', '/api/open', { open: !d.open }) }, sure === 'open' ? d.open ? 'تأكيد الإغلاق' : 'تأكيد الفتح للجميع' : d.open ? 'إغلاق الموقع' : 'فتح الموقع للجمهور'),
+            !d.open && h('button', { class: 'btn wide' + (sure === 'reset' ? ' on' : ''), onclick: () => twice('reset', '/api/reset', { year: d.date.slice(0, 4) }) }, sure === 'reset' ? `تأكيد مسح كل نتائج ${d.date.slice(0, 4)}` : 'مسح نتائج التجربة'))),
         d.role === 'head' && h('div', { class: 'mode' }, h('h2', {}, 'رفع ملف البيانات'), h('p', {}, 'ملف القرعة أو ملف نتائج السنوات. النتائج المسجلة لا تُحذف عند رفع قرعة جديدة.'), h('input', { type: 'file', id: 'desk-file', accept: '.json,application/json', 'aria-label': 'ملف البيانات', onchange: e => upload(e.target.files[0]) }), said && h('p', { class: 'note pub', role: 'status' }, said)),
         d.role === 'head' && h('div', { class: 'mode' }, h('h2', {}, 'ظهور النتيجة للجمهور'), h('div', {}, [[true, 'فور كتابتها'], [false, 'بعد اعتماد رئيس اللجنة']].map(([x, t]) => h('button', { class: 'btn wide' + (d.direct === x ? ' on' : ''), 'aria-pressed': String(d.direct === x), onclick: () => send('/api/mode', { direct: x }) }, t)))))];
   }
