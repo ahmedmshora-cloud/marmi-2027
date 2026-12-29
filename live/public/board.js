@@ -1,9 +1,9 @@
 // The public page: one day at a time, and every published result as it arrives.
-import { h, dayName, dayText, PERIOD, raceTitle, clock } from './ui.js';
+import { h, dayName, dayText, PERIOD, raceTitle, clock, masthead } from './ui.js';
 import { order } from './core.js';
 const PLACE = ['', 'الأول', 'الثاني', 'الثالث'], SHORT = 10;
 
-export function board(root, { go = () => {} } = {}) {
+export function board(root, { go = () => {}, logo } = {}) {
   let v = null, live = false, year = false, fresh = new Set(), open = new Set(), strip = 0;
   const newest = () => v.races.flatMap(r => r.rows.map(x => ({ r, x }))).sort((a, b) => a.x.at < b.x.at ? 1 : -1)[0];
   function row(r, x) {
@@ -34,7 +34,7 @@ export function board(root, { go = () => {} } = {}) {
   }
   function draw() {
     const at = root.querySelector('.days ol')?.scrollLeft;
-    root.replaceChildren(h('div', { class: 'board' }, h('div', { class: 'top wrap' }, h('img', { src: root.dataset.logo || '/marmi.png', alt: 'مرمي، مهرجان قطر الدولي للصقور والصيد' }), h('span', { class: 'state' + (live ? ' on' : '') }, h('i'), live ? 'مباشر' : 'جارٍ الاتصال')),
+    root.replaceChildren(h('div', { class: 'board' }, masthead({ live, on: 'live', go, logo }),
       v ? year ? whole() : day() : h('main', { class: 'wrap' }, 'جارٍ تحميل النتائج'), h('footer', {}, h('div', { class: 'wrap' }, 'مرمي، مهرجان قطر الدولي للصقور والصيد. التوقيت بتوقيت الدوحة.'))));
     const ol = root.querySelector('.days ol'), on = ol?.querySelector('[aria-current]');
     if (ol) if (strip === v.date) ol.scrollLeft = at; else { strip = v.date; ol.scrollLeft += on.getBoundingClientRect().left + on.offsetWidth / 2 - ol.getBoundingClientRect().left - ol.offsetWidth / 2; }

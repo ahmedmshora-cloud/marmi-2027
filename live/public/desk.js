@@ -1,5 +1,6 @@
 // The entry screen, made for a phone: pick the day, pick the group, type the result.
 import { h, dayName, dayText, PERIOD, raceTitle } from './ui.js';
+import { past } from './past.js';
 import { KINDS, isFinal, pending, waiting } from './core.js';
 const PLACE = ['', 'الأول', 'الثاني', 'الثالث'];
 
@@ -38,6 +39,7 @@ export function desk(root, call) {
         h('p', { class: 'err', role: 'alert' }, err),
         ['am', 'pm'].map(p => [p, d.races.filter(r => r.period === p)]).filter(x => x[1].length).map(([p, l]) => [h('h2', { style: 'margin-top:14px' }, PERIOD[p]), h('div', { class: 'list' }, l.map(r => { const n = waiting(r), m = Object.keys(r.marks).length; return h('button', { onclick: () => { at = r.id; err = ''; draw(); scrollTo(0, 0); } }, raceTitle(r), h('small', { class: n ? 'wait' : '' }, n ? `${n} بانتظار الاعتماد` : r.done ? 'انتهت' : m ? `${m} نتيجة` : `${r.entries.length} مشاركًا`)); }))]),
         !d.races.length && h('p', {}, 'لا توجد مجموعات مسجلة في هذا اليوم.'),
+        d.role === 'head' && h('div', { class: 'list' }, h('button', { onclick: () => { past(root, call, () => { draw(); load(d.date); }); scrollTo(0, 0); } }, 'نتائج السنوات والأبطال', h('small', {}, 'تسجيل وتعديل'))),
         d.role === 'head' && h('div', { class: 'mode' }, h('h2', {}, 'ظهور النتيجة للجمهور'), h('div', {}, [[true, 'فور كتابتها'], [false, 'بعد اعتماد رئيس اللجنة']].map(([x, t]) => h('button', { class: 'btn wide' + (d.direct === x ? ' on' : ''), 'aria-pressed': String(d.direct === x), onclick: () => send('/api/mode', { direct: x }) }, t)))))];
   }
   function door() {

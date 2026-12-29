@@ -3,3 +3,5 @@ node_modules
 .dev.vars
 preview
 program*.json
+seasons*.json
+seasons-local.mjs

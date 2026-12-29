@@ -18,7 +18,7 @@ try {
   assert.equal((await post('/api/program', program, clerk)).status, 403); assert.deepEqual(await (await post('/api/program', program, head)).json(), { races: 2, kept: [] });
   assert.equal((await post('/api/mode', { direct: false }, clerk)).status, 403); assert.equal((await post('/api/enter', { id: 'd', k: 'd0', t: '1' }, clerk.replace('entry', 'head'))).status, 401);
 
-  browser = await chromium.launch(); const problems = [], open = async (path, o) => { const p = await (await browser.newContext(o)).newPage(); p.on('pageerror', e => problems.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/401/.test(m.text())) problems.push(m.text()); }); await p.goto(at + path); return p; };
+  browser = await chromium.launch(); const problems = [], open = async (path, o) => { const p = await (await browser.newContext(o)).newPage(); p.on('pageerror', e => problems.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/40[01]/.test(m.text())) problems.push(m.text()); }); await p.goto(at + path); return p; };
   const phone = { viewport: { width: 390, height: 844 } }, a = await open('/2027/01-02', phone), b = await open('/2027/01-02'), e = await open('/entry', phone);
   await a.getByText('مباشر', { exact: true }).waitFor(); await b.getByText('مباشر', { exact: true }).waitFor();
   await e.getByLabel('رمز الدخول').fill('entry-test'); await e.getByRole('button', { name: 'دخول' }).click(); await e.locator('#desk-day').selectOption('2027-01-02');
@@ -31,7 +31,20 @@ try {
   // A new draw keeps the results with the bird.
   program.races[0].entries.reverse().forEach((x, i) => { x.n = i + 1; }); await post('/api/program', program, head); const day = await (await fetch(at + '/api/day?d=2027-01-02')).json(); assert.equal(day.races.find(r => r.id === 'd').rows[0].name, 'متسابق تجريبي d3'); assert.ok(!JSON.stringify(day).includes('"k"'));
   await b.goto(at + '/2027'); await b.getByRole('button', { name: /السبت 2 يناير/ }).click(); await b.getByRole('heading', { name: 'نتائج السبت 2 يناير' }).waitFor(); assert.ok(b.url().endsWith('/2027/01-02'));
-  for (const p of [a, e]) assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
+  // The archive: recorded on the phone by the head, seen by whoever has the page open.
+  await post('/api/season', { year: '2026', titles: [], reg: { 'هدد التحدي': 5, 'دعو تجريبي': 9 } }, head); await post('/api/season', { year: '2027', titles: [], reg: { 'هدد التحدي': 7, 'دعو تجريبي': 4 } }, head);
+  assert.equal((await post('/api/title', { year: '2025', title: { comp: 'x', rows: [{ w: 1, name: 'y' }] } }, clerk)).status, 403);
+  await b.getByRole('link', { name: 'الأبطال' }).click(); assert.ok(b.url().endsWith('/champions')); const f = await open('/entry', phone); await f.getByLabel('رمز الدخول').fill('head-test'); await f.getByRole('button', { name: 'دخول' }).click();
+  await f.getByRole('button', { name: /نتائج السنوات والأبطال/ }).click(); await f.getByLabel('السنة').selectOption('2025'); await f.getByRole('button', { name: 'إضافة نتيجة في 2025' }).click();
+  await f.locator('#p-comp').fill('دعو تجريبي'); for (const [w, n, v] of [[1, 'بطل أول', '17.5'], [2, 'بطل ثاني', '17.2']]) { await f.locator(`#p-n${w}`).fill(n); await f.locator(`#p-v${w}`).fill(v); }
+  await f.getByRole('button', { name: 'حفظ ونشر' }).click(); await f.getByText('ترتيب المراكز لا يطابق التوقيت أو الدرجة').waitFor(); assert.equal(await f.locator('#p-n2').inputValue(), 'بطل ثاني');
+  await f.locator('#p-v2').fill('17.9'); await f.getByRole('button', { name: 'حفظ ونشر' }).click(); await f.getByText('حُفظت نتيجة دعو تجريبي 2025').waitFor(); await b.getByRole('button', { name: '2025' }).click(); await b.getByText('بطل أول').waitFor();
+  await b.locator('#find').fill('بطل ثانى'); await b.locator('.people').getByText('المركز الثاني').waitFor(); await b.getByRole('link', { name: 'الإحصائيات' }).click(); await b.getByRole('heading', { name: 'كل بطولة بين 2026 و2027' }).waitFor();
+  // A final that closes on the live board becomes that year's champions.
+  await post('/api/mode', { direct: true }, head); program.races.push({ id: 'z', date: '2027-01-17', period: 'am', comp: 'دعو النهائي التجريبي', kind: 'dawo', group: 1, groups: 1, stage: 'final', entries: entries('z', 3) }); await post('/api/program', program, head);
+  for (const [k, t] of [['z0', '18000'], ['z1', '17000']]) await post('/api/enter', { id: 'z', k, t }, clerk); await post('/api/close', { id: 'z', done: true }, clerk);
+  assert.equal((await (await fetch(at + '/api/archive')).json()).seasons[0].titles[0].rows[0].name, 'متسابق تجريبي z2');
+  for (const p of [a, e, f]) assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
   for (let i = 0; i < 8; i++) await post('/api/login', { code: 'x' }); assert.equal((await post('/api/login', { code: 'x' })).status, 429);
   assert.deepEqual(problems, []); console.log(`live ok: a result reached both visitors ${ms} ms after Enter`);
 } finally { await browser?.close(); process.kill(-server.pid); }

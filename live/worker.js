@@ -1,5 +1,6 @@
 // marmi.live: serves the pages, keeps the results in one durable object, and sends every published result to all open pages at once.
 import { DurableObject } from 'cloudflare:workers';
+import { putTitle, dropTitle, emptySeason, checkYear, groupOf } from './public/seasons.js';
 import { enter, close, approve, publicRace, waiting, order, summary, qatarDay, startDay, Wrong } from './public/core.js';
 
 const json = (x, status = 200, headers = {}) => new Response(JSON.stringify(x), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
@@ -20,7 +21,7 @@ const equal = async (key, a, b) => await sign(key, a) === await sign(key, b);
 export class Board extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); this.sql = ctx.storage.sql;
-    this.sql.exec('CREATE TABLE IF NOT EXISTS races (id TEXT PRIMARY KEY, date TEXT, doc TEXT); CREATE INDEX IF NOT EXISTS by_date ON races (date); CREATE TABLE IF NOT EXISTS events (date TEXT, period TEXT, title TEXT); CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT); CREATE TABLE IF NOT EXISTS tries (ip TEXT, at INTEGER)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS races (id TEXT PRIMARY KEY, date TEXT, doc TEXT); CREATE INDEX IF NOT EXISTS by_date ON races (date); CREATE TABLE IF NOT EXISTS events (date TEXT, period TEXT, title TEXT); CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT); CREATE TABLE IF NOT EXISTS tries (ip TEXT, at INTEGER); CREATE TABLE IF NOT EXISTS seasons (year TEXT PRIMARY KEY, doc TEXT)');
     // Answered without waking the object, so quiet hours cost nothing.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
@@ -36,6 +37,17 @@ export class Board extends DurableObject {
     const today = qatarDay(), years = this.years(), year = date?.slice(0, 4) || (years.includes(today.slice(0, 4)) ? today.slice(0, 4) : years[0] || today.slice(0, 4)), days = this.days(year);
     const day = DAY.test(date || '') ? date : startDay(days, today);
     return { type: 'day', today, years, year, days, date: day, races: this.races(day).map(publicRace), events: this.events(day) };
+  }
+  season(year) { const x = this.sql.exec('SELECT doc FROM seasons WHERE year = ?', year).toArray()[0]; return x ? JSON.parse(x.doc) : emptySeason(year); }
+  keep(s) { this.sql.exec('INSERT OR REPLACE INTO seasons VALUES (?, ?)', s.year, JSON.stringify(s)); for (const ws of this.ctx.getWebSockets()) try { ws.send('{"type":"archive"}'); } catch { /* already gone */ } }
+  // The recorded years, with every final that closed on the live board. What was recorded by hand wins.
+  archive() {
+    const years = new Set([...this.sql.exec('SELECT year FROM seasons').toArray().map(x => x.year), ...this.years()]);
+    return { seasons: [...years].sort().reverse().map(y => {
+      const s = this.season(y), has = new Set(s.titles.map(t => t.comp)), ends = this.sql.exec("SELECT doc FROM races WHERE date LIKE ? AND json_extract(doc, '$.stage') = 'final'", `${y}-%`).toArray().map(x => publicRace(JSON.parse(x.doc))).filter(r => r.done && !has.has(r.comp));
+      for (const r of ends) { const rows = r.rows.filter(x => x.w || x.place <= 3).map(x => ({ w: x.w || x.place, name: x.name, v: r.kind === 'dawo' ? x.t : '', ring: x.ring })).slice(0, 3); if (rows.length) s.titles.push({ comp: r.comp, group: groupOf(r.comp), unit: rows[0].v ? 's' : '', rows }); }
+      return s;
+    }) };
   }
   tell(race) {
     const text = JSON.stringify({ type: 'race', race: publicRace(race), day: summary(race.date, this.races(race.date), this.events(race.date).map(e => e.title)) });
@@ -64,6 +76,7 @@ export class Board extends DurableObject {
       return new Response(null, { status: 101, webSocket: client });
     }
     if (at === '/api/day' && request.method === 'GET') return json(this.view(date));
+    if (at === '/api/archive' && request.method === 'GET') return json(this.archive());
     try {
       if (request.method !== 'GET' && !(request.headers.get('content-type') || '').startsWith('application/json')) return json({ error: 'json only' }, 415);
       const body = request.method === 'GET' ? {} : await request.json();
@@ -76,6 +89,8 @@ export class Board extends DurableObject {
       if (!head) return json({ error: 'هذه الخطوة لرئيس اللجنة' }, 403);
       if (at === '/api/approve') { const r = this.race(body.id); if (waiting(r)) { approve(r, now); this.save(r); this.tell(r); } return json(full(r)); }
       if (at === '/api/mode') { this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('mode', ?)", body.direct ? 'direct' : 'approve'); return json({ role, direct: this.direct }); }
+      if (at === '/api/title') { const s = this.season(checkYear(body.year)); this.keep(body.drop ? dropTitle(s, body.drop) : putTitle(s, body.title || {}, body.was)); return json(this.archive()); }
+      if (at === '/api/season') { checkYear(body.year); if (!Array.isArray(body.titles) || !body.reg) throw new Wrong('ملف السنة غير صحيح'); this.keep({ ...body, year: String(body.year) }); return json(this.archive()); }
       if (at === '/api/program') return json(this.program(body));
       return json({ error: 'not found' }, 404);
     } catch (e) { if (e instanceof Wrong) return json({ error: e.message }, 400); if (e instanceof SyntaxError) return json({ error: 'bad json' }, 400); throw e; }
