@@ -65,3 +65,11 @@ export const summary = (date, races, events = []) => ({ date, comps: [...new Set
 export const qatarDay = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Qatar' }).format(now);
 // Today when it has a programme, otherwise the next day that has one, otherwise the last.
 export const startDay = (days, today) => (days.find(d => d.date >= today) || days.at(-1))?.date || today;
+// What the broadcast link of the committee head points to. Only YouTube is played inside the page. Instagram, TikTok and the rest open in their own app.
+export function castOf(link) {
+  let u; try { u = new URL(String(link || '').trim()); } catch { return null; }
+  if (u.protocol !== 'https:' || u.username) return null;
+  const at = u.hostname.replace(/^(www|m)\./, ''), id = at === 'youtu.be' ? u.pathname.slice(1).split('/')[0] : at === 'youtube.com' ? u.searchParams.get('v') || u.pathname.match(/^\/(?:live|embed)\/([^/]+)/)?.[1] : '';
+  const app = { 'instagram.com': 'إنستجرام', 'youtube.com': 'يوتيوب', 'youtu.be': 'يوتيوب', 'tiktok.com': 'تيك توك', 'facebook.com': 'فيسبوك', 'fb.watch': 'فيسبوك', 'x.com': 'إكس', 'snapchat.com': 'سناب شات' }[at] || '';
+  return { link: u.href, app, id: /^[\w-]{11}$/.test(id || '') ? id : '' };
+}

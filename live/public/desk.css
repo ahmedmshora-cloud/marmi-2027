@@ -23,3 +23,4 @@
 .desk .past fieldset{border:1px solid var(--line);border-radius:12px;background:#fff;margin:14px 0 0;padding:4px 14px 14px}.desk .past legend{font-weight:900;color:var(--mar);padding:0 6px}
 .desk .past .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}.desk .units{display:flex;gap:8px;margin-top:14px}.desk .units .btn{flex:1;padding:0 8px}.desk .yr{font-size:22px;font-weight:900;color:var(--mar)}.desk .add{width:100%;margin-top:14px}
 .desk .seen{display:block;text-align:center;text-decoration:none;line-height:48px;margin-top:22px}
+.desk #desk-cast{width:100%;min-height:48px;margin-top:10px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font:inherit;text-align:left}

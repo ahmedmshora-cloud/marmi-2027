@@ -5,7 +5,7 @@ import { KINDS, isFinal, pending, waiting } from './core.js';
 const PLACE = ['', 'الأول', 'الثاني', 'الثالث'];
 
 export function desk(root, call) {
-  let d = null, at = null, err = '', login = false, said = '', sure = '';
+  let d = null, at = null, err = '', login = false, said = '', sure = '', cast = null;
   const race = () => d.races.find(r => r.id === at);
   // Every change goes through here: the server answers with the race as it now stands.
   async function send(path, body, field) {
@@ -18,6 +18,7 @@ export function desk(root, call) {
     if (sure !== what) { sure = what; return draw(); } sure = ''; err = said = '';
     try { said = (await call(path, body)).said || ''; await load(d.date); } catch (e) { err = e.message; draw(); }
   }
+  async function air(on) { err = ''; try { d.cast = (await call('/api/cast', { on, link: cast ?? d.cast.link })).cast; cast = null; } catch (e) { err = e.message; } draw(); }
   async function upload(file) {
     if (!file) return; said = ''; err = '';
     try { const x = await call('/api/file', JSON.parse(await file.text())); said = x.said + (x.kept.length ? `. بقيت لوجود نتائج عليها: ${x.kept.join('، ')}` : ''); await load(); } catch (e) { err = e instanceof SyntaxError ? 'الملف غير صالح' : e.message; draw(); scrollTo(0, 0); }
@@ -53,6 +54,9 @@ export function desk(root, call) {
         d.role === 'head' && h('div', { class: 'mode' }, h('h2', {}, d.open ? 'الموقع مفتوح للجمهور' : 'الموقع مغلق عن الجمهور'), h('p', {}, d.open ? 'أي شخص يرى الأسماء والنتائج المنشورة.' : 'لا يرى الأسماء والنتائج إلا من يملك رمزًا.'),
           h('div', {}, h('button', { class: 'btn wide' + (sure === 'open' ? ' on' : ''), onclick: () => twice('open', '/api/open', { open: !d.open }) }, sure === 'open' ? d.open ? 'تأكيد الإغلاق' : 'تأكيد الفتح للجميع' : d.open ? 'إغلاق الموقع' : 'فتح الموقع للجمهور'),
             !d.open && h('button', { class: 'btn wide' + (sure === 'reset' ? ' on' : ''), onclick: () => twice('reset', '/api/reset', { year: d.date.slice(0, 4) }) }, sure === 'reset' ? `تأكيد مسح كل نتائج ${d.date.slice(0, 4)}` : 'مسح نتائج التجربة'))),
+        d.role === 'head' && h('div', { class: 'mode' }, h('h2', {}, d.cast.on ? 'البث المباشر شغال' : 'البث المباشر متوقف'), h('p', {}, 'الصق رابط البث ثم شغّله. رابط يوتيوب يعمل داخل الموقع، ورابط إنستجرام يظهر زرًا يفتح البث.'),
+          h('input', { type: 'url', id: 'desk-cast', dir: 'ltr', placeholder: 'https://', 'aria-label': 'رابط البث', value: cast ?? d.cast.link, oninput: e => { cast = e.target.value; } }),
+          h('div', {}, h('button', { class: 'btn wide' + (d.cast.on ? '' : ' main'), onclick: () => air(!d.cast.on) }, d.cast.on ? 'إيقاف البث' : 'تشغيل البث'), d.cast.on && h('button', { class: 'btn wide', onclick: () => air(true) }, 'حفظ الرابط'))),
         d.role === 'head' && h('div', { class: 'mode' }, h('h2', {}, 'رفع ملف البيانات'), h('p', {}, 'ملف القرعة أو ملف نتائج السنوات. النتائج المسجلة لا تُحذف عند رفع قرعة جديدة.'), h('input', { type: 'file', id: 'desk-file', accept: '.json,application/json', 'aria-label': 'ملف البيانات', onchange: e => upload(e.target.files[0]) }), said && h('p', { class: 'note pub', role: 'status' }, said)),
         d.role === 'head' && h('div', { class: 'mode' }, h('h2', {}, 'ظهور النتيجة للجمهور'), h('div', {}, [[true, 'فور كتابتها'], [false, 'بعد اعتماد رئيس اللجنة']].map(([x, t]) => h('button', { class: 'btn wide' + (d.direct === x ? ' on' : ''), 'aria-pressed': String(d.direct === x), onclick: () => send('/api/mode', { direct: x }) }, t)))))];
   }

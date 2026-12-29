@@ -117,5 +117,9 @@
 .board .sec.first{margin-top:0}.board .two .sub{min-height:0;margin-bottom:8px;font-weight:700}.board .here-is{margin-top:24px;min-height:0;font-weight:700}
 .board .two .pair li{grid-template-columns:minmax(0,150px) minmax(0,1fr)}
 @media(max-width:700px){.board .two .pair li{grid-template-columns:minmax(0,1fr)}}
+.board .cast{margin:26px auto 0;max-width:920px;display:grid;gap:16px;justify-items:center;text-align:center;min-height:46vh;align-content:start}.board .cast.off{align-content:center;border:1px solid var(--line);border-radius:18px;background:var(--sand);padding:30px 18px}.board .cast.off img{width:92px}.board .cast h2{display:flex;align-items:center;gap:10px;font-size:26px;font-weight:900;color:var(--deep)}.board .cast h2 i{width:13px;height:13px;border-radius:50%;background:var(--live);animation:beat 1.8s infinite}
+.board .cast iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:16px;background:#000}.board .btn-cast{display:inline-flex;align-items:center;min-height:56px;padding:0 30px;border-radius:14px;background:var(--mar);color:#fff;font-size:20px;font-weight:900;text-decoration:none}
+.on-air .board nav.site .to-cast::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff5a6e;margin-inline-end:6px}
+.board nav.site .wrap{overflow-x:auto;scrollbar-width:none}.board nav.site a{white-space:nowrap;flex:none}@media(max-width:700px){.board nav.site a{font-size:14.5px;padding-inline:4px}}
 /* The draw: one row white, one a light tint of the festival's gold, under a maroon header. */
 .board .lot li:nth-child(even){background:#fdf1cf}.board .lot header,.board .lot[open] summary{background:var(--mar);color:#fff}.board .lot header *,.board .lot[open] summary *{color:#fff}.board .lot header .when b,.board .lot[open] summary .when b{color:#ffdf9c}
