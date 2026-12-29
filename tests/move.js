@@ -3,7 +3,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), http = req
 const SITE = path.join(__dirname, '..'), phone = process.argv[2] === 'phone', port = phone ? 8351 : 8350, U = `http://localhost:${port}/`, env = { ADMIN_PASS: 'only-for-tests', ADMIN_KEY: 'A'.repeat(22), STAFF_KEY: 'S'.repeat(22), STAFF: '{"Sami":"Test@1"}' };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'marmi-')), data = require('./data.js')(70, 10, 2, 10);
 fs.mkdirSync(tmp + '/admin'); fs.writeFileSync(tmp + '/a.json', JSON.stringify(data)); execFileSync('node', [SITE + '/tools/encrypt.js', tmp + '/a.json', tmp], { env: { ...process.env, ...env } });
-const type = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.json': 'application/json' };
+const type = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.json': 'application/json' };
 http.createServer((q, r) => { let p = decodeURIComponent(new URL(q.url, U).pathname); if (p === '/') p = '/index.html'; const f = /^\/admin\/(data|staff)\.json$/.test(p) ? tmp + p : SITE + p; if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', type[path.extname(f)] || 'text/plain'); fs.createReadStream(f).pipe(r); }).listen(port);
 let failed = 0; const ok = (t, x) => { if (!x) failed++; console.log(x ? 'ok' : 'FAILED', t); }; setTimeout(() => { console.log('FAILED out of time'); process.exit(1); }, 150000);
 (async () => {
@@ -11,7 +11,7 @@ let failed = 0; const ok = (t, x) => { if (!x) failed++; console.log(x ? 'ok' : 
   const enter = async (link, user, pass) => {
     const p = await (await b.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1366, height: 900 }, serviceWorkers: 'block', acceptDownloads: true, timezoneId: 'Asia/Qatar' })).newPage(); p.setDefaultTimeout(30000); p.on('pageerror', e => ok(`no error: ${e}`, false));
     await p.clock.setSystemTime('2026-12-29T09:00:00Z'); await p.addInitScript(() => { window.print = () => { window.printed = document.querySelector('.print style').textContent; setTimeout(() => dispatchEvent(new Event('afterprint')), 50); }; });
-    await p.goto(U + link); await p.fill('[name=user]', user); await p.fill('[name=pass]', pass); await p.click('#login button'); await p.waitForSelector('.tiles'); return p;
+    await p.goto(U + link); await p.fill('[name=user]', user); await p.fill('[name=pass]', pass); await p.click('#login button'); await p.waitForSelector('.hm-hero'); return p;
   };
   const visit = async (p, k) => { if (phone) await p.selectOption('.phone select', k); else await p.click(`nav [data-c="${k}"]`); };
   const p = await enter(`#admin=${env.ADMIN_KEY}`, 'admin', env.ADMIN_PASS), main = p.locator('main'), dlg = p.locator('dialog.move-box'), hadad = async q => { if (phone) await q.selectOption('.phone select', { label: await q.locator('.phone select option').evaluateAll(l => l.find(o => o.textContent.includes('هدد التحدي')).textContent) }); else await q.click('nav [data-c="هدد التحدي"]'); await q.click('[role=tab]:text-is("القرعة")'); };
@@ -29,7 +29,7 @@ let failed = 0; const ok = (t, x) => { if (!x) failed++; console.log(x ? 'ok' : 
   ok('the draw stays approved', (await main.innerText()).includes('القرعة الرسمية') || (await main.innerText()).includes('معتمدة') && !(await main.innerText()).includes('غير معتمدة')); ok('the count says why', (await main.locator('.why-size').allInnerTexts()).join().includes('طلب اللجنة'));
   await p.click('[role=tab]:has-text("الكشوف")'); await p.waitForSelector('.preview'); if (await main.locator('.chips button:text-is("الكل")').count()) await main.locator('.chips button:text-is("الكل")').click(); const more = main.locator('button:has-text("عرض باقي الصفحات")'); if (await more.isVisible()) await more.click(); ok('on the sheets', await p.evaluate(c => [...document.querySelectorAll('.sheet text')].some(t => t.textContent === c), chip('H16')));
   await visit(p, 'shifts'); await p.waitForSelector('.shift'); const card = main.locator('.shift').first(); ok('in the movements with its reason', /طلب اللجنة/.test(await card.innerText()) && (await card.innerText()).includes(name('H16')) && !(await card.innerText()).includes('مكرر'));
-  await p.reload(); await p.waitForSelector('.tiles'); await hadad(p); ok('kept on this device', (await group(p, 2)).length === 36);
+  await p.reload(); await p.waitForSelector('.hm-hero'); await hadad(p); ok('kept on this device', (await group(p, 2)).length === 36);
   // From the search card too.
   await visit(p, 'home'); await main.locator('.find input').fill(chip('H4')); await main.locator('.hit button:text-is("نقل لمجموعة ثانية")').click(); ok('opens on the bird of the card', (await dlg.innerText()).includes(name('H4'))); await dlg.locator('button:text-is("إلغاء")').click();
   await visit(p, 'shifts'); await main.locator('button:text-is("تراجع عن النقل")').first().click(); await p.click('dialog button:text-is("تراجع")'); await p.waitForTimeout(500); ok('taken back: no movement left', await main.locator('.shift').count() === 0);

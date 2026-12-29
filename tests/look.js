@@ -3,7 +3,7 @@ const fs = require('fs'), os = require('os'), path = require('path'), http = req
 const SITE = path.join(__dirname, '..'), phone = process.argv[2] === 'phone', port = phone ? 8361 : 8360, U = `http://localhost:${port}/`, env = { ADMIN_PASS: 'only-for-tests', ADMIN_KEY: 'A'.repeat(22), STAFF_KEY: 'S'.repeat(22), STAFF: '{"Sami":"Test@1"}' };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'marmi-')), data = require('./data.js')(70, 10, 2, 10); const H = data.comps[0].rows, NOTE = data.comps[0].cols.indexOf('الملاحظات'); H[3].v[NOTE] = 'يحتاج معاينة'; H[4].v[NOTE] = 'تحتاج إلى معاينة؛ ملاحظة ثانية'; H[9].v[NOTE] = 'ملاحظة عادية';
 fs.mkdirSync(tmp + '/admin'); fs.writeFileSync(tmp + '/a.json', JSON.stringify(data)); execFileSync('node', [SITE + '/tools/encrypt.js', tmp + '/a.json', tmp], { env: { ...process.env, ...env } });
-const type = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.json': 'application/json' };
+const type = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.json': 'application/json' };
 http.createServer((q, r) => { let p = decodeURIComponent(new URL(q.url, U).pathname); if (p === '/') p = '/index.html'; const f = /^\/admin\/(data|staff)\.json$/.test(p) ? tmp + p : SITE + p; if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', type[path.extname(f)] || 'text/plain'); fs.createReadStream(f).pipe(r); }).listen(port);
 let failed = 0; const ok = (t, x) => { if (!x) failed++; console.log(x ? 'ok' : 'FAILED', t); }; setTimeout(() => { console.log('FAILED out of time'); process.exit(1); }, 150000);
 (async () => {
@@ -11,7 +11,7 @@ let failed = 0; const ok = (t, x) => { if (!x) failed++; console.log(x ? 'ok' : 
   const enter = async (link, user, pass) => {
     const p = await (await b.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1366, height: 900 }, serviceWorkers: 'block', acceptDownloads: true, timezoneId: 'Asia/Qatar' })).newPage(); p.setDefaultTimeout(30000); p.on('pageerror', e => ok(`no error: ${e}`, false));
     await p.clock.setSystemTime('2026-12-29T09:00:00Z'); await p.addInitScript(() => { window.print = () => { window.printed = document.querySelector('.print style').textContent; setTimeout(() => dispatchEvent(new Event('afterprint')), 50); }; });
-    await p.goto(U + link); await p.fill('[name=user]', user); await p.fill('[name=pass]', pass); await p.click('#login button'); await p.waitForSelector('.tiles'); return p;
+    await p.goto(U + link); await p.fill('[name=user]', user); await p.fill('[name=pass]', pass); await p.click('#login button'); await p.waitForSelector('.hm-hero'); return p;
   };
   const visit = async (p, k) => { if (phone) await p.selectOption('.phone select', k); else await p.click(`nav [data-c="${k}"]`); };
   const hadad = async q => { if (phone) await q.selectOption('.phone select', { label: await q.locator('.phone select option').evaluateAll(l => l.find(o => o.textContent.includes('هدد التحدي')).textContent) }); else await q.click('nav [data-c="هدد التحدي"]'); };
@@ -26,7 +26,7 @@ let failed = 0; const ok = (t, x) => { if (!x) failed++; console.log(x ? 'ok' : 
   await main.locator('.look button:text-is("تمت المعاينة")').first().click(); await dlg.locator('button:text-is("إلغاء")').click(); ok('nothing changes on cancel', (await cards(p)).length === 2);
   await main.locator('.look button:text-is("تمت المعاينة")').first().click(); await dlg.locator('button:text-is("تمت المعاينة")').click(); await p.waitForTimeout(500); t = await texts(p); ok('it left the list and the report', JSON.stringify(await cards(p)) === JSON.stringify([H[4].n]) && !t.includes(H[3].c));
   await main.locator('details summary').click(); ok('kept with its day', (await main.locator('details .log').innerText()).includes('29-12-2026'));
-  await p.reload(); await p.waitForSelector('.tiles'); await visit(p, 'look'); ok('kept on this device', (await cards(p)).length === 1);
+  await p.reload(); await p.waitForSelector('.hm-hero'); await visit(p, 'look'); ok('kept on this device', (await cards(p)).length === 1);
   await main.locator('details summary').click(); await main.locator('button:text-is("رجوع إلى تحتاج معاينة")').click(); await p.waitForTimeout(500); ok('back on the list', JSON.stringify(await cards(p)) === JSON.stringify([H[3].n, H[4].n]));
   // By the form of a registered bird.
   await main.locator('.look').nth(1).locator('button:text-is("تعديل")').click(); ok('the form knows that it needs one', await state.inputValue() === '1'); await state.selectOption(''); await dlg.locator('button[type=submit]').click(); await p.waitForTimeout(600); ok('the form takes it off', JSON.stringify(await cards(p)) === JSON.stringify([H[3].n]) && (await main.locator('details').first().innerText()).includes('(1)'));

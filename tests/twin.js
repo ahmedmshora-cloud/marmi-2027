@@ -4,7 +4,7 @@ const SITE = path.join(__dirname, '..'), phone = process.argv[2] === 'phone', po
 const env = { ADMIN_PASS: 'only-for-tests', ADMIN_KEY: 'A'.repeat(22), STAFF_KEY: 'S'.repeat(22), STAFF: '{"Sami":"Test@1","Omar":"Test@2"}' };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'marmi-')); fs.mkdirSync(tmp + '/admin'); fs.writeFileSync(tmp + '/admin.json', JSON.stringify(require('./data.js')()));
 execFileSync(process.execPath, [path.join(__dirname, '../tools/encrypt.js'), tmp + '/admin.json', tmp], { env: { ...process.env, ...env } });
-const type = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.json': 'application/json' };
+const type = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.png': 'image/png', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.json': 'application/json' };
 const file = p => { const f = p === '/' ? SITE + '/index.html' : /^\/admin\/(data|staff)\.json$/.test(p) ? tmp + p : path.join(SITE, p); return fs.existsSync(f) ? { body: fs.readFileSync(f), contentType: type[path.extname(f)] || 'text/plain' } : null; };
 http.createServer((q, r) => { const x = file(decodeURIComponent(new URL(q.url, U).pathname)); if (!x) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', x.contentType); r.end(x.body); }).listen(port);
 let failed = 0; const ok = (t, x) => { if (!x) failed++; console.log(x ? 'ok' : 'FAILED', t); }; setTimeout(() => { console.log('FAILED: took too long'); process.exit(2); }, 170000);
