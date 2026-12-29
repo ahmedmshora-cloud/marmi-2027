@@ -1,0 +1,62 @@
+// What a race holds, how a result is entered, and what the public sees of it. Used by the server, the pages and the tests.
+// timed: ranked by time. through: how many go to the next round by time.
+export const KINDS = { hadad: {}, tala: { clock: 'm' }, dawo: { clock: 's', timed: true, through: 10 }, saluki: {} };
+export const isFinal = race => race.stage === 'final';
+
+// Digits alone are enough: 19525 is 19.525 in الدعو, 3410 is 00:34:10 in الطلع. null: not a time.
+export function readTime(text, clock) {
+  const s = String(text).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim().replace(/[،,٫]/g, '.'); if (!s) return '';
+  if (clock === 's') {
+    const m = s.match(/^(\d{1,3})\.(\d{1,3})$/) || s.match(/^(\d{1,3})(\d{3})$/);
+    return m ? `${m[1].padStart(2, '0')}.${m[2].padEnd(3, '0')}` : null;
+  }
+  const p = s.split(/[:.]/), list = p.length === 3 ? p.map(x => x.padStart(2, '0')) : p.length === 1 && /^\d{3,6}$/.test(s) ? s.padStart(6, '0').match(/../g) : null;
+  return list && list.every(x => /^\d\d$/.test(x)) && +list[1] < 60 ? list.join(':') : null;
+}
+export const value = t => t.includes(':') ? t.split(':').reduce((n, x, i) => n + x * [6000, 100, 1][i], 0) : +t * 1000;
+
+const core = m => m ? { t: m.t || '', q: !!m.q, w: m.w || 0 } : null;
+const same = (a, b) => JSON.stringify(core(a)) === JSON.stringify(core(b));
+const empty = m => !m || !m.t && !m.q && !m.w;
+// Entered but not yet what the public sees.
+export const pending = race => race.entries.filter(e => !same(race.marks[e.k], race.pub[e.k])).map(e => e.k);
+export const waiting = race => pending(race).length + (!!race.done !== !!race.pubDone ? 1 : 0);
+
+export class Wrong extends Error {}
+// One change to one participant. Fields left out stay as they are. Returns the race; the caller stores it.
+export function enter(race, { k, t, q, w }, { direct, at }) {
+  if (!race.entries.some(e => e.k === k)) throw new Wrong('المشارك غير موجود في هذه المجموعة');
+  const kind = KINDS[race.kind], m = { ...core(race.marks[k]) ?? { t: '', q: false, w: 0 } };
+  if (t !== undefined) { const v = kind.clock ? readTime(t, kind.clock) : null; if (v === null) throw new Wrong('التوقيت غير صحيح'); m.t = v; }
+  if (q !== undefined) m.q = !!q;
+  if (w !== undefined) {
+    if (![0, 1, 2, 3].includes(w)) throw new Wrong('المركز غير صحيح');
+    const other = w && race.entries.find(e => e.k !== k && race.marks[e.k]?.w === w); if (other) throw new Wrong(`المركز مسجل باسم ${other.name}. امسحه أولًا`);
+    m.w = w;
+  }
+  if (empty(m)) delete race.marks[k]; else race.marks[k] = { ...m, at };
+  if (direct) show(race, k, at);
+  return race;
+}
+function show(race, k, at) { if (empty(race.marks[k])) delete race.pub[k]; else if (!same(race.marks[k], race.pub[k])) race.pub[k] = { ...race.marks[k], at }; race.at = at; }
+export function close(race, done, { direct, at }) { race.done = !!done; if (direct) { race.pubDone = race.done; race.at = at; } return race; }
+export function approve(race, at) { for (const k of pending(race)) show(race, k, at); race.pubDone = !!race.done; race.at = at; return race; }
+
+// Only published results leave the server: no chips, and nothing about who was absent or is still waiting.
+export function publicRace(race) {
+  const kind = KINDS[race.kind], final = isFinal(race);
+  let rows = race.entries.filter(e => race.pub[e.k]).map(e => { const m = race.pub[e.k]; return { n: e.n, name: e.name, ring: e.ring || '', t: m.t, q: m.q, w: m.w, at: m.at }; });
+  if (kind.timed) {
+    rows = rows.filter(r => r.t).sort((a, b) => value(a.t) - value(b.t) || a.n - b.n);
+    rows.forEach((r, i) => { r.place = i && value(rows[i - 1].t) === value(r.t) ? rows[i - 1].place : i + 1; });
+    // Who goes through is known only when everybody has run. A tie on the last place takes them all.
+    if (race.pubDone && !final) for (const r of rows) r.q = r.place <= kind.through;
+  } else rows.sort((a, b) => (a.w || 9) - (b.w || 9) || b.q - a.q || a.n - b.n);
+  return { id: race.id, date: race.date, period: race.period, comp: race.comp, kind: race.kind, group: race.group, groups: race.groups, stage: race.stage, count: race.entries.length, done: !!race.pubDone, at: race.at || '', rows };
+}
+export const order = (a, b) => (a.period === 'am' ? 0 : 1) - (b.period === 'am' ? 0 : 1) || (a.comp === b.comp ? a.group - b.group : a.comp < b.comp ? -1 : 1);
+export const summary = (date, races, events = []) => ({ date, comps: [...new Set(races.map(r => r.comp)), ...events], shown: races.reduce((n, r) => n + Object.keys(r.pub).length, 0) });
+// The day in Qatar, whatever the clock of the device.
+export const qatarDay = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Qatar' }).format(now);
+// Today when it has a programme, otherwise the next day that has one, otherwise the last.
+export const startDay = (days, today) => (days.find(d => d.date >= today) || days.at(-1))?.date || today;

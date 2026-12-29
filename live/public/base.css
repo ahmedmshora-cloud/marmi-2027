@@ -1,0 +1,12 @@
+@font-face{font-family:Tajawal;font-weight:400;font-display:swap;src:url(/Tajawal-Regular.woff2)}
+@font-face{font-family:Tajawal;font-weight:700;font-display:swap;src:url(/Tajawal-Bold.woff2)}
+@font-face{font-family:Tajawal;font-weight:900;font-display:swap;src:url(/Tajawal-Black.woff2)}
+:root{--mar:#8a1538;--deep:#4d0a1f;--gold:#d9ac55;--brown:#6b341f;--sand:#fbf3e8;--line:#ead9c6;--ink:#2a1519;--mute:#75595d;--live:#c8102e;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.5 Tajawal,"Segoe UI",Tahoma,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+h1,h2,h3,p,ol,ul{margin:0;padding:0}ol,ul{list-style:none}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{width:100%;max-width:1080px;margin-inline:auto;padding-inline:16px}
+.num{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
