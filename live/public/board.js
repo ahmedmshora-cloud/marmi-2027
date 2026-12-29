@@ -1,6 +1,8 @@
 // The public page: one day at a time, and every published result as it arrives.
-import { edition, h, dayName, dayText, PERIOD, raceTitle, clock, people, foot, masthead } from './ui.js';
+import { h, dayName, dayText, PERIOD, raceTitle, clock, people, foot, masthead } from './ui.js';
 import { order } from './core.js';
+import { podium, sign } from './art.js';
+import { hero } from './stage.js';
 const PLACE = ['', 'الأول', 'الثاني', 'الثالث'], SHORT = 10;
 
 export function board(root, { go = () => {}, logo } = {}) {
@@ -13,22 +15,25 @@ export function board(root, { go = () => {}, logo } = {}) {
       h('span', { class: 'end-side' }, x.t && h('span', { class: 'num' }, x.t), x.w ? h('span', { class: 'q' }, `المركز ${PLACE[x.w]}`) : x.q && h('span', { class: 'q' }, 'متأهل')));
   }
   function card(r) {
-    const all = open.has(r.id) || r.rows.length <= SHORT + 2, rows = all ? r.rows : r.rows.slice(0, SHORT);
+    // A final that is over opens with its cups.
+    const top = r.done && r.stage === 'final' ? r.rows.filter(x => (x.w || x.place) <= 3 && (x.w || x.place)).slice(0, 3) : [], list = r.rows.filter(x => !top.includes(x));
+    const all = open.has(r.id) || list.length <= SHORT + 2, rows = all ? list : list.slice(0, SHORT);
     return h('section', { class: 'race' }, h('header', {}, h('h3', {}, raceTitle(r)), h('span', { class: 'tag ' + (r.done ? 'end' : r.rows.length ? 'go' : '') }, r.done ? 'انتهت' : r.rows.length ? 'جارية الآن' : people(r.count))),
-      r.rows.length ? h('ol', {}, rows.map(x => row(r, x))) : h('p', { class: 'none' }, r.done ? 'لا يوجد متأهلون في هذه المجموعة' : 'لم تُعلن نتائج بعد'),
+      top.length > 0 && podium(top.map(x => ({ w: x.w || x.place, name: x.name, ring: x.ring, v: x.t })), 's'),
+      r.rows.length ? rows.length > 0 && h('ol', {}, rows.map(x => row(r, x))) : h('p', { class: 'none' }, r.done ? 'لا يوجد متأهلون في هذه المجموعة' : 'لم تُعلن نتائج بعد'),
       !all && h('button', { class: 'more', onclick: () => { open.add(r.id); draw(); } }, `عرض كل النتائج (${r.rows.length})`));
   }
   function day() {
     const n = newest(), list = [...v.races].sort(order), parts = ['am', 'pm'].map(p => [p, list.filter(r => r.period === p), v.events.filter(e => e.period === p)]).filter(x => x[1].length || x[2].length);
-    return [h('div', { class: 'hero' }, edition(), h('div', { class: 'wrap' }, h('h1', {}, `نتائج ${dayName(v.date)} ${dayText(v.date)}`),
+    return [hero('slim', [h('h1', {}, `نتائج ${dayName(v.date)} ${dayText(v.date)}`),
       h('div', { class: 'latest', 'aria-live': 'polite' }, n ? [h('small', {}, `آخر نتيجة أُعلنت، ${clock(n.x.at)}`), h('strong', {}, n.x.name), h('div', {}, h('span', {}, raceTitle(n.r)), n.x.t && h('span', { class: 'num' }, n.x.t))]
-        : h('span', {}, v.date > v.today ? 'تظهر النتائج هنا لحظة إعلانها.' : 'لم تُعلن نتائج لهذا اليوم بعد.')))),
+        : h('span', {}, v.date > v.today ? 'تظهر النتائج هنا لحظة إعلانها.' : 'لم تُعلن نتائج لهذا اليوم بعد.'))]),
     h('nav', { class: 'days', 'aria-label': 'أيام المهرجان' }, h('ol', { class: 'wrap' }, v.days.map(d => h('li', {}, h('button', { 'aria-current': d.date === v.date && 'date', onclick: () => pick(d.date) }, dayName(d.date), h('b', {}, dayText(d.date))))))),
     h('main', { class: 'wrap' }, h('div', { class: 'bar' }, h('h2', {}, 'نتائج اليوم حسب المسابقة'), h('button', { class: 'link', onclick: () => { year = true; go(`/${v.year}`); draw(); } }, `كل أيام ${v.year}`)),
-      parts.length ? parts.map(([p, races, events]) => [h('div', { class: 'period' }, PERIOD[p]), events.length > 0 && h('p', { class: 'soon' }, events.map(e => h('b', {}, e.title))), h('div', { class: 'races' }, races.map(card))]) : h('p', { class: 'none' }, 'لا توجد مسابقات في هذا اليوم.'))];
+      parts.length ? parts.map(([p, races, events]) => [h('div', { class: 'period' }, sign(p), PERIOD[p]), events.length > 0 && h('p', { class: 'soon' }, events.map(e => h('b', {}, e.title))), h('div', { class: 'races' }, races.map(card))]) : h('p', { class: 'none' }, 'لا توجد مسابقات في هذا اليوم.'))];
   }
   function whole() {
-    return [h('div', { class: 'hero' }, edition(), h('div', { class: 'wrap' }, h('h1', {}, `نتائج مرمي ${v.year}`), h('div', { class: 'latest' }, h('span', {}, 'اختر اليوم لعرض نتائجه.')))),
+    return [hero('slim', [h('h1', {}, `نتائج مرمي ${v.year}`), h('div', { class: 'latest' }, h('span', {}, 'اختر اليوم لعرض نتائجه.'))]),
       h('main', { class: 'wrap year' }, v.years.length > 1 && h('div', { class: 'bar' }, v.years.map(y => h('button', { class: 'link', onclick: () => { go(`/${y}`); api.load(null, y); } }, `مرمي ${y}`))),
         h('ol', {}, v.days.map(d => h('li', {}, h('button', { onclick: () => pick(d.date) }, h('b', {}, `${dayName(d.date)} ${dayText(d.date)}`), h('span', {}, d.comps.join('، ')), h('small', {}, d.shown ? `${d.shown} نتيجة` : ''))))))];
   }

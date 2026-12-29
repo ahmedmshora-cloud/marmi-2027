@@ -1,5 +1,7 @@
 // The draw of the year: every group with its day, and a search in everything the draw sheet holds.
-import { edition, h, foot, masthead, dayName, dayText, near, PERIOD, raceTitle, people, strip, up } from './ui.js';
+import { h, foot, masthead, dayName, dayText, near, PERIOD, raceTitle, people, strip, up } from './ui.js';
+import { sign } from './art.js';
+import { atZero, countdown, hero, lines, opening, title, today as now } from './stage.js';
 import { order, place, qatarDay } from './core.js';
 import { fold } from './seasons.js';
 const MOST = 60;
@@ -20,53 +22,68 @@ export function find(rows, q) {
 }
 
 export function drawing(root, { go = () => {}, logo } = {}) {
-  let v = null, rows = [], q = '', comp = '', live = false, all = false, view = 'draw', today = qatarDay(); const open = new Set();
-  const line = x => h('li', {}, h('b', {}, x.n), h('span', { class: 'who' }, x.name, x.ring && h('small', {}, 'الحجل: ', h('span', { class: 'num' }, x.ring)), x.chip && h('small', {}, 'الشريحة: ', h('span', { class: 'num' }, x.chip)), x.bird && h('small', {}, 'اسم الطير: ', x.bird)));
-  const when = r => h('span', { class: 'when' }, h('b', {}, `${dayName(r.date)} ${dayText(r.date)}`), h('small', {}, PERIOD[r.period] + (r.come ? `، التواجد ${r.come}` : '')));
-  const group = r => { const d = h('details', { class: 'race lot', open: open.has(r.id) }, h('summary', {}, h('h3', {}, raceTitle(r)), when(r), h('small', { class: 'tag' }, people(r.rows.length)))); const fill = () => { if (d.open && !d.querySelector('ol')) d.append(h('ol', {}, r.rows.map(line))); }; fill(); d.addEventListener('toggle', () => { d.open ? open.add(r.id) : open.delete(r.id); fill(); }); return d; };
+  let v = null, rows = [], q = '', comp = '', live = false, all = false, view = 'draw', today = qatarDay(), last = null; const open = new Set();
+  const facts = x => [x.ring && ['الحجل', h('span', { class: 'num' }, x.ring)], x.chip && ['الشريحة', h('span', { class: 'num' }, x.chip)], x.bird && ['اسم الطير', x.bird]].filter(Boolean).map(([t, y]) => h('small', {}, t + ': ', y));
+  const line = x => h('li', {}, h('b', {}, x.n), h('span', { class: 'who' }, x.name, h('span', { class: 'facts' }, facts(x))));
+  const when = r => h('span', { class: 'when' }, h('b', {}, `${dayName(r.date)} ${dayText(r.date)}`), h('small', {}, sign(r.period), PERIOD[r.period] + (r.come ? `، التواجد ${r.come}` : '')));
+  // A group is closed until it is pressed, except when it is the whole competition.
+  const group = (r, alone) => { const d = h('details', { class: 'race lot' + (r.groups > 1 ? '' : ' whole'), open: open.has(r.id) || alone === true }, h('summary', {}, r.groups > 1 && h('span', { class: 'g' }, h('small', {}, 'المجموعة'), h('b', {}, r.group)), h('h3', {}, comp ? title(r) : raceTitle(r)), when(r), h('small', { class: 'tag' }, people(r.rows.length)), sign('open'))); const fill = () => { if (d.open && !d.querySelector('ol')) d.append(h('ol', {}, r.rows.map(line))); }; fill(); d.addEventListener('toggle', () => { d.open ? open.add(r.id) : open.delete(r.id); fill(); }); return d; };
+  // All competitions: one card each, with its days and how many take part.
+  function deck() {
+    return h('div', { class: 'deck' }, comps().map(c => {
+      const rs = v.races.filter(r => r.comp === c), n = rs.reduce((x, r) => x + r.rows.length, 0), a = rs[0].date, b = rs.at(-1).date;
+      return h('button', { class: rs.length > 1 ? 'big' : '', onclick: () => choose(c) }, h('strong', {}, c), h('span', { class: 'sum' }, h('span', {}, h('b', { class: 'num' }, n.toLocaleString('en-US')), n > 10 ? ' مشاركًا' : ' مشاركين'), rs.length > 1 && h('span', {}, h('b', { class: 'num' }, rs.length), rs.length > 10 ? ' مجموعة' : ' مجموعات')), h('span', { class: 'dates' }, sign('schedule'), a === b ? `${dayName(a)} ${dayText(a)}` : `من ${dayText(a)} إلى ${dayText(b)}`), sign('go'));
+    }));
+  }
+  // Few hits are shown as tickets: the whole answer to "when is my turn" on one card.
+  const ticket = ({ r, x }) => h('li', {}, h('div', { class: 'stub' }, h('small', {}, 'الترتيب'), h('b', {}, x.n)), h('div', { class: 'main' }, h('strong', {}, x.name), h('span', { class: 'in' }, title(r), r.groups > 1 && h('b', {}, `المجموعة ${r.group}`)), h('span', { class: 'facts' }, facts(x))), when(r));
   function results() {
     const some = rows.filter(e => !comp || e.r.comp === comp);
-    if (!q.trim()) return comps().filter(c => !comp || c === comp).map(c => [!comp && h('h2', { class: 'sec' }, c), h('div', { class: 'races' }, v.races.filter(r => r.comp === c).map(group))]);
+    if (!q.trim()) { if (!comp) return deck(); const rs = v.races.filter(r => r.comp === comp); return [h('h2', { class: 'sec' }, comp), h('div', { class: 'races' + (rs.length > 1 ? ' many' : '') }, rs.map(r => group(r, rs.length === 1)))]; }
     const hits = find(some, q), shown = all ? hits : hits.slice(0, MOST), by = new Map(); for (const e of shown) { if (!by.has(e.r)) by.set(e.r, []); by.get(e.r).push(e.x); }
     if (!hits.length) return h('p', { class: 'none' }, comp ? `لا توجد نتيجة في ${comp}. جرّب «كل المسابقات».` : 'لا توجد نتيجة. جرّب جزءًا من الاسم أو آخر أرقام الشريحة.');
-    return [h('p', { class: 'hits', role: 'status' }, 'عدد النتائج: ', h('b', {}, hits.length)), h('div', { class: 'races' }, [...by].map(([r, xs]) => h('section', { class: 'race lot' }, h('header', {}, h('h3', {}, raceTitle(r)), when(r)), h('ol', {}, xs.map(line))))),
+    return [h('p', { class: 'hits', role: 'status' }, 'عدد النتائج: ', h('b', {}, hits.length)), hits.length <= 12 ? h('ol', { class: 'tickets' }, hits.map(ticket)) : h('div', { class: 'races' }, [...by].map(([r, xs]) => h('section', { class: 'race lot' }, h('header', {}, h('h3', {}, raceTitle(r)), when(r)), h('ol', {}, xs.map(line))))),
       shown.length < hits.length && h('button', { class: 'more alone', onclick: () => { all = true; fill(); } }, `عرض كل النتائج (${hits.length})`)];
   }
   const comps = () => [...new Set(v.races.map(r => r.comp))].sort((a, b) => place(a) - place(b));
-  // Before the festival: how long to go. During it: who takes part today, and when to be there.
-  const start = () => [...v.races, ...v.events].map(x => x.date).sort()[0];
-  function lead() {
-    const first = start(), n = first ? Math.round((new Date(first) - new Date(today)) / 864e5) : 0; if (n <= 0) return null;
-    return h('p', { class: 'count' }, n === 1 ? h('b', {}, 'الانطلاق غدًا') : ['باقي ', h('b', {}, n === 2 ? 'يومان' : n), n > 2 && (n <= 10 ? ' أيام' : ' يومًا'), ' على الانطلاق'], h('span', {}, `${dayName(first)} ${dayText(first)} ${first.slice(0, 4)}`));
+  // Until the first group is called: the clock. After that: what the festival is doing now.
+  const begun = () => { const t = opening(v); return !t || Date.now() >= t; };
+  const first = () => opening(v) && [...v.races, ...v.events].map(x => x.date).sort()[0];
+  const lead = small => { const d = first(); if (!d) return null; return begun() ? small ? null : now(v, today, last, go) : [h('p', { class: 'opens' }, 'الانطلاق ', h('b', {}, `${dayName(d)} ${dayText(d)} ${d.slice(0, 4)}`)), countdown(opening(v), small)]; };
+  function turn() {
+    const races = v.races.filter(r => r.date === today).sort(order); if (!races.length || !begun()) return null;
+    return h('section', { class: 'today' }, h('h2', { class: 'sec' }, 'مجموعات اليوم'), h('div', { class: 'races many' }, races.map(group)));
   }
-  function now() {
-    const races = v.races.filter(r => r.date === today).sort(order), events = v.events.filter(e => e.date === today); if (!races.length && !events.length) return null;
-    return h('section', { class: 'today' }, h('h2', { class: 'sec' }, `اليوم، ${dayName(today)} ${dayText(today)}`), events.length > 0 && h('p', { class: 'soon' }, events.map(e => h('b', {}, `${e.title}، ${PERIOD[e.period]}`))), races.length > 0 && h('div', { class: 'races' }, races.map(group)));
-  }
-  const bar = () => strip(comps(), comp, c => { comp = c; all = false; fill(); up(root); near(root); }, 'المسابقة', 'كل المسابقات');
-  // Every day of the festival: the two periods, with what is in each.
+  const choose = c => { comp = c; all = false; fill(); up(root); near(root); };
+  const bar = () => strip(comps(), comp, choose, 'المسابقة', 'كل المسابقات');
+  // Every day of the festival: the month at a glance, and under it each day with its two periods.
   function schedule() {
-    const run = list => { const m = new Map(); for (const r of [...list].sort(order)) { if (!m.has(r.comp)) m.set(r.comp, []); m.get(r.comp).push(r); } return [...m].map(([c, rs]) => { const g = rs.map(r => r.group); return h('li', {}, c, ' ', rs[0].groups > 1 && h('small', {}, g.length === 1 ? `المجموعة ${g[0]}` : `المجموعات ${g[0]} إلى ${g.at(-1)}`)); }); };
-    const days = [...new Set([...v.races, ...v.events].map(x => x.date))].sort(), come = p => v.races.find(r => r.period === p && r.come)?.come;
-    return h('main', { class: 'wrap' }, !days.length ? h('p', { class: 'none' }, 'يظهر الجدول هنا بعد إعلانه.') : [h('p', { class: 'key come' }, ['am', 'pm'].filter(come).map(p => h('span', {}, `تواجد ${PERIOD[p]}: `, h('b', {}, come(p))))),
-      h('ol', { class: 'plan' }, days.map(d => h('li', { class: d === today ? 'on' : d < today ? 'past' : '' }, h('div', { class: 'date' }, h('b', {}, +d.slice(8)), h('span', {}, dayName(d)), h('small', {}, dayText(d).replace(/^\d+ /, '')), d === today && h('em', {}, 'اليوم')),
-        ['am', 'pm'].map(p => { const items = [...run(v.races.filter(r => r.date === d && r.period === p)), ...v.events.filter(e => e.date === d && e.period === p).map(e => h('li', { class: /نهائي|نخبة|مزاين/.test(e.title) ? 'final' : '' }, e.title))]; return items.length > 0 && h('div', { class: 'part ' + p }, h('h3', {}, PERIOD[p]), h('ul', {}, items)); })))),
-      h('p', { class: 'key' }, 'يُعلن عن موعدي نصف نهائي الطلع ونهائي الطلع بعد انتهاء التصفيات.')]);
+    const days = [...new Set([...v.races, ...v.events].map(x => x.date))].sort(), come = p => v.races.find(r => r.period === p && r.come)?.come; if (!days.length) return h('main', { class: 'wrap' }, h('p', { class: 'none' }, 'يظهر الجدول هنا بعد إعلانه.'));
+    const both = d => ['am', 'pm'].map(p => [p, lines(v, d, p)]).filter(x => x[1].length), big = d => both(d).some(x => x[1].some(y => y.final)), months = [...new Set(days.map(d => d.slice(0, 7)))];
+    const cell = d => { const on = days.includes(d); return h(on ? 'button' : 'span', { class: [d === today && 'on', big(d) && 'final'].filter(Boolean).join(' '), 'aria-label': on && `${dayName(d)} ${dayText(d)}`, onclick: on && (() => root.querySelector(`[data-d="${d}"]`).scrollIntoView({ behavior: 'smooth' })) }, h('b', {}, +d.slice(8)), on && h('i', {}, both(d).map(([p]) => h('i', { class: p })))); };
+    const month = m => { const n = new Date(+m.slice(0, 4), +m.slice(5), 0).getDate(), skip = new Date(m + '-01T12:00:00Z').getUTCDay(); return h('section', { class: 'month' }, h('h2', {}, `${dayText(m + '-01').slice(2)} ${m.slice(0, 4)}`), h('div', { class: 'grid' }, ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'].map(x => h('small', {}, x)), Array.from({ length: skip }, () => h('span')), Array.from({ length: n }, (_, i) => cell(`${m}-${String(i + 1).padStart(2, '0')}`))), h('p', { class: 'tell' }, h('span', {}, h('i', { class: 'am' }), 'صباحية'), h('span', {}, h('i', { class: 'pm' }), 'مسائية'), h('span', {}, h('i', { class: 'star' }), 'نهائي'))); };
+    return h('main', { class: 'wrap when-all' }, h('aside', {}, months.map(month), h('p', { class: 'come' }, ['am', 'pm'].filter(come).map(p => h('span', {}, sign(p), `تواجد ${PERIOD[p]}: `, h('b', {}, come(p)))))),
+      h('div', {}, h('ol', { class: 'plan' }, days.map(d => h('li', { 'data-d': d, class: [d === today ? 'on' : d < today && 'past', big(d) && 'final'].filter(Boolean).join(' ') }, h('div', { class: 'date' }, h('b', {}, +d.slice(8)), h('span', {}, dayName(d)), d === today && h('em', {}, 'اليوم')),
+        h('div', { class: 'parts' }, both(d).map(([p, xs]) => h('div', { class: 'part ' + p }, h('h3', {}, sign(p), PERIOD[p]), h('ul', {}, xs.map(x => h('li', { class: x.final && 'final' }, x.final && sign('champions'), h('b', {}, x.t), ' ', x.g && h('small', {}, x.g)))))))))),
+      h('p', { class: 'key' }, 'يُعلن عن موعدي نصف نهائي الطلع ونهائي الطلع بعد انتهاء التصفيات.')));
   }
   // Only the list is redrawn while typing, so the keyboard stays open.
   function fill() { root.querySelector('.found')?.replaceChildren(...[results()].flat(3).filter(Boolean)); const t = root.querySelector('.today'); if (t) t.hidden = !!q.trim(); for (const b of root.querySelectorAll('.chips button')) b.setAttribute('aria-pressed', String(b.value === comp)); }
   function draw() {
     const x = root.querySelector('.chips')?.scrollLeft, plan = view === 'schedule';
     root.replaceChildren(h('div', { class: 'board' }, masthead({ live, on: view, go, logo }), !v ? h('main', { class: 'wrap' }, 'جارٍ التحميل') : [
-      h('div', { class: 'hero' }, edition(), h('div', { class: 'wrap' }, h('h1', {}, `${plan ? 'جدول مهرجان مرمي' : 'قرعة مرمي'} ${v.year}`), lead())),
+      hero(plan ? 'slim' : 'front', [h('h1', {}, `${plan ? 'جدول مهرجان مرمي' : 'قرعة مرمي'} ${v.year}`), lead(plan)]),
       plan ? schedule() : h('main', { class: 'wrap' }, !v.races.length ? h('p', { class: 'none' }, 'تظهر القرعة هنا بعد إعلانها.') : [
-        h('div', { class: 'find' }, h('label', { for: 'lot' }, 'ابحث عن موعدك'), h('input', { id: 'lot', type: 'search', autocomplete: 'off', placeholder: 'الاسم أو الحجل أو الشريحة أو اسم الطير', value: q, oninput: e => { q = e.target.value; all = false; fill(); } }), h('p', { class: 'key' }, 'يمكنك البحث أيضًا بالمسابقة أو المجموعة أو التاريخ، مثل: المجموعة 4، أو 2 يناير.')),
-        now(), bar(), h('div', { class: 'found' })])], foot()));
+        h('div', { class: 'find over' }, h('label', { for: 'lot' }, 'ابحث عن موعدك'), h('div', { class: 'box' }, sign('find'), h('input', { id: 'lot', type: 'search', autocomplete: 'off', placeholder: 'الاسم أو الحجل أو الشريحة', value: q, oninput: e => { q = e.target.value; all = false; fill(); } })), h('p', { class: 'key' }, 'يمكنك البحث أيضًا باسم الطير أو المسابقة أو المجموعة أو التاريخ، مثل: المجموعة 4، أو 2 يناير.')),
+        turn(), bar(), h('div', { class: 'found' })])], foot()));
     if (v) fill(); if (x) root.querySelector('.chips') && (root.querySelector('.chips').scrollLeft = x);
   }
   // At midnight in Doha the page turns to the new day by itself, but never under somebody's typing.
   setInterval(() => { const d = qatarDay(); if (d !== today && document.activeElement !== root.querySelector('#lot')) { today = d; if (v) draw(); } }, 20000);
+  atZero(() => { if (v) draw(); });
   return {
+    // The newest published result, for the heading once the festival has begun.
+    last(x) { if (JSON.stringify(x) !== JSON.stringify(last)) { last = x; if (v && begun() && document.activeElement !== root.querySelector('#lot')) draw(); } },
     take(x) { const f = root.querySelector('#lot'), typing = f && document.activeElement === f; v = { events: [], ...x }; rows = index(v.races); draw(); if (typing) { const n = root.querySelector('#lot'); n.focus(); n.setSelectionRange(q.length, q.length); } },
     show(x) { view = x; today = qatarDay(); draw(); },
     online(x) { live = x; const s = root.querySelector('.state'); if (s) { s.className = 'state' + (x ? ' on' : ''); s.lastChild.textContent = x ? 'مباشر' : 'جارٍ الاتصال'; } },
