@@ -117,3 +117,5 @@
 .board .sec.first{margin-top:0}.board .two .sub{min-height:0;margin-bottom:8px;font-weight:700}.board .here-is{margin-top:24px;min-height:0;font-weight:700}
 .board .two .pair li{grid-template-columns:minmax(0,150px) minmax(0,1fr)}
 @media(max-width:700px){.board .two .pair li{grid-template-columns:minmax(0,1fr)}}
+/* The draw: one row white, one a light tint of the festival's gold, under a maroon header. */
+.board .lot li:nth-child(even){background:#fdf1cf}.board .lot header,.board .lot[open] summary{background:var(--mar);color:#fff}.board .lot header *,.board .lot[open] summary *{color:#fff}.board .lot header .when b,.board .lot[open] summary .when b{color:#ffdf9c}
