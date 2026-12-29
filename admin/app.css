@@ -171,3 +171,5 @@ main .hm-ways{all:unset;display:grid;grid-template-columns:repeat(3,minmax(0,1fr
 .hm-program .work{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}.hm-kind-top>span+span{font-size:16px;opacity:.85}
 .hm-desk{align-items:start}
 @media (max-width:860px){.hm-hero-art{opacity:.26;inset-inline-end:-30%}.scan-long{display:none}.hm-seek .btn{min-width:0}.hm-track-grid{grid-template-columns:86px repeat(var(--n),44px);min-width:0;width:max-content}}
+
+.hm-logo{flex:none;display:flex;padding:0;border:0;background:none;border-radius:10px;cursor:pointer}.hm-logo:hover img{box-shadow:0 0 0 3px #f3d995}.hm-logo:focus-visible{outline-color:#f3d995}

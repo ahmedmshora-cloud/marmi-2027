@@ -1,5 +1,5 @@
 // Corrections made by the admin. The registration file stays as it came; corrections are laid over it, so both the old and the new value are always known.
-import { latin } from './ui.js?v=20261229q';
+import { latin } from './ui.js?v=20261229r';
 
 const FALCON = ['اسم المالك', 'اسم الفريق', 'الجوال', 'رقم الهوية', 'حجل القناص', 'حجل المزرعة', 'الشريحة 1', 'الشريحة 2', 'إسم الصقر', 'ملاحظات'];
 export const FIELDS = {
@@ -93,15 +93,33 @@ export const chips = r => (r.c || '').split(/\s*[\/،,\n-]\s*/).filter(Boolean);
 // The name people read, where it differs from the name a race is stored under. Results, draws and backups on every device are kept under the stored name, so that one never changes.
 const CALLED = { 'دعو فرخ مخلوط كل الفئات إنتاج محلي': 'دعو فرخ إنتاج محلي - كل الفئات' };
 export const called = name => CALLED[name] || name;
+// What the festival asks of each registration. هدد التحدي: a chip, and no ring at all. الطلع: the society's ring and a chip, and the chip may be left out beside a farm's ring. الدعو: a ring, never a chip alone; beside a ring the chip may be left out. المزاين: a chip only. الصقار الواعد and السلوقي ask for nothing here.
+export const LACK = { chip: 'بدون شريحة', society: 'بدون حجل الجمعية', ring: 'بدون حجل', only: 'مسجل بشريحة فقط بدون حجل' };
+export function lacks(comp, v) {
+  const at = t => String(v[comp.cols.indexOf(t)] ?? '').trim(), chip = chips(derive(comp.kind, comp.cols, v)).length > 0, society = !!at('حجل القناص'), farm = !!at('حجل المزرعة');
+  if (/الواعد/.test(comp.name) || comp.kind === 'saluki') return [];
+  if (/مزاين/.test(comp.name) || comp.kind === 'hadad') return chip ? [] : [LACK.chip];
+  if (comp.kind === 'tala') return [!society && LACK.society, !chip && !farm && LACK.chip].filter(Boolean);
+  if (/دولي/.test(comp.name)) return [!chip && LACK.chip, !society && !farm && LACK.ring].filter(Boolean);
+  return society || farm ? [] : [chip ? LACK.only : LACK.ring];
+}
+// One ring on more than one bird of الدعو and الطلع, written with or without spaces and signs. A bird that runs in two races is one bird. A phone or a name in the ring's place is another alert.
+export const RINGS = { 'حجل القناص': 'حجل الجمعية', 'حجل المزرعة': 'حجل المزرعة' };
+const ringKey = s => latin(String(s ?? '')).replace(/[^\p{L}\p{N}]/gu, '').toUpperCase(), ringsOf = (c, v) => Object.entries(RINGS).map(([col, type]) => [type, String(v[c.cols.indexOf(col)] ?? '').trim()]).filter(([, x]) => x && /\d/.test(x) && !isPhone(x.replace(/[\s+]/g, '')));
+export function ringTwins(comps) {
+  const by = new Map(); for (const c of comps) if (['tala', 'dawo'].includes(c.kind)) for (const r of c.rows) for (const [type, ring] of ringsOf(c, r.v)) { const k = ringKey(ring), m = by.get(k) || new Map(); if (!m.has(r.k)) m.set(r.k, { c, r, type, ring }); by.set(k, m); }
+  return [...by.values()].filter(m => m.size > 1).map(m => [...m.values()]);
+}
 // What to warn about before a correction is saved.
 export function warnings(comps, comp, row, v, accepted) {
   const next = derive(comp.kind, comp.cols, v), out = [], mine = chips(next);
   for (const chip of new Set(mine)) {
-    if (!chips(row).includes(chip) && !accepted.includes(chip)) for (const c of comps) for (const r of c.rows) if (r.k !== row.k && chips(r).includes(chip)) out.push(`الشريحة ${chip} مسجلة باسم ${r.n} في ${called(c.name)}، طلب ${r.no}`);
+    if (!chips(row).includes(chip) && !accepted.includes(chip)) for (const c of comps) for (const r of c.rows) if (r.k !== row.k && chips(r).includes(chip)) out.push(`${comp.kind === 'saluki' && c.kind === 'saluki' ? 'للتنبيه فقط: ' : ''}الشريحة ${chip} مسجلة باسم ${r.n} في ${called(c.name)}، طلب ${r.no}`);
     if (!/^\d{15}$/.test(chip)) out.push(`الشريحة ${chip} ليست 15 رقمًا`);
   }
   if (new Set(mine).size < mine.length) out.push('نفس الشريحة مكتوبة مرتين');
-  if (!mine.length && chips(row).length) out.push('السجل يصير بدون شريحة');
+  const had = row.fresh ? [] : lacks(comp, row.v); for (const t of lacks(comp, v)) if (!had.includes(t)) out.push(`السجل ${t}`);
+  if (['tala', 'dawo'].includes(comp.kind)) { const had = row.fresh ? [] : ringsOf(comp, row.v).map(x => ringKey(x[1])); for (const [type, ring] of ringsOf(comp, v)) if (!had.includes(ringKey(ring))) for (const c of comps) if (['tala', 'dawo'].includes(c.kind)) for (const r of c.rows) if (r.k !== row.k && ringsOf(c, r.v).some(x => ringKey(x[1]) === ringKey(ring))) out.push(`${type} ${ring} مسجل باسم ${r.n} في ${called(c.name)}، طلب ${r.no}`); }
   if (!next.n) out.push('الاسم فاضي');
   if (next.r && next.r !== row.r) { if (isPhone(next.r)) out.push('الحجل يشبه رقم جوال'); else if (!/\d/.test(next.r)) out.push('الحجل اسم وليس رقم'); }
   return out;
