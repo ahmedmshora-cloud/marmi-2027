@@ -1,6 +1,6 @@
 // Envelopes, one for each group: the competition, the group and the day it takes part. The society's envelope already carries its logo, falcon and address, so only the text is printed, in the empty part between them.
-import { h } from './ui.js?v=20261229h';
-import { heavy, measure, fit, IMAGES, MAROON, INK, SAND, LINE } from './sheets.js?v=20261229h';
+import { h } from './ui.js?v=20261229i';
+import { heavy, measure, fit, IMAGES, MAROON, INK, SAND, LINE } from './sheets.js?v=20261229i';
 
 const MM = 72 / 25.4, C4 = [229, 324];
 export const SIZES = { a4: ['A4', 210, 297], c4: ['C4', ...C4], c5: ['C5', 162, 229], own: ['مقاس آخر'] };
