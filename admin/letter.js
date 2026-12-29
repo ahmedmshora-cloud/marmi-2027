@@ -21,7 +21,8 @@ export const inWords = n => `فقط ${words(n)} ريال قطري لا غير`;
 // ---------- the pages
 const blank = () => ({ w: W, h: H, ops: [] });
 const text = (p, s, x, y, o = {}) => { if (s) p.ops.push({ t: 'txt', s: String(s), x, y, size: 12, bold: true, color: INK, align: 'r', ...o }); };
-const box = (p, x, y, w, h, fill) => p.ops.push({ t: 'rect', x, y, w, h, fill: fill || '#FFFFFF', stroke: LINE });
+// Without a colour the watermark of the letterhead shows through.
+const box = (p, x, y, w, h, fill) => p.ops.push({ t: 'rect', x, y, w, h, fill, stroke: LINE });
 function cell(p, x, y, w, h, s, { size = 11.5, bold = true, ltr, fill, color = INK, align = 'c' } = {}) {
   box(p, x, y, w, h, fill); const lines = wrap(s, w - 8, size, bold), lh = size * 1.25; let at = y + h / 2 - (lines.length - 1) * lh / 2 + size * .32;
   for (const l of lines) { text(p, l, align === 'r' ? x + w - 6 : x + w / 2, at, { size, bold, ltr, color, align }); at += lh; }
@@ -42,36 +43,40 @@ function table(p, y, bottom, turn, { heads, widths, rows, ltr, size, least, righ
   return [p, y];
 }
 const winnersTable = (m, size, least) => ({ size, least, heads: ['م', 'اسم الفائز', m.placeHead || 'المركز', 'المبلغ'], widths: [6, 52, 22, 20], rows: m.rows.map((r, i) => [String(i + 1), r.name, r.place, r.amount]), foot: [`الإجمالي (${m.words})`, m.blank ? '' : money(m.total)] });
-const bankTable = (m, size, least) => ({ size, least, right: W - 26, width: W - 52, heads: ['Swift Code', 'Beneficiary IBAN', 'ID.NO', 'Beneficiary Name'], widths: [16, 35, 17, 32], ltr: [true, true, true, true], rows: m.banks.map(b => b.cheque ? [b.cheque, null, b.id, b.en] : [b.swift, b.iban, b.id, b.en]) });
+const bankTable = (m, size, least) => ({ size, least, heads: ['Swift Code', 'Beneficiary IBAN', 'ID.NO', 'Beneficiary Name'], widths: [15, 38, 16, 31], ltr: [true, true, true, true], rows: m.banks.map(b => b.cheque ? [b.cheque, null, b.id, b.en] : [b.swift, b.iban, b.id, b.en]) });
 
-// One try at the letter with everything on one page. Returns how far down it reaches.
-function lay(m, k, whole) {
+// One try at the letter with everything on one page, `air` more between its parts. Returns how far down it reaches.
+const PARTS = 8;
+function lay(m, k, whole, air = 0) {
   const p = blank(), right = W - EDGE, wide = W - EDGE * 2, s = n => n * k; let y = m.top * MM + s(13);
   if (m.head) p.ops.push({ t: 'img', id: m.head, x: 0, y: 0, w: W, h: H });
-  text(p, `التاريخ: ${m.date}`, right, y, { size: s(11.5) }); if (m.ref) text(p, `الرقم: ${m.ref}`, EDGE, y, { size: s(11.5), align: 'l' }); y += s(29);
-  m.to.forEach((t, i) => { text(p, t, right, y, { size: s(15.5) }); if (!i) text(p, m.respect, EDGE + 24, y, { size: s(15.5), align: 'l' }); y += s(21.5); }); y += s(4);
-  text(p, m.greeting, right - 12, y, { size: s(14.5) }); y += s(33);
-  for (const t of wrap(`الموضوع: ${m.subject}`, wide, s(15), true)) { const w = measure(t, s(15), true); text(p, t, W / 2, y, { size: s(15), align: 'c' }); p.ops.push({ t: 'line', x1: W / 2 - w / 2, x2: W / 2 + w / 2, y1: y + s(4.4), y2: y + s(4.4), color: INK, width: .8 }); y += s(21); } y += s(9);
-  for (const t of wrap(m.body, wide, s(14), false)) { text(p, t, right, y, { size: s(14), bold: false }); y += s(whole ? 21 : 25); } y += s(whole ? -4 : 14);
+  text(p, `التاريخ: ${m.date}`, right, y, { size: s(11.5) }); if (m.ref) text(p, `الرقم: ${m.ref}`, EDGE, y, { size: s(11.5), align: 'l' }); y += s(29) + air;
+  m.to.forEach((t, i) => { text(p, t, right, y, { size: s(15.5) }); if (!i) text(p, m.respect, EDGE + 24, y, { size: s(15.5), align: 'l' }); y += s(21.5); }); y += s(4) + air / 2;
+  text(p, m.greeting, right, y, { size: s(14.5) }); y += s(33) + air;
+  for (const t of wrap(`الموضوع: ${m.subject}`, wide, s(15), true)) { const w = measure(t, s(15), true); text(p, t, W / 2, y, { size: s(15), align: 'c' }); p.ops.push({ t: 'line', x1: W / 2 - w / 2, x2: W / 2 + w / 2, y1: y + s(4.4), y2: y + s(4.4), color: INK, width: .8 }); y += s(21); } y += s(9) + air / 2;
+  for (const t of wrap(m.body, wide, s(14), false)) { text(p, t, right, y, { size: s(14), bold: false }); y += s(whole ? 21 : 25); } y += s(whole ? -4 : 14) + air / 2;
   if (whole) {
-    [, y] = table(p, y, 1e9, null, winnersTable(m, s(12), s(m.blank ? m.room : 24))); y += s(19);
+    [, y] = table(p, y, 1e9, null, winnersTable(m, s(12), s(m.blank ? m.room : 24))); y += s(19) + air / 2;
     if (m.note) { for (const t of wrap(m.note, wide, s(12.5), true)) { text(p, t, right, y, { size: s(12.5) }); y += s(18); } y += s(5); }
-    if (m.banks.length) { text(p, 'البيانات البنكية:', right, y, { size: s(13), color: RED }); [, y] = table(p, y + s(8), 1e9, null, bankTable(m, s(9.6), s(m.blank ? m.room - 2 : 21))); y += s(26); }
+    if (m.banks.length) { text(p, 'البيانات البنكية:', right, y, { size: s(13), color: RED }); [, y] = table(p, y + s(8), 1e9, null, bankTable(m, s(9.6), s(m.blank ? m.room - 2 : 21))); y += s(26) + air; }
   } else if (m.note) { for (const t of wrap(m.note, wide, s(13), true)) { text(p, t, right, y, { size: s(13) }); y += s(20); } y += s(12); }
-  text(p, m.closing, W / 2, y, { size: s(15), align: 'c' }); y += s(29);
-  text(p, 'المرفقات:', right, y, { size: s(10.5) }); y += s(15); for (const t of m.attach) { text(p, `- ${t}`, right, y, { size: s(10.5), bold: false }); y += s(14.5); }
-  y += s(44); m.sign.forEach((t, i) => { text(p, t, EDGE + 118, y, { size: s(i ? 14 : 15.5), align: 'c' }); y += s(20); });
-  return [p, y - s(14)];
+  text(p, m.closing, W / 2, y, { size: s(15), align: 'c' }); y += s(29) + air;
+  // The attachments on the right, and the signature beside them with room to sign above the name.
+  let at = y; text(p, 'المرفقات:', right, at, { size: s(10.5) }); at += s(15); for (const t of m.attach) { text(p, `- ${t}`, right, at, { size: s(10.5), bold: false }); at += s(14.5); }
+  y += s(46) + air * 2; m.sign.forEach((t, i) => { text(p, t, EDGE + 118, y, { size: s(i ? 14 : 15.5), align: 'c' }); y += s(20); });
+  return [p, Math.max(y - s(14), at - s(8))];
 }
 const signed = m => ({ ...m, sign: m.sign.filter(Boolean) });
+// The bank details start on a page of their own when they would be cut in two.
+const apart = m => m.rows.length + m.banks.length > 22;
 // A short list stands inside the letter. A long one, or one that would make the letter too small to read, goes on pages of its own after it.
 export function letterPages(model) {
-  const m = signed(model), bottom = H - m.bottom * MM, fit = (x, whole, least) => { for (let k = 1; k >= least; k -= .02) { const [p, y] = lay(x, k, whole); if (y <= bottom) return p; } return null; };
+  const m = signed(model), bottom = H - m.bottom * MM, fit = (x, whole, least) => { for (let k = 1; k >= least; k -= .02) { const [p, y] = lay(x, k, whole); if (y <= bottom) return lay(x, k, whole, Math.min(14, (bottom - y) / PARTS))[0]; } return null; };
   const one = m.rows.length <= 8 && fit(m, true, .76); if (one) return [one];
   const long = { ...m, body: m.long }, pages = [fit(long, false, .6) || lay(long, .6, false)[0]];
   const fresh = title => { const p = blank(), y = m.top * MM + 16; if (m.head) p.ops.push({ t: 'img', id: m.head, x: 0, y: 0, w: W, h: H }); text(p, title, W / 2, y, { size: 14, align: 'c', color: MAROON }); pages.push(p); return [p, y + 12]; };
   const list = `كشف أسماء الفائزين ب${m.of}`; let [p, y] = fresh(list); [p, y] = table(p, y, bottom, () => fresh(list), winnersTable(m, 11.5, 22));
-  if (m.banks.length) { const title = `البيانات البنكية للفائزين ب${m.of}`; if (y + 120 > bottom) [p, y] = fresh(title); else { y += 26; text(p, title, W / 2, y, { size: 14, align: 'c', color: MAROON }); y += 12; } table(p, y, bottom, () => fresh(title), bankTable(m, 9.4, 21)); }
+  if (m.banks.length) { const title = `البيانات البنكية للفائزين ب${m.of}`; if (apart(m)) [p, y] = fresh(title); else { y += 26; text(p, title, W / 2, y, { size: 14, align: 'c', color: MAROON }); y += 12; } table(p, y, bottom, () => fresh(title), bankTable(m, 9.4, 21)); }
   pages.forEach((x, i) => text(x, `${i + 1} / ${pages.length}`, W / 2, bottom + 11, { size: 9, bold: false, align: 'c', ltr: true }));
   return pages;
 }
@@ -86,7 +91,8 @@ export function blankLetter(m, count, places) {
 
 // ---------- the documents of the winners: each picture on a page, the two sides of a card together
 let made = 0;
-export function useImage(blob, ratio) { const id = `up${++made}`; IMAGES[id] = [URL.createObjectURL(blob), ratio]; return id; }
+// `pdf` is the same picture as a drawing, for a sharper PDF.
+export function useImage(blob, ratio, pdf) { const id = `up${++made}`; IMAGES[id] = [URL.createObjectURL(blob), ratio, pdf]; return id; }
 export function imagePages(list, title) {
   const out = [], half = list.length > 1 && list.every(x => x.card), each = half ? 2 : 1;
   for (let i = 0; i < list.length; i += each) {
@@ -101,19 +107,21 @@ export async function letterDocx(D, model, art) {
   const m = signed(model), one = letterPages(m).length === 1, font = await (await fetch(new URL('admin/fonts/Tajawal-Regular.ttf', document.baseURI))).arrayBuffer(), full = 11906 - 1600;
   const run = (s, { size = 13, bold = true, color = INK, ltr, underline } = {}) => new D.TextRun({ text: s, size: Math.round(size * 2), bold, color: color.slice(1), font: 'Tajawal', rightToLeft: !ltr, ...(underline ? { underline: {} } : {}) });
   const par = (kids, align = 'START', after = 80, more = {}) => new D.Paragraph({ children: [kids].flat(), bidirectional: true, alignment: D.AlignmentType[align], spacing: { before: 0, after }, ...more });
-  const side = { style: D.BorderStyle.SINGLE, size: 6, color: LINE.slice(1) }, borders = { top: side, bottom: side, left: side, right: side };
+  const side = { style: D.BorderStyle.SINGLE, size: 6, color: LINE.slice(1) }, borders = { top: side, bottom: side, left: side, right: side }, none = { style: D.BorderStyle.NONE, size: 0, color: 'auto' }, half = Math.round(full * .47);
   const make = ({ heads, widths, rows, ltr, foot }, size) => { // rows that are filled in by hand (m.room) are taller
     const sum = widths.reduce((a, b) => a + b, 0), w = widths.map(x => Math.round(x / sum * full)), tc = (s, i, o = {}) => new D.TableCell({ width: { size: o.w || w[i], type: D.WidthType.DXA }, columnSpan: o.span, borders, verticalAlign: D.VerticalAlign.CENTER, margins: { left: 60, right: 60, top: 30, bottom: 30 }, ...(o.fill ? { shading: { type: D.ShadingType.CLEAR, color: 'auto', fill: SAND.slice(1) } } : {}), children: [new D.Paragraph({ bidirectional: !o.ltr, alignment: D.AlignmentType.CENTER, spacing: { before: 0, after: 0 }, children: [run(s, { size, color: o.color, ltr: o.ltr })] })] }), tr = (children, head) => new D.TableRow({ children, cantSplit: true, tableHeader: head, ...(m.blank && !head ? { height: { value: m.room * 18, rule: D.HeightRule.ATLEAST } } : {}) });
     return new D.Table({ width: { size: full, type: D.WidthType.DXA }, columnWidths: w, layout: D.TableLayoutType.FIXED, visuallyRightToLeft: true, rows: [tr(heads.map((t, i) => tc(t, i, { fill: true, color: MAROON, ltr: ltr?.[i] })), true), ...rows.map(r => tr(r.flatMap((s, i) => s === null ? [] : [r[i + 1] === null ? tc(s, i, { span: 2, w: w[i] + w[i + 1] }) : tc(s, i, { ltr: ltr?.[i] })]))), ...(foot ? [tr([tc(foot[0], 0, { span: w.length - 1, w: full - w.at(-1), fill: true }), tc(foot[1], 0, { w: w.at(-1), fill: true })])] : [])] });
   };
-  const winners = make(winnersTable(m), 11.5), banks = m.banks.length ? [par(run('البيانات البنكية:', { size: 13, color: RED }), 'START', 60, { spacing: { before: 160, after: 60 } }), make(bankTable(m), 9)] : [], left = { tabStops: [{ type: 'right', position: full - 200 }] };
+  const winners = make(winnersTable(m), 11.5), banks = m.banks.length ? [par(run('البيانات البنكية:', { size: 13, color: RED }), 'START', 60, { spacing: { before: 160, after: 60 }, pageBreakBefore: !one && apart(m) }), make(bankTable(m), 9)] : [], left = { tabStops: [{ type: 'right', position: full - 200 }] };
   const page = [
     par([run(`التاريخ: ${m.date}`, { size: 11.5 }), ...(m.ref ? [run('\t'), run(`الرقم: ${m.ref}`, { size: 11.5 })] : [])], 'START', 200, left),
     ...m.to.map((t, i) => par([run(t, { size: 15 }), ...(i ? [] : [run('\t'), run(m.respect, { size: 15 })])], 'START', 20, left)), par(run(m.greeting, { size: 14 }), 'START', 200),
     par(run(`الموضوع: ${m.subject}`, { size: 14.5, underline: true }), 'CENTER', 140), par(run(one ? m.body : m.long, { size: 13.5, bold: false }), 'BOTH', 120), ...(one ? [winners] : []),
     ...(m.note ? [par(run(m.note, { size: 12.5 }), 'START', 60, { spacing: { before: 140, after: 60 } })] : []), ...(one ? banks : []),
-    par(run(m.closing, { size: 14.5 }), 'CENTER', 160, { spacing: { before: 220, after: 160 } }), par(run('المرفقات:', { size: 10.5 }), 'START', 0), ...m.attach.map(t => par(run(`- ${t}`, { size: 10.5, bold: false }), 'START', 0)),
-    ...m.sign.map((t, i) => par(run(t, { size: i ? 14 : 15 }), 'CENTER', 0, { indent: { start: 5000 }, spacing: { before: i ? 0 : 500, after: 0 } })),
+    par(run(m.closing, { size: 14.5 }), 'CENTER', 160, { spacing: { before: 220, after: 160 } }),     new D.Table({ width: { size: full, type: D.WidthType.DXA }, columnWidths: [half, full - half], layout: D.TableLayoutType.FIXED, visuallyRightToLeft: true, borders: D.TableBorders.NONE, rows: [new D.TableRow({ cantSplit: true, children: [
+      [par(run('المرفقات:', { size: 10.5 }), 'START', 0), ...m.attach.map(t => par(run(`- ${t}`, { size: 10.5, bold: false }), 'START', 0))],
+      m.sign.length ? m.sign.map((t, i) => par(run(t, { size: i ? 14 : 15 }), 'CENTER', 0, { spacing: { before: i ? 0 : 640, after: 0 } })) : [par(run(''))],
+    ].map((children, i) => new D.TableCell({ width: { size: i ? full - half : half, type: D.WidthType.DXA }, borders: { top: none, bottom: none, left: none, right: none }, children })) })] }),
   ];
   if (!one) page.push(par(run(`كشف أسماء الفائزين ب${m.of}`, { size: 14, color: MAROON }), 'CENTER', 120, { pageBreakBefore: true }), winners, ...banks);
   const head = art && new D.Header({ children: [new D.Paragraph({ children: [new D.ImageRun({ type: art.type, data: art.data, transformation: { width: 794, height: 1123 }, floating: { horizontalPosition: { relative: D.HorizontalPositionRelativeFrom.PAGE, offset: 0 }, verticalPosition: { relative: D.VerticalPositionRelativeFrom.PAGE, offset: 0 }, behindDocument: true, wrap: { type: D.TextWrappingType.NONE } } })] })] });

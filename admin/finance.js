@@ -24,8 +24,15 @@ const spaced = s => s.replace(/(.{4})(?=.)/g, '$1 ');
 
 // `site` gives the winners recorded on the site, `names` the participants to choose from, and `tools` the printing and saving of the admin area.
 export function financeView({ prizes, purse, site, races, names, today, dateText, again, link }, tools) {
-  const { print, pdfFile, preview, download, lib, office, results, XLSX, year } = tools, set = act => { const y = scrollY; act(); again(); scrollTo(0, y); };
+  const { pdfFile, preview, download, lib, office, results, XLSX, year } = tools, set = act => { const y = scrollY; act(); again(); scrollTo(0, y); };
   const L = { ...prizes.letter, top: 45, bottom: 28, owner: true, ...purse.get('set') }, lines = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean), fill = (t, o) => t.replace(/\{(.+?)\}/g, (_, k) => o[k] ?? '');
+  // The paper of the letters: the letterhead that came with the data, or one put in its place. `ready` paper has it already, so only the writing is printed, in the same places.
+  const drawnHead = purse.all('file').find(f => f.to === 'head'), given = !drawnHead && prizes.paper, ready = L.paper === 'ready', head = drawnHead ? heads.get(drawnHead.id) : given ? givenHead(given) : null;
+  const place = { top: Math.max(+L.top, given?.top || 0), bottom: Math.max(+L.bottom, given?.bottom || 0), head: !ready && head?.id || '' };
+  const print = async (pages, name) => { if (place.head) { const i = new Image(); i.src = URL.createObjectURL(head.blob); await i.decode().finally(() => URL.revokeObjectURL(i.src)); } return tools.print(pages, name); };
+  const word = async (m, name) => download(`${name}.docx`, await letterDocx(await lib('docx.min.js', 'docx'), m, m.head && { type: head.blob.type === 'image/png' ? 'png' : 'jpg', data: await head.blob.arrayBuffer() }));
+  const paperPick = () => [pick('الورق في الطابعة', [['', 'ورق أبيض'], ['ready', 'ورق الليتر هيد الجاهز']], ready ? 'ready' : '', v => purse.put('set', { ...purse.get('set'), paper: v }).then(() => set(() => {}))),
+    h('p', { class: 'muted' }, ready ? 'تنطبع الكتابة بس، في أماكنها على الليتر هيد الجاهز. وكذلك ملفات PDF وWord.' : head ? 'الليتر هيد ينطبع مع الكتاب.' : 'ما في ليتر هيد مرفوع. ارفعه من «إعدادات الكتب».', ' اختر في نافذة الطباعة A4 وحجم 100%.')];
   const people = purse.all('person'), files = purse.all('file'), docs = (to, kind) => files.filter(f => f.to === to && (!kind || f.kind === kind)).sort((a, b) => a.at < b.at ? -1 : 1);
 
   // ---------- winners and what each one still needs
@@ -50,20 +57,19 @@ export function financeView({ prizes, purse, site, races, names, today, dateText
   function letterOf(it, list, old) {
     const w = of(it), cash = list.reduce((n, x) => n + x.cash, 0), went = list.filter(x => x.kind === 'through').length, won = list.length - went, who = went ? won ? 'المتأهلين والفائزين' : 'المتأهلين' : 'الفائزين', all = !went && won === it.prizes.length && list.every(x => x.rank), held = w.held.filter(n => w.missing.includes(n)).map(n => PLACE[n - 1]);
     const o = { المهرجان: L.fest, المسابقة: it.of, من: who, المراكز: all && COUNT[won] ? ` ب${COUNT[won]}` : '', العدد: [went && `لعدد ${went} متأهل`, won && `${went ? 'و' : 'ل'}عدد ${won} ${went ? 'فائزين بالنهائي' : 'فائزين'}`].filter(Boolean).join(' '), المبلغ: money(cash), كتابة: inWords(cash) }, day = old?.date || ui.date || today(), seen = new Set();
-    const head = purse.all('file').find(f => f.to === 'head');
     return { date: day.split('-').reverse().join('/'), day, ref: old ? old.ref : ui.ref || '', to: lines(L.to), respect: L.respect, greeting: L.greeting, of: it.of, subject: w.comp.subject || fill(L.subject, o), body: w.comp.body || fill(L.few, o), long: w.comp.body || fill(L.many, o),
       placeHead: it.label ? 'المسابقة' : 'المركز', rows: list.map(x => ({ name: shown(x), place: it.label ? `${x.place} (${it.label})` : x.kind === 'through' ? x.place : x.place.replace('المركز ', ''), amount: x.prize })), total: cash, words: inWords(cash),
       note: [held.length && fill(L.withheld, { الجائزة: `${['جائزة المركز', 'جائزتي المركزين'][held.length - 1] || 'جوائز المراكز'} ${held.join(' و')}` }), w.comp.note].filter(Boolean).join('\n'),
       banks: list.filter(x => { const k = x.p?.id || x.name; return !seen.has(k) && seen.add(k); }).map(x => ({ en: x.p?.en || x.name, id: x.p?.nid || x.nid || '', iban: x.p?.iban || '', swift: x.p?.swift || '', cheque: x.p?.cheque ? CHEQUE : '' })),
-      closing: L.closing, attach: lines(w.comp.attach || L.attach), sign: lines(L.sign), top: +L.top, bottom: +L.bottom, head: head ? heads.get(head.id)?.id : '' };
+      closing: L.closing, attach: lines(w.comp.attach || L.attach), sign: lines(L.sign), ...place };
   }
   // The empty form carries the wording and the settings of the other letters.
   function blankForm() {
-    const race = `مسابقة ${'.'.repeat(44)}`, o = { المهرجان: L.fest, المسابقة: race, من: 'الفائزين' }, head = heads.get(drawnHead?.id)?.id || '';
-    return blankLetter({ to: lines(L.to), respect: L.respect, greeting: L.greeting, of: race, subject: fill(L.subject, o), body: fill(L.few, o), long: fill(L.few, o), closing: L.closing, attach: lines(L.attach), sign: lines(L.sign), top: +L.top, bottom: +L.bottom, head }, ui.blank, PLACE);
+    const race = `مسابقة ${'.'.repeat(44)}`, o = { المهرجان: L.fest, المسابقة: race, من: 'الفائزين' };
+    return blankLetter({ to: lines(L.to), respect: L.respect, greeting: L.greeting, of: race, subject: fill(L.subject, o), body: fill(L.few, o), long: fill(L.few, o), closing: L.closing, attach: lines(L.attach), sign: lines(L.sign), ...place }, ui.blank, PLACE);
   }
   const nameOf = it => `كتاب صرف جوائز ${it.name.replace(/[()]/g, '')} ${year}`;
-  const drawnHead = files.find(f => f.to === 'head'); if (drawnHead && !heads.has(drawnHead.id)) { heads.set(drawnHead.id, null); loadPicture(purse, drawnHead).then(x => { heads.set(drawnHead.id, x); again(); }, e => { heads.delete(drawnHead.id); toast(e.message, true); }); }
+  if (drawnHead && !heads.has(drawnHead.id)) { heads.set(drawnHead.id, null); loadPicture(purse, drawnHead).then(x => { heads.set(drawnHead.id, x); again(); }, e => { heads.delete(drawnHead.id); toast(e.message, true); }); }
 
   // ---------- the letter with everything that goes with it
   async function bundle(it, list, old) {
@@ -131,12 +137,12 @@ export function financeView({ prizes, purse, site, races, names, today, dateText
 
   // ---------- settings of the letters
   function settings() {
-    const v = { ...L }, area = (k, t, rows = 2) => h('label', {}, t, h('textarea', { rows, value: v[k], oninput: e => { v[k] = e.target.value; } })), line = (k, t, more = {}) => h('label', {}, t, h('input', { value: v[k], oninput: e => { v[k] = e.target.value; }, ...more })), num = { type: 'number', min: 0, max: 110, step: 1 };
-    const paper = h('div', { class: 'fin-docs' }), paint = () => paper.replaceChildren(slot('ليتر هيد الجمعية (صورة A4 كاملة)', purse.all('file').filter(f => f.to === 'head'), async l => { if (l.length > 1 || l[0].type === 'application/pdf') throw new Error('ارفع صورة واحدة للّيتر هيد (PNG أو JPG)'); const old = purse.all('file').filter(f => f.to === 'head'); await take(l, 'head', 'head'); for (const f of old) await purse.dropFile(f.id); paint(); }, paint)); paint();
-    const d = h('dialog', { class: 'ask wide' }, h('form', { method: 'dialog', onsubmit: async e => { e.preventDefault(); const out = {}; for (const k of ['to', 'respect', 'greeting', 'fest', 'closing', 'attach', 'sign', 'top', 'bottom', 'owner']) out[k] = v[k]; await purse.put('set', out); d.close(); toast('انحفظت الإعدادات لكل الكتب'); } },
+    const v = { ...L, top: place.top, bottom: place.bottom }, area = (k, t, rows = 2) => h('label', {}, t, h('textarea', { rows, value: v[k], oninput: e => { v[k] = e.target.value; } })), line = (k, t, more = {}) => h('label', {}, t, h('input', { value: v[k], oninput: e => { v[k] = e.target.value; }, ...more })), num = k => ({ type: 'number', min: given?.[k] || 0, max: 110, step: 1 });
+    const paper = h('div', { class: 'fin-docs' }), paint = () => paper.replaceChildren(slot(prizes.paper ? 'ليتر هيد ثاني بدل الموجود (صورة A4 كاملة)' : 'ليتر هيد الجمعية (صورة A4 كاملة)', purse.all('file').filter(f => f.to === 'head'), async l => { if (l.length > 1 || l[0].type === 'application/pdf') throw new Error('ارفع صورة واحدة للّيتر هيد (PNG أو JPG)'); const old = purse.all('file').filter(f => f.to === 'head'); await take(l, 'head', 'head'); for (const f of old) await purse.dropFile(f.id); paint(); }, paint)); paint();
+    const d = h('dialog', { class: 'ask wide' }, h('form', { method: 'dialog', onsubmit: async e => { e.preventDefault(); const out = {}; for (const k of ['to', 'respect', 'greeting', 'fest', 'closing', 'attach', 'sign', 'top', 'bottom', 'owner', 'paper']) out[k] = v[k]; await purse.put('set', out); d.close(); toast('انحفظت الإعدادات لكل الكتب'); } },
       h('h2', {}, 'إعدادات الكتب'), area('to', 'الموجه إليه'), h('div', { class: 'fields' }, line('respect', 'اللقب'), line('greeting', 'التحية')), area('fest', 'اسم المهرجان في الكتاب'), area('closing', 'الخاتمة', 1), area('attach', 'المرفقات، كل مرفق في سطر', 3), area('sign', 'التوقيع: الاسم ثم الصفة'),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: v.owner, onchange: e => { v.owner = e.target.checked; } }), 'اكتب اسم المالك وبعده اسم الفريق بين قوسين، مثل كتب مرمي 2026'),
-      h('h3', {}, 'الطباعة على الليتر هيد'), h('p', { class: 'muted' }, 'الورق المطبوع جاهز: اترك المسافة العلوية والسفلية بحجم الترويسة. ولو رفعت صورة الليتر هيد تنطبع مع الكتاب على ورق أبيض.'), h('div', { class: 'fields' }, line('top', 'المسافة من فوق (مم)', num), line('bottom', 'المسافة من تحت (مم)', num)), paper,
+      h('h3', {}, 'الطباعة على الليتر هيد'), h('p', { class: 'muted' }, 'الكتابة تبدأ وتنتهي عند هذه المسافات، عشان ما تطلع فوق شعارات الليتر هيد.'), h('div', { class: 'fields' }, line('top', 'المسافة من فوق (مم)', num('top')), line('bottom', 'المسافة من تحت (مم)', num('bottom'))), paper,
       h('div', { class: 'row end' }, h('button', { class: 'btn' }, 'حفظ'), h('button', { type: 'button', class: 'btn ghost', onclick: () => d.close() }, 'إغلاق'))));
     d.addEventListener('close', () => { d.remove(); again(); }); document.body.append(d); d.showModal();
   }
@@ -171,13 +177,13 @@ export function financeView({ prizes, purse, site, races, names, today, dateText
         !list.length ? h('p', { class: 'muted' }, 'ما في فائزين لهذا الكتاب.') : [
           !old && h('div', { class: 'fields' }, h('label', {}, 'تاريخ الكتاب', h('input', { type: 'date', value: m.day, onchange: e => set(() => { ui.date = e.target.value; }) }), h('small', {}, dateText(m.day))), h('label', {}, 'رقم الكتاب (اختياري)', h('input', { value: ui.ref || '', onchange: e => set(() => { ui.ref = e.target.value.trim(); }) }))),
           h('p', { class: 'note' }, h('b', {}, `${money(m.total)} ريال`), ` (${m.words})، ${plural(list.length, 'فائز واحد', 'فائزين', 'فائزين', 'فائز')}`),
-          h('div', { class: 'row exports' }, act('طباعة الكتاب', () => print(pages, name), 'btn big'), act('PDF', async () => { const f = await pdfFile(pages, name); download(f.name, f); }),
-            act('Word', async () => download(`${name}.docx`, await letterDocx(await lib('docx.min.js', 'docx'), m, m.head && await wordHead(heads.get(drawnHead.id))))),
+          paperPick(), h('div', { class: 'row exports' }, act('طباعة الكتاب', () => print(pages, name), 'btn big'), act('PDF', async () => { const f = await pdfFile(pages, name); download(f.name, f); }),
+            act('Word', () => word(m, name)),
             act('الكتاب مع كل المرفقات PDF', async () => { const f = await bundleFile(await bundle(it, list, old), `${name} مع المرفقات`); download(f.name, f); }, 'btn gold')),
           h('div', { class: 'row' }, !old && act('تسجيل إصدار الكتاب', issue, 'btn ghost'), old && !old.paid && button('تم الصرف', async () => { const { id, ...x } = old; await purse.put(`letter:${id}`, { ...x, paid: today() }); set(() => {}); }, 'btn'), old?.paid && h('span', { class: 'tag ok' }, `تم الصرف ${old.paid.split('-').reverse().join('/')}`),
             old && button(old.paid ? 'تراجع عن الصرف' : 'إلغاء الإصدار', async () => { const { id, ...x } = old; if (!await ask({ title: old.paid ? 'تراجع عن الصرف' : 'إلغاء إصدار الكتاب', body: 'بيانات الفائزين والمرفقات تبقى كما هي.', yes: 'تأكيد' })) return; if (old.paid) await purse.put(`letter:${id}`, { ...x, paid: '' }); else await purse.drop(`letter:${id}`); set(() => { if (!old.paid) ui.which = ''; }); }, 'btn ghost')),
           h('details', {}, h('summary', {}, 'تعديل نص هذا الكتاب'), textForm(m, w.comp, comp))]),
-      ...pages.length ? preview(m.head ? pages : withGuide(pages, m.top, m.bottom)) : []];
+      ...pages.length ? preview(m.head ? pages : head ? letterPages({ ...m, head: head.id }) : withGuide(pages, m.top, m.bottom)) : []];
   }
 
   // ---------- every competition
@@ -191,9 +197,9 @@ export function financeView({ prizes, purse, site, races, names, today, dateText
       button(`طباعة كل الكتب (${due.length})`, async () => { const p = await letters(); if (p) await print(p, names1); }, 'btn big'), button('PDF لكل الكتب', async () => { const p = await letters(); if (p) { const f = await pdfFile(p, names1); download(f.name, f); } }),
       button('كل الكتب مع المرفقات PDF', async () => { if (!await letters()) return; const parts = []; for (const [x, , l] of due) parts.push(...await bundle(x, l)); const f = await bundleFile(parts, `${names1} مع المرفقات`); download(f.name, f); }, 'btn gold'),
       button('كشف المالية إكسل', async () => { const rows = all.flatMap(([x, w]) => w.count.map(y => [x.name, y.place, shown(y), y.prize, y.p?.en || '', y.p?.nid || y.nid || '', y.p?.cheque ? 'شيك' : y.p?.iban || '', y.p?.swift || '', y.need.join('، ') || 'مكتمل', w.letters.some(z => z.paid && z.rows.some(r => r.k === y.id)) ? 'تم الصرف' : w.done.has(y.id) ? 'صدر الكتاب' : ''])); if (!rows.length) throw new Error('ما في فائزين مسجلين بعد'); download(`كشف المالية ${year}.xlsx`, await (await office()).dataXlsx(await lib('exceljs.min.js', 'ExcelJS'), [{ name: 'المالية', title: `كشف المالية ${year}`, heads: ['المسابقة', 'المركز', 'اسم الفائز', 'الجائزة', 'Beneficiary Name', 'ID.NO', 'IBAN', 'Swift Code', 'البيانات', 'الصرف'], rows }], { name: `كشف المالية ${year}`, date: '' }), XLSX); }, 'btn ghost')),
-      h('p', { class: 'muted' }, 'كل كتاب يبدأ في صفحة جديدة. الكتب اللي صدرت ما تنطبع هنا، وتعيد طباعتها من صفحة المسابقة.'), pick('الحالة', kinds, filter, v => set(() => { ui.filter = v; }))),
+      paperPick(), h('p', { class: 'muted' }, 'كل كتاب يبدأ في صفحة جديدة. الكتب اللي صدرت ما تنطبع هنا، وتعيد طباعتها من صفحة المسابقة.'), pick('الحالة', kinds, filter, v => set(() => { ui.filter = v; }))),
     h('section', { class: 'card' }, h('h2', {}, 'نموذج كتاب فاضي'), h('p', { class: 'muted' }, 'نفس كتاب الصرف بأماكن فاضية للمسابقة والفائزين والمبالغ والبيانات البنكية. اطبعه واكتب عليه، أو عبيه في Word.'), pick('عدد الفائزين', [[3, '3 فائزين'], [5, '5 فائزين']], ui.blank, v => set(() => { ui.blank = v; })),
-      h('div', { class: 'row exports' }, button('طباعة النموذج', () => print(letterPages(blankForm()), blankName), 'btn big'), button('نموذج PDF', async () => { const f = await pdfFile(letterPages(blankForm()), blankName); download(f.name, f); }), button('نموذج Word', async () => { const m = blankForm(); download(`${blankName}.docx`, await letterDocx(await lib('docx.min.js', 'docx'), m, m.head && await wordHead(heads.get(drawnHead.id)))); }))),
+      h('div', { class: 'row exports' }, button('طباعة النموذج', () => print(letterPages(blankForm()), blankName), 'btn big'), button('نموذج PDF', async () => { const f = await pdfFile(letterPages(blankForm()), blankName); download(f.name, f); }), button('نموذج Word', () => word(blankForm(), blankName)))),
     ...sections.map(([t, l]) => h('section', { class: 'block' }, h('h2', {}, t), h('div', { class: 'comps' }, l.map(([x, w]) => { const full = w.count.filter(y => !y.need.length).length; return h('button', { type: 'button', class: 'comp', 'data-f': x.id, onclick: () => { leaveFinance(); ui.open = x.id; again(); scrollTo(0, 0); } }, h('div', { class: 'row between' }, h('b', {}, x.name), tag(w.state)), h('strong', {}, x.each ? w.count.length ? money(w.sum) : `${money(x.each)} لكل متأهل` : money(x.prizes.reduce((a, b) => a + b, 0))), h('small', {}, w.count.length ? `بيانات مكتملة: ${full} من ${w.count.length}` : w.race ? 'الفائزون من نتائج الموقع' : 'تسجيل يدوي')); })))),
     h('details', { class: 'card' }, h('summary', {}, 'نسخة احتياطية'), h('p', { class: 'muted' }, 'ملف واحد مشفر فيه كل البيانات والمرفقات، وما يفتح إلا بحساب admin.'), h('div', { class: 'row' }, button('تنزيل نسخة', async () => { const x = await purse.backup(); download(`نسخة المالية ${year} ${today()}.json`, x.text, 'application/json'); if (x.lost) toast(`${x.lost} من الملفات ما وصلت لهذا الجهاز، فما دخلت النسخة`, true); }, 'btn ghost'),
       h('label', { class: 'btn ghost' }, 'استرجاع نسخة', h('input', { type: 'file', accept: '.json,application/json', class: 'sr', onchange: async e => { const f = e.target.files[0]; if (!f) return; try { await purse.restore(await f.text()); toast('رجعت النسخة'); } catch (err) { toast(err.message, true); } } }))))];
@@ -216,4 +222,5 @@ async function loadPicture(purse, f) {
   if (!seen.has(f.id)) { const blob = new Blob([await purse.file(f.id)], { type: f.type }), i = await createImageBitmap(blob); seen.set(f.id, { id: useImage(blob, i.width / i.height), blob }); i.close(); }
   return seen.get(f.id);
 }
-const wordHead = async x => ({ type: 'jpg', data: await x.blob.arrayBuffer() });
+let given; const bytesOf = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const givenHead = x => { if (given?.x !== x) { const blob = new Blob([bytesOf(x.png)], { type: 'image/png' }); given = { x, blob, id: useImage(blob, 210 / 297, bytesOf(x.pdf)) }; } return given; };
