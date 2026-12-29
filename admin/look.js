@@ -1,6 +1,6 @@
 // The birds of هدد التحدي that still need an inspection. The status is kept in the notes column, as the registration file has it, so a change is logged, synced and taken back like any other correction.
-import { h, fold, ask, button } from './ui.js?v=20261229m';
-import { sheetPages } from './sheets.js?v=20261229m';
+import { h, fold, ask, button } from './ui.js?v=20261229n';
+import { sheetPages } from './sheets.js?v=20261229n';
 
 const NEEDS = /[يت]حتاج\s+(?:[إا]لى\s+|ل)?معاينة/, DONE = /تمت المعاينة(?:\s+\d{1,2}-\d{1,2}-\d{4})?/, NEED = 'يحتاج معاينة';
 export const EARLY = 'تسجيل مبكر';

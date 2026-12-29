@@ -1,6 +1,21 @@
 // Keeps the admin devices equal: joins what each device changed, and stores the encrypted result in a private GitHub repository.
 export const SPACE = { owner: 'ahmedmshora-cloud', repo: 'marmi-sync', file: 'admin.json' };
 
+import { moveTurn, numberOf } from './outcome.js?v=20261229n';
+
+// ---------- the draw belongs to admin
+// A page left open on an older version can still send a bird moved by a staff account. A move made after the lock is undone wherever work is joined, the latest first; older ones stay, and so do trades where results are entered.
+export const LOCKED = '2026-12-29T16:45:00.000Z';
+export function onlyAdmin(doc, since = LOCKED) {
+  const bad = (doc.shifts || []).filter(x => x.by && x.by !== 'admin' && x.at > since && /^نقل إلى مجموعة أخرى$|^تراجع عن النقل$/.test(x.why)).sort((a, b) => a.at < b.at ? 1 : -1); if (!bad.length) return doc;
+  const out = { ...doc, draws: { ...doc.draws }, shifts: doc.shifts.filter(x => !bad.includes(x)) };
+  for (const x of bad) {
+    const d = out.draws[x.slot], g = d ? d.groups.findIndex(l => l.includes(x.k)) : -1; if (g < 0 || g + 1 !== x.to[0] || numberOf(d.seats, g + 1, d.groups[g].indexOf(x.k)) !== x.to[1]) continue;
+    const { seats, ...rest } = d, back = moveTurn(d.groups, seats, x.k, x.from[0], x.from[1]); out.draws[x.slot] = { ...rest, groups: back.groups, ...(back.seats ? { seats: back.seats } : {}) };
+  }
+  return out;
+}
+
 // ---------- joining two devices
 const isMap = x => !!x && typeof x === 'object' && !Array.isArray(x);
 export const same = (a, b) => {
@@ -57,7 +72,7 @@ const EMPTY = { draws: {}, finalists: {}, results: {}, set: {}, shifts: [], wipe
 export const full = x => ({ ...structuredClone(EMPTY), ...x });
 export function join(base, mine, theirs) {
   // A device on an older version does not know a newer list, so what it leaves out is unchanged, not removed.
-  const clash = [], m = full(mine), b = full(base), t = full({ ...Object.fromEntries(Object.keys(EMPTY).filter(k => base?.[k] !== undefined && theirs?.[k] === undefined).map(k => [k, structuredClone(base[k])])), ...theirs }), w = {}; for (const k of ['results', 'data', 'fresh']) w[k] = [m.wiped[k], t.wiped[k]].filter(Boolean).sort().at(-1) || ''; const [B, M, T] = [b, m, t].map(x => forget(x, w, b)), out = {};
+  const clash = [], m = full(mine), b = full(base), t = full({ ...Object.fromEntries(Object.keys(EMPTY).filter(k => base?.[k] !== undefined && theirs?.[k] === undefined).map(k => [k, structuredClone(base[k])])), ...theirs }), w = {}; for (const k of ['results', 'data', 'fresh']) w[k] = [m.wiped[k], t.wiped[k]].filter(Boolean).sort().at(-1) || ''; const [B, M, T] = [b, m, t].map(x => forget(onlyAdmin(x), w, b)), out = {};
   for (const k of Object.keys(EMPTY)) out[k] = three(B[k], M[k], T[k], [k], clash) ?? structuredClone(EMPTY[k]);
   return { doc: out, clash };
 }
