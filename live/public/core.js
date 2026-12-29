@@ -63,6 +63,8 @@ export const order = (a, b) => (a.period === 'am' ? 0 : 1) - (b.period === 'am' 
 export const summary = (date, races, events = []) => ({ date, comps: [...new Set(races.map(r => r.comp)), ...events], shown: races.reduce((n, r) => n + Object.keys(r.pub).length, 0) });
 // The day in Qatar, whatever the clock of the device.
 export const qatarDay = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Qatar' }).format(now);
+// When a group or an event begins: the hour its people are asked to be there, in Doha.
+export function startOf(x) { const m = (x.come || '').match(/(\d{1,2})(?::(\d\d))?/), n = m ? +m[1] % 12 + (/مساء|عصر|ظهر/.test(x.come) ? 12 : 0) : x.period === 'am' ? 5 : 11; return new Date(`${x.date}T${String(n).padStart(2, '0')}:${m?.[2] || '00'}:00+03:00`); }
 // Today when it has a programme, otherwise the next day that has one, otherwise the last.
 export const startDay = (days, today) => (days.find(d => d.date >= today) || days.at(-1))?.date || today;
 // What the broadcast link of the committee head points to. Only YouTube is played inside the page. Instagram, TikTok and the rest open in their own app.

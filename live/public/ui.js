@@ -1,3 +1,4 @@
+import { sign } from './art.js';
 export function h(tag, props = {}, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) if (v === undefined || v === null || v === false) continue; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'class') e.className = v; else if (k in e && k !== 'list' && !k.startsWith('aria')) e[k] = v; else e.setAttribute(k, v === true ? '' : v);
@@ -15,16 +16,15 @@ const now = () => { const [day, time] = nowText(); return h('span', { class: 'no
 setInterval(() => { const [day, time] = nowText(); for (const e of document.querySelectorAll('.now')) if (e.children[0].textContent !== time) { e.children[0].textContent = time; e.children[1].textContent = day; } }, 1000);
 const NAV = [['draw', 'القرعة', '/'], ['live', 'النتائج', '/results'], ['schedule', 'الجدول', '/schedule'], ['champions', 'الأبطال', '/champions'], ['stats', 'الإحصائيات', '/stats'], ['cast', 'بث مباشر', '/live']];
 export const masthead = ({ live, on, go, logo = '/marmi.png' }) => [h('div', { class: 'top wrap' }, h('a', { class: 'home', href: '/', 'aria-label': 'مرمي، الصفحة الرئيسية', onclick: e => { e.preventDefault(); go('/', true); } }, h('img', { src: logo, alt: '' })), h('div', { class: 'side' }, now(), h('span', { class: 'state' + (live ? ' on' : '') }, h('i'), live ? 'مباشر' : 'جارٍ الاتصال'))),
-  h('nav', { class: 'site', 'aria-label': 'أقسام الموقع' }, h('div', { class: 'wrap' }, NAV.map(([k, t, path]) => h('a', { href: path, class: k === 'cast' && 'to-cast', 'aria-current': k === on && 'page', onclick: e => { e.preventDefault(); go(path, true); } }, t))))];
-// The edition of the festival, on the maroon arc at the left of the heading.
-const EDITION = 18;
-export const edition = () => h('p', { class: 'edition' }, h('span', {}, 'النسخة'), ' ', h('b', {}, EDITION));
+  h('nav', { class: 'site', 'aria-label': 'أقسام الموقع' }, h('div', { class: 'wrap' }, NAV.map(([k, t, path]) => h('a', { href: path, class: k === 'cast' && 'to-cast', 'aria-current': k === on && 'page', onclick: e => { e.preventDefault(); go(path, true); } }, sign(k), h('span', {}, t)))))];
+// The edition of the festival, on the sun of every heading and at the foot.
+export const EDITION = 18;
 export const foot = () => h('footer', {}, h('div', { class: 'wrap' }, 'مهرجان قطر الدولي للصقور والصيد - مرمي النسخة ' + EDITION));
 
 // The competitions, in one row that stays in sight while the list scrolls. The arrows show only where there is more to reach.
 export function strip(items, on, pick, label, every) {
   const row = h('div', { class: 'chips', role: 'group', 'aria-label': label }, ['', ...items].map(c => h('button', { value: c, 'aria-pressed': String(c === on), onclick: () => pick(c) }, c || every)));
-  const move = way => h('button', { class: 'go ' + (way < 0 ? 'next' : 'prev'), 'aria-label': way < 0 ? 'التالي' : 'السابق', onclick: () => row.scrollBy({ left: way * row.clientWidth * 0.7, behavior: 'smooth' }) }, way < 0 ? '‹' : '›');
+  const move = way => h('button', { class: 'go ' + (way < 0 ? 'next' : 'prev'), 'aria-label': way < 0 ? 'التالي' : 'السابق', onclick: () => row.scrollBy({ left: way * row.clientWidth * 0.7, behavior: 'smooth' }) }, sign('go'));
   const box = h('div', { class: 'comps' }, move(1), row, move(-1)), ends = () => { const at = Math.abs(row.scrollLeft); box.classList.toggle('back', at > 4); box.classList.toggle('more-on', at < row.scrollWidth - row.clientWidth - 4); };
   row.addEventListener('scroll', ends); new ResizeObserver(ends).observe(row); return box;
 }
