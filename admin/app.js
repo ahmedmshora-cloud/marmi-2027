@@ -1,27 +1,27 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261229v';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261229v';
-import { people, pairKey } from './kin.js?v=20261229v';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20261229v';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261229v';
-import { knownBox, calmEnter } from './known.js?v=20261229v';
-import { scan, listen, refIn, digits } from './scan.js?v=20261229v';
-import { check, versionLine } from './fresh.js?v=20261229v';
-import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261229v';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261229v';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261229v';
-import { findings } from './review.js?v=20261229v';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261229v';
-import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261229v';
-import { personView } from './person.js?v=20261229v';
-import './edition.js?v=20261229v'; // <marmi-edition>, the same file as marmi.live
-import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20261229v';
-import { boxesView } from './boxes.js?v=20261229v';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20261229v';
-import { moveBird } from './move.js?v=20261229v';
-import { openPurse } from './purse.js?v=20261229v';
-import { financeView, leaveFinance } from './finance.js?v=20261229v';
-import { figures, statsView, statsSheets } from './stats.js?v=20261229v';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261229w';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261229w';
+import { people, pairKey } from './kin.js?v=20261229w';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20261229w';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261229w';
+import { knownBox, calmEnter } from './known.js?v=20261229w';
+import { scan, listen, refIn, digits } from './scan.js?v=20261229w';
+import { check, versionLine } from './fresh.js?v=20261229w';
+import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261229w';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261229w';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261229w';
+import { findings } from './review.js?v=20261229w';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261229w';
+import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261229w';
+import { personView } from './person.js?v=20261229w';
+import './edition.js?v=20261229w'; // <marmi-edition>, the same file as marmi.live
+import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20261229w';
+import { boxesView } from './boxes.js?v=20261229w';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20261229w';
+import { moveBird } from './move.js?v=20261229w';
+import { openPurse } from './purse.js?v=20261229w';
+import { financeView, leaveFinance } from './finance.js?v=20261229w';
+import { figures, statsView, statsSheets } from './stats.js?v=20261229w';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -552,7 +552,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20261229v');
+const office = () => import('./office.js?v=20261229w');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -1890,7 +1890,8 @@ const PAPER_PAGES = ['person', 'day', 'kass', 'moves', 'boxes', 'comp'];
 let shownAt = '';
 function entrance(h1, head) {
   const at = page || comp.name, first = at !== shownAt; shownAt = at; if (!first || !h1) return;
-  h1.replaceChildren(...h1.textContent.trim().split(/\s+/).flatMap((w, i) => [i ? ' ' : '', h('span', { class: 'tt-w', style: `--i:${i}` }, w)]));
+  let i = 0; const walk = document.createTreeWalker(h1, NodeFilter.SHOW_TEXT), texts = []; while (walk.nextNode()) texts.push(walk.currentNode);
+  for (const t of texts) t.replaceWith(...t.data.split(/(\s+)/).filter(Boolean).map(w => w.trim() ? h('span', { class: 'tt-w', style: `--i:${i++}` }, w) : w));
   head.classList.add('tt-in');
 }
 function dress(k) {
@@ -1971,7 +1972,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261229v').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261229w').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney();
