@@ -1,5 +1,5 @@
 // The draw of the year: every group with its day, and a search in everything the draw sheet holds.
-import { h, foot, masthead, dayName, dayText, PERIOD, raceTitle, people } from './ui.js';
+import { h, foot, masthead, dayName, dayText, near, PERIOD, raceTitle, people, strip, up } from './ui.js';
 import { order, place, qatarDay } from './core.js';
 import { fold } from './seasons.js';
 const MOST = 60;
@@ -43,14 +43,7 @@ export function drawing(root, { go = () => {}, logo } = {}) {
     const races = v.races.filter(r => r.date === today).sort(order), events = v.events.filter(e => e.date === today); if (!races.length && !events.length) return null;
     return h('section', { class: 'today' }, h('h2', { class: 'sec' }, `اليوم، ${dayName(today)} ${dayText(today)}`), events.length > 0 && h('p', { class: 'soon' }, events.map(e => h('b', {}, `${e.title}، ${PERIOD[e.period]}`))), races.length > 0 && h('div', { class: 'races' }, races.map(group)));
   }
-  // The competitions stay in sight while the list scrolls. The arrows show only where there is more to reach.
-  function bar() {
-    const row = h('div', { class: 'chips', role: 'group', 'aria-label': 'المسابقة' }, ['', ...comps()].map(c => h('button', { value: c, 'aria-pressed': String(c === comp), onclick: () => { comp = c; all = false; fill(); const b = root.querySelector('.comps'); if (b.getBoundingClientRect().top <= 0) b.nextElementSibling.scrollIntoView(); near(); } }, c || 'كل المسابقات')));
-    const move = way => h('button', { class: 'go ' + (way < 0 ? 'next' : 'prev'), 'aria-label': way < 0 ? 'المسابقات التالية' : 'المسابقات السابقة', onclick: () => row.scrollBy({ left: way * row.clientWidth * 0.7, behavior: 'smooth' }) }, way < 0 ? '‹' : '›');
-    const box = h('div', { class: 'comps' }, move(1), row, move(-1)), ends = () => { const at = Math.abs(row.scrollLeft); box.classList.toggle('back', at > 4); box.classList.toggle('more-on', at < row.scrollWidth - row.clientWidth - 4); };
-    row.addEventListener('scroll', ends); new ResizeObserver(ends).observe(row); return box;
-  }
-  const near = () => { const r = root.querySelector('.comps .chips'), b = r?.querySelector('[aria-pressed=true]'); if (b) { const x = b.getBoundingClientRect(), y = r.getBoundingClientRect(); r.scrollBy({ left: x.left + x.width / 2 - y.left - y.width / 2, behavior: 'smooth' }); } };
+  const bar = () => strip(comps(), comp, c => { comp = c; all = false; fill(); up(root); near(root); }, 'المسابقة', 'كل المسابقات');
   // Every day of the festival: the two periods, with what is in each.
   function schedule() {
     const run = list => { const m = new Map(); for (const r of [...list].sort(order)) { if (!m.has(r.comp)) m.set(r.comp, []); m.get(r.comp).push(r); } return [...m].map(([c, rs]) => { const g = rs.map(r => r.group); return h('li', {}, c, ' ', rs[0].groups > 1 && h('small', {}, g.length === 1 ? `المجموعة ${g[0]}` : `المجموعات ${g[0]} إلى ${g.at(-1)}`)); }); };
