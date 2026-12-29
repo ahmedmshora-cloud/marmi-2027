@@ -67,8 +67,9 @@ export class Board extends DurableObject {
   }
   // The committee's assistant sends corrections with its own key: names, draws and results only, never opening, wiping, approving or the publishing mode.
   async helper(request) {
-    const { DATA_KEY } = this.env, t = (request.headers.get('authorization') || '').match(/^Bearer (.+)$/)?.[1];
-    return !!t && (DATA_KEY || '').length >= 24 && await equal(this.key, t, DATA_KEY);
+    // A phone adds spaces and forgets the word Bearer: neither is part of the key. Returns '' when the key is right, or what to fix.
+    const bare = x => (x || '').trim().replace(/^(Bearer\s+)+/i, '').trim(), key = bare(this.env.DATA_KEY), t = bare(request.headers.get('authorization'));
+    return !t ? 'سجّل الدخول أولًا' : !key ? 'DATA_KEY غير مضبوط على الخادم' : key.length < 24 ? 'DATA_KEY أقصر من 24 حرفًا' : await equal(this.key, t, key) ? '' : 'مفتاح البيانات غير مطابق';
   }
   async login(request, code) {
     const { HEAD_CODE, ENTRY_CODE } = this.env, SESSION_KEY = this.key; if (!HEAD_CODE || !ENTRY_CODE || HEAD_CODE === ENTRY_CODE) return json({ error: 'الرموز لم تُضبط على الخادم بعد' }, 503);
@@ -94,7 +95,7 @@ export class Board extends DurableObject {
       if (request.method !== 'GET' && !(request.headers.get('content-type') || '').startsWith('application/json')) return json({ error: 'json only' }, 415);
       const body = request.method === 'GET' ? {} : await request.json();
       if (at === '/api/login') return await this.login(request, body.code);
-      const role = await this.role(request) || (await this.helper(request) ? 'data' : null); if (!role) return json({ error: 'سجّل الدخول أولًا' }, 401);
+      let role = await this.role(request); if (!role) { const wrong = await this.helper(request); if (wrong) return json({ error: wrong }, 401); role = 'data'; }
       const head = role === 'head', now = new Date().toISOString(), how = { direct: this.direct, at: now }, full = r => ({ role, direct: this.direct, race: r });
       if (at === '/api/desk') { const v = this.view(date); return json({ role, open: this.open, direct: this.direct, today: v.today, date: v.date, days: v.days, races: this.races(v.date) }); }
       if (at === '/api/enter') { const r = enter(this.race(body.id), body, how); this.save(r); if (how.direct) this.tell(r); return json(full(r)); }

@@ -19,6 +19,7 @@ try {
   // The assistant's key changes data and nothing else, and does not open the closed pages.
   const send = (path, body, key = 'data-test-key-long-enough-1') => fetch(at + path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` }, body: JSON.stringify(body) });
   assert.equal((await send('/api/program', program)).status, 200); assert.equal((await send('/api/desk', {})).status, 200); for (const k of ['data-test-key-long-enough-2', 'undefined', 'x']) assert.equal((await send('/api/program', program, k)).status, 401);
+  assert.equal((await fetch(at + '/api/desk', { method: 'POST', headers: { 'content-type': 'application/json', authorization: ' data-test-key-long-enough-1 ' }, body: '{}' })).status, 200); assert.match(await (await send('/api/desk', {}, 'x')).text(), /غير مطابق/);
   for (const p of ['/api/open', '/api/reset', '/api/mode', '/api/approve']) assert.equal((await send(p, { open: true, year: '2027', direct: true, id: 'd' })).status, 403, p);
   assert.equal((await fetch(at + '/api/day', { headers: { authorization: 'Bearer data-test-key-long-enough-1' } })).status, 403);
   // Closed: no name leaves the server without a code, by any road.
