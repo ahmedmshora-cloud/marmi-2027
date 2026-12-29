@@ -15,11 +15,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # The package mirror sometimes stalls until the job is cancelled: give the install two minutes, then clear apt's lock and try again.
+      # The runner already holds what Chromium needs, and the package mirror often stalls. So it is used only when the browser does not start.
       - run: |
           npm install --no-save --no-package-lock playwright
+          starts() { timeout 60 node -e "require('playwright').chromium.launch().then(b => b.close())"; }
           for i in 1 2 3; do
-            timeout -k 5 120 npx playwright install --with-deps chromium && exit 0
+            timeout -k 5 120 npx playwright install chromium && starts && exit 0
+            timeout -k 5 120 npx playwright install --with-deps chromium && starts && exit 0
             sudo pkill -9 -x apt-get || true
             sleep 2
             sudo dpkg --configure -a || true
