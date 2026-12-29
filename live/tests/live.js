@@ -11,7 +11,7 @@ let browser;
 try {
   for (let i = 0; ; i++) { try { if ((await fetch(at + '/api/day')).status === 403) break; } catch { /* starting */ } if (i > 80) throw new Error('server did not start\n' + log); await new Promise(r => setTimeout(r, 500)); }
   const post = (path, body, cookie = '') => fetch(at + path, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(body) });
-  const entries = (p, n, ring) => Array.from({ length: n }, (_, i) => ({ k: p + i, n: i + 1, name: `متسابق تجريبي ${p}${i + 1}`, ring: ring ? `QA${i}` : '' }));
+  const entries = (p, n, ring) => Array.from({ length: n }, (_, i) => ({ k: p + i, n: i + 1, name: `متسابق تجريبي ${p}${i + 1}`, ring: ring ? `QA${i}` : '', chip: `97400000000${p.charCodeAt(0)}${i}` }));
   const program = { year: '2027', events: [], races: [{ id: 'd', date: '2027-01-02', period: 'am', comp: 'دعو تجريبي', kind: 'dawo', group: 1, groups: 1, stage: 'first', entries: entries('d', 4, true) }, { id: 'h', date: '2027-01-02', period: 'pm', comp: 'هدد التحدي', kind: 'hadad', group: 3, groups: 25, stage: 'first', entries: entries('h', 5) }] };
   assert.equal((await post('/api/program', program)).status, 401); assert.equal((await post('/api/login', { code: 'no' })).status, 401);
   const cookie = async code => (await post('/api/login', { code })).headers.get('set-cookie').split(';')[0], head = await cookie('head-test'), clerk = await cookie('entry-test');
@@ -23,7 +23,7 @@ try {
   for (const p of ['/api/open', '/api/reset', '/api/mode', '/api/approve']) assert.equal((await send(p, { open: true, year: '2027', direct: true, id: 'd' })).status, 403, p);
   assert.equal((await fetch(at + '/api/day', { headers: { authorization: 'Bearer data-test-key-long-enough-1' } })).status, 403);
   // Closed: no name leaves the server without a code, by any road.
-  for (const p of ['/api/day', '/api/day?d=2027-01-02', '/api/archive', '/api/desk', '/ws']) { const r = await fetch(at + p); assert.ok([401, 403].includes(r.status), p); assert.ok(!(await r.text()).includes('متسابق')); }
+  for (const p of ['/api/day', '/api/day?d=2027-01-02', '/api/archive', '/api/draw', '/api/desk', '/ws']) { const r = await fetch(at + p); assert.ok([401, 403].includes(r.status), p); assert.ok(!(await r.text()).includes('متسابق')); }
   assert.equal((await post('/api/open', { open: true }, clerk)).status, 403); assert.equal((await post('/api/reset', { year: '2027' }, clerk)).status, 403);
   assert.equal((await fetch(at + '/api/day?d=2027-01-02', { headers: { cookie: clerk } })).status, 200);
   assert.equal((await post('/api/mode', { direct: false }, clerk)).status, 403); assert.equal((await post('/api/enter', { id: 'd', k: 'd0', t: '1' }, clerk.replace('entry', 'head'))).status, 401);
@@ -47,6 +47,11 @@ try {
   // A new draw keeps the results with the bird.
   program.races[0].entries.reverse().forEach((x, i) => { x.n = i + 1; }); await post('/api/program', program, head); const day = await (await fetch(at + '/api/day?d=2027-01-02')).json(); assert.equal(day.races.find(r => r.id === 'd').rows[0].name, 'متسابق تجريبي d3'); assert.ok(!JSON.stringify(day).includes('"k"'));
   await b.goto(at + '/2027'); await b.getByRole('button', { name: /السبت 2 يناير/ }).click(); await b.getByRole('heading', { name: 'نتائج السبت 2 يناير' }).waitFor(); assert.ok(b.url().endsWith('/2027/01-02'));
+  // The draw: found by chip, by ring, by group and day, and a correction reaches a page that is open.
+  const l = await open('/', phone), look = async (q, n) => { await l.locator('#lot').fill(q); await l.locator('.found li').first().waitFor(); assert.equal(await l.locator('.found li').count(), n, q); };
+  await l.getByRole('heading', { name: 'قرعة مرمي 2027' }).waitFor(); await look('974000000001002', 1); await look('qa2', 1); await look('المجموعة ٣', 5); await look('2 يناير', 9); await look('2/1/2027 دعو', 4);
+  await l.locator('#lot').fill('لا أحد'); await l.getByText('لا توجد نتيجة').waitFor(); await l.locator('#lot').fill('اسم مصحح'); program.races[1].entries[0].name = 'اسم مصحح'; await send('/api/program', program); await l.locator('.found').getByText('اسم مصحح').waitFor(); assert.equal(await l.locator('#lot').inputValue(), 'اسم مصحح');
+  await l.locator('#lot').fill(''); await l.locator('.lot summary').first().click(); await l.locator('.lot li').first().waitFor(); assert.ok(await l.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   // The archive: recorded on the phone by the head, seen by whoever has the page open.
   await post('/api/season', { year: '2026', titles: [], reg: { 'هدد التحدي': 5, 'دعو تجريبي': 9 } }, head); await post('/api/season', { year: '2027', titles: [], reg: { 'هدد التحدي': 7, 'دعو تجريبي': 4 } }, head);
   assert.equal((await post('/api/title', { year: '2025', title: { comp: 'x', rows: [{ w: 1, name: 'y' }] } }, clerk)).status, 403);

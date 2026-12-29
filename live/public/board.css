@@ -95,3 +95,11 @@
 .board .stack li{display:grid;grid-template-columns:52px minmax(0,1fr) 130px;gap:12px;align-items:center;padding:6px 0}.board .whole{display:flex;gap:2px}.board .whole i{flex:1 1 0;min-width:4px;height:36px;line-height:39px;color:#fff;font-style:normal;font-weight:700;text-align:center}.board .stack small{color:var(--mute);font-size:15px}
 .board .here{display:flex;flex-wrap:wrap;gap:14px 56px}.board .here b{display:block;font-size:44px;font-weight:900;color:var(--mar);line-height:1.1}.board .here p span{display:block;font-weight:700}.board .here small{color:var(--mute);font-size:15px}
 @media(max-width:700px){.board .champs .wrap{grid-template-columns:minmax(0,1fr) 34vw;gap:12px;padding-block:24px}.board nav.site a{padding-inline:12px;font-size:17px}.board .hadad{grid-template-columns:minmax(0,1fr);padding:18px}.board .bars li{grid-template-columns:minmax(0,1fr) 126px;gap:2px 12px}.board .bars .lab{grid-column:1/-1}.board .pair li{grid-template-columns:minmax(0,1fr)}.board .stack li{grid-template-columns:44px minmax(0,1fr)}.board .stack small{grid-column:2}.board .sub{min-height:0}}
+.board .find label{display:block;font-size:22px;font-weight:900;color:var(--mar);margin-bottom:8px}.board .find .key{margin-top:8px}
+.board .found{margin-top:18px}.board .hits{margin-bottom:12px;font-weight:700}
+.board .lot header,.board .lot summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:center;background:var(--sand);padding:11px 16px}
+.board .lot summary{cursor:pointer;list-style:none;min-height:72px}.board .lot summary::-webkit-details-marker{display:none}
+.board .lot summary .tag{grid-column:1;font-weight:400}.board .lot summary .when{grid-row:1/3;grid-column:2}.board .lot summary .tag::after{content:"، اضغط للعرض"}.board .lot[open] summary .tag::after{content:""}
+.board .when{text-align:end;line-height:1.35}.board .when b{display:block;color:var(--mar);white-space:nowrap}.board .when small{color:var(--mute);font-size:14px;display:block;max-width:170px}
+.board .lot li{grid-template-columns:40px minmax(0,1fr)}.board .lot .who small{overflow-wrap:anywhere}
+.board .more.alone{border:1px solid var(--line);border-radius:12px;margin-top:16px}
