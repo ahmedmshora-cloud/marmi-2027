@@ -17,8 +17,8 @@ async function get(path) { const r = await fetch(path), x = await r.json(); if (
 const getPast = () => get('/api/archive').then(x => past.take(x)).catch(() => {});
 const getDraw = () => get('/api/draw').then(x => lots.take(x)).catch(() => {});
 function route() {
-  if (closed) return; const m = location.pathname.match(/^\/(champions|stats)(?:\/(\d{4}))?\/?$/); const lot = /^\/(draw\/?)?$/.test(location.pathname); rooms[0].hidden = !!m || lot; rooms[1].hidden = !m; rooms[2].hidden = !lot;
-  if (lot) { lots.show(); if (!lots.ready) getDraw(); return; }
+  if (closed) return; const m = location.pathname.match(/^\/(champions|stats)(?:\/(\d{4}))?\/?$/); const lot = location.pathname.match(/^\/(draw|schedule)?\/?$/); rooms[0].hidden = !!m || lot; rooms[1].hidden = !m; rooms[2].hidden = !lot;
+  if (lot) { lots.show(lot[1] === 'schedule' ? 'schedule' : 'draw'); if (!lots.ready) getDraw(); return; }
   if (m) { if (!past.ready) getPast(); past.show(m[1], m[2]); } else { want = place(); page.whole(!!want.year); load().catch(() => {}); }
 }
 let want = place(), ws, wait = 1000, beat, dead, poll, asked = 0;

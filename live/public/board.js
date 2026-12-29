@@ -1,5 +1,5 @@
 // The public page: one day at a time, and every published result as it arrives.
-import { h, dayName, dayText, PERIOD, raceTitle, clock, people, masthead } from './ui.js';
+import { h, dayName, dayText, PERIOD, raceTitle, clock, people, foot, masthead } from './ui.js';
 import { order } from './core.js';
 const PLACE = ['', 'الأول', 'الثاني', 'الثالث'], SHORT = 10;
 
@@ -35,7 +35,7 @@ export function board(root, { go = () => {}, logo } = {}) {
   function draw() {
     const at = root.querySelector('.days ol')?.scrollLeft;
     root.replaceChildren(h('div', { class: 'board' }, masthead({ live, on: 'live', go, logo }),
-      v ? year ? whole() : day() : h('main', { class: 'wrap' }, 'جارٍ تحميل النتائج'), h('footer', {}, h('div', { class: 'wrap' }, 'مرمي، مهرجان قطر الدولي للصقور والصيد. كل الأوقات بتوقيت الدوحة.'))));
+      v ? year ? whole() : day() : h('main', { class: 'wrap' }, 'جارٍ تحميل النتائج'), foot()));
     const ol = root.querySelector('.days ol'), on = ol?.querySelector('[aria-current]');
     if (ol) if (strip === v.date) ol.scrollLeft = at; else { strip = v.date; ol.scrollLeft += on.getBoundingClientRect().left + on.offsetWidth / 2 - ol.getBoundingClientRect().left - ol.offsetWidth / 2; }
     fresh = new Set();

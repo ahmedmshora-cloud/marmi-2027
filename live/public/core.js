@@ -55,8 +55,11 @@ export function publicRace(race) {
   return { id: race.id, date: race.date, period: race.period, comp: race.comp, kind: race.kind, group: race.group, groups: race.groups, stage: race.stage, count: race.entries.length, done: !!race.pubDone, at: race.at || '', rows };
 }
 // The draw: who takes part, where and when. Everything of the draw sheet, and no results.
-export const publicDraw = races => races.filter(r => r.entries.length).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : order(a, b)).map(r => ({ id: r.id, date: r.date, period: r.period, come: r.come || '', comp: r.comp, group: r.group, groups: r.groups, stage: r.stage, rows: r.entries.map(e => ({ n: e.n, name: e.name, ring: e.ring || '', chip: e.chip || '' })) }));
-export const order = (a, b) => (a.period === 'am' ? 0 : 1) - (b.period === 'am' ? 0 : 1) || (a.comp === b.comp ? a.group - b.group : a.comp < b.comp ? -1 : 1);
+export const publicDraw = races => races.filter(r => r.entries.length).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : order(a, b)).map(r => ({ id: r.id, date: r.date, period: r.period, come: r.come || '', comp: r.comp, group: r.group, groups: r.groups, stage: r.stage, rows: r.entries.map(e => ({ n: e.n, name: e.name, ring: e.ring || '', chip: e.chip || '', ...(e.bird && { bird: e.bird }) })) }));
+// The order the festival announces its winners in, for the results, the champions and the draw. A competition not named here goes to the end of its family.
+const LINE = [[/^هدد/], [/طلع/], [/^دعو/, 'قرناس حر', 'فرخ حر', 'قرناس شاهين', 'قرناس جير', 'فرخ جير', 'فرخ جير شاهين', 'قرناس جير شاهين', 'فرخ حر إنتاج محلي', 'فرخ إنتاج محلي - كل الفئات'], [/دولي/, 'حر', 'الجير والقرموشة', 'جير شاهين وجير تبع', 'قرناس شاهين'], [/نخبة/], [/صقار/, 'تبع', 'قرموشة'], [/سلوقي/, 'ذكور', 'إناث', 'العربي'], [/مزاين/, 'الحر الوحش الأبيض والأشقر', 'الحر الوحش الأسود والأدهم']];
+export const place = comp => { const f = LINE.findIndex(([is]) => is.test(comp)), name = comp.replace(/^(الدعو الدولي|الصقار الواعد|سباق السلوقي|المزاين|دعو) /, '').replace(/^(فرخ|قرناس) الجير/, '$1 جير'), at = f < 0 ? -1 : LINE[f].indexOf(name); return (f < 0 ? LINE.length : f) * 100 + (at < 0 ? 99 : at); };
+export const order = (a, b) => (a.period === 'am' ? 0 : 1) - (b.period === 'am' ? 0 : 1) || place(a.comp) - place(b.comp) || (a.comp === b.comp ? a.group - b.group : a.comp < b.comp ? -1 : 1);
 export const summary = (date, races, events = []) => ({ date, comps: [...new Set(races.map(r => r.comp)), ...events], shown: races.reduce((n, r) => n + Object.keys(r.pub).length, 0) });
 // The day in Qatar, whatever the clock of the device.
 export const qatarDay = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Qatar' }).format(now);
