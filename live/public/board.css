@@ -1,6 +1,6 @@
 .board{min-height:100vh;display:flex;flex-direction:column}
 .board .top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:14px}
-.board .top img{height:74px;width:auto;display:block}
+.board .home{border-radius:8px}.board .top img{height:74px;width:auto;display:block}
 .board .side{display:flex;align-items:center;gap:10px 26px}.board .now{display:grid;justify-items:end;line-height:1.35;color:var(--deep);font-size:15px;white-space:nowrap}.board .now b{font-size:22px;font-weight:900}.board .now small{color:var(--mute);font-size:13px}
 .board .state{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:15px;color:var(--mute);white-space:nowrap}
 .board .state i{width:10px;height:10px;border-radius:50%;background:#b9a5a0}
