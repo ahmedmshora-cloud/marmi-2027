@@ -395,6 +395,41 @@ export function teamForm(x = {}, date = '') {
   p.group = 0; p.list = []; return p;
 }
 
+// ---------- a request to move birds from a seller to a buyer, to be signed by both and by the committee
+// `x`: day and issued (written dates), noun, from and to ({ name, id, p, nat }), birds ({ where: lines, chip, ring }). What is not known is left as a line to write on.
+const EACH = 5;
+export function transferForm(x) {
+  const n = Math.max(1, Math.ceil(x.birds.length / EACH)), many = x.birds.length > 1, saluki = x.noun === 'سلوقي';
+  return Array.from({ length: n }, (_, k) => {
+    const { p } = start(PORTRAIT, 'طلب نقل ملكية', [], { badge: { label: x.day, n: '' }, date: x.issued, page: n > 1 ? `صفحة ${k + 1} من ${n}` : '' }), W = p.w - SIDE * 2, right = p.w - SIDE, mid = p.w / 2, list = x.birds.slice(k * EACH, (k + 1) * EACH), roomy = list.length < 4;
+    const dots = (from, to, y) => p.line(to, y, from, y, GREY, .6), gap = 10, half = (W - gap) / 2; let y = BODY;
+    section(p, SIDE, y, W, 25, saluki ? 'بيانات السلوقي' : many ? 'بيانات الطيور' : 'بيانات الطير'); y += 28;
+    const cols = [['م', 6], ['المسابقة والترتيب في القرعة', 46], ['الشريحة', 26], ['الحجل', 22]], at = columns(cols.map(([head, w]) => ({ head, w })), W + EDGE * 2, right + EDGE);
+    cols.forEach(([t], i) => p.cell(at[i].x, y, at[i].w, 25, t, { fill: SAND, color: MAROON, size: 12 })); y += 25;
+    list.forEach((b, i) => {
+      const cells = [String(k * EACH + i + 1), b.where.join('\n'), b.chip.split(' / ').join('\n'), b.ring], size = [12, 12, 12, 12], lines = cells.map((t, j) => wrap(t, at[j].w - 8, size[j], true)), h = Math.max(roomy ? 36 : 29, ...lines.map(l => l.length * 14.7 + 6));
+      cells.forEach((_, j) => p.cell(at[j].x, y, at[j].w, h, lines[j], { size: size[j], ltr: j > 1, fill: i % 2 ? ZEBRA : '#FFFFFF' })); y += h;
+    });
+    y += 9;
+    // The two parties beside each other: the seller on the right, the buyer on the left.
+    const rows = [['الاسم', 'name'], ['الرقم الشخصي', 'id'], ['الجوال', 'p'], ['الجنسية', 'nat']], rh = roomy ? 33 : 28, sides = [['البائع (المالك السابق)', x.from, right - half], ['المشتري (المالك الجديد)', x.to, SIDE]];
+    for (const [t, who, left] of sides) {
+      section(p, left, y, half, 25, t, t.startsWith('البائع') ? 'section' : 'green');
+      rows.forEach(([name, key], i) => { const top = y + 28 + i * rh, v = who[key] || '', ltr = !/[\u0621-\u064a]/.test(v), room = half - 106; label(p, left + half - 92, top, 92 + EDGE, rh, name, { size: 11.5 }); p.cell(left - EDGE, top, half - 92 + EDGE * 2, rh, v ? [v] : [], { size: v ? fit(v, room, i ? 13 : 13.5, 8) : 12, ltr, color: i ? INK : MAROON }); if (!v) dots(left + half - 106, left + 12, top + rh * .72); });
+    }
+    y += 28 + rows.length * rh + (roomy ? 18 : 14);
+    const what = saluki ? 'السلوقي المبين' : many ? 'الطيور المبينة' : 'الطير المبين', said = `نقر نحن الموقعين أدناه بصحة البيانات المذكورة، وبموافقتنا على نقل ملكية ${what} في هذا الطلب من البائع إلى المشتري بتاريخ ${x.day}، ولا يتغير المكان في القرعة.`;
+    for (const t of wrap(said, W - 8, 13, false)) { p.text(t, right - 4, y + 4, { size: 13, bold: false, align: 'r' }); y += 20; }
+    y += 1; const sh = roomy ? 70 : 60;
+    for (const [t,, left] of sides) { p.rect(left, y, half, sh, '#FFFFFF', LINE, 8); p.text(`توقيع ${t.split(' ')[0]}`, left + half / 2, y + 18, { size: 13, color: MAROON }); dots(left + half - 34, left + 34, y + sh - 15); }
+    y += sh + 9; const H = p.h - 46 - y; p.rect(SIDE, y, W, H, ZEBRA, LINE, 10); section(p, SIDE, y, W, 25, 'اعتماد اللجنة', 'sand');
+    const line = (t, from, to, base) => { p.text(t, from, base, { size: 13, align: 'r' }); dots(from - measure(t, 13, true) - 6, to, base + 2); }, step = Math.min(38, (H - 25) / 3.2); let c = y + 25 + step * .78;
+    for (const [t, r] of [['موافق', right - 14], ['غير موافق', right - 90]]) { p.rect(r - 14, c - 11, 14, 14, '#FFFFFF', GREY, 3); p.text(t, r - 20, c, { size: 13, align: 'r' }); }
+    line('التاريخ:', SIDE + 190, SIDE + 14, c); c += step; line('ملاحظات:', right - 14, SIDE + 14, c); c += step; line('الاسم:', right - 14, mid + 14, c); line('التوقيع والختم:', mid - 2, SIDE + 14, c);
+    p.group = 0; p.list = []; return p;
+  });
+}
+
 export function dataPages(title, heads, rows, o) {
   const size = [PORTRAIT[1], PORTRAIT[0]];
   const cols = heads.map((head, i) => {

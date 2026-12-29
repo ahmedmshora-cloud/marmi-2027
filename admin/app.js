@@ -1,25 +1,25 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261229t';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261229t';
-import { people, pairKey } from './kin.js?v=20261229t';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20261229t';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261229t';
-import { knownBox, calmEnter } from './known.js?v=20261229t';
-import { scan, listen, refIn, digits } from './scan.js?v=20261229t';
-import { check, versionLine } from './fresh.js?v=20261229t';
-import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261229t';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261229t';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261229t';
-import { findings } from './review.js?v=20261229t';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261229t';
-import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261229t';
-import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20261229t';
-import { boxesView } from './boxes.js?v=20261229t';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20261229t';
-import { moveBird } from './move.js?v=20261229t';
-import { openPurse } from './purse.js?v=20261229t';
-import { financeView, leaveFinance } from './finance.js?v=20261229t';
-import { figures, statsView, statsSheets } from './stats.js?v=20261229t';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261229u';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261229u';
+import { people, pairKey } from './kin.js?v=20261229u';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20261229u';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261229u';
+import { knownBox, calmEnter } from './known.js?v=20261229u';
+import { scan, listen, refIn, digits } from './scan.js?v=20261229u';
+import { check, versionLine } from './fresh.js?v=20261229u';
+import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261229u';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261229u';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261229u';
+import { findings } from './review.js?v=20261229u';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261229u';
+import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261229u';
+import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20261229u';
+import { boxesView } from './boxes.js?v=20261229u';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20261229u';
+import { moveBird } from './move.js?v=20261229u';
+import { openPurse } from './purse.js?v=20261229u';
+import { financeView, leaveFinance } from './finance.js?v=20261229u';
+import { figures, statsView, statsSheets } from './stats.js?v=20261229u';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -550,7 +550,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20261229t');
+const office = () => import('./office.js?v=20261229u');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -1357,7 +1357,7 @@ function dealCard() {
     return step(1, 'الطير', false, input, out);
   };
   const theBird = () => step(1, 'الطير وبيانات المالك الحالي', true, ...birds().map(x => h('div', { class: 'deal-side' }, h('b', {}, x.r.n), h('p', { class: 'muted' }, x.comps.map(c => `${nice(c)}، ${placeOf(c, x.k)}`).join(' · ')), h('dl', {}, facts(x.c, x.r).map(([t, v]) => [h('dt', {}, t), h('dd', {}, h('bdi', {}, v))])))),
-    h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn ghost small', onclick: () => { st.keys = []; paint(); } }, 'تغيير الطير')));
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn ghost small', onclick: () => { st.keys = []; st.q = ''; paint(); } }, 'تغيير الطير')));
   const take = x => { st.to = x ? { key: x.key, team: x.team, name: x.name, owner: x.owner[0] || '', id: x.id[0] || '', p: x.p[0] || '', nat: x.nat[0] || '', born: x.born[0] || '', no: x.no[0] || '' } : fresh(st.who || ''); paint(); };
   const fresh = q => { const d = q.replace(/\s/g, ''), digits = /^[\d٠-٩]+$/.test(d); return { key: '', team: !digits && q.trim().startsWith('فريق'), name: digits ? '' : q.trim(), owner: '', id: digits && d.length > 8 ? tidy('الشخصي', d) : '', p: digits && d.length === 8 ? tidy('الجوال', d) : '', nat: '', born: '', no: '' }; };
   const chooseBuyer = () => {
@@ -1380,11 +1380,28 @@ function dealCard() {
       h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn ghost small', onclick: () => { st.to = null; paint(); } }, 'تغيير المشتري')));
     check(); return card;
   };
-  const finish = () => step(3, 'المراجعة والتسجيل', false, h('div', { class: 'fields' }, h('label', {}, 'تاريخ النقل', h('input', { type: 'date', value: st.day ||= today(), max: today(), onchange: e => { st.day = e.target.value || today(); } }))), h('div', { class: 'row' }, button('مراجعة وتسجيل النقل', async () => { await sell(birds(), st); }, 'btn gold big'), button('إلغاء الطلب', cancel, 'btn stop')));
+  const finish = () => step(3, 'المراجعة والتسجيل', false, h('div', { class: 'fields' }, h('label', {}, 'تاريخ النقل', h('input', { type: 'date', value: st.day ||= today(), max: today(), onchange: e => { st.day = e.target.value || today(); } }))), h('div', { class: 'row' }, button('مراجعة وتسجيل النقل', async () => { await sell(birds(), st); }, 'btn gold big'), button('طباعة الطلب', () => { const x = st.to; if (!x.name.trim()) throw new Error(x.team ? 'اكتب اسم الفريق' : 'اكتب اسم المشتري'); requestOf(birds().map(b => ({ day: st.day, comp: b.c.name, k: b.k, chip: chips(b.r).join(' / '), ring: b.r.r || '', from: personOf(b.c, b.r.v), to: { n: x.name, t: x.team ? x.name : '', id: x.id, p: x.p, nat: x.nat } }))); }, 'btn ghost'), button('إلغاء الطلب', cancel, 'btn stop')));
   const done = () => [h('section', { class: 'card' }, h('h2', {}, 'انسجل نقل الملكية'), ...st.done.map(m => h('p', {}, h('bdi', {}, m.chip || m.ring), ': من ', h('b', {}, m.from.n), ' إلى ', h('b', {}, m.to.n))), h('p', { class: 'muted' }, 'دخل في كشف نقل الملكية تحت، وفي كشوف المسابقة بنفس مكانه في القرعة.'),
-    h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn gold', onclick: again }, 'طلب نقل ثاني'), button('مشاركة نصًا', () => shareText(st.done.map(m => [`نقل ملكية ${YEAR}`, `التاريخ: ${dayMonth(m.day)}`, `المسابقة: ${drawPlace(m).replace(/\n/g, '، ')}`, `الشريحة أو الحجل: ${m.chip || m.ring}`, `من: ${m.from.n}`, `إلى: ${m.to.n}`].join('\n')).join('\n\n')), 'btn ghost'), button('تراجع عن النقل', () => undoDeal(...st.done), 'btn ghost')))];
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn gold', onclick: again }, 'طلب نقل ثاني'), button('طباعة الطلب', () => requestOf(st.done), 'btn'), button('مشاركة نصًا', () => shareText(st.done.map(m => [`نقل ملكية ${YEAR}`, `التاريخ: ${dayMonth(m.day)}`, `المسابقة: ${drawPlace(m).replace(/\n/g, '، ')}`, `الشريحة أو الحجل: ${m.chip || m.ring}`, `من: ${m.from.n}`, `إلى: ${m.to.n}`].join('\n')).join('\n\n')), 'btn ghost'), button('تراجع عن النقل', () => undoDeal(...st.done), 'btn ghost')))];
   const parts = () => st.done ? done() : [h('div', { class: 'row between' }, h('h2', {}, 'طلب نقل ملكية'), st.keys.length ? button('إلغاء الطلب', cancel, 'btn stop small') : ''), birds().length ? theBird() : chooseBird(), birds().length ? st.to ? theBuyer() : chooseBuyer() : null, birds().length && st.to ? finish() : null];
   paint(); return box;
+}
+// The request itself on paper: one for a seller and a buyer with all the birds that moved between them in the same request.
+const moveDay = m => (m.day || new Date(+new Date(m.at) + 3 * 36e5).toISOString()).slice(0, 10), pairOf = m => [m.at || '', moveDay(m), m.from.t || m.from.n, m.to.t || m.to.n].join('|');
+function requestPages(moves) {
+  const party = x => ({ name: x.t || x.n || '', id: x.id || '', p: String(x.p || '').replace(/^\+?974(?=\d{8}$)/, ''), nat: x.nat || '' });
+  const bird = m => {
+    const c = DATA.comps.find(x => x.name === m.comp), r = c.full.find(x => m.k ? x.k === m.k : m.chip ? chips(x).includes(m.chip) : x.r === m.ring), all = r ? DATA.comps.filter(x => x.full.some(y => y.k === r.k)) : [c], ring = m.ring || r?.r || '';
+    return { where: all.map(x => `${nice(x)}${r && drawOf(x, 'main') ? `، ${placeOf(x, r.k)}` : ''}`), chip: m.chip || (r ? chips(r).join(' / ') : ''), ring: ring === m.chip ? '' : ring };
+  };
+  const sets = new Map(); for (const m of moves) sets.set(pairOf(m), [...sets.get(pairOf(m)) || [], m]);
+  return [...sets.values()].flatMap(l => transferForm({ day: dateText(moveDay(l[0])), issued: dateText(today()), noun: l.every(m => DATA.comps.find(c => c.name === m.comp).kind === 'saluki') ? 'سلوقي' : 'طير', from: party(l[0].from), to: party(l[0].to), birds: l.map(bird) }));
+}
+function requestOf(moves) {
+  const pages = () => requestPages(moves), title = `طلب نقل ملكية من ${moves[0].from.t || moves[0].from.n} إلى ${moves[0].to.t || moves[0].to.n} ${YEAR}`.replace(/[\\/:*?"<>|_]+/g, ' ');
+  const d = h('dialog', { class: 'ask wide team-form' }, h('h2', {}, 'طلب نقل ملكية'), h('div', { class: 'row' }, button('طباعة', () => { const p = pages(); d.close(); return print(p); }, 'btn big'), button('PDF', () => pdf(pages(), title), 'btn ghost'), waButton(() => [pages(), title]), h('button', { type: 'button', class: 'btn ghost', onclick: () => d.close() }, 'إغلاق')),
+    ...pages().map(p => { const s = h('div', { class: 'sheet' }); s.innerHTML = toSvg(p); return s; }));
+  d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
 }
 const transfersAll = () => [...DATA.transfers || [], ...sealed.moves];
 // What the buyer already has near the bird in every draw it stands in.
@@ -1419,7 +1436,7 @@ async function undoDeal(...list) {
   ui.deal = null; render(); toast('رجع الطير لمالكه السابق');
 }
 function movesPage() {
-  const rows = transfers(), kinds = [['', 'الكل'], ['hadad', 'هدد التحدي'], ['tala', 'الطلع'], ['dawo', 'الدعو'], ['saluki', 'السلوقي']], label = kinds.find(([k]) => k === (ui.moves || ''))[1];
+  const all = transfersAll(), rows = transfers(), kinds = [['', 'الكل'], ['hadad', 'هدد التحدي'], ['tala', 'الطلع'], ['dawo', 'الدعو'], ['saluki', 'السلوقي']], label = kinds.find(([k]) => k === (ui.moves || ''))[1];
   const who = x => [x.t || x.n, [ui.ids !== false && x.id, x.p.replace(/^\+?(974(?=\d{8}$))?/, '')].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
   const cols = [{ head: 'م', w: 5, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, { head: 'المسابقة والترتيب في القرعة', headSize: 10, w: 20, size: 11, get: r => drawPlace(r) }, { head: 'الشريحة أو الحجل', w: 19, size: 10.5, ltr: true, get: r => r.chip || r.ring }, { head: 'المالك السابق', w: 26, size: 11, get: r => who(r.from) }, { head: 'المالك الجديد', w: 26, size: 11, get: r => who(r.to) }, { head: 'تاريخ النقل', headSize: 9.5, w: 12, size: 10.5, get: r => dayMonth(r.day) }];
   const o = { date: dateText(today()), name: '', noun: '', cols }, groups = [{ title: 'كشف نقل الملكية', tab: 'نقل الملكية', ...(ui.moves ? { badge: { label, n: '' } } : {}), rows, foot: `الإجمالي: ${rows.length}` }], name = `كشف نقل الملكية${ui.moves ? ' ' + label : ''} ${YEAR}`, pages = rows.length && sheetPages('tala', 'names', groups, o);
@@ -1428,7 +1445,7 @@ function movesPage() {
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ui.ids !== false, onchange: e => { ui.ids = e.target.checked; render(); } }), 'إظهار الرقم الشخصي'),
       rows.length ? exportsRow('tala', 'names', groups, o, pages, name) : h('p', { class: 'note' }, 'ما في نقل ملكية مسجل هنا.')),
     ...rows.length ? preview(pages) : [],
-    rows.some(r => r.own) && h('section', { class: 'card' }, h('h2', {}, 'المسجل من الموقع'), h('ul', { class: 'log' }, rows.filter(r => r.own).map(r => h('li', {}, h('span', {}, h('b', {}, r.from.t || r.from.n), ' إلى ', h('b', {}, r.to.t || r.to.n), h('small', {}, ` ${[r.chip || r.ring, when(r.at)].join('، ')}`)), me.staff ? null : r.now ? button('تراجع عن النقل', () => undoDeal(r.own), 'btn ghost small') : button('شيله من الكشف', async () => { if (await ask({ title: 'شيل النقل من الكشف', body: 'ينشال السطر من كشف نقل الملكية فقط، واسم المالك الحالي ما يتغير.', yes: 'شيله' })) { await saveSealed(s => { s.moves = s.moves.filter(m => m.at !== r.at || m.k !== r.k); }); render(); } }, 'btn ghost small')))))];
+    rows.length > 0 && h('section', { class: 'card' }, h('h2', {}, 'سجل نقل الملكية'), h('ul', { class: 'log' }, [...rows].reverse().map(r => h('li', {}, h('span', {}, h('b', {}, r.from.t || r.from.n), ' إلى ', h('b', {}, r.to.t || r.to.n), h('small', {}, ` ${[r.chip || r.ring, dateText(r.day.slice(0, 10))].join('، ')}`)), button('طباعة الطلب', () => requestOf(all.filter(m => pairOf(m) === pairOf(r))), 'btn ghost small'), me.staff || !r.own ? null : r.now ? button('تراجع عن النقل', () => undoDeal(r.own), 'btn ghost small') : button('شيله من الكشف', async () => { if (await ask({ title: 'شيل النقل من الكشف', body: 'ينشال السطر من كشف نقل الملكية فقط، واسم المالك الحالي ما يتغير.', yes: 'شيله' })) { await saveSealed(s => { s.moves = s.moves.filter(m => m.at !== r.at || m.k !== r.k); }); render(); } }, 'btn ghost small')))))];
 }
 
 // ---------- what is missing or does not agree, in every competition at once
@@ -1941,7 +1958,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261229t').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261229u').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney();
