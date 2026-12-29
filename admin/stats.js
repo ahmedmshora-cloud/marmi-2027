@@ -45,7 +45,7 @@ const exact = (n, all) => `${all ? (n / all * 100).toFixed(1) : 0}%`.replace('10
 const spanOf = x => !x.from ? 'بدون موعد' : x.from === x.to ? dayText(x.from) : `${dayText(x.from, false)} إلى ${dayText(x.to, false)}`;
 
 // ---------- the page, the same in both logins
-const CSS = `.stx{--s-hadad:light-dark(#a81f4d,#d9557f);--s-dawo:light-dark(#b8801c,#b3801f);--s-tala:light-dark(#128a68,#2f9a7c);--s-saluki:light-dark(#7b5fc4,#8f78d8);--track:light-dark(#efe6da,#3a2f2d);display:grid;gap:16px;line-height:1.5}.stx *{box-sizing:border-box;min-width:0}
+const CSS = `.stx section.show{border:0;border-bottom:4px solid #d3a248;background:linear-gradient(120deg,#4d081d,#7d1132 60%,#5f0c25);min-height:300px}.stx{--s-hadad:light-dark(#a81f4d,#d9557f);--s-dawo:light-dark(#b8801c,#b3801f);--s-tala:light-dark(#128a68,#2f9a7c);--s-saluki:light-dark(#7b5fc4,#8f78d8);--track:light-dark(#efe6da,#3a2f2d);display:grid;gap:16px;line-height:1.5}.stx *{box-sizing:border-box;min-width:0}
 .stx section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;scroll-margin-top:12px}.stx h2{margin:0 0 4px;font-size:23px;font-weight:700}.stx h3{margin:0 0 10px;font-size:18px;font-weight:700}.stx .hint{margin:0 0 14px;color:var(--mute);font-size:16px}
 .stx .hero{background:linear-gradient(120deg,#5f0c25,#8a1538 60%,#a3214a);color:#fff;border:0;border-bottom:4px solid #d3a248;display:grid;grid-template-columns:minmax(200px,1fr) 2.4fr;gap:16px 30px;align-items:center}.stx .hero>div:first-child b{display:block;font-size:clamp(52px,8vw,78px);line-height:1;color:#f6d88f;font-weight:700}.stx .hero>div:first-child span{font-size:20px;font-weight:700}
 .stx .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stx .facts div{background:#ffffff1a;border-radius:13px;padding:11px 14px 8px}.stx .facts b{display:block;font-size:28px;line-height:1.15;font-weight:700}.stx .facts span{font-size:16px}
@@ -84,9 +84,19 @@ const natsPart = (F, note) => { const all = F.nats.reduce((a, x) => a + x[1], 0)
     h('tfoot', {}, h('tr', {}, h('td', {}), h('td', {}, 'المجموع'), F.sources.map(x => h('td', {}, x[1])), h('td', {}, all), h('td', {}, '100%'))))), spread(F.nats, all),
   F.others.map(([t, n, nats]) => h('div', { class: 'other' }, h('h3', {}, `${t}: ${n}`), spread(nats, n))), F.later.length > 0 && h('div', { class: 'later' }, F.later.map(t => h('div', {}, h('b', {}, t), h('span', {}, SOON))))); };
 
+// The show of the competitions, <marmi-show>, the same file as marmi.live. One element is kept, so that a page drawn again leaves it where it is.
+let show;
+function showOf(F) {
+  const own = F.list.filter(x => x.n), later = x => LATER.some(([, is]) => is.test(x.title)), of = k => own.filter(x => x.kind === k && !later(x)), sum = l => l.reduce((n, x) => n + x.n, 0);
+  const acts = [['hadad', 'هدد التحدي', 'dive'], ['tala', 'الطلع', 'rise'], ['dawo', 'الدعو المحلي', 'turn'], ['saluki', 'سباق السلوقي', 'run']].map(([k, title, move]) => { const l = of(k); return { title, value: sum(l), move, items: l.map(x => [x.title.replace(/^(سباق )?السلوقي /, ''), x.n]) }; });
+  const list = [...acts, ...own.filter(later).map(x => ({ title: x.title, value: x.n }))].filter(x => x.value), data = [...list, { title: 'إجمالي المشاركات', value: F.total, line: `في ${plural(own.length, 'مسابقة واحدة', 'مسابقتين', 'مسابقات', 'مسابقة')}`, total: true }];
+  show ||= document.createElement('marmi-show'); import('./show.js?v=20261229v').then(() => { show.data = data; }).catch(() => show.closest('section')?.remove());
+  return list.length > 0 && h('section', { class: 'show' }, show);
+}
+
 export function statsView(F, { note, extra, results = [] } = {}) {
   if (!document.getElementById('stx')) document.head.append(h('style', { id: 'stx' }, CSS));
-  if (!ALL) return h('div', { class: 'stx' }, extra, finalPart(F, note), F.nats.length > 0 && natsPart(F, note));
+  if (!ALL) return h('div', { class: 'stx' }, showOf(F), extra, finalPart(F, note), F.nats.length > 0 && natsPart(F, note));
   const n = Object.fromEntries(F.kinds), rest = F.list.filter(x => x.kind !== 'hadad'), top = Math.max(1, ...rest.map(x => x.n)), H = F.list.find(x => x.kind === 'hadad'), most = Math.max(1, ...F.days.map(d => d[1] + d[2])), busy = F.days.find(d => d[1] + d[2] === most), groups = F.list.reduce((a, x) => a + x.groups, 0);
   const part = (id, title, hint, ...kids) => [id, title, h('section', { id: 'st-' + id }, h('h2', {}, title), hint && h('p', { class: 'hint' }, hint), ...kids)];
   const detail = x => `المشاركون والفرق ${x.people}، المجموعات ${x.groups}، ${spanOf(x)}`;
