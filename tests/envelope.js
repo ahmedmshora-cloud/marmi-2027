@@ -22,6 +22,10 @@ let failed = 0; const ok = (t, x) => { if (!x) failed++; console.log(x ? 'ok' : 
     // What is inside is chosen from a list, and written on every envelope.
     ok('names first', x.sheets.every(s => s.includes('كشف الأسماء'))); ok('three kinds', (await main.locator('.env-kind option').allInnerTexts()).join() === 'كشف الأسماء,كشف التفريغ,قناة الكأس - كشف الأسماء');
     for (const [k, t] of [['taf', 'كشف التفريغ'], ['kass', 'قناة الكأس - كشف الأسماء']]) { await main.locator('.env-kind').selectOption(k); x = await print(); ok(`envelopes: ${t}`, x.sheets.length === 3 && x.sheets.every((s, i) => s.includes(t) && !s.includes('كشف الأسماء') && s.includes(`المجموعة ${i + 1}`))); }
+    // All three together, a group's envelopes one after the other, whatever the list shows.
+    const kinds = ['كشف الأسماء', 'كشف التفريغ', 'قناة الكأس - كشف الأسماء'], together = (x, n) => x.sheets.length === n * 3 && x.photo === 0 && x.sheets.every((s, i) => s.includes(kinds[i % 3]) && s.some(t => / 2027$/.test(t)));
+    x = await print('طباعة جميع الأظرف'); ok('all kinds in one job', together(x, 3) && x.sheets.every((s, i) => s.includes(`المجموعة ${(i / 3 | 0) + 1}`)));
+    const [e] = await Promise.all([p.waitForEvent('download'), main.locator('button:text-is("PDF لجميع الأظرف")').click()]); ok(`file ${e.suggestedFilename()}`, e.suggestedFilename() === 'جميع الأظرف هدد التحدي مرمي 2027.pdf');
     // Size and place are kept, and nothing else changes.
     await main.locator('.env-set summary').click(); await main.locator('.env-set select').selectOption('own'); const set = async (t, v) => { await main.locator(`.env-set label:has-text("${t}") input`).fill(v); await main.locator(`.env-set label:has-text("${t}") input`).press('Tab'); };
     await set('العرض', '250'); await set('الطول', '353'); const at = () => p.evaluate(() => { const t = [...document.querySelectorAll('.preview .sheet text')].find(t => t.textContent === 'هدد التحدي'); return [+t.getAttribute('x'), +t.getAttribute('y')]; }), before = await at(); await set('لليمين', '10'); await set('لتحت', '-5'); const after = await at();
@@ -32,6 +36,7 @@ let failed = 0; const ok = (t, x) => { if (!x) failed++; console.log(x ? 'ok' : 
     await main.locator('button:text-is("كشف الأسماء")').click(); x = await print(); ok('names sheet still A4', x.css.includes('size:A4 portrait') && !(await shot()).some(Boolean));
     // The whole day in one job.
     await visit('enter'); const all = main.locator('button:has-text("طباعة أظرف اليوم")'), n = +(await all.innerText()).match(/\d+/)[0]; await p.evaluate(() => { window.printed = null; }); await all.click(); await p.waitForFunction(() => window.printed); x = await p.evaluate(() => window.printed); ok(`envelopes of the day ${n}`, n > 0 && x.sheets.length === n && x.photo === 0 && x.sheets.every(s => s.includes('قناة الكأس - كشف الأسماء')));
+    await p.evaluate(() => { window.printed = null; }); await main.locator('button:has-text("طباعة جميع الأظرف")').click(); await p.waitForFunction(() => window.printed); ok('all kinds of the day', together(await p.evaluate(() => window.printed), n));
     ok('fits the screen', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await p.context().close();
   }
   console.log(failed ? failed + ' failed' : 'all passed'); process.exit(failed ? 1 : 0);
