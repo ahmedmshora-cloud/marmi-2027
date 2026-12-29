@@ -274,3 +274,6 @@ main:not(.pg) .pg-no{display:none!important}
 .ct-box:nth-child(2)::after{animation-delay:.18s}.ct-box:nth-child(3)::after{animation-delay:.36s}.ct-box:nth-child(4)::after{animation-delay:.54s}
 @keyframes ct-shine{0%,72%{transform:translateX(320%)}100%{transform:translateX(-160%)}}
 .ct-in b{animation:ct-pop .8s cubic-bezier(.2,1.3,.4,1)}@keyframes ct-pop{from{transform:scale(.6);opacity:0}}}
+
+/* every bird of one participant or team */
+.who-list{display:grid;gap:8px}.who-list button{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:50px;padding:8px 14px;border:1.5px solid #e6dacb;border-radius:12px;background:#fff;color:var(--ink);text-align:start;font:inherit;cursor:pointer}.who-list button:hover{background:#faf1f3}.who-list [aria-pressed=true]{border-color:var(--mar);background:#fbf1f3}.who-list span{flex:none;color:#6d5148;font-size:15.5px}

@@ -133,9 +133,9 @@ export async function sheetsXlsx(ExcelJS, kind, type, groups, o, plans) {
 }
 export async function dataXlsx(ExcelJS, parts, o) {
   const b = await book(ExcelJS);
-  for (const { name, title, heads, rows } of parts) {
+  for (const { name, title, sub, heads, rows } of parts) {
     const widths = heads.map((h, i) => Math.min(44, Math.max(10, h.length + 4, ...rows.map(r => String(r[i] ?? '').length + 3))));
-    const info = { count: rows.length, w: Math.min(FLAT, widths.reduce((n, w) => n + w * 7 + 5, 0) * .75) }; await b.add(headKey(title, info), () => headPicture(title, info, Math.max(550.28, info.w)));
+    const info = { count: rows.length, ...(sub ? { sub } : {}), w: Math.min(FLAT, widths.reduce((n, w) => n + w * 7 + 5, 0) * .75) }; await b.add(headKey(title, info), () => headPicture(title, info, Math.max(550.28, info.w)));
     const ws = begin(b, name, title, heads, widths, { ...o, info }, true);
     rows.forEach((row, i) => {
       row.forEach((v, j) => { const c = ws.getCell(6 + i, j + 1); c.value = v || null; c.numFmt = '@'; c.font = font(11, false); c.border = box; c.alignment = mid; if (i % 2) c.fill = fill(ZEB); });

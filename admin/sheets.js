@@ -60,7 +60,7 @@ export const BADGE = MAROON, BADGE_NO = '#FFFFFF';
 // The size at which a text stands on one line of width `w`, not under `least`.
 const fit = (t, w, size, least = 7) => { while (size > least && measure(t, size, true) > w) size -= .25; return size; };
 // The head of a page: the festival's name over the feather, the Marmi logo, and the band with the group, the title and the counts.
-function headOf(p, W, title, { badge, facts = [], count, mark }) {
+function headOf(p, W, title, { badge, facts = [], count, countName = 'العدد', sub, mark }) {
   const right = SIDE + W, px = .75;
   let x = right; for (const [t, c] of [[FEST1, MAROON], [FEST2, '#A8752A']]) { p.text(t, x, TOP + 24, { size: 18.75, color: c, align: 'r' }); x -= measure(t + ' ', 18.75, true); }
   p.image('feather', right - 283.5, TOP + 32, 283.5, 20.5); p.image('marmi', SIDE, TOP + 1, 57 * IMAGES.marmi[1], 57);
@@ -69,7 +69,7 @@ function headOf(p, W, title, { badge, facts = [], count, mark }) {
   const ed = SIDE + 61 * px, l = measure('مرمي ', 17, true), m = l + measure('2027', 17, true);
   p.text('مرمي', ed + m / 2, y + 40, { size: 17, color: '#FFFFFF', align: 'r' }); p.text('2027', ed + m / 2 - l, y + 40, { size: 17, color: '#F6D88F', align: 'r' }); p.text('النسخة 18', ed, y + 60, { size: 15, color: '#F6E3B8' });
   // the group, the day or the number of rows, on the right
-  const at = right - 56, gold = '#F6D88F', b = badge || (mark ? { label: mark, n: '' } : { label: 'العدد', n: count });
+  const at = right - 56, gold = '#F6D88F', b = badge || (mark ? { label: mark, n: '' } : { label: countName, n: count });
   if (b.n !== '' && b.n != null) { p.text(b.label, at, y + 27, { size: fit(b.label, 100, 13.5), color: '#FFFFFF' }); p.text(b.n, at, y + 64, { size: fit(String(b.n), 78, 40), color: gold }); }
   else {
     const day = b.label.match(/^(\S+) (\d+ \S+) (\d{4})$/), lines = day ? day.slice(1) : wrap(b.label, 92, 15, true), step = lines.length > 2 ? 21 : 23, size = lines.length > 2 ? 15 : 17;
@@ -78,8 +78,9 @@ function headOf(p, W, title, { badge, facts = [], count, mark }) {
   // the title, on one line or two, and under it the counts
   const from = SIDE + 183 * px, to = right - 205 * px, mid = (from + to) / 2, room = to - from, wide = room + (facts.length ? 44 * px : 0); let size = fit(title, wide, 22.5, 13.5), lines = [title]; // over the counts the feathers stand further apart
   if (measure(title, size, true) > wide) { size = facts.length ? 14 : 15.5; lines = wrap(title, room, size, true); }
-  const top = facts.length ? (lines.length > 1 ? 15 : 26) : HERO / 2 + size * .34 - (lines.length - 1) * size * .6;
+  const top = sub ? HERO / 2 + size * .34 - (lines.length - 1) * size * .6 - 10 : facts.length ? (lines.length > 1 ? 15 : 26) : HERO / 2 + size * .34 - (lines.length - 1) * size * .6;
   lines.forEach((t, i) => p.text(t, mid, y + top + i * size * 1.15, { size, color: '#FFFFFF' }));
+  if (sub) p.text(sub, mid, y + top + (lines.length - 1) * size * 1.15 + 22, { size: fit(sub, room, 12.5), color: '#F6E3B8' }); // a line under the title: what the sheet is, when the title itself is a name
   if (facts.length) strip(p, to, y + 37, room, facts);
 }
 // The number of birds in a light tile, then the repeats and every nationality: the number over its name, on two lines beside it when there are many.
@@ -123,6 +124,7 @@ function start(size, title, cols, footer) {
   const p = new Page(size), W = p.w - SIDE * 2, right = p.w - SIDE; let y = BODY;
   headOf(p, W, title, footer);
   if (footer.tiles) { tiles(p, y, W, footer.tiles); y += TILES; }
+  if (footer.lead) y = footer.lead(p, y); // a sheet's own block above its table
   const xs = columns(cols, W + EDGE * 2, right + EDGE), hh = cols.length ? headHeight(cols, xs) : 0;
   cols.forEach((c, i) => { const { x, w } = xs[i]; p.rect(x + EDGE, y, w - EDGE * 2, hh - 1.5, LINE, null, 6); p.rect(x + EDGE, y, w - EDGE * 2, hh - 3, MAROON, null, 6); const s = headSize(c, w), l = wrap(c.head, w - 5, s, true); l.forEach((t, k) => p.text(t, x + w / 2, y + (hh - 3) / 2 + s * .33 + (k - (l.length - 1) / 2) * 13.5, { size: s, color: '#FFFFFF' })); });
   const fy = p.h - 36;
@@ -438,7 +440,8 @@ export async function picture(p, w, h, k = 2.6, type = 'image/png') {
 // The whole head of a page, `w` wide on paper, as one picture: Excel and Word show it above the table.
 export const HEAD = BRAND + 7.5 + HERO + 3;
 export const headPicture = (title, facts, w = PORTRAIT[0] - SIDE * 2) => { const p = new Page([w, HEAD]); headOf(p, w, title, facts); for (const o of p.ops) { o.x -= SIDE; o.y -= TOP; } return picture(p, w, HEAD); };
-export { factsOf, fit, PORTRAIT };
+export { factsOf, fit, PORTRAIT, Page, start };
+export const FRAME = { size: PORTRAIT, side: SIDE, W: PORTRAIT[0] - SIDE * 2, body: BODY, foot: PORTRAIT[1] - FOOT };
 export const sectionPicture = (title, look, h = 25, w = PORTRAIT[0] - SIDE * 2) => { const p = new Page([w, h]); section(p, 0, 0, w, h, title, look); return picture(p, w, h); };
 
 // ---------- PDF
