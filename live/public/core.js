@@ -52,7 +52,7 @@ export function publicRace(race) {
     // Who goes through is known only when everybody has run. A tie on the last place takes them all.
     if (race.pubDone && !final) for (const r of rows) r.q = r.place <= kind.through;
   } else rows.sort((a, b) => (a.w || 9) - (b.w || 9) || b.q - a.q || a.n - b.n);
-  return { id: race.id, date: race.date, period: race.period, comp: race.comp, kind: race.kind, group: race.group, groups: race.groups, stage: race.stage, count: race.entries.length, done: !!race.pubDone, at: race.at || '', rows };
+  return { id: race.id, date: race.date, period: race.period, come: race.come || '', comp: race.comp, kind: race.kind, group: race.group, groups: race.groups, stage: race.stage, count: race.entries.length, done: !!race.pubDone, at: race.at || '', rows };
 }
 // The draw: who takes part, where and when. Everything of the draw sheet, and no results.
 export const publicDraw = races => races.filter(r => r.entries.length).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : order(a, b)).map(r => ({ id: r.id, date: r.date, period: r.period, come: r.come || '', comp: r.comp, group: r.group, groups: r.groups, stage: r.stage, rows: r.entries.map(e => ({ n: e.n, name: e.name, ring: e.ring || '', chip: e.chip || '', ...(e.bird && { bird: e.bird }) })) }));
@@ -65,3 +65,11 @@ export const summary = (date, races, events = []) => ({ date, comps: [...new Set
 export const qatarDay = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Qatar' }).format(now);
 // Today when it has a programme, otherwise the next day that has one, otherwise the last.
 export const startDay = (days, today) => (days.find(d => d.date >= today) || days.at(-1))?.date || today;
+// What the broadcast link of the committee head points to. Only YouTube is played inside the page. Instagram, TikTok and the rest open in their own app.
+export function castOf(link) {
+  let u; try { u = new URL(String(link || '').trim()); } catch { return null; }
+  if (u.protocol !== 'https:' || u.username) return null;
+  const at = u.hostname.replace(/^(www|m)\./, ''), id = at === 'youtu.be' ? u.pathname.slice(1).split('/')[0] : at === 'youtube.com' ? u.searchParams.get('v') || u.pathname.match(/^\/(?:live|embed)\/([^/]+)/)?.[1] : '';
+  const app = { 'instagram.com': 'إنستجرام', 'youtube.com': 'يوتيوب', 'youtu.be': 'يوتيوب', 'tiktok.com': 'تيك توك', 'facebook.com': 'فيسبوك', 'fb.watch': 'فيسبوك', 'x.com': 'إكس', 'snapchat.com': 'سناب شات' }[at] || '';
+  return { link: u.href, app, id: /^[\w-]{11}$/.test(id || '') ? id : '' };
+}
