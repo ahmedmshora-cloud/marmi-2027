@@ -1,0 +1,120 @@
+// marmi.live: serves the pages, keeps the results in one durable object, and sends every published result to all open pages at once.
+import { DurableObject } from 'cloudflare:workers';
+import { putTitle, dropTitle, emptySeason, checkYear, groupOf } from './public/seasons.js';
+import { enter, close, approve, publicRace, waiting, order, summary, qatarDay, startDay, Wrong } from './public/core.js';
+
+const json = (x, status = 200, headers = {}) => new Response(JSON.stringify(x), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
+const DAY = /^\d{4}-\d\d-\d\d$/;
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === '/ws' || url.pathname.startsWith('/api/')) return env.BOARD.get(env.BOARD.idFromName('marmi')).fetch(request);
+    return env.ASSETS.fetch(request);
+  },
+};
+
+const bytes = s => new TextEncoder().encode(s), hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+const sign = async (key, text) => hex(await crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', bytes(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), bytes(text)));
+const equal = async (key, a, b) => await sign(key, a) === await sign(key, b);
+
+export class Board extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env); this.sql = ctx.storage.sql;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS races (id TEXT PRIMARY KEY, date TEXT, doc TEXT); CREATE INDEX IF NOT EXISTS by_date ON races (date); CREATE TABLE IF NOT EXISTS events (date TEXT, period TEXT, title TEXT); CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT); CREATE TABLE IF NOT EXISTS tries (ip TEXT, at INTEGER); CREATE TABLE IF NOT EXISTS seasons (year TEXT PRIMARY KEY, doc TEXT)');
+    // The key that signs the logins is made here once and never leaves.
+    this.sql.exec("INSERT OR IGNORE INTO meta VALUES ('key', ?)", crypto.randomUUID() + crypto.randomUUID()); this.key = this.sql.exec("SELECT v FROM meta WHERE k = 'key'").one().v;
+    // Answered without waking the object, so quiet hours cost nothing.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+  races(date) { return this.sql.exec('SELECT doc FROM races WHERE date = ?', date).toArray().map(x => JSON.parse(x.doc)).sort(order); }
+  race(id) { const x = this.sql.exec('SELECT doc FROM races WHERE id = ?', id).toArray()[0]; if (!x) throw new Wrong('المجموعة غير موجودة'); return JSON.parse(x.doc); }
+  save(r) { this.sql.exec('INSERT OR REPLACE INTO races (id, date, doc) VALUES (?, ?, ?)', r.id, r.date, JSON.stringify(r)); }
+  events(date) { return this.sql.exec('SELECT period, title FROM events WHERE date = ?', date).toArray(); }
+  // Direct unless the committee head's approval was asked for.
+  get direct() { return this.sql.exec("SELECT v FROM meta WHERE k = 'mode'").toArray()[0]?.v !== 'approve'; }
+  days(year) { return this.sql.exec('SELECT date FROM races WHERE date LIKE ?1 UNION SELECT date FROM events WHERE date LIKE ?1 ORDER BY date', `${year}-%`).toArray().map(({ date }) => summary(date, this.races(date), this.events(date).map(e => e.title))); }
+  years() { return this.sql.exec('SELECT DISTINCT substr(date, 1, 4) AS y FROM races ORDER BY y DESC').toArray().map(x => x.y); }
+  view(date) {
+    const today = qatarDay(), years = this.years(), year = date?.slice(0, 4) || (years.includes(today.slice(0, 4)) ? today.slice(0, 4) : years[0] || today.slice(0, 4)), days = this.days(year);
+    const day = DAY.test(date || '') ? date : startDay(days, today);
+    return { type: 'day', today, years, year, days, date: day, races: this.races(day).map(publicRace), events: this.events(day) };
+  }
+  checkSeason(s) { checkYear(s.year); if (!Array.isArray(s.titles) || !s.reg) throw new Wrong('ملف السنة غير صحيح'); }
+  season(year) { const x = this.sql.exec('SELECT doc FROM seasons WHERE year = ?', year).toArray()[0]; return x ? JSON.parse(x.doc) : emptySeason(year); }
+  keep(s) { this.sql.exec('INSERT OR REPLACE INTO seasons VALUES (?, ?)', s.year, JSON.stringify(s)); for (const ws of this.ctx.getWebSockets()) try { ws.send('{"type":"archive"}'); } catch { /* already gone */ } }
+  // The recorded years, with every final that closed on the live board. What was recorded by hand wins.
+  archive() {
+    const years = new Set([...this.sql.exec('SELECT year FROM seasons').toArray().map(x => x.year), ...this.years()]);
+    return { seasons: [...years].sort().reverse().map(y => {
+      const s = this.season(y), has = new Set(s.titles.map(t => t.comp)), ends = this.sql.exec("SELECT doc FROM races WHERE date LIKE ? AND json_extract(doc, '$.stage') = 'final'", `${y}-%`).toArray().map(x => publicRace(JSON.parse(x.doc))).filter(r => r.done && !has.has(r.comp));
+      for (const r of ends) { const rows = r.rows.filter(x => x.w || x.place <= 3).map(x => ({ w: x.w || x.place, name: x.name, v: r.kind === 'dawo' ? x.t : '', ring: x.ring })).slice(0, 3); if (rows.length) s.titles.push({ comp: r.comp, group: groupOf(r.comp), unit: rows[0].v ? 's' : '', rows }); }
+      return s;
+    }) };
+  }
+  tell(race) {
+    const text = JSON.stringify({ type: 'race', race: publicRace(race), day: summary(race.date, this.races(race.date), this.events(race.date).map(e => e.title)) });
+    for (const ws of this.ctx.getWebSockets()) try { ws.send(text); } catch { /* already gone */ }
+  }
+
+  async token(role, until) { return `${role}.${until}.${await sign(this.key + (role === 'head' ? this.env.HEAD_CODE : this.env.ENTRY_CODE), `${role}.${until}`)}`; }
+  async role(request) {
+    const t = (request.headers.get('cookie') || '').match(/(?:^|;\s*)marmi=([\w.]+)/)?.[1], [role, until] = (t || '').split('.');
+    return ['entry', 'head'].includes(role) && +until > Date.now() && await equal(this.key, t, await this.token(role, until)) ? role : null;
+  }
+  async login(request, code) {
+    const { HEAD_CODE, ENTRY_CODE } = this.env, SESSION_KEY = this.key; if (!HEAD_CODE || !ENTRY_CODE || HEAD_CODE === ENTRY_CODE) return json({ error: 'الرموز لم تُضبط على الخادم بعد' }, 503);
+    const ip = request.headers.get('cf-connecting-ip') || '-', since = Date.now() - 15 * 60e3; this.sql.exec('DELETE FROM tries WHERE at < ?', since);
+    if (this.sql.exec('SELECT count(*) AS n FROM tries WHERE ip = ?', ip).one().n >= 8) return json({ error: 'محاولات كثيرة. جرّب بعد ربع ساعة' }, 429);
+    const given = String(code || ''), role = await equal(SESSION_KEY, given, HEAD_CODE) ? 'head' : await equal(SESSION_KEY, given, ENTRY_CODE) ? 'entry' : null;
+    if (!role) { this.sql.exec('INSERT INTO tries VALUES (?, ?)', ip, Date.now()); return json({ error: 'الرمز غير صحيح' }, 401); }
+    return json({ role }, 200, { 'set-cookie': `marmi=${await this.token(role, Date.now() + 40 * 864e5)}; Path=/; Max-Age=${40 * 86400}; HttpOnly; Secure; SameSite=Strict` });
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url), at = url.pathname, date = url.searchParams.get('d');
+    if (at === '/ws') {
+      if (request.headers.get('upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });
+      const [client, server] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(server); server.send(JSON.stringify(this.view(date)));
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    if (at === '/api/day' && request.method === 'GET') return json(this.view(date));
+    if (at === '/api/archive' && request.method === 'GET') return json(this.archive());
+    try {
+      if (request.method !== 'GET' && !(request.headers.get('content-type') || '').startsWith('application/json')) return json({ error: 'json only' }, 415);
+      const body = request.method === 'GET' ? {} : await request.json();
+      if (at === '/api/login') return await this.login(request, body.code);
+      const role = await this.role(request); if (!role) return json({ error: 'سجّل الدخول أولًا' }, 401);
+      const head = role === 'head', now = new Date().toISOString(), how = { direct: this.direct, at: now }, full = r => ({ role, direct: this.direct, race: r });
+      if (at === '/api/desk') { const v = this.view(date); return json({ role, direct: this.direct, today: v.today, date: v.date, days: v.days, races: this.races(v.date) }); }
+      if (at === '/api/enter') { const r = enter(this.race(body.id), body, how); this.save(r); if (how.direct) this.tell(r); return json(full(r)); }
+      if (at === '/api/close') { const r = close(this.race(body.id), body.done, how); this.save(r); if (how.direct) this.tell(r); return json(full(r)); }
+      if (!head) return json({ error: 'هذه الخطوة لرئيس اللجنة' }, 403);
+      if (at === '/api/approve') { const r = this.race(body.id); if (waiting(r)) { approve(r, now); this.save(r); this.tell(r); } return json(full(r)); }
+      if (at === '/api/mode') { this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('mode', ?)", body.direct ? 'direct' : 'approve'); return json({ role, direct: this.direct }); }
+      if (at === '/api/title') { const s = this.season(checkYear(body.year)); this.keep(body.drop ? dropTitle(s, body.drop) : putTitle(s, body.title || {}, body.was)); return json(this.archive()); }
+      // A prepared file: the draw of a year, or the recorded years.
+      if (at === '/api/file') { if (Array.isArray(body.races)) { const x = this.program(body); return json({ said: `رُفعت ${x.races} مجموعة`, kept: x.kept }); } if (!Array.isArray(body.seasons)) throw new Wrong('الملف غير معروف'); for (const s of body.seasons) this.checkSeason(s); for (const s of body.seasons) this.keep({ ...s, year: String(s.year) }); return json({ said: `رُفعت نتائج ${body.seasons.length} سنوات`, kept: [] }); }
+      if (at === '/api/season') { this.checkSeason(body); this.keep({ ...body, year: String(body.year) }); return json(this.archive()); }
+      if (at === '/api/program') return json(this.program(body));
+      return json({ error: 'not found' }, 404);
+    } catch (e) { if (e instanceof Wrong) return json({ error: e.message }, 400); if (e instanceof SyntaxError) return json({ error: 'bad json' }, 400); throw e; }
+  }
+  // A new draw for one year. Results follow the bird, not its number, and a group or a bird with results is never dropped.
+  program({ year, races, events = [] }) {
+    if (!/^\d{4}$/.test(year) || !Array.isArray(races) || races.some(r => !r.id || !DAY.test(r.date) || !r.date.startsWith(year) || !Array.isArray(r.entries))) throw new Wrong('ملف البرنامج غير صحيح');
+    return this.ctx.storage.transactionSync(() => {
+      const old = new Map(this.sql.exec('SELECT doc FROM races WHERE date LIKE ?', `${year}-%`).toArray().map(x => { const r = JSON.parse(x.doc); return [r.id, r]; })), kept = [];
+      for (const r of races) {
+        const was = old.get(r.id); old.delete(r.id); const has = new Set(r.entries.map(e => e.k)), lost = (was?.entries || []).filter(e => !has.has(e.k) && (was.marks[e.k] || was.pub[e.k]));
+        if (lost.length) kept.push(...lost.map(e => `${r.comp} ${r.group}: ${e.name}`));
+        this.save({ ...r, entries: [...r.entries, ...lost], marks: was?.marks || {}, pub: was?.pub || {}, done: was?.done || false, pubDone: was?.pubDone || false, at: was?.at || '' });
+      }
+      for (const r of old.values()) if (Object.keys(r.marks).length || Object.keys(r.pub).length) kept.push(`${r.comp} ${r.group}`); else this.sql.exec('DELETE FROM races WHERE id = ?', r.id);
+      this.sql.exec('DELETE FROM events WHERE date LIKE ?', `${year}-%`); for (const e of events) this.sql.exec('INSERT INTO events VALUES (?, ?, ?)', e.date, e.period, e.title);
+      return { races: races.length, kept };
+    });
+  }
+  webSocketMessage() {}
+  webSocketClose(ws) { try { ws.close(); } catch { /* closed */ } }
+}

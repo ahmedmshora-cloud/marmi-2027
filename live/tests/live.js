@@ -1,0 +1,53 @@
+// The whole way: the real server, the entry screen on a phone, and two visitors watching. All names are made up.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const port = 8799, at = `http://localhost:${port}`, dir = mkdtempSync('/tmp/marmi-live-');
+const server = spawn('npx', ['wrangler', 'dev', '--port', port, '--persist-to', dir, '--var', 'ENTRY_CODE:entry-test', '--var', 'HEAD_CODE:head-test'], { detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
+let log = ''; server.stdout.on('data', x => { log += x; }); server.stderr.on('data', x => { log += x; });
+let browser;
+try {
+  for (let i = 0; ; i++) { try { if ((await fetch(at + '/api/day')).ok) break; } catch { /* starting */ } if (i > 80) throw new Error('server did not start\n' + log); await new Promise(r => setTimeout(r, 500)); }
+  const post = (path, body, cookie = '') => fetch(at + path, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(body) });
+  const entries = (p, n, ring) => Array.from({ length: n }, (_, i) => ({ k: p + i, n: i + 1, name: `متسابق تجريبي ${p}${i + 1}`, ring: ring ? `QA${i}` : '' }));
+  const program = { year: '2027', events: [], races: [{ id: 'd', date: '2027-01-02', period: 'am', comp: 'دعو تجريبي', kind: 'dawo', group: 1, groups: 1, stage: 'first', entries: entries('d', 4, true) }, { id: 'h', date: '2027-01-02', period: 'pm', comp: 'هدد التحدي', kind: 'hadad', group: 3, groups: 25, stage: 'first', entries: entries('h', 5) }] };
+  assert.equal((await post('/api/program', program)).status, 401); assert.equal((await post('/api/login', { code: 'no' })).status, 401);
+  const cookie = async code => (await post('/api/login', { code })).headers.get('set-cookie').split(';')[0], head = await cookie('head-test'), clerk = await cookie('entry-test');
+  assert.equal((await post('/api/program', program, clerk)).status, 403); assert.deepEqual(await (await post('/api/program', program, head)).json(), { races: 2, kept: [] });
+  assert.equal((await post('/api/mode', { direct: false }, clerk)).status, 403); assert.equal((await post('/api/enter', { id: 'd', k: 'd0', t: '1' }, clerk.replace('entry', 'head'))).status, 401);
+
+  browser = await chromium.launch(); const problems = [], open = async (path, o) => { const p = await (await browser.newContext(o)).newPage(); p.on('pageerror', e => problems.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/40[01]/.test(m.text())) problems.push(m.text()); }); await p.goto(at + path); return p; };
+  const phone = { viewport: { width: 390, height: 844 } }, a = await open('/2027/01-02', phone), b = await open('/2027/01-02'), e = await open('/entry', phone);
+  await a.getByText('مباشر', { exact: true }).waitFor(); await b.getByText('مباشر', { exact: true }).waitFor();
+  await e.getByLabel('رمز الدخول').fill('entry-test'); await e.getByRole('button', { name: 'دخول' }).click(); await e.locator('#desk-day').selectOption('2027-01-02');
+  await e.getByRole('button', { name: /دعو تجريبي/ }).click(); await e.locator('#td2').fill('21'); await e.locator('#td1').fill('19525');
+  const t0 = Date.now(); await e.locator('#td1').press('Enter'); await Promise.all([a, b].map(p => p.locator('.race .num', { hasText: '19.525' }).waitFor())); const ms = Date.now() - t0;
+  assert.equal(await e.locator('#td2').inputValue(), '21', 'what is half typed elsewhere stays'); assert.equal(await e.locator('#td1').inputValue(), '19.525');
+  // With approval, the public waits for the head.
+  await post('/api/mode', { direct: false }, head); await e.locator('#td2').fill('18000'); await e.locator('#td2').press('Enter'); await e.getByText('بانتظار الاعتماد، لم تظهر للجمهور').waitFor(); assert.equal(await a.locator('.race .num', { hasText: '18.000' }).count(), 0);
+  assert.equal((await post('/api/approve', { id: 'd' }, clerk)).status, 403); await post('/api/approve', { id: 'd' }, head); await a.locator('.race .num', { hasText: '18.000' }).waitFor(); assert.match(await a.locator('.race li').first().innerText(), /d3/);
+  // A new draw keeps the results with the bird.
+  program.races[0].entries.reverse().forEach((x, i) => { x.n = i + 1; }); await post('/api/program', program, head); const day = await (await fetch(at + '/api/day?d=2027-01-02')).json(); assert.equal(day.races.find(r => r.id === 'd').rows[0].name, 'متسابق تجريبي d3'); assert.ok(!JSON.stringify(day).includes('"k"'));
+  await b.goto(at + '/2027'); await b.getByRole('button', { name: /السبت 2 يناير/ }).click(); await b.getByRole('heading', { name: 'نتائج السبت 2 يناير' }).waitFor(); assert.ok(b.url().endsWith('/2027/01-02'));
+  // The archive: recorded on the phone by the head, seen by whoever has the page open.
+  await post('/api/season', { year: '2026', titles: [], reg: { 'هدد التحدي': 5, 'دعو تجريبي': 9 } }, head); await post('/api/season', { year: '2027', titles: [], reg: { 'هدد التحدي': 7, 'دعو تجريبي': 4 } }, head);
+  assert.equal((await post('/api/title', { year: '2025', title: { comp: 'x', rows: [{ w: 1, name: 'y' }] } }, clerk)).status, 403);
+  await b.getByRole('link', { name: 'الأبطال' }).click(); assert.ok(b.url().endsWith('/champions')); const f = await open('/entry', phone); await f.getByLabel('رمز الدخول').fill('head-test'); await f.getByRole('button', { name: 'دخول' }).click();
+  await f.getByRole('button', { name: /نتائج السنوات والأبطال/ }).click(); await f.getByLabel('السنة').selectOption('2025'); await f.getByRole('button', { name: 'إضافة نتيجة في 2025' }).click();
+  await f.locator('#p-comp').fill('دعو تجريبي'); for (const [w, n, v] of [[1, 'بطل أول', '17.5'], [2, 'بطل ثاني', '17.2']]) { await f.locator(`#p-n${w}`).fill(n); await f.locator(`#p-v${w}`).fill(v); }
+  await f.getByRole('button', { name: 'حفظ ونشر' }).click(); await f.getByText('ترتيب المراكز لا يطابق التوقيت أو الدرجة').waitFor(); assert.equal(await f.locator('#p-n2').inputValue(), 'بطل ثاني');
+  await f.locator('#p-v2').fill('17.9'); await f.getByRole('button', { name: 'حفظ ونشر' }).click(); await f.getByText('حُفظت نتيجة دعو تجريبي 2025').waitFor(); await b.getByRole('button', { name: '2025' }).click(); await b.getByText('بطل أول').waitFor();
+  await b.locator('#find').fill('بطل ثانى'); await b.locator('.people').getByText('المركز الثاني').waitFor(); await b.getByRole('link', { name: 'الإحصائيات' }).click(); await b.getByRole('heading', { name: 'كل بطولة بين 2026 و2027' }).waitFor();
+  // The prepared files go in through the entry screen.
+  await f.getByRole('button', { name: 'رجوع' }).click(); await f.locator('#desk-file').setInputFiles({ name: 'p.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(program)) }); await f.getByText('رُفعت 2 مجموعة').waitFor(); assert.equal((await post('/api/file', program, clerk)).status, 403);
+  await f.locator('#desk-file').setInputFiles({ name: 's.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ seasons: [{ year: '2024', titles: [], reg: { 'هدد التحدي': 3 } }] })) }); await f.getByText('رُفعت نتائج 1 سنوات').waitFor();
+  // A final that closes on the live board becomes that year's champions.
+  await post('/api/mode', { direct: true }, head); program.races.push({ id: 'z', date: '2027-01-17', period: 'am', comp: 'دعو النهائي التجريبي', kind: 'dawo', group: 1, groups: 1, stage: 'final', entries: entries('z', 3) }); await post('/api/program', program, head);
+  for (const [k, t] of [['z0', '18000'], ['z1', '17000']]) await post('/api/enter', { id: 'z', k, t }, clerk); await post('/api/close', { id: 'z', done: true }, clerk);
+  assert.equal((await (await fetch(at + '/api/archive')).json()).seasons[0].titles[0].rows[0].name, 'متسابق تجريبي z2');
+  for (const p of [a, e, f]) assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
+  for (let i = 0; i < 8; i++) await post('/api/login', { code: 'x' }); assert.equal((await post('/api/login', { code: 'x' })).status, 429);
+  assert.deepEqual(problems, []); console.log(`live ok: a result reached both visitors ${ms} ms after Enter`);
+} finally { await browser?.close(); process.kill(-server.pid); }

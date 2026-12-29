@@ -1,0 +1,63 @@
+// The public page: one day at a time, and every published result as it arrives.
+import { h, dayName, dayText, PERIOD, raceTitle, clock, masthead } from './ui.js';
+import { order } from './core.js';
+const PLACE = ['', 'الأول', 'الثاني', 'الثالث'], SHORT = 10;
+
+export function board(root, { go = () => {}, logo } = {}) {
+  let v = null, live = false, year = false, fresh = new Set(), open = new Set(), strip = 0;
+  const newest = () => v.races.flatMap(r => r.rows.map(x => ({ r, x }))).sort((a, b) => a.x.at < b.x.at ? 1 : -1)[0];
+  function row(r, x) {
+    const win = x.w || r.stage === 'final' && x.place <= 3 && x.place;
+    return h('li', { class: [win && 'win', fresh.has(r.id + x.n) && 'fresh'].filter(Boolean).join(' ') }, h('b', {}, win || x.place || (x.q ? '✓' : '')),
+      h('span', { class: 'who' }, x.name, x.ring && h('small', {}, 'الحجل: ', h('span', { class: 'num' }, x.ring))),
+      h('span', { class: 'end-side' }, x.t && h('span', { class: 'num' }, x.t), x.w ? h('span', { class: 'q' }, `المركز ${PLACE[x.w]}`) : x.q && h('span', { class: 'q' }, 'متأهل')));
+  }
+  function card(r) {
+    const all = open.has(r.id) || r.rows.length <= SHORT + 2, rows = all ? r.rows : r.rows.slice(0, SHORT);
+    return h('section', { class: 'race' }, h('header', {}, h('h3', {}, raceTitle(r)), h('span', { class: 'tag ' + (r.done ? 'end' : r.rows.length ? 'go' : '') }, r.done ? 'انتهت' : r.rows.length ? 'جارية الآن' : `${r.count} مشاركًا`)),
+      r.rows.length ? h('ol', {}, rows.map(x => row(r, x))) : h('p', { class: 'none' }, r.done ? 'لا يوجد متأهلون في هذه المجموعة' : 'لم تُعلن نتائج بعد'),
+      !all && h('button', { class: 'more', onclick: () => { open.add(r.id); draw(); } }, `عرض كل النتائج (${r.rows.length})`));
+  }
+  function day() {
+    const n = newest(), list = [...v.races].sort(order), parts = ['am', 'pm'].map(p => [p, list.filter(r => r.period === p), v.events.filter(e => e.period === p)]).filter(x => x[1].length || x[2].length);
+    return [h('div', { class: 'hero' }, h('div', { class: 'wrap' }, h('h1', {}, `نتائج ${dayName(v.date)} ${dayText(v.date)}`),
+      h('div', { class: 'latest', 'aria-live': 'polite' }, n ? [h('small', {}, `آخر نتيجة أُعلنت، ${clock(n.x.at)}`), h('strong', {}, n.x.name), h('div', {}, h('span', {}, raceTitle(n.r)), n.x.t && h('span', { class: 'num' }, n.x.t))]
+        : h('span', {}, v.date > v.today ? 'تظهر النتائج هنا لحظة إعلانها.' : 'لم تُعلن نتائج لهذا اليوم بعد.')))),
+    h('nav', { class: 'days', 'aria-label': 'أيام المهرجان' }, h('ol', { class: 'wrap' }, v.days.map(d => h('li', {}, h('button', { 'aria-current': d.date === v.date && 'date', onclick: () => pick(d.date) }, dayName(d.date), h('b', {}, dayText(d.date))))))),
+    h('main', { class: 'wrap' }, h('div', { class: 'bar' }, h('h2', {}, 'نتائج اليوم حسب المسابقة'), h('button', { class: 'link', onclick: () => { year = true; go(`/${v.year}`); draw(); } }, `كل أيام ${v.year}`)),
+      parts.length ? parts.map(([p, races, events]) => [h('div', { class: 'period' }, PERIOD[p]), events.length > 0 && h('p', { class: 'soon' }, events.map(e => h('b', {}, e.title))), h('div', { class: 'races' }, races.map(card))]) : h('p', { class: 'none' }, 'لا توجد مسابقات في هذا اليوم.'))];
+  }
+  function whole() {
+    return [h('div', { class: 'hero' }, h('div', { class: 'wrap' }, h('h1', {}, `نتائج مرمي ${v.year}`), h('div', { class: 'latest' }, h('span', {}, 'اختر اليوم لعرض نتائجه.')))),
+      h('main', { class: 'wrap year' }, v.years.length > 1 && h('div', { class: 'bar' }, v.years.map(y => h('button', { class: 'link', onclick: () => { go(`/${y}`); api.load(null, y); } }, `مرمي ${y}`))),
+        h('ol', {}, v.days.map(d => h('li', {}, h('button', { onclick: () => pick(d.date) }, h('b', {}, `${dayName(d.date)} ${dayText(d.date)}`), h('span', {}, d.comps.join('، ')), h('small', {}, d.shown ? `${d.shown} نتيجة` : ''))))))];
+  }
+  function draw() {
+    const at = root.querySelector('.days ol')?.scrollLeft;
+    root.replaceChildren(h('div', { class: 'board' }, masthead({ live, on: 'live', go, logo }),
+      v ? year ? whole() : day() : h('main', { class: 'wrap' }, 'جارٍ تحميل النتائج'), h('footer', {}, h('div', { class: 'wrap' }, 'مرمي، مهرجان قطر الدولي للصقور والصيد. التوقيت بتوقيت الدوحة.'))));
+    const ol = root.querySelector('.days ol'), on = ol?.querySelector('[aria-current]');
+    if (ol) if (strip === v.date) ol.scrollLeft = at; else { strip = v.date; ol.scrollLeft += on.getBoundingClientRect().left + on.offsetWidth / 2 - ol.getBoundingClientRect().left - ol.offsetWidth / 2; }
+    fresh = new Set();
+  }
+  const pick = d => { year = false; go(`/${d.slice(0, 4)}/${d.slice(5)}`); api.load(d); };
+  const api = {
+    load: () => {},
+    get date() { return v?.date; },
+    online(x) { if (live !== x) { live = x; draw(); } },
+    whole(x) { year = x; if (v) draw(); },
+    // A message from the server: a whole day, or one race that changed.
+    take(m) {
+      if (m.type === 'day') {
+        const had = v?.date === m.date && new Map(v.races.flatMap(r => r.rows.map(x => [r.id + x.n, x.at]))); v = m;
+        if (had) for (const r of m.races) for (const x of r.rows) if (had.get(r.id + x.n) !== x.at) fresh.add(r.id + x.n);
+      } else if (m.type === 'race' && v) {
+        v.days = v.days.map(d => d.date === m.day.date ? m.day : d); if (m.race.date !== v.date) { if (year) draw(); return; }
+        const old = new Map((v.races.find(r => r.id === m.race.id)?.rows || []).map(x => [x.n, x.at])); for (const x of m.race.rows) if (old.get(x.n) !== x.at) fresh.add(m.race.id + x.n);
+        v.races = [...v.races.filter(r => r.id !== m.race.id), m.race];
+      } else return;
+      draw();
+    },
+  };
+  draw(); return api;
+}
