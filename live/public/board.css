@@ -65,7 +65,7 @@
 .board .sec{margin:34px 0 14px}.board .none{padding:24px 0;color:var(--mute)}.board .key{color:var(--mute);font-size:15px;margin-top:18px}
 .board .hadad{margin-top:22px;background:linear-gradient(100deg,#5c0e27,var(--deep));color:#fff;border-radius:18px;padding:22px 24px;display:grid;gap:14px 32px;grid-template-columns:auto minmax(0,1fr);align-items:center}
 .board .hadad h2{color:#ffdf9c}.board .hadad ol{display:grid;gap:6px;font-size:clamp(19px,3.2vw,26px);font-weight:900;line-height:1.35}
-.board .hadad details{grid-column:1/-1;border-top:1px solid #ffffff38;padding-top:10px}.board .hadad summary{font-weight:700;min-height:32px;cursor:pointer}.board .hadad ul{columns:2 300px;margin-top:8px;line-height:1.9}
+.board .hadad .also{font-size:18px;font-weight:700}.board .hadad .birds{grid-column:1/-1;border-top:1px solid #ffffff38;padding-top:14px}.board .hadad h3{color:#ffdf9c;font-size:19px;margin-bottom:8px}.board .hadad .birds ol{display:block;columns:2 300px;column-gap:32px;font-size:17px;font-weight:500;line-height:1.5}.board .hadad .birds li{display:flex;gap:10px;padding:4px 0;break-inside:avoid}.board .hadad .birds b{min-width:26px;color:#ffdf9c}
 .board .titles{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
 .board .title{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;display:flex;flex-direction:column}
 .board .title h3{background:var(--sand);color:var(--brown);font-size:17px;font-weight:700;padding:10px 16px}

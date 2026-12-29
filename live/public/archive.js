@@ -1,7 +1,7 @@
 // The champions of every year, and the statistics.
 import { h, masthead } from './ui.js';
 import { GROUPS, UNITS, crowned, search } from './seasons.js';
-const PLACE = ['', 'الأول', 'الثاني', 'الثالث'], num = n => h('span', { class: 'num' }, n.toLocaleString('en-US'));
+const HADAD = 'هدد التحدي', PLACE = ['', 'الأول', 'الثاني', 'الثالث'], num = n => h('span', { class: 'num' }, n.toLocaleString('en-US'));
 // Competitions counted in every year since 2024, so that the years can be compared.
 const SHARED = c => c === 'هدد التحدي' || c === 'الطلع' || /^سباق السلوقي/.test(c) || /^دعو /.test(c) && !/إنتاج محلي/.test(c);
 // The order the festival announces its competitions in.
@@ -30,15 +30,21 @@ export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = 
     const hits = search(list, q); if (!hits.length) return h('p', { class: 'none' }, 'لا يوجد فائز بهذا الاسم في السنوات المسجلة.');
     return h('div', { class: 'people' }, hits.slice(0, 20).map(p => h('section', {}, h('h3', {}, p.name), h('ul', {}, p.wins.map(x => h('li', {}, h('b', {}, x.year), h('span', {}, x.comp), h('span', { class: 'res' }, x.car ? 'سيارة لكزس' : x.n ? x.n > 2 ? `${x.n} طيور متأهلة` : x.n === 2 ? 'طيران متأهلان' : 'طير متأهل' : `المركز ${PLACE[x.w]}`)))))));
   }
+  // هدد التحدي has no first, second and third: two cars, other winners of the final, and every bird that reached it, one line each in the order of the official list.
+  function hadad(s) {
+    if (!s.cars?.length) return null; const birds = s.birds || (s.qualifiers || []).flatMap(x => Array(x.n).fill(x.name));
+    return h('section', { class: 'hadad' }, h('div', {}, h('h2', {}, HADAD), h('p', {}, 'الفائزان بسيارتي لكزس')), h('ol', {}, s.cars.map(n => h('li', {}, n))),
+      s.won?.length > 0 && [h('p', {}, 'الفائزان في النهائي'), h('ol', { class: 'also' }, s.won.map(n => h('li', {}, n)))],
+      birds.length > 0 && h('div', { class: 'birds' }, h('h3', {}, 'المتأهلون للنهائي: ', h('span', { class: 'num' }, birds.length), ' طيرًا'), h('ol', {}, birds.map((n, i) => h('li', {}, h('b', { class: 'num' }, i + 1), n)))));
+  }
   function champions() {
-    const s = season() || { year, titles: [] }, groups = GROUPS.filter(g => s.titles.some(t => t.group === g)), top = crowned(s).filter(x => x.all > 1).slice(0, 7), max = top[0]?.all, years = [...new Set([...list.map(x => x.year)])].sort().reverse();
+    const s = season() || { year, titles: [] }, groups = [s.cars?.length && HADAD, ...GROUPS.filter(g => s.titles.some(t => t.group === g))].filter(Boolean), top = crowned(s).filter(x => x.all > 1).slice(0, 7), max = top[0]?.all, years = [...new Set([...list.map(x => x.year)])].sort().reverse();
     return [h('div', { class: 'hero champs' }, h('div', { class: 'wrap' }, h('div', {}, h('h1', {}, `أبطال مرمي ${year}`), s.titles.length ? h('p', {}, h('b', {}, s.titles.length), ' بطولة، و', h('b', {}, s.titles.reduce((n, t) => n + t.rows.length, 0)), ' مركز تتويج') : h('p', {}, 'تظهر أسماء الأبطال هنا مع إعلان النهائيات.'),
       h('div', { class: 'years', role: 'group', 'aria-label': 'السنة' }, years.map(y => h('button', { 'aria-pressed': String(y === year), onclick: () => pick(y) }, y)))), h('img', { src: shield, alt: '' }))),
     h('main', { class: 'wrap' }, h('div', { class: 'find' }, field()), q.trim().length > 1 ? found() : !s.titles.length ? h('p', { class: 'none' }, 'لم تُسجَّل نتائج هذه السنة بعد.') : [
-      s.cars?.length > 0 && h('section', { class: 'hadad' }, h('div', {}, h('h2', {}, 'هدد التحدي'), h('p', {}, 'الفائزان بسيارتي لكزس')), h('ol', {}, s.cars.map(n => h('li', {}, n))),
-        s.qualifiers && h('details', {}, h('summary', {}, `كل المتأهلين: ${s.qualifiers.reduce((n, x) => n + x.n, 0)} طيرًا`), h('ul', {}, s.qualifiers.map(x => h('li', {}, x.name, x.n > 1 && h('b', {}, ` × ${x.n}`)))))),
+      (!group || group === HADAD) && hadad(s),
       groups.length > 1 && h('div', { class: 'chips', role: 'group', 'aria-label': 'نوع البطولة' }, ['', ...groups].map(g => h('button', { 'aria-pressed': String(g === group), onclick: () => { group = g; draw(); } }, g || 'كل البطولات'))),
-      groups.filter(g => !group || g === group).map(g => [h('h2', { class: 'sec' }, g), h('div', { class: 'titles' }, s.titles.filter(t => t.group === g).map(title))]),
+      groups.filter(g => g !== HADAD && (!group || g === group)).map(g => [h('h2', { class: 'sec' }, g), h('div', { class: 'titles' }, s.titles.filter(t => t.group === g).map(title))]),
       !group && s.titles.some(lane) && h('p', { class: 'key' }, 'الخط أسفل اسم البطل يوضح فارق الزمن عن خط النهاية بين المراكز الثلاثة.'),
       !group && top.length > 1 && [h('h2', { class: 'sec' }, `الأكثر تتويجًا في ${year}`), h('ol', { class: 'bars' }, top.map(x => h('li', {}, h('span', { class: 'lab' }, x.name), h('span', { class: 'track' }, h('i', { style: `width:${x.all / max * 100}%` })), h('span', { class: 'val' }, h('b', {}, x.all), x.gold ? h('small', {}, `منها الأول: ${x.gold}`) : ''))))]])];
   }
