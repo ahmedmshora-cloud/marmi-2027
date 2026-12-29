@@ -15,7 +15,7 @@ let failed = 0; const ok = (t, x) => { if (!x) failed++; console.log(x ? 'ok' : 
   };
   const visit = async (p, k) => { if (phone) await p.selectOption('.phone select', k); else await p.click(`nav [data-c="${k}"]`); };
   const p = await enter(`#admin=${env.ADMIN_KEY}`, 'admin', env.ADMIN_PASS), main = p.locator('main'), page = async q => (await q.locator('.stx').innerText()).replace(/\s+/g, ' '), total = q => q.locator('.stx .ban b').first().innerText();
-  await main.locator('button:text-is("الإحصائيات")').click(); await p.waitForSelector('.stx'); ok('all the entries', await total(p) === '100');
+  await main.locator('button:text-is("إحصائيات المهرجان")').click(); await p.waitForSelector('.stx'); ok('all the entries', await total(p) === '100');
   const rows = q => q.evaluate(() => Object.fromEntries([...document.querySelectorAll('.stx .fin tr')].map(r => [r.cells[1].textContent, r.cells[2].textContent]))), one = await rows(p);
   ok('only the two statistics', await p.locator('.stx .rep').count() === 2 && await p.locator('#st-teams, #st-days').count() === 0);
   ok(`every competition and the total ${JSON.stringify(one)}`, one['هدد التحدي'] === '70' && one['الطلع'] === '10' && one['المجموع'] === '100'); ok('what comes later has no number', one['الدعو الدولي'] === 'لم يبدأ التسجيل' && one['المزاين'] === 'لم يبدأ التسجيل');

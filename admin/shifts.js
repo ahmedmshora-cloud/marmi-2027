@@ -1,6 +1,6 @@
 // The page of the draw's movements, for admin and staff alike: where each bird stood and where it stands now, the reason, the date, and the sheet of it.
-import { h, fold, toast, button, pick } from './ui.js?v=20261229s';
-import { sheetPages, measure } from './sheets.js?v=20261229s';
+import { h, fold, toast, button, pick } from './ui.js?v=20261229t';
+import { sheetPages, measure } from './sheets.js?v=20261229t';
 
 const ui = { comp: '', day: '', find: '' }, INK = '#2A1A1F', GREY = '#6D5C62', MAROON = '#7A1130';
 export const shiftId = x => [x.at, x.slot, x.k].join('|');
@@ -60,7 +60,7 @@ export function shiftsView(rows, store, again, { today, year, exportsRow, previe
     if (!hits.length) cards.append(h('p', { class: 'muted center' }, 'لا توجد نتائج'));
   };
   look(ui.find);
-  return [h('div', { class: 'head' }, h('h1', {}, 'تحركات القرعة'), store.move && button('نقل طير لمجموعة ثانية', store.move, 'btn big')),
+  return [h('div', { class: 'head' }, h('h1', {}, 'سجل تحركات القرعة'), store.move && button('نقل طير لمجموعة ثانية', store.move, 'btn big')),
     h('section', { class: 'card' }, !rows.length ? h('p', { class: 'note' }, 'ما في تحركات على القرعة حتى الآن.') : [
       comps.length > 1 && pick('المسابقة', [['', 'الكل'], ...comps.map(c => [c, c])], ui.comp, v => set(() => { ui.comp = v; })),
       h('div', { class: 'fields' }, days.length > 1 && h('label', {}, 'تاريخ التحويل', h('select', { onchange: e => { const v = e.target.value; set(() => { ui.day = v; }); } }, h('option', { value: '' }, 'كل الأيام'), days.map(([d, t]) => h('option', { value: d, selected: d === ui.day }, t)))),

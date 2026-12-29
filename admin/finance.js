@@ -1,8 +1,8 @@
 // المالية, for the admin login only: the approved prizes, the winners from the recorded results, their bank details and documents, and a payment letter for each competition.
 // The prizes and the wording come with the encrypted data. What is entered here is kept by purse.js.
-import { h, plural, fold, latin, toast, ask, button, pick } from './ui.js?v=20261229s';
-import { blankLetter, letterPages, letterDocx, withGuide, imagePages, useImage, inWords, money } from './letter.js?v=20261229s';
-import { LIMIT } from './purse.js?v=20261229s';
+import { h, plural, fold, latin, toast, ask, button, pick } from './ui.js?v=20261229t';
+import { blankLetter, letterPages, letterDocx, withGuide, imagePages, useImage, inWords, money } from './letter.js?v=20261229t';
+import { LIMIT } from './purse.js?v=20261229t';
 
 const PLACE = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر'], COUNT = { 1: 'المركز الأول', 2: 'المركزين الأول والثاني', 3: 'المراكز الثلاثة الأولى', 5: 'المراكز الخمسة الأولى' };
 const DOCS = [['card', 'صورة البطاقة الشخصية'], ['iban', 'شهادة الآيبان'], ['bank', 'صورة البيانات البنكية']], CHEQUE = 'يرجى إصدار شيك لعدم توافر بيانات بنكية حسب طلب المشارك';
@@ -191,7 +191,7 @@ export function financeView({ prizes, purse, site, races, names, today, dateText
   const due = all.map(([x, w]) => [x, w, w.left]).filter(([, , l]) => l.length), names1 = `كتب صرف جوائز كل المسابقات ${year}`, letters = async () => { if (!due.length) throw new Error('ما في كتب جاهزة. الكتاب يظهر بعد تسجيل نتائج المسابقة.'); return await askGaps(due.flatMap(([, , l]) => l)) ? due.flatMap(([x, , l]) => letterPages(letterOf(x, l))) : null; };
   const blankName = `نموذج كتاب صرف جوائز ${ui.blank} فائزين ${year}`;
   const sections = [...new Set(prizes.items.map(x => x.sec))].map(t => [t, all.filter(([x, w]) => x.sec === t && (!filter || w.state === filter))]).filter(([, l]) => l.length);
-  return [h('div', { class: 'head' }, h('h1', {}, 'المالية'), button('إعدادات الكتب', settings, 'btn ghost')), keepNote,
+  return [h('div', { class: 'head' }, h('h1', {}, 'مالية الجوائز'), button('إعدادات الكتب', settings, 'btn ghost')), keepNote,
     h('div', { class: 'tiles' }, [['الجوائز المعتمدة بدون هدد التحدي', money(prizes.approved)], ['مستحق حتى الآن', money(sum(w => w.sum))], ['تم صرفه', money(paid)], ['فائزين ناقصة بياناتهم', sum(w => w.count.filter(x => x.need.length).length)]].map(([t, v]) => h('div', {}, h('b', {}, v), h('span', {}, t)))),
     h('section', { class: 'card' }, h('div', { class: 'row exports' },
       button(`طباعة كل الكتب (${due.length})`, async () => { const p = await letters(); if (p) await print(p, names1); }, 'btn big'), button('PDF لكل الكتب', async () => { const p = await letters(); if (p) { const f = await pdfFile(p, names1); download(f.name, f); } }),

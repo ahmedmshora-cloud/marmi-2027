@@ -1,5 +1,5 @@
 // Keeps the admin area working where there is no signal. Everything stored here is what the site already serves; the data stays encrypted.
-const TAG = '20261229s', CACHE = 'marmi-' + TAG, v = f => `admin/${f}?v=${TAG}`;
+const TAG = '20261229t', CACHE = 'marmi-' + TAG, v = f => `admin/${f}?v=${TAG}`;
 const FILES = ['./', 'admin/data.json', 'admin/staff.json', ...['app.js', 'app.css', 'ui.js', 'draw.js', 'kin.js', 'records.js', 'outcome.js', 'sheets.js', 'office.js', 'sync.js', 'transfer.js', 'scan.js', 'fresh.js', 'review.js', 'shifts.js', 'stats.js', 'move.js', 'look.js', 'known.js', 'teams.js', 'labels.js', 'boxes.js', 'envelope.js', 'purse.js', 'letter.js', 'finance.js'].map(v),
   'admin/lib/zxing.min.js?v=0.23.0', 'admin/fonts/Tajawal-Regular.ttf', 'admin/fonts/Tajawal-Bold.ttf', 'admin/fonts/Tajawal-Regular.woff2', 'admin/fonts/Tajawal-Bold.woff2', 'admin/fonts/Tajawal-Black.ttf', 'admin/fonts/Tajawal-Black.woff2', ...['gannas-mark', 'marmi', 'band', 'band-wide', 'feather', 'section', 'section-sand', 'section-green', 'box-label', 'box-plate'].map(f => `admin/img/${f}.png`), 'admin/img/envelope.jpg', 'admin/img/falcon.svg',
   ...['pdf-lib', 'fontkit.umd', 'exceljs', 'docx'].map(f => `admin/lib/${f}.min.js`)];

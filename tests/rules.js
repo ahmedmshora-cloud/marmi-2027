@@ -27,7 +27,6 @@ let failed = 0; const ok = (t, x) => { if (!x) failed++; console.log(x ? 'ok' : 
   await visit(phone ? D1.name : D1.name); await p.locator('[role=tab]').nth(3).click(); await p.click('button:text-is("إضافة مشارك")'); await p.fill('dialog .fields label:has-text("اسم المالك") input', 'مشارك تجريبي'); await p.fill('dialog .fields label:has-text("حجل المزرعة") input', 'Qa 771'); await p.click('dialog button[type=submit]');
   const said = await p.innerText('dialog .found'); ok(`the form tells of the ring: ${said.slice(0, 90)}`, /حجل المزرعة Qa 771 مسجل باسم/.test(said) && !/بدون شريحة/.test(said)); await p.click('dialog button:text-is("إلغاء")');
   // No day before the first or after the last.
-  for (const [k, sel] of [['enter', '.pager option'], ['day', '.days button']]) { await visit(k); const l = await p.locator(`main ${sel}`).evaluateAll(x => x.map(o => o.value || o.textContent)); ok(`${k}: ${l[0]} to ${l.at(-1)}`, l.length > 0 && !l.some(d => /-12$|^2026/.test(d))); }
-  await visit('day'); await p.fill('main input[type=date]', '2026-12-28'); await p.locator('main input[type=date]').first().blur(); ok('a day before the festival is refused', await p.locator('main input[type=date]').first().inputValue() >= '2027-01-01');
+  for (const [k, sel] of [['enter', '.pg-days button'], ['day', '.pg-days button'], ['kass', '.pg-days button']]) { await visit(k); const l = await p.locator(`main ${sel}`).evaluateAll(x => x.map(o => o.dataset.d)); ok(`${k}: ${l[0]} to ${l.at(-1)}`, l[0] === '2027-01-01' && l.at(-1) <= '2027-01-27'); }
   console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0);
 })().catch(e => { console.log('FAILED', String(e).slice(0, 500)); process.exit(1); });

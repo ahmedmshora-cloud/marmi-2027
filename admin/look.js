@@ -1,6 +1,6 @@
 // The birds of هدد التحدي that still need an inspection. The status is kept in the notes column, as the registration file has it, so a change is logged, synced and taken back like any other correction.
-import { h, fold, ask, button } from './ui.js?v=20261229s';
-import { sheetPages } from './sheets.js?v=20261229s';
+import { h, fold, ask, button } from './ui.js?v=20261229t';
+import { sheetPages } from './sheets.js?v=20261229t';
 
 const NEEDS = /[يت]حتاج\s+(?:[إا]لى\s+|ل)?معاينة/, DONE = /تمت المعاينة(?:\s+\d{1,2}-\d{1,2}-\d{4})?/, NEED = 'يحتاج معاينة';
 export const EARLY = 'تسجيل مبكر';
@@ -26,7 +26,7 @@ export function lookView(rows, done, act, { date, year, exportsRow, preview }) {
     h('div', { class: 'row' }, button('تمت المعاينة', () => act.finish(r), 'btn'), button('تعديل', () => act.edit(r), 'btn ghost')));
   const look = q => { const t = fold(q).trim(), hits = rows.filter(r => !t || fold(`${r.n} ${r.c} ${r.no} ${r.p}`).includes(t)); list.replaceChildren(...hits.map(card)); if (!hits.length) list.append(h('p', { class: 'muted center' }, 'لا توجد نتائج')); };
   if (rows.length) look('');
-  return [h('div', { class: 'head' }, h('h1', {}, 'طيور تحتاج معاينة'), act.add && button('تسجيل طير جديد', act.add, 'btn ghost')),
+  return [h('div', { class: 'head' }, h('h1', {}, 'معاينة الطيور'), act.add && button('تسجيل طير جديد', act.add, 'btn ghost')),
     h('section', { class: 'card' }, h('p', { class: 'note', role: 'status' }, rows.length ? `هدد التحدي: باقي ${rows.length} تحتاج معاينة` : 'ما في طيور تحتاج معاينة. كلها تمت معاينتها.'), rows.length > 0 && exportsRow('tala', 'names', groups, o, pages, name),
       act.link && h('div', { class: 'note bad row between' }, h('span', {}, 'هذا الجهاز غير مربوط بالمزامنة. تغيير حالة المعاينة يبقى على هذا المتصفح فقط وما يظهر عند باقي الحسابات.'), button('فتح المزامنة', act.link, 'btn ghost small')),
       rows.length > 4 && h('label', {}, 'بحث', h('input', { type: 'search', placeholder: 'الاسم أو الشريحة أو رقم الطلب', oninput: e => look(e.target.value) }))),

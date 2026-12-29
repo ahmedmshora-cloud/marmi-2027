@@ -9,7 +9,7 @@ let failed = 0; const arabic = n => /^[\u0621-\u064aA-Za-z0-9 -]+ مرمي 2027[
 (async () => {
   const b = await chromium.launch({ env: { ...process.env, LC_ALL: 'C.UTF-8' } }), p = await (await b.newContext({ viewport: { width: 1366, height: 900 }, serviceWorkers: 'block', acceptDownloads: true, timezoneId: 'Asia/Qatar' })).newPage(); p.setDefaultTimeout(15000); p.on('pageerror', e => ok(`no error in the page: ${e.message}`, false));
   await p.goto(`${U}#admin=${env.ADMIN_KEY}`); await p.fill('[name=user]', 'admin'); await p.fill('[name=pass]', env.ADMIN_PASS); await p.click('#login button'); await p.waitForSelector('.hm-hero', { timeout: 30000 });
-  const open = async (c, t) => { await p.click(`nav [data-c="${c}"]`); await p.click('[role=tab]:text-is("الكشوف")'); await p.click(`button:text-is("${t}")`); }, rows = () => p.locator('.preview .sheet').evaluateAll(l => l.map(x => [...x.querySelectorAll('text')].filter(t => /^QA(\d|L)/.test(t.textContent)).length));
+  const open = async (c, t) => { await p.click(`nav [data-c="${c}"]`); await p.click('[role=tab]:text-is("الكشوف والطباعة")'); await p.click(`button:text-is("${t}")`); }, rows = () => p.locator('.preview .sheet').evaluateAll(l => l.map(x => [...x.querySelectorAll('text')].filter(t => /^QA(\d|L)/.test(t.textContent)).length));
   for (const [t, file] of [['كشف الأسماء', 'names'], ['كشف التفريغ', 'taf']]) {
     await open(LONG, t); const n = await rows(); ok(`${file}: three pages, ${n}`, n.length === 3 && (file === 'taf' || n.join() === '23,23,21'));
     const [d] = await Promise.all([p.waitForEvent('download'), p.click('main .exports button:text-is("PDF")')]); if (process.env.SHOTS) await d.saveAs(`${process.env.SHOTS}/pages-${file}.pdf`);

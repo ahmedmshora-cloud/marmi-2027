@@ -1,6 +1,6 @@
 // The detailed statistics. Every number is worked out from the registrations and the draws as they stand, so a change anywhere shows here by itself.
 // The view-only login gets the same figures, worked out when the site is published: totals and names of participants only, never phones, IDs or reasons.
-import { h, plural } from './ui.js?v=20261229s';
+import { h, plural } from './ui.js?v=20261229t';
 
 export const KINDS = { hadad: 'هدد التحدي', dawo: 'الدعو', tala: 'الطلع', saluki: 'السلوقي' };
 // The two statistics the user chose. The other sections are kept: `ALL = true` brings them back, on the page and in the files.
@@ -74,7 +74,7 @@ const short = s => s.replace(/^تسجيل /, '').replace(/^مبكر$/, 'المب
 const banner = (side, title, facts, note) => h('header', { class: 'ban' }, h('div', {}, side), h('div', {}, h('h2', {}, title), h('p', {}, facts.map(([n, t]) => h('span', {}, h('b', {}, n), t)))), note && h('small', {}, note));
 const SOON = 'لم يبدأ التسجيل';
 const finalPart = (F, note) => h('section', { id: 'st-final', class: 'rep' }, banner('كل المسابقات', 'الإحصائية النهائية', [[F.total, 'مشاركة'], [F.final.length, 'مسابقة']], note),
-  h('table', { class: 'fin' }, h('thead', {}, h('tr', {}, ['م', 'المسابقة', 'العدد'].map(t => h('th', {}, t)))), h('tbody', {}, F.final.map(([t, n], i) => h('tr', {}, h('td', {}, i + 1), h('td', {}, t), h('td', {}, n))), F.later.map((t, i) => h('tr', { class: 'soon' }, h('td', {}, F.final.length + i + 1), h('td', {}, t), h('td', {}, SOON)))),
+  h('table', { class: 'fin' }, h('thead', {}, h('tr', {}, ['م', 'المسابقة', 'العدد'].map(t => h('th', {}, t)))), h('tbody', {}, F.final.map(([t, n], i) => h('tr', {}, h('td', {}, i + 1), h('td', {}, t, h('i', { class: 'pg-share', 'aria-hidden': 'true' }, h('u', { style: `width:${Math.max(.6, n / F.total * 100)}%` }))), h('td', {}, n))), F.later.map((t, i) => h('tr', { class: 'soon' }, h('td', {}, F.final.length + i + 1), h('td', {}, t), h('td', {}, SOON)))),
     h('tfoot', {}, h('tr', {}, h('td', {}), h('td', {}, 'المجموع'), h('td', {}, F.total)))));
 const SHADES = ['--n1', '--n2', '--n3', '--n4', '--n5', '--n6'];
 const spread = (nats, all) => h('div', { class: 'spread' }, h('h3', {}, 'توزيع الجنسيات'), h('div', { class: 'split', 'aria-hidden': 'true' }, nats.map(([t, n], i) => h('i', { style: `flex:${n} 1 0;--c:var(${SHADES[Math.min(i, 5)]})`, title: `${t}: ${n} (${exact(n, all)})` }))),

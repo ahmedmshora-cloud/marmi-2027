@@ -1,14 +1,14 @@
 // The page of the box labels, for admin and staff alike: the size, the order, the copies and the boxes, every way to print or send them, and the names of the boxes themselves.
-import { h, plural, fold, toast, ask, button, pick } from './ui.js?v=20261229s';
-import { LARGE } from './sheets.js?v=20261229s';
-import { boxList, SIZES, ORDERS, FULL, labelList, labelPages, labelName, labelPicture } from './labels.js?v=20261229s';
+import { h, plural, fold, toast, ask, button, pick } from './ui.js?v=20261229t';
+import { LARGE } from './sheets.js?v=20261229t';
+import { boxList, SIZES, ORDERS, FULL, labelList, labelPages, labelName, labelPicture } from './labels.js?v=20261229t';
 
 const ui = { size: 'label', order: 'same', copies: {}, only: null, fix: false }, MOST = 100;
 let ready;
 // `again` draws the page again, and does nothing once the page is left. `tools` are the printing and saving of the admin area.
 // `store` holds the published names, what was changed since, and the way to keep a change.
 export function boxesView(store, again, { picture, print, pdf, preview, waButton, download, lib, office, XLSX }) {
-  const head = h('div', { class: 'head' }, h('h1', {}, 'ليبل الصناديق'));
+  const head = h('div', { class: 'head' }, h('h1', {}, 'ملصقات الصناديق'));
   ready ||= Promise.all([document.fonts.load('900 20px Tajawal', 'مرمي 0'), ...LARGE.map(([id]) => picture(id))]).then(() => { ready.done = true; again(); }, () => { ready = null; toast('ما قدرت أحمل تصميم الليبل. تأكد من النت وافتح الصفحة من جديد', true); });
   if (!ready.done) return [head, h('section', { class: 'card' }, h('p', { class: 'muted' }, 'جاري تجهيز الليبل...'))];
   const every = boxList(store.names, store.edits), all = every.filter(b => !b.gone), gone = every.filter(b => b.gone), { size, order, fix } = ui, small = size === 'label', kind = size + order, copies = ui.copies[kind] || (kind === 'labelsame' ? FULL : 1);
