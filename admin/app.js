@@ -1,25 +1,25 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261229p';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261229p';
-import { people, pairKey } from './kin.js?v=20261229p';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20261229p';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261229p';
-import { knownBox, calmEnter } from './known.js?v=20261229p';
-import { scan, listen, refIn, digits } from './scan.js?v=20261229p';
-import { check, versionLine } from './fresh.js?v=20261229p';
-import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261229p';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261229p';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261229p';
-import { findings } from './review.js?v=20261229p';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261229p';
-import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261229p';
-import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20261229p';
-import { boxesView } from './boxes.js?v=20261229p';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, sizesOf, sizeLine, unstruck } from './shifts.js?v=20261229p';
-import { moveBird } from './move.js?v=20261229p';
-import { openPurse } from './purse.js?v=20261229p';
-import { financeView, leaveFinance } from './finance.js?v=20261229p';
-import { figures, statsView, statsSheets } from './stats.js?v=20261229p';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261229q';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261229q';
+import { people, pairKey } from './kin.js?v=20261229q';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20261229q';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261229q';
+import { knownBox, calmEnter } from './known.js?v=20261229q';
+import { scan, listen, refIn, digits } from './scan.js?v=20261229q';
+import { check, versionLine } from './fresh.js?v=20261229q';
+import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261229q';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261229q';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261229q';
+import { findings } from './review.js?v=20261229q';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261229q';
+import { sheetPages, dataPages, teamForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261229q';
+import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20261229q';
+import { boxesView } from './boxes.js?v=20261229q';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, sizesOf, sizeLine, unstruck } from './shifts.js?v=20261229q';
+import { moveBird } from './move.js?v=20261229q';
+import { openPurse } from './purse.js?v=20261229q';
+import { financeView, leaveFinance } from './finance.js?v=20261229q';
+import { figures, statsView, statsSheets } from './stats.js?v=20261229q';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -373,7 +373,9 @@ function drawChoice(only) {
   return surpassed().filter(k => held(k) && (!only || k === only)).map(k => { const c = DATA.comps.find(x => x.name === k), n = marked(k); return h('section', { class: 'card note-card' }, h('h2', {}, `قرعة جديدة: ${nice(c)}`), h('p', {}, `نزلت قرعة أحدث من اللي على هذا الجهاز، و${n ? `عندك ${plural(n, 'نتيجة واحدة', 'نتيجتين', 'نتائج', 'نتيجة')} على القديمة` : 'القديمة عليها تعديل منك'}. القديمة تبقى في سجل القرعات السابقة، والنتائج ما تنمسح.`),
     h('div', { class: 'row' }, button('الانتقال للقرعة الجديدة', () => { save(s => takeDraw(s, k)); render(); toast('انتقلت للقرعة الجديدة'); }), button('البقاء على القديمة', () => { save(s => { s.draws[k].passed = DATA.draws[k].at; }); render(); }, 'btn ghost'))); });
 }
-const drawOf = (c = comp, s = stage) => saved.draws[slot(c, s)] || (s === 'main' ? DATA.draws[c.name] : null) || null;
+// `DATA.approved` is the moment the user approved every main draw at once: a draw kept on a device since before it counts as approved there too, and one changed later needs approval again. Nothing kept is rewritten.
+const passedAll = d => d && !d.approved && DATA.approved && (d.edited || d.at || '') <= DATA.approved ? { ...d, approved: true } : d;
+const drawOf = (c = comp, s = stage) => (s === 'main' ? passedAll(saved.draws[c.name] || DATA.draws[c.name]) : saved.draws[slot(c, s)]) || null;
 const marksOf = (c = comp, s = stage) => saved.results[slot(c, s)]?.marks || {};
 const known = (c, keys) => { const m = byKey.get(c.name); return keys.map(k => m.get(k)).filter(Boolean); };
 const seated = new WeakMap(); // the groups that number their places in their own way
@@ -545,7 +547,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20261229p');
+const office = () => import('./office.js?v=20261229q');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -1765,7 +1767,7 @@ function clearedNote() {
 // Clears what was tried on this device. The published data is never touched, and what was cleared can be put back.
 let TRASH = 'marmi-admin-trash';
 function trials() {
-  const base = id => !id.includes('|'), mine = Object.entries(saved.draws).filter(([id]) => base(id)), names = list => list.map(([id]) => nice(DATA.comps.find(c => c.name === id))).join('، ');
+  const base = id => !id.includes('|'), mine = Object.entries(saved.draws).filter(([id]) => base(id)).map(([id, d]) => [id, passedAll(d)]), names = list => list.map(([id]) => nice(DATA.comps.find(c => c.name === id))).join('، ');
   const kept = mine.filter(([, d]) => d.approved), loose = mine.filter(([, d]) => !d.approved), marks = Object.values(saved.results).reduce((n, x) => n + Object.keys(x.marks || {}).length, 0), rounds = Object.keys(saved.draws).filter(id => !base(id)).length;
   const edits = Object.keys(sealed.edits).length, added = Object.values(sealed.added).flat().length, gone = Object.keys(sealed.gone).length, moves = sealed.moves.length, swaps = (saved.shifts || []).length, kin = Object.keys(sealed.kin).length;
   const data = [edits && `سجلات معدلة ${edits}`, added && `مشاركين مضافين ${added}`, gone && `سجلات محذوفة ${gone}`, moves && `نقل ملكية ${moves}`, kin && `روابط عائلات`, swaps && `حركات القرعة ${swaps}`].filter(Boolean).join('، ');
@@ -1883,7 +1885,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261229p').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261229q').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney();
