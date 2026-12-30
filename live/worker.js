@@ -3,7 +3,8 @@ import { DurableObject } from 'cloudflare:workers';
 import { putTitle, dropTitle, emptySeason, checkYear, groupOf } from './public/seasons.js';
 import { castOf, enter, close, approve, publicRace, publicDraw, waiting, order, summary, qatarDay, startDay, Wrong } from './public/core.js';
 
-const json = (x, status = 200, headers = {}) => new Response(JSON.stringify(x), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
+const JSON_HEAD = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }, given = x => new Response(x.body, { headers: JSON_HEAD });
+const json = (x, status = 200, headers = {}) => new Response(JSON.stringify(x), { status, headers: { ...JSON_HEAD, ...headers } });
 const DATA = new Set(['/api/title', '/api/season', '/api/file', '/api/program']);
 const DAY = /^\d{4}-\d\d-\d\d$/;
 
@@ -21,13 +22,19 @@ const equal = async (key, a, b) => await sign(key, a) === await sign(key, b);
 
 export class Board extends DurableObject {
   constructor(ctx, env) {
-    super(ctx, env); this.sql = ctx.storage.sql;
+    super(ctx, env); const sql = ctx.storage.sql;
+    // What every visitor asks for is made once and kept in memory. Any write empties it before the write is over, so nobody is ever handed an old result.
+    this.kept = new Map(); this.sql = { exec: (q, ...a) => { if (!/^\s*SELECT/i.test(q) && !q.includes('tries')) this.kept.clear(); return sql.exec(q, ...a); } };
     this.sql.exec('CREATE TABLE IF NOT EXISTS races (id TEXT PRIMARY KEY, date TEXT, doc TEXT); CREATE INDEX IF NOT EXISTS by_date ON races (date); CREATE TABLE IF NOT EXISTS events (date TEXT, period TEXT, title TEXT); CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT); CREATE TABLE IF NOT EXISTS tries (ip TEXT, at INTEGER); CREATE TABLE IF NOT EXISTS seasons (year TEXT PRIMARY KEY, doc TEXT)');
     // The key that signs the logins is made here once and never leaves.
     this.sql.exec("INSERT OR IGNORE INTO meta VALUES ('key', ?)", crypto.randomUUID() + crypto.randomUUID()); this.key = this.sql.exec("SELECT v FROM meta WHERE k = 'key'").one().v;
     // Answered without waking the object, so quiet hours cost nothing.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
+  memo(k, make) { if (!this.kept.has(k)) { if (this.kept.size > 200) this.kept.clear(); this.kept.set(k, make()); } return this.kept.get(k); }
+  // The same answer as text for a socket and as bytes for a request.
+  ready(k, make) { return this.memo(k, () => { const text = JSON.stringify(make()); return { text, body: bytes(text) }; }); }
+  day(date) { return this.ready(`day ${qatarDay()} ${date || ''}`, () => this.view(date)); }
   races(date) { return this.sql.exec('SELECT doc FROM races WHERE date = ?', date).toArray().map(x => JSON.parse(x.doc)).sort(order); }
   race(id) { const x = this.sql.exec('SELECT doc FROM races WHERE id = ?', id).toArray()[0]; if (!x) throw new Wrong('المجموعة غير موجودة'); return JSON.parse(x.doc); }
   save(r) { this.sql.exec('INSERT OR REPLACE INTO races (id, date, doc) VALUES (?, ?, ?)', r.id, r.date, JSON.stringify(r)); }
@@ -35,7 +42,7 @@ export class Board extends DurableObject {
   // Direct unless the committee head's approval was asked for.
   get direct() { return this.sql.exec("SELECT v FROM meta WHERE k = 'mode'").toArray()[0]?.v !== 'approve'; }
   // Closed until the head opens it: without a code nothing but the empty page is served.
-  get open() { return this.sql.exec("SELECT v FROM meta WHERE k = 'open'").toArray()[0]?.v === 'yes'; }
+  get open() { return this.memo('open', () => this.sql.exec("SELECT v FROM meta WHERE k = 'open'").toArray()[0]?.v === 'yes'); }
   // The broadcast of the festival: a link, and whether it is on.
   get cast() { const x = this.sql.exec("SELECT v FROM meta WHERE k = 'cast'").toArray()[0]; return x ? JSON.parse(x.v) : { on: false, link: '' }; }
   days(year) { return this.sql.exec('SELECT date FROM races WHERE date LIKE ?1 UNION SELECT date FROM events WHERE date LIKE ?1 ORDER BY date', `${year}-%`).toArray().map(({ date }) => summary(date, this.races(date), this.events(date).map(e => e.title))); }
@@ -90,13 +97,13 @@ export class Board extends DurableObject {
     if (free && !this.open && !await this.role(request)) return json({ error: 'الموقع مغلق حاليًا', closed: true }, 403);
     if (at === '/ws') {
       if (request.headers.get('upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });
-      const [client, server] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(server); server.send(JSON.stringify(this.view(date)));
+      const [client, server] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(server); server.send(this.day(date).text);
       return new Response(null, { status: 101, webSocket: client });
     }
-    if (at === '/api/day' && request.method === 'GET') return json(this.view(date));
-    if (at === '/api/archive' && request.method === 'GET') return json(this.archive());
-    if (at === '/api/draw' && request.method === 'GET') return json(this.drawn ||= this.draw());
-    if (at === '/api/cast' && request.method === 'GET') return json(this.cast);
+    if (at === '/api/day' && request.method === 'GET') return given(this.day(date));
+    if (at === '/api/archive' && request.method === 'GET') return given(this.ready('archive', () => this.archive()));
+    if (at === '/api/draw' && request.method === 'GET') return given(this.drawn ||= { body: bytes(JSON.stringify(this.draw())) });
+    if (at === '/api/cast' && request.method === 'GET') return given(this.ready('cast', () => this.cast));
     try {
       if (request.method !== 'GET' && !(request.headers.get('content-type') || '').startsWith('application/json')) return json({ error: 'json only' }, 415);
       const body = request.method === 'GET' ? {} : await request.json();
