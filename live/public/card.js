@@ -8,21 +8,26 @@ const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload
 
 // `x`: { w, car, names, comp, mark, unit, year }.
 export async function card(x) {
-  const c = h('canvas', { width: 1080, height: 1350, role: 'img', 'aria-label': `${x.names.join('، ')}، ${rank(x)}، ${x.comp}، مرمي ${x.year}` }), g = c.getContext('2d'), all = [rank(x), ...x.names, x.comp, x.mark, x.unit, 'امسح الرمز لعرض النتيجة 0123456789'].join(' ');
-  const [back] = await Promise.all([picture(`/card/${x.car ? 'lexus' : /سلوقي/.test(x.comp) ? `cup-${x.w}` : 'falcon'}.jpg`), ...[400, 700, 900].map(w => document.fonts.load(`${w} 40px Tajawal`, all))]);
+  const c = h('canvas', { width: 1080, height: 1350, role: 'img', 'aria-label': `${x.names.join('، ')}، ${rank(x)}، ${x.comp}، مرمي ${x.year}` }), g = c.getContext('2d'), all = [rank(x), ...x.names, x.comp, x.mark, x.unit, 'امسح الرمز لعرض النتيجة marmi.live 0123456789'].join(' ');
+  const [back, ribbon, medal] = await Promise.all([picture(`/card/${x.car ? 'lexus' : /سلوقي/.test(x.comp) ? `cup-${x.w}` : 'falcon'}.jpg`), picture('/card/ribbon.webp'), x.car ? null : picture(`/card/medal-${x.w}.webp`), ...[400, 700, 900].map(w => document.fonts.load(`${w} 40px Tajawal`, all))]);
   g.drawImage(back, 0, 0, 1080, 1350);
   const shade = (box, colours) => { const l = g.createLinearGradient(...box); colours.forEach((k, i) => l.addColorStop(i / (colours.length - 1), k)); return l; }, thin = (from, to, y, ...k) => { g.fillStyle = shade([from, 0, to, 0], k); g.fillRect(Math.min(from, to), y - 1, Math.abs(to - from), 2); };
   // A long name grows smaller until it fits its line; nothing of it is cut.
   const text = (s, at, y, size, weight, fill, wide = 960, align = 'center') => { g.direction = 'rtl'; g.textAlign = align; g.font = `${weight} ${size}px Tajawal`; let m = g.measureText(s).width; if (m > wide) { size *= wide / m; g.font = `${weight} ${size}px Tajawal`; m = wide; } g.fillStyle = Array.isArray(fill) ? shade([0, y - size * .75, 0, y + size * .1], fill) : fill; g.fillText(s, at, y); return m; };
   g.direction = 'ltr'; const year = text(String(x.year), 202, 212, 38, 900, '#ffdf9c') / 2; thin(202 - year - 22, 60, 198, '#d9ac55', '#d9ac5500'); thin(202 + year + 22, 344, 198, '#d9ac55', '#d9ac5500');
-  const half = text(rank(x), 540, 796, 58, 900, METAL[x.car ? 1 : x.w]) / 2 + 34;
-  for (const s of [-1, 1]) { const at = 540 + s * half; thin(at, at + s * Math.min(235, 490 - half), 776, '#d9ac55', '#d9ac5500'); g.fillStyle = '#ffdf9c'; g.beginPath(); for (const [a, b] of [[-8, 0], [0, -8], [8, 0], [0, 8]]) g.lineTo(at + a, 776 + b); g.fill(); }
-  const two = x.names.length > 1; g.save(); g.shadowColor = 'rgba(20,0,8,.6)'; g.shadowBlur = 18; g.shadowOffsetY = 4; x.names.forEach((n, i) => text(n, 540, two ? 880 + i * 78 : 937, two ? 66 : 128, 900, CREAM)); g.restore();
-  text(x.comp, 540, 1035, 50, 500, '#f7d894'); thin(540, 60, 1090, '#d9ac55', '#d9ac5533'); thin(540, 1020, 1090, '#d9ac55', '#d9ac5533');
+  // The place, with the medal of its number beside it. Two cars have no order between them, so theirs has none.
+  if (medal) { g.drawImage(medal, 628, 632); text(rank(x), 604, 751, 78, 900, METAL[x.w], 380, 'right'); thin(421, 620, 794, '#d9ac55', '#d9ac5500'); thin(421, 222, 794, '#d9ac55', '#d9ac5500'); }
+  else text(rank(x), 540, 789, 66, 900, METAL[1]);
+  // The name on the ribbon. One that would be too small on one line is written on two, and «آل» and «بن» stay with the word after them.
+  const wide = n => { g.font = '900 100px Tajawal'; return g.measureText(n).width; }, halves = n => { const p = n.split(' '); return p.slice(1).map((_, i) => [p.slice(0, i + 1).join(' '), p.slice(i + 1).join(' ')]).filter(([a]) => !/(^| )(ال|آل|بن|بنت|ابو|أبو|عبد)$/.test(a)).sort((a, b) => Math.max(...a.map(wide)) - Math.max(...b.map(wide)))[0] || [n]; };
+  g.drawImage(ribbon, 62, 816); const lines = x.names.length === 1 && wide(x.names[0]) > 1200 ? halves(x.names[0]) : x.names, two = lines.length > 1, size = Math.min(two ? 62 : 106, ...lines.map(n => 70000 / wide(n)));
+  lines.forEach((n, i) => text(n, 540, (two ? 869 + i * 64 : 899) + size * .3, size, 900, '#3d0818', 700));
+  text(x.comp, 540, 1059, 50, 500, '#f7d894'); thin(540, 60, 1090, '#d9ac55', '#d9ac5533'); thin(540, 1020, 1090, '#d9ac55', '#d9ac5533');
   // The code opens this very result on the site. Every square is a whole number of dots, so a small or squeezed picture can still be read.
   const z = 6, side = z * 37, left = 60, top = 1112; g.fillStyle = '#fffdf8'; g.beginPath(); g.roundRect(left, top, side, side, 14); g.fill(); g.fillStyle = '#3a0616'; qr(linkOf(x)).forEach((r, y) => r.forEach((v, k) => v && g.fillRect(left + (k + 4) * z, top + (y + 4) * z, z, z)));
-  if (x.mark) { const m = text(x.mark, 1020, 1226, 118, 900, CREAM, 520, 'right'); if (x.unit) text(x.unit, 1020 - m - 26, 1222, 48, 700, '#f7d894', 160, 'right'); text('امسح الرمز لعرض النتيجة', 1020, 1300, 40, 400, CREAM, 640, 'right'); }
-  else { text('امسح الرمز', 1020, 1216, 74, 900, CREAM, 640, 'right'); text('لعرض النتيجة على الموقع', 1020, 1286, 44, 400, '#f7d894', 640, 'right'); }
+  if (x.mark) { const m = text(x.mark, 1020, 1226, 118, 900, CREAM, 520, 'right'); if (x.unit) text(x.unit, 1020 - m - 26, 1222, 48, 700, '#f7d894', 160, 'right'); text('امسح الرمز لعرض النتيجة', 1020, 1284, 38, 400, CREAM, 640, 'right'); }
+  else { text('امسح الرمز', 1020, 1206, 74, 900, CREAM, 640, 'right'); text('لعرض النتيجة على الموقع', 1020, 1284, 38, 400, '#f7d894', 640, 'right'); }
+  text('marmi.live', 312, 1284, 38, 900, '#f7d894', 260, 'left');
   return c;
 }
 const rank = x => x.car ? x.names.length > 1 ? 'الفائزان بسيارتي لكزس' : 'الفائز بسيارة لكزس' : RANK[x.w];
