@@ -1,5 +1,5 @@
 // The champions of every year, and the statistics.
-import { h, count, foot, masthead, near, strip } from './ui.js';
+import { h, count, foot, masthead, near, strip, stuck } from './ui.js';
 import { cup, podium, sign, whole } from './art.js';
 import { hero, lit } from './stage.js';
 import './show.js';
@@ -24,7 +24,7 @@ export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = 
     const hits = search(list, q); if (!hits.length) return h('p', { class: 'none' }, 'لا يوجد فائز بهذا الاسم في السنوات المسجلة.');
     return h('div', { class: 'people' }, hits.slice(0, 20).map(p => h('section', {}, h('h3', {}, whole(p.name)), h('ul', {}, p.wins.map(x => h('li', {}, h('b', {}, x.year), h('span', {}, x.comp), h('span', { class: 'res' }, x.car ? 'سيارة لكزس' : x.won ? 'فائز في النهائي' : x.n ? x.n > 2 ? `${x.n} طيور متأهلة` : x.n === 2 ? 'طيران متأهلان' : 'طير متأهل' : `المركز ${PLACE[x.w]}`)))))));
   }
-  const choose = g => { const stuck = root.querySelector('.comps').getBoundingClientRect().top <= 0; group = g; draw(); if (stuck) root.querySelector('.comps + *').scrollIntoView(); near(root); };
+  const choose = g => { const held = stuck(root); group = g; draw(); if (held) root.querySelector('.comps + *').scrollIntoView(); near(root); };
   // هدد التحدي has no first, second and third: two cars, other winners of the final, and every bird that reached it, one line each in the order of the official list. Beside the other competitions only the winners show.
   function hadad(s) {
     if (!s.cars?.length) return null; const birds = s.birds || (s.qualifiers || []).flatMap(x => Array(x.n).fill(x.name));

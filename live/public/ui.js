@@ -36,5 +36,7 @@ export function strip(items, on, pick, label, every) {
   row.addEventListener('scroll', ends); new ResizeObserver(ends).observe(row); return box;
 }
 // After a choice: the list from its beginning when the row is already at the top, and the chosen button in sight.
-export const up = root => { const b = root.querySelector('.comps'); if (b.getBoundingClientRect().top <= 0) b.nextElementSibling.scrollIntoView(); };
+// On a phone the row stops under the bar of the page, which stays at the top.
+export const stuck = root => { const b = root.querySelector('.comps'); return b.getBoundingClientRect().top <= parseFloat(getComputedStyle(b).top) + 1; };
+export const up = root => { if (stuck(root)) root.querySelector('.comps').nextElementSibling.scrollIntoView(); };
 export const near = root => { const r = root.querySelector('.comps .chips'), b = r?.querySelector('[aria-pressed=true]'); if (b) { const x = b.getBoundingClientRect(), y = r.getBoundingClientRect(); r.scrollBy({ left: x.left + x.width / 2 - y.left - y.width / 2, behavior: 'smooth' }); } };
