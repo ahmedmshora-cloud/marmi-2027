@@ -1,5 +1,6 @@
 // The site as an icon on the visitor's phone: an offer that shows once, a button at the foot of every page, and the steps for the phone in hand.
 import { h } from './ui.js';
+import { alone } from './app.js';
 const UA = navigator.userAgent, IOS = /iPhone|iPod/.test(UA), DROID = /Android/.test(UA), KEY = 'phone-offer', LONG = 3 * 36e5;
 const INSIDE = /Instagram|FBAN|FBAV|Snapchat|musical_ly|TikTok|Twitter|; wv\)/.test(UA);
 const DRAW = {
@@ -18,7 +19,7 @@ function steps() {
 
 export function phone() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-  if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) {
+  if (alone) {
     // An app that slept for hours opens on the newest version of the site.
     let since = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) since = Date.now(); else if (since && Date.now() - since > LONG && navigator.onLine) location.reload(); }); return;
   }

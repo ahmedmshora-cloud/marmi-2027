@@ -8,12 +8,16 @@ import { qatarDay } from './core.js';
 import { h, raceTitle } from './ui.js';
 import { metals } from './art.js';
 import { phone } from './install.js';
+import { slide, swipe, tab, turn } from './app.js';
 document.body.append(metals());
 const place = () => { const m = location.pathname.match(/^\/(\d{4})(?:\/(\d\d-\d\d))?\/?$/); return { date: m?.[2] ? `${m[1]}-${m[2]}` : null, year: m && !m[2] ? m[1] : null }; };
 const app = document.getElementById('app'), rooms = ['live', 'past', 'draw', 'cast'].map(() => app.appendChild(document.createElement('div')));
 // `turn`: a link of the main menu, which also changes the page being shown.
-const go = (path, turn) => { history.pushState(null, '', path); if (turn) { route(); scrollTo(0, 0); } };
-const page = board(rooms[0], { go }), past = archive(rooms[1], { go }), lots = drawing(rooms[2], { go }), air = casting(rooms[3], { go });
+const go = (path, page, first, from = tab(location.pathname)) => {
+  if (!page) return history.pushState(null, '', path); if (path === location.pathname && scrollY > 0) return scrollTo({ top: 0, behavior: 'smooth' });
+  const way = slide(from, tab(path)); history.pushState(null, '', path); turn(() => { first?.(); route(); scrollTo({ top: 0, behavior: 'instant' }); }, way);
+};
+const page = board(rooms[0], { go }), past = archive(rooms[1], { go }), lots = drawing(rooms[2], { go, past: () => get('/api/archive') }), air = casting(rooms[3], { go });
 // Closed to the public: nothing but a notice, and a slow look whether it has opened.
 const shut = app.appendChild(h('div', { class: 'shut', hidden: true }, h('img', { src: '/marmi.png', alt: 'مرمي، مهرجان قطر الدولي للصقور والصيد' }), h('h1', {}, 'قريبًا'), h('p', {}, 'قرعة مرمي 2027 ونتائجه لحظة إعلانها.'), h('a', { href: '/entry' }, 'دخول اللجنة')));
 const trial = app.insertBefore(h('p', { class: 'trial', hidden: true }, 'تجربة خاصة: الموقع مغلق ولا يراه الجمهور. ', h('a', { href: '/entry' }, 'شاشة الإدخال')), app.firstChild);
@@ -46,4 +50,4 @@ addEventListener('popstate', route);
 let date = qatarDay(); setInterval(() => { if (qatarDay() !== date && !closed) { date = qatarDay(); setTimeout(getNews, 1000 + Math.random() * 5000); } }, 15000);
 // A phone that was asleep may hold a dead socket.
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ws.readyState > 1) { wait = 1000; connect(); } });
-route(); getNews(); connect(); phone();
+route(); getNews(); connect(); phone(); swipe(app, go);
