@@ -48,7 +48,7 @@ async function load() { const n = ++asked, m = await get('/api/day' + query()); 
 page.load = (date, year) => { want = { date, year }; load().catch(() => {}); };
 function connect() {
   clearTimeout(poll); clearInterval(beat); const asks = query(), s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws${asks}`);
-  s.onopen = () => { wait = 1000; if (asks || closed) getNews(); if (air.ready) getCast(); for (const x of [page, past, lots, air]) x.online(true); beat = setInterval(() => { s.send('ping'); clearTimeout(dead); dead = setTimeout(() => s.close(), 10000); }, 40000); };
+  s.onopen = () => { wait = 1000; setTimeout(check, 5000 + Math.random() * 40000, 15000); if (asks || closed) getNews(); if (air.ready) getCast(); for (const x of [page, past, lots, air]) x.online(true); beat = setInterval(() => { s.send('ping'); clearTimeout(dead); dead = setTimeout(() => s.close(), 10000); }, 40000); };
   s.onmessage = e => { if (e.data === 'pong') return clearTimeout(dead); const m = JSON.parse(e.data); if (m.type === 'cast') return air.take(m); if (m.type === 'archive') { if (past.ready) setTimeout(getPast, Math.random() * 3000); return; } if (m.type === 'race') { wire.race(m); newest([m.race]); moment.race(m.race); } if (m.type === 'draw') { setTimeout(getNews, Math.random() * 3000); if (lots.ready) setTimeout(getDraw, Math.random() * 3000); return; } if (m.type === 'day' && !asks) { wire.take(m); newest(m.races); moment.day(m.races); } if (m.type === 'day' && want.date && m.date !== want.date) return; if (m.type === 'day') trial.hidden = m.open; page.take(m); };
   s.onclose = () => { if (s !== ws) return; clearInterval(beat); clearTimeout(dead); for (const x of [page, past, lots, air]) x.online(false); setTimeout(() => { if (ws.readyState !== 1) { load().catch(() => {}); getNews(); } }, Math.random() * 4000); poll = setTimeout(connect, (closed ? 60000 : wait) * (0.5 + Math.random())); wait = Math.min(wait * 2, 30000); };
 }
@@ -64,6 +64,12 @@ async function refresh() {
   if (closed) return; wire.take(x); newest(x.races); if (ws.readyState > 1) { wait = 1000; connect(); }
   await (!rooms[0].hidden ? load() : !rooms[1].hidden ? getPast() : !rooms[2].hidden ? getDraw() : getCast());
 }
+// A new version of the site comes by itself to a page left open. It waits for a quiet moment, so nobody loses what he is typing, reading or watching, and comes at once to a page looked at again after being away.
+let still = performance.now(), due = 0; for (const x of ['touchstart', 'pointerdown', 'keydown', 'scroll']) addEventListener(x, () => { still = performance.now(); }, { passive: true, capture: true });
+const busy = () => /^\/live\b/.test(location.pathname) || document.querySelector('dialog[open]') || [...document.querySelectorAll('input')].some(x => x.value && x.type !== 'hidden' && x.offsetParent) || /^(INPUT|TEXTAREA|IFRAME)$/.test(document.activeElement?.tagName);
+const renew = quiet => { clearTimeout(due); if (busy() || !document.hidden && performance.now() - still < quiet) { due = setTimeout(renew, 5000, 15000); return; } try { if (Date.now() - (sessionStorage.getItem('renewed') || 0) < 120000) return; sessionStorage.setItem('renewed', Date.now()); } catch { return; } location.reload(); };
+const check = async quiet => { if (!mark || !navigator.onLine) return; const now = await edition(); if (now && now !== mark) renew(quiet); };
+setInterval(() => check(15000), 240000 + Math.random() * 120000); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(0); });
 route(); getNews(); connect(); phone(); swipe(app, go); fresh = pull(app, refresh);
 // Once the first page stands, the others are brought in quietly, so that a touch of the menu opens them at once.
 const idle = window.requestIdleCallback || (f => setTimeout(f, 600)); setTimeout(() => idle(() => { edition().then(x => { mark ||= x; }); if (closed) return; if (!lots.ready) getDraw(); if (!past.ready) getPast(); }), 1500);
