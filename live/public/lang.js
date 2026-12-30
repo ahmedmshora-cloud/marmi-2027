@@ -1,5 +1,6 @@
-// The public pages in English, beside the Arabic. The pages are written once, in Arabic, and every word passes through here on its way to the screen. Names of people, teams, rings and birds are never touched: what is not found here stays as it was written.
+// The public pages in English, beside the Arabic. The pages are written once, in Arabic, and every word passes through here on its way to the screen. Names of people and teams come from the committee's own list, as each is written on the identity card, and are kept on the server with the results, never in this file. A name that is not on the list, a ring and a bird stay as they were written.
 // Used by the pages, by the server for the calendar file, and by the tests.
+import { fold } from './seasons.js';
 const root = globalThis.document?.documentElement;
 export const EN = root?.lang === 'en', WAY = EN ? -1 : 1; // WAY: in which direction the pages and the rows go on. In Arabic the next one lies to the left.
 const DAYS = { 'الأحد': 'Sunday', 'الاثنين': 'Monday', 'الثلاثاء': 'Tuesday', 'الأربعاء': 'Wednesday', 'الخميس': 'Thursday', 'الجمعة': 'Friday', 'السبت': 'Saturday' };
@@ -86,9 +87,23 @@ const FORMS = [
   [/^أرقام (\d+) هي المسجلون حتى (\d.*? \d{4})\.(?: (الدعو الدولي والمزاين يُضافان بعد اكتمال التسجيل)\.)?$/, (y, d, more) => `The numbers of ${y} are the entries up to ${en(d)}.${more ? " International Da'o and Al Mazayen are added when registration is complete." : ''}`],
 ];
 const ARABIC = /[\u0600-\u06ff]/;
+// The list of names: { the Arabic name, folded: the English one }. Asked for once, by ready.js, before anything is drawn. Without an answer the names are shown in Arabic.
+let NAMES = {};
+export const naming = list => { NAMES = list || {}; };
+const named = x => { const k = fold(x); return Object.hasOwn(NAMES, k) ? NAMES[k] : null; };
+if (EN && globalThis.marmiNames) naming(await Promise.race([globalThis.marmiNames, new Promise(ok => setTimeout(ok, 4000))]));
+// What a name can be found by in English: «AL-KUWARI» by al-kuwari, al kuwari, alkuwari and kuwari.
+export const spelled = x => { const n = (named(x) || '').toLowerCase(); return n && `${n} ${n.replace(/-/g, ' ')} ${n.replace(/-/g, '')}`; };
+// One name is written in many ways, Khalid and Khaled, Mohammed and Mohamed. This makes them equal, and is asked only when the exact spelling finds nobody.
+export const loose = s => s.toLowerCase().replace(/[aeiouy]+/g, 'a').replace(/(.)\1+/g, '$1');
+const BOTH = {
+  'يمكنك البحث أيضًا باسم الطير أو المسابقة أو المجموعة أو التاريخ، مثل: المجموعة 4، أو 2 يناير.': 'In English or Arabic. You can also search by falcon name, competition, group or date, for example: Group 4, or 2 January.',
+  'ابحث باسم المشارك أو الفريق': 'Search by participant or team',
+};
 function one(x) {
+  if (Object.hasOwn(BOTH, x) && Object.keys(NAMES).length) return BOTH[x];
   if (Object.hasOwn(WORDS, x)) return WORDS[x]; const c = comp(x) || bird(x); if (c) return c[0];
-  for (const [is, say] of FORMS) { const m = x.match(is), y = m && say(...m.slice(1)); if (y) return y; } return null;
+  for (const [is, say] of FORMS) { const m = x.match(is), y = m && say(...m.slice(1)); if (y) return y; } return named(x);
 }
 // The English of a text, or the text itself. A text of several parts is translated part by part, and a name among them stays as it is.
 export function en(x) {

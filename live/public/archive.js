@@ -4,7 +4,7 @@ import { share } from './card.js';
 import { cup, podium, sign, whole, lexus } from './art.js';
 import { hero, lit } from './stage.js';
 import { stats } from './stats.js';
-import { tr } from './lang.js';
+import { spelled, tr } from './lang.js';
 import { place } from './core.js';
 import { turn } from './app.js';
 import { GROUPS, crowned, fold, search } from './seasons.js';
@@ -18,7 +18,7 @@ export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = 
   const title = t => h('article', { class: 'title' + (t.rows.length > 1 ? '' : ' one') }, h('h3', {}, t.comp, gloss(t.comp)), podium(t.rows, t.unit, { comp: t.comp, year }));
   const field = () => h('div', { class: 'box' }, sign('find'), h('input', { id: 'find', type: 'search', placeholder: 'ابحث باسم المشارك أو الفريق', 'aria-label': 'ابحث باسم المشارك أو الفريق', value: q, oninput: e => { q = e.target.value; const at = e.target.selectionStart; draw(); const f = root.querySelector('#find'); f.focus(); f.setSelectionRange(at, at); } }));
   function found() {
-    const hits = search(list, q); if (!hits.length) return h('p', { class: 'none' }, 'لا يوجد فائز بهذا الاسم في السنوات المسجلة.');
+    const hits = search(list, q, spelled); if (!hits.length) return h('p', { class: 'none' }, 'لا يوجد فائز بهذا الاسم في السنوات المسجلة.');
     return h('div', { class: 'people' }, hits.slice(0, 20).map(p => h('section', {}, h('h3', {}, whole(p.name)), h('ul', {}, p.wins.map(x => h('li', {}, h('b', {}, x.year), h('span', {}, x.comp), h('span', { class: 'res' }, wonAs(x))))))));
   }
   const choose = g => turn(() => { const held = stuck(root); group = g; draw(); if (held) root.querySelector('.comps + *').scrollIntoView(); near(root); });

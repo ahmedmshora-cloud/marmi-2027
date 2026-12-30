@@ -11,7 +11,11 @@ enter(r, { k: 'k1', q: false }, later); assert.equal(publicRace(r).rows.length, 
 r = race('saluki', 3, 'final'); enter(r, { k: 'k0', w: 1 }, now); assert.throws(() => enter(r, { k: 'k1', w: 1 }, now)); assert.throws(() => enter(r, { k: 'zz', q: true }, now));
 assert.equal(startDay([{ date: '2027-01-01' }, { date: '2027-01-03' }], '2027-01-02'), '2027-01-03');
 // The English of the pages. A name is never changed, and a sentence with a name in it changes around the name.
-{ const { en } = await import('../public/lang.js');
+{ const { en, loose, naming, spelled } = await import('../public/lang.js');
   for (const [a, b] of [['دعو فرخ جير شاهين', "Da'o – Farkh Gyr Shaheen"], ['دعو قرناس الجير', "Da'o – Qarnas Gyr"], ['دعو فرخ حر إنتاج محلي', "Da'o – Farkh Hurr, Locally Bred"], ['الدعو الدولي جير شاهين وجير تبع', "International Da'o – Gyr Shaheen & Gyr Taba"], ['هدد التحدي (النهائي)', 'Hadad Al Tahaddi – Final'], ['الطلع، المجموعة 4', 'Al Talaa, Group 4'], ['الجمعة 1 يناير 2027', 'Friday 1 January 2027'], ['الساعة 5 فجرا', '5:00 AM'], ['5 مشاركين', '5 participants'], ['المركز الثاني', '2nd Place']]) assert.equal(en(a), b);
-  for (const n of ['محمد احمد جابر', 'فريق الشحانية', 'QA 123', '', 'مسابقة لا نعرفها']) assert.equal(en(n), n); assert.equal(en('فريق الزم، هدد التحدي، المجموعة 2'), '\u2068فريق الزم\u2069, Hadad Al Tahaddi, Group 2'); }
+  for (const n of ['محمد احمد جابر', 'فريق الشحانية', 'QA 123', '', 'مسابقة لا نعرفها']) assert.equal(en(n), n); assert.equal(en('فريق الزم، هدد التحدي، المجموعة 2'), '\u2068فريق الزم\u2069, Hadad Al Tahaddi, Group 2');
+  // The committee's list of names: one person is written one way however the Arabic was typed, a name that is not on it stays, and each is found by its parts and by its other spellings.
+  naming({ 'خالد تجريبي الكواري': 'KHALID T AL-KUWARI', 'فريق الزم': 'AL ZAMM TEAM' }); for (const n of ['خالد تجريبي الكوارى', 'خالد تجريبي الكواري']) assert.equal(en(n), 'KHALID T AL-KUWARI'); assert.equal(en('محمد احمد جابر'), 'محمد احمد جابر'); assert.equal(en('فريق الزم، هدد التحدي، المجموعة 2'), 'AL ZAMM TEAM, Hadad Al Tahaddi, Group 2'); assert.match(en('ابحث باسم المشارك أو الفريق'), /team$/);
+  for (const q of ['al-kuwari', 'al kuwari', 'alkuwari', 'khalid']) assert.ok(spelled('خالد تجريبي الكوارى').includes(q), q); assert.equal(spelled('محمد احمد جابر'), ''); assert.equal(loose('Khaled Mohamed'), loose('khalid mohammed'));
+  naming({}); assert.equal(en('فريق الزم'), 'فريق الزم'); }
 console.log('core ok');

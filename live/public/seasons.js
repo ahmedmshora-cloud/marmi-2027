@@ -25,9 +25,10 @@ export function crowned(season) {
   return [...m.values()].sort((a, b) => b.all - a.all || b.gold - a.gold);
 }
 // Everything a person or a team won, in all years.
-export function search(seasons, q) {
-  const words = fold(q).split(' ').filter(Boolean); if (words.join('').length < 2) return [];
-  const m = new Map(), hit = n => words.every(w => fold(n).includes(w)), add = (name, x) => { const k = fold(name); if (!m.has(k)) m.set(k, { name, wins: [] }); m.get(k).wins.push(x); };
+// `spelled`: how a name is written in English, for whoever reads the pages in it.
+export function search(seasons, q, spelled = () => '') {
+  const words = fold(q).toLowerCase().split(' ').filter(Boolean); if (words.join('').length < 2) return [];
+  const m = new Map(), seen = new Map(), read = n => { if (!seen.has(n)) seen.set(n, `${fold(n).toLowerCase()} ${spelled(n)}`); return seen.get(n); }, hit = n => words.every(w => read(n).includes(w)), add = (name, x) => { const k = fold(name); if (!m.has(k)) m.set(k, { name, wins: [] }); m.get(k).wins.push(x); };
   for (const s of seasons) { for (const t of s.titles) for (const r of t.rows) if (hit(r.name)) add(r.name, { year: s.year, comp: t.comp, w: r.w, v: r.v, unit: t.unit }); for (const n of s.cars || []) if (hit(n)) add(n, { year: s.year, comp: 'هدد التحدي', car: true }); for (const n of s.won || []) if (hit(n)) add(n, { year: s.year, comp: 'هدد التحدي', won: true }); for (const x of s.qualifiers || []) if (hit(x.name)) add(x.name, { year: s.year, comp: 'هدد التحدي', n: x.n }); }
   return [...m.values()].sort((a, b) => b.wins.length - a.wins.length);
 }

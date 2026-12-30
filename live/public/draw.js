@@ -1,6 +1,6 @@
 // The draw of the year: every group with its day, and a search in everything the draw sheet holds.
 import { asIs, gloss, bones, wonAs, count, h, online, foot, masthead, dayName, dayText, near, PERIOD, raceTitle, people, strip, up } from './ui.js';
-import { EN, en, tr } from './lang.js';
+import { EN, en, loose, spelled, tr } from './lang.js';
 import { sign, whole } from './art.js';
 import { turn as shift } from './app.js';
 import { atZero, countdown, hero, lines, lit, opening, title, today as now } from './stage.js';
@@ -15,14 +15,16 @@ const latin = EN ? s => { const x = flat(en(s)).replace(/[–,()]/g, ' '); retur
 export function index(races) {
   return races.flatMap(r => {
     const [y, m, d] = r.date.split('-').map(Number), place = flat([r.comp, raceTitle(r), dayName(r.date), dayText(r.date), PERIOD[r.period], r.come].join(' ')) + (EN ? ' ' + [r.comp, dayName(r.date), dayText(r.date), PERIOD[r.period], r.come].map(latin).join(' ') : ''), tags = flat(place + ` ${r.groups > 1 ? r.group : ''} ${d}/${m}/${y} ${d}/${m} ${d}-${m}-${y} ${d}-${m} ${r.date} ${y}`).split(/[\s،()]+/);
-    return r.rows.map(x => ({ r, x, group: r.groups > 1 ? String(r.group) : '', text: flat(`${x.name} ${x.ring} ${x.chip} ${x.bird || ''}`) + ' ' + place, tags: new Set([...tags, String(x.n), ...flat(x.ring + ' ' + x.chip).split(' ')]), code: [tight(x.ring), tight(x.chip)] }));
+    return r.rows.map(x => ({ r, x, group: r.groups > 1 ? String(r.group) : '', text: flat(`${x.name} ${x.ring} ${x.chip} ${x.bird || ''}`) + (EN ? ` ${spelled(x.name)} ` : ' ') + place, near: EN ? loose(spelled(x.name)).split(' ') : [], tags: new Set([...tags, String(x.n), ...flat(x.ring + ' ' + x.chip).split(' ')]), code: [tight(x.ring), tight(x.chip)] }));
   });
 }
 export function find(rows, q) {
   let s = flat(q), group = null, n = null; if (!s) return rows;
   s = s.replace(/(?:(?:ال)?مجموعه|\bgroup)\s*(\d+)/, (_, g) => { group = String(+g); return ' '; }).replace(/(?:(?:ال)?(?:ترتيب|رقم)|\border)\s*(\d{1,2})(?!\d)/, (_, x) => { n = +x; return ' '; });
   const words = s.split(/[\s،]+/).filter(Boolean), code = tight(s), whole = w => /^\d{1,2}$/.test(w) || /^\d+[/-]\d+([/-]\d+)?$/.test(w);
-  return rows.filter(e => (group === null || e.group === group) && (n === null || e.x.n === n) && (words.every(w => whole(w) ? e.tags.has(w.replace(/^0(?=\d)/, '')) || e.tags.has(w) : e.text.includes(w)) || code.length > 3 && e.code.some(c => c.includes(code))));
+  const hits = rows.filter(e => (group === null || e.group === group) && (n === null || e.x.n === n) && (words.every(w => whole(w) ? e.tags.has(w.replace(/^0(?=\d)/, '')) || e.tags.has(w) : e.text.includes(w)) || code.length > 3 && e.code.some(c => c.includes(code))));
+  if (hits.length || !/^[a-z\s.'-]{3,}$/.test(q.trim().toLowerCase())) return hits;
+  const near = words.map(loose); return rows.filter(e => (group === null || e.group === group) && (n === null || e.x.n === n) && near.every(w => e.near?.includes(w)));
 }
 
 export function drawing(root, { go = () => {}, logo, past = null } = {}) {

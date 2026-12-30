@@ -9,7 +9,7 @@ const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload
 
 // `x`: { w, car, names, comp, mark, unit, year }.
 export async function card(x) {
-  const c = h('canvas', { width: 1080, height: 1350, role: 'img', 'aria-label': `${x.names.join('، ')}، ${rank(x)}، ${x.comp}، مرمي ${x.year}` }), g = c.getContext('2d'), all = [tr(rank(x)), ...x.names, tr(x.comp), x.mark, tr(x.unit), 'Scan the code to view the result on the site امسح الرمز لعرض النتيجة marmi.live 0123456789'].join(' ');
+  const c = h('canvas', { width: 1080, height: 1350, role: 'img', 'aria-label': `${x.names.join('، ')}، ${rank(x)}، ${x.comp}، مرمي ${x.year}` }), g = c.getContext('2d'), all = [tr(rank(x)), ...x.names.map(tr), tr(x.comp), x.mark, tr(x.unit), 'Scan the code to view the result on the site امسح الرمز لعرض النتيجة marmi.live 0123456789'].join(' ');
   const [back, ribbon, medal] = await Promise.all([picture(`/card/${x.car ? 'lexus' : /سلوقي/.test(x.comp) ? `cup-${x.w}` : 'falcon'}.jpg`), picture('/card/ribbon.webp'), x.car ? null : picture(`/card/medal-${x.w}.webp`), ...[400, 700, 900].map(w => document.fonts.load(`${w} 40px Tajawal`, all))]);
   g.drawImage(back, 0, 0, 1080, 1350);
   const shade = (box, colours) => { const l = g.createLinearGradient(...box); colours.forEach((k, i) => l.addColorStop(i / (colours.length - 1), k)); return l; }, thin = (from, to, y, ...k) => { g.fillStyle = shade([from, 0, to, 0], k); g.fillRect(Math.min(from, to), y - 1, Math.abs(to - from), 2); };
@@ -20,7 +20,7 @@ export async function card(x) {
   if (medal) { g.drawImage(medal, 628, 632); text(rank(x), 604, 751, 78, 900, METAL[x.w], 380, 'right'); thin(421, 620, 794, '#d9ac55', '#d9ac5500'); thin(421, 222, 794, '#d9ac55', '#d9ac5500'); }
   else text(rank(x), 540, 789, 66, 900, METAL[1]);
   // Every name is whole and on one line. For a long one the ribbon grows wider, and the letters taller, so it stays easy to read.
-  const wide = n => { g.font = '900 100px Tajawal'; return g.measureText(n).width; }, two = x.names.length > 1, long = Math.max(...x.names.map(wide)), full = long > 1000, size = Math.min(two ? 60 : 106, (full ? 79000 : 70000) / long), tall = two ? 1 : Math.min(1.3, Math.max(1, 58 / size));
+  const wide = n => { g.font = '900 100px Tajawal'; return g.measureText(tr(n)).width; }, two = x.names.length > 1, long = Math.max(...x.names.map(wide)), full = long > 1000, size = Math.min(two ? 60 : 106, (full ? 79000 : 70000) / long), tall = two ? 1 : Math.min(1.3, Math.max(1, 58 / size));
   g.drawImage(ribbon, full ? 8 : 62, 816, full ? 1064 : 956, 201);
   x.names.forEach((n, i) => { g.save(); g.translate(540, (two ? 869 + i * 64 : 899) + size * tall * .3); g.scale(1, tall); text(n, 0, 0, size, 900, '#3d0818', 800); g.restore(); });
   text(x.comp, 540, 1059, 50, 500, '#f7d894'); thin(540, 60, 1090, '#d9ac55', '#d9ac5533'); thin(540, 1020, 1090, '#d9ac55', '#d9ac5533');
@@ -32,7 +32,7 @@ export async function card(x) {
   return c;
 }
 const rank = x => x.car ? x.names.length > 1 ? 'الفائزان بسيارتي لكزس' : 'الفائز بسيارة لكزس' : RANK[x.w];
-const words = x => EN ? `🏆 ${x.names.join(' & ')}\n${tr(rank(x))} in ${tr(x.comp)}${x.mark ? `, ${x.mark}${x.unit ? ' ' + tr(x.unit) : ''}` : ''}, Marmi ${x.year}\n${linkOf(x)}` : `🏆 ${x.names.join('، و')}\n${rank(x)} في ${x.comp}${x.mark ? `، ${x.mark}${x.unit ? ' ' + x.unit : ''}` : ''}، مرمي ${x.year}\n${linkOf(x)}`;
+const words = x => EN ? `🏆 ${x.names.map(tr).join(' & ')}\n${tr(rank(x))} in ${tr(x.comp)}${x.mark ? `, ${x.mark}${x.unit ? ' ' + tr(x.unit) : ''}` : ''}, Marmi ${x.year}\n${linkOf(x)}` : `🏆 ${x.names.join('، و')}\n${rank(x)} في ${x.comp}${x.mark ? `، ${x.mark}${x.unit ? ' ' + x.unit : ''}` : ''}، مرمي ${x.year}\n${linkOf(x)}`;
 
 let box = null, turn = 0;
 // The card is ready before the button is pressed, because a phone opens its list of apps only at the moment of a touch.

@@ -26,7 +26,7 @@ try {
   for (const p of ['/api/open', '/api/reset', '/api/mode', '/api/approve']) assert.equal((await send(p, { open: true, year: '2027', direct: true, id: 'd' })).status, 403, p);
   assert.equal((await fetch(at + '/api/day', { headers: { authorization: 'Bearer data-test-key-long-enough-1' } })).status, 403);
   // Closed: no name leaves the server without a code, by any road.
-  for (const p of ['/api/day', '/api/day?d=2027-01-02', '/api/archive', '/api/draw', '/api/calendar?name=x', '/api/desk', '/ws']) { const r = await fetch(at + p); assert.ok([401, 403].includes(r.status), p); assert.ok(!(await r.text()).includes('متسابق')); }
+  for (const p of ['/api/day', '/api/day?d=2027-01-02', '/api/archive', '/api/draw', '/api/calendar?name=x', '/api/names', '/api/desk', '/ws']) { const r = await fetch(at + p); assert.ok([401, 403].includes(r.status), p); assert.ok(!(await r.text()).includes('متسابق')); }
   assert.equal((await post('/api/open', { open: true }, clerk)).status, 403); assert.equal((await post('/api/reset', { year: '2027' }, clerk)).status, 403);
   assert.equal((await fetch(at + '/api/day?d=2027-01-02', { headers: { cookie: clerk } })).status, 200);
   assert.equal((await post('/api/mode', { direct: false }, clerk)).status, 403); assert.equal((await post('/api/enter', { id: 'd', k: 'd0', t: '1' }, clerk.replace('entry', 'head'))).status, 401);
@@ -67,6 +67,10 @@ try {
     await g.locator('.hold').first().click(); await g.locator('.mine', { hasText: 'My Turn' }).waitFor(); assert.match(await (await fetch(at + await g.locator('.mine .cal').getAttribute('href'))).text(), /SUMMARY:Marmi: Hadad Al Tahaddi\\, Group 3/);
     for (const p of ['/2027/01-02', '/schedule', '/champions', '/stats', '/live']) { await g.goto(at + p); await g.locator('.board:visible nav.site').getByText('Statistics').waitFor(); assert.ok(await g.evaluate(() => document.documentElement.scrollWidth <= innerWidth), p); }
     await g.locator('.tongue:visible').click(); await g.getByRole('link', { name: 'الأبطال' }).waitFor(); assert.equal(await g.evaluate(() => document.documentElement.dir), 'rtl'); await g.close(); }
+  // The names in English come from the committee's list, by the data key, and only the English pages show them. An empty list brings the Arabic names back.
+  { assert.equal((await post('/api/names', { names: {} }, clerk)).status, 403); assert.equal((await send('/api/names', { names: { 'أ': '<b>' } })).status, 400); assert.deepEqual(await (await send('/api/names', { names: { 'متسابق تجريبي h2': 'KHALID TEST M AL-SAMPLE' } })).json(), { names: 1 });
+    const g = await open('/?lang=en', phone); for (const q of ['al sample', 'Khaled', 'متسابق تجريبي h2']) { await g.locator('#lot').fill(q); await g.locator('.found').getByText('KHALID TEST M AL-SAMPLE').first().waitFor(); assert.equal(await g.locator('.found li').count(), 1, q); } await g.locator('#lot').fill('h3'); await g.locator('.found').getByText('متسابق تجريبي h3').waitFor();
+    await l.reload(); await l.locator('#lot').fill('متسابق تجريبي h2'); await l.locator('.found').getByText('متسابق تجريبي h2').first().waitFor(); await l.locator('#lot').fill(''); await send('/api/names', { names: {} }); await g.close(); }
   // The archive: recorded on the phone by the head, seen by whoever has the page open.
   await post('/api/season', { year: '2026', titles: [], reg: { 'هدد التحدي': 5, 'دعو تجريبي': 9 } }, head); await post('/api/season', { year: '2027', titles: [], reg: { 'هدد التحدي': 7, 'دعو تجريبي': 4 } }, head);
   assert.equal((await post('/api/title', { year: '2025', title: { comp: 'x', rows: [{ w: 1, name: 'y' }] } }, clerk)).status, 403);

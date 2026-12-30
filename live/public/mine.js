@@ -3,7 +3,7 @@ import { h, dayName, dayText, raceTitle } from './ui.js';
 import { whole } from './art.js';
 import { title } from './stage.js';
 import { fold } from './seasons.js';
-import { EN } from './lang.js';
+import { EN, tr } from './lang.js';
 import { order } from './core.js';
 import { alone } from './app.js';
 const KEY = 'my-names', OLD = 'my-name', MOST = 8;
@@ -30,7 +30,7 @@ async function toCalendar(e) {
 const soon = (a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : order(a, b);
 let wide = false;
 // The first two words are enough on a small button, unless two of the names begin alike.
-const brief = (n, all) => { const two = x => x.split(/\s+/).slice(0, /^(?:عبد|بن|ابن)$/.test(x.split(/\s+/)[1]) ? 3 : 2).join(' '), s = two(n); return all.filter(x => two(x) === s).length > 1 ? n.split(/\s+/).slice(0, 4).join(' ') : s; };
+const brief = (n, all) => { if (EN) { const short = x => x.split(' ').filter((_, i, a) => i < (a[0] === 'SHEIKH' ? 2 : 1) || i === a.length - 1).join(' '), a = all.map(tr); n = tr(n); if (!/[\u0600-\u06ff]/.test(n)) return a.filter(x => short(x) === short(n)).length > 1 ? n : short(n); } const two = x => x.split(/\s+/).slice(0, /^(?:عبد|بن|ابن)$/.test(x.split(/\s+/)[1]) ? 3 : 2).join(' '), s = two(n); return all.filter(x => two(x) === s).length > 1 ? n.split(/\s+/).slice(0, 4).join(' ') : s; };
 export function card(rows, today, { add, remove, choose }) {
   const mine = saved().map(me => { const all = turns(rows, me), next = all.filter(e => e.r.date >= today).sort((a, b) => soon(a.r, b.r)); return { all, next, name: all[0]?.x.name || me.name }; }); if (!mine.length) return null;
   // The nearest turn stands first and is the one that is open, until another name is touched.

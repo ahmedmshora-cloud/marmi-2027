@@ -1,12 +1,12 @@
 // marmi.live: serves the pages, keeps the results in one durable object, and sends every published result to all open pages at once.
 import { DurableObject } from 'cloudflare:workers';
-import { putTitle, dropTitle, emptySeason, checkYear, groupOf } from './public/seasons.js';
+import { putTitle, dropTitle, emptySeason, checkYear, fold, groupOf } from './public/seasons.js';
 import { calendar } from './public/calendar.js';
 import { castOf, enter, close, approve, publicRace, publicDraw, waiting, order, summary, qatarDay, startDay, Wrong } from './public/core.js';
 
 const JSON_HEAD = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }, given = x => new Response(x.body, { headers: JSON_HEAD });
 const json = (x, status = 200, headers = {}) => new Response(JSON.stringify(x), { status, headers: { ...JSON_HEAD, ...headers } });
-const DATA = new Set(['/api/title', '/api/season', '/api/file', '/api/program']);
+const DATA = new Set(['/api/title', '/api/season', '/api/file', '/api/program', '/api/names']);
 const DAY = /^\d{4}-\d\d-\d\d$/;
 
 // Reads no more than it was told to, whatever the sender claims, so that a stranger cannot fill the memory of the server.
@@ -54,6 +54,8 @@ export class Board extends DurableObject {
   get open() { return this.memo('open', () => this.sql.exec("SELECT v FROM meta WHERE k = 'open'").toArray()[0]?.v === 'yes'); }
   // The broadcast of the festival: a link, and whether it is on.
   get cast() { const x = this.sql.exec("SELECT v FROM meta WHERE k = 'cast'").toArray()[0]; return x ? JSON.parse(x.v) : { on: false, link: '' }; }
+  // The English names of the participants and the teams, once the committee has approved them.
+  get names() { const x = this.sql.exec("SELECT v FROM meta WHERE k = 'names'").toArray()[0]; return x ? JSON.parse(x.v) : {}; }
   days(year) { return this.sql.exec('SELECT date FROM races WHERE date LIKE ?1 UNION SELECT date FROM events WHERE date LIKE ?1 ORDER BY date', `${year}-%`).toArray().map(({ date }) => summary(date, this.races(date), this.events(date).map(e => e.title))); }
   years() { return this.sql.exec('SELECT DISTINCT substr(date, 1, 4) AS y FROM races ORDER BY y DESC').toArray().map(x => x.y); }
   view(date) {
@@ -105,7 +107,7 @@ export class Board extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url), at = url.pathname, date = url.searchParams.get('d');
-    const free = at === '/ws' || request.method === 'GET' && ['/api/day', '/api/archive', '/api/draw', '/api/cast', '/api/calendar'].includes(at);
+    const free = at === '/ws' || request.method === 'GET' && ['/api/day', '/api/archive', '/api/draw', '/api/cast', '/api/calendar', '/api/names'].includes(at);
     if (free && !this.open && !await this.role(request)) return json({ error: 'الموقع مغلق حاليًا', closed: true }, 403);
     if (at === '/ws') {
       if (request.headers.get('upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });
@@ -116,6 +118,7 @@ export class Board extends DurableObject {
     if (at === '/api/archive' && request.method === 'GET') return given(this.ready('archive', () => this.archive()));
     if (at === '/api/draw' && request.method === 'GET') return given(this.drawn ||= { body: bytes(JSON.stringify(this.draw())) });
     if (at === '/api/cast' && request.method === 'GET') return given(this.ready('cast', () => this.cast));
+    if (at === '/api/names' && request.method === 'GET') return given(this.ready('names', () => this.names));
     if (at === '/api/calendar' && request.method === 'GET') { const text = calendar(this.memo('turns', () => this.draw().races), (url.searchParams.get('name') || '').slice(0, 120), new Date(), url.searchParams.get('lang')); return text ? new Response(text, { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'inline; filename="marmi.ics"', 'cache-control': 'no-store' } }) : json({ error: 'لا يوجد موعد قادم بهذا الاسم' }, 404); }
     try {
       if (request.method !== 'GET' && !(request.headers.get('content-type') || '').startsWith('application/json')) return json({ error: 'json only' }, 415);
@@ -159,6 +162,11 @@ export class Board extends DurableObject {
         return json({ cast: this.cast });
       }
       if (at === '/api/program') return json(this.program(body));
+      // The names in English, the whole list every time: { names: { «الاسم»: 'NAME' } }. An empty list brings the Arabic names back.
+      if (at === '/api/names') {
+        const list = Object.entries(body.names || {}).map(([k, v]) => [fold(k), String(v).replace(/\s+/g, ' ').trim()]); if (!body.names || list.length > 5000 || list.some(([k, v]) => !k || k.length > 120 || !v || v.length > 120 || !/^[A-Za-z][A-Za-z0-9 .'-]*$/.test(v))) throw new Wrong('قائمة الأسماء غير صحيحة');
+        this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('names', ?)", JSON.stringify(Object.fromEntries(list))); return json({ names: list.length });
+      }
       return json({ error: 'not found' }, 404);
     } catch (e) { if (e instanceof Wrong) return json({ error: e.message }, 400); if (e instanceof SyntaxError) return json({ error: 'bad json' }, 400); throw e; }
   }

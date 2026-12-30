@@ -5,7 +5,7 @@ if (location.hostname === 'www.marmi.live') location.replace('https://marmi.live
   const u = new URL(location.href), asked = u.searchParams.get('lang'); let to = asked === 'en' || asked === 'ar' ? asked : '';
   try { if (to) localStorage.setItem('lang', to); else to = localStorage.getItem('lang'); } catch { /* a private window */ }
   if (asked !== null) { u.searchParams.delete('lang'); history.replaceState(history.state, '', u); }
-  if (to !== 'en') return; const e = document.documentElement; e.lang = 'en'; e.dir = 'ltr'; document.title = 'Marmi Live Results'; const t = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (t) t.content = 'Marmi';
+  if (to !== 'en') return; globalThis.marmiNames = fetch('/api/names').then(r => r.ok ? r.json() : {}).catch(() => ({})); const e = document.documentElement; e.lang = 'en'; e.dir = 'ltr'; document.title = 'Marmi Live Results'; const t = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (t) t.content = 'Marmi';
 })();
 // While a new version is being published, a visitor can be handed files of both versions for a few seconds, and then nothing would show. The page says so and opens itself again until it is whole.
 (() => {
