@@ -7,6 +7,7 @@ import { ticker } from './ticker.js';
 import { qatarDay } from './core.js';
 import { h, raceTitle } from './ui.js';
 import { metals } from './art.js';
+import { phone } from './install.js';
 document.body.append(metals());
 const place = () => { const m = location.pathname.match(/^\/(\d{4})(?:\/(\d\d-\d\d))?\/?$/); return { date: m?.[2] ? `${m[1]}-${m[2]}` : null, year: m && !m[2] ? m[1] : null }; };
 const app = document.getElementById('app'), rooms = ['live', 'past', 'draw', 'cast'].map(() => app.appendChild(document.createElement('div')));
@@ -45,4 +46,4 @@ addEventListener('popstate', route);
 let date = qatarDay(); setInterval(() => { if (qatarDay() !== date && !closed) { date = qatarDay(); setTimeout(getNews, 1000 + Math.random() * 5000); } }, 15000);
 // A phone that was asleep may hold a dead socket.
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ws.readyState > 1) { wait = 1000; connect(); } });
-route(); getNews(); connect();
+route(); getNews(); connect(); phone();
