@@ -8,7 +8,8 @@ import { qatarDay } from './core.js';
 import { h, raceTitle } from './ui.js';
 import { metals } from './art.js';
 import { phone } from './install.js';
-import { slide, swipe, tab, turn } from './app.js';
+import { moment } from './moment.js';
+import { myTurn, slide, swipe, tab, turn } from './app.js';
 document.body.append(metals());
 const place = () => { const m = location.pathname.match(/^\/(\d{4})(?:\/(\d\d-\d\d))?\/?$/); return { date: m?.[2] ? `${m[1]}-${m[2]}` : null, year: m && !m[2] ? m[1] : null }; };
 const app = document.getElementById('app'), rooms = ['live', 'past', 'draw', 'cast'].map(() => app.appendChild(document.createElement('div')));
@@ -21,10 +22,10 @@ const page = board(rooms[0], { go }), past = archive(rooms[1], { go }), lots = d
 // Closed to the public: nothing but a notice, and a slow look whether it has opened.
 const shut = app.appendChild(h('div', { class: 'shut', hidden: true }, h('img', { src: '/marmi.png', alt: 'مرمي، مهرجان قطر الدولي للصقور والصيد' }), h('h1', {}, 'قريبًا'), h('p', {}, 'قرعة مرمي 2027 ونتائجه لحظة إعلانها.'), h('a', { href: '/entry' }, 'دخول اللجنة')));
 const trial = app.insertBefore(h('p', { class: 'trial', hidden: true }, 'تجربة خاصة: الموقع مغلق ولا يراه الجمهور. ', h('a', { href: '/entry' }, 'شاشة الإدخال')), app.firstChild);
-const wire = ticker(app.appendChild(document.createElement('aside'))), getNews = () => get('/api/day').then(x => { wire.take(x); newest(x.races); }).catch(() => {});
+const wire = ticker(app.appendChild(document.createElement('aside'))), getNews = () => get('/api/day').then(x => { wire.take(x); newest(x.races); moment.day(x.races); }).catch(() => {});
 let closed = false, latest = '';
 function newest(races) { const x = races.flatMap(r => r.rows.map(x => ({ at: x.at, name: x.name, t: x.t, where: raceTitle(r) }))).sort((a, b) => a.at < b.at ? 1 : -1)[0]; if (x && x.at >= latest) { latest = x.at; lots.last(x); } }
-function gate(x) { closed = x; shut.hidden = !x; if (x) { wire.clear(); trial.hidden = true; for (const r of rooms) r.hidden = true; } }
+function gate(x) { closed = x; shut.hidden = !x; if (x) { wire.clear(); moment.clear(); trial.hidden = true; for (const r of rooms) r.hidden = true; } }
 async function get(path) { const r = await fetch(path), x = await r.json(); if (x.closed) gate(true); if (!r.ok) throw new Error(r.status); if (closed) { gate(false); route(); getNews(); } return x; }
 const getPast = () => get('/api/archive').then(x => past.take(x)).catch(() => {});
 const getCast = () => get('/api/cast').then(x => air.take(x)).catch(() => {});
@@ -42,7 +43,7 @@ page.load = (date, year) => { want = { date, year }; load().catch(() => {}); };
 function connect() {
   clearTimeout(poll); clearInterval(beat); const asks = query(), s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws${asks}`);
   s.onopen = () => { wait = 1000; if (asks || closed) getNews(); if (air.ready) getCast(); for (const x of [page, past, lots, air]) x.online(true); beat = setInterval(() => { s.send('ping'); clearTimeout(dead); dead = setTimeout(() => s.close(), 10000); }, 40000); };
-  s.onmessage = e => { if (e.data === 'pong') return clearTimeout(dead); const m = JSON.parse(e.data); if (m.type === 'cast') return air.take(m); if (m.type === 'archive') { if (past.ready) setTimeout(getPast, Math.random() * 3000); return; } if (m.type === 'race') { wire.race(m); newest([m.race]); } if (m.type === 'draw') { setTimeout(getNews, Math.random() * 3000); if (lots.ready) setTimeout(getDraw, Math.random() * 3000); return; } if (m.type === 'day' && !asks) { wire.take(m); newest(m.races); } if (m.type === 'day' && want.date && m.date !== want.date) return; if (m.type === 'day') trial.hidden = m.open; page.take(m); };
+  s.onmessage = e => { if (e.data === 'pong') return clearTimeout(dead); const m = JSON.parse(e.data); if (m.type === 'cast') return air.take(m); if (m.type === 'archive') { if (past.ready) setTimeout(getPast, Math.random() * 3000); return; } if (m.type === 'race') { wire.race(m); newest([m.race]); moment.race(m.race); } if (m.type === 'draw') { setTimeout(getNews, Math.random() * 3000); if (lots.ready) setTimeout(getDraw, Math.random() * 3000); return; } if (m.type === 'day' && !asks) { wire.take(m); newest(m.races); moment.day(m.races); } if (m.type === 'day' && want.date && m.date !== want.date) return; if (m.type === 'day') trial.hidden = m.open; page.take(m); };
   s.onclose = () => { if (s !== ws) return; clearInterval(beat); clearTimeout(dead); for (const x of [page, past, lots, air]) x.online(false); setTimeout(() => { if (ws.readyState !== 1) { load().catch(() => {}); getNews(); } }, Math.random() * 4000); poll = setTimeout(connect, (closed ? 60000 : wait) * (0.5 + Math.random())); wait = Math.min(wait * 2, 30000); };
 }
 addEventListener('popstate', route);
@@ -51,3 +52,4 @@ let date = qatarDay(); setInterval(() => { if (qatarDay() !== date && !closed) {
 // A phone that was asleep may hold a dead socket.
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ws.readyState > 1) { wait = 1000; connect(); } });
 route(); getNews(); connect(); phone(); swipe(app, go);
+myTurn(app, () => { if (tab(location.pathname)) { history.pushState(null, '', '/'); route(); } lots.ask(); });

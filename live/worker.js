@@ -1,6 +1,7 @@
 // marmi.live: serves the pages, keeps the results in one durable object, and sends every published result to all open pages at once.
 import { DurableObject } from 'cloudflare:workers';
 import { putTitle, dropTitle, emptySeason, checkYear, groupOf } from './public/seasons.js';
+import { calendar } from './public/calendar.js';
 import { castOf, enter, close, approve, publicRace, publicDraw, waiting, order, summary, qatarDay, startDay, Wrong } from './public/core.js';
 
 const JSON_HEAD = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }, given = x => new Response(x.body, { headers: JSON_HEAD });
@@ -93,7 +94,7 @@ export class Board extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url), at = url.pathname, date = url.searchParams.get('d');
-    const free = at === '/ws' || request.method === 'GET' && ['/api/day', '/api/archive', '/api/draw', '/api/cast'].includes(at);
+    const free = at === '/ws' || request.method === 'GET' && ['/api/day', '/api/archive', '/api/draw', '/api/cast', '/api/calendar'].includes(at);
     if (free && !this.open && !await this.role(request)) return json({ error: 'الموقع مغلق حاليًا', closed: true }, 403);
     if (at === '/ws') {
       if (request.headers.get('upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });
@@ -104,6 +105,7 @@ export class Board extends DurableObject {
     if (at === '/api/archive' && request.method === 'GET') return given(this.ready('archive', () => this.archive()));
     if (at === '/api/draw' && request.method === 'GET') return given(this.drawn ||= { body: bytes(JSON.stringify(this.draw())) });
     if (at === '/api/cast' && request.method === 'GET') return given(this.ready('cast', () => this.cast));
+    if (at === '/api/calendar' && request.method === 'GET') { const text = calendar(this.memo('turns', () => this.draw().races), (url.searchParams.get('name') || '').slice(0, 120)); return text ? new Response(text, { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'inline; filename="marmi.ics"', 'cache-control': 'no-store' } }) : json({ error: 'لا يوجد موعد قادم بهذا الاسم' }, 404); }
     try {
       if (request.method !== 'GET' && !(request.headers.get('content-type') || '').startsWith('application/json')) return json({ error: 'json only' }, 415);
       const body = request.method === 'GET' ? {} : await request.json();

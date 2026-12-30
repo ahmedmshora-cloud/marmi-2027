@@ -13,6 +13,15 @@ export function turn(change, way = 'fade', from, to) {
   const t = document.startViewTransition(() => { name(from, ''); change(); goal = to?.(); name(goal, 'topic'); }), end = () => { name(goal, ''); if (root.dataset.way === way) delete root.dataset.way; };
   t.ready.catch(() => {}); t.updateCallbackDone.catch(e => reportError(e)); t.finished.then(end, end);
 }
+// «متى دورك؟»: the search of the draw, under the thumb on every page of a phone. It leaves when the search itself is on the screen, and shrinks to its sign while somebody reads down.
+export function myTurn(app, ask) {
+  const b = h('button', { class: 'my-turn', 'aria-label': 'متى دورك؟ ابحث عن موعدك', onclick: () => { tick(); ask(); look(); } }, sign('find'), h('span', {}, 'متى دورك؟')); let was = 0, at = '';
+  // It never lies over a field, and after a few seconds it leaves the page to the reader.
+  let rest = 0; const speak = () => { b.classList.remove('small'); clearTimeout(rest); rest = setTimeout(() => b.classList.add('small'), 5000); };
+  function look() { if (at !== location.pathname) { at = location.pathname; speak(); } const f = app.querySelector(':scope>div:not([hidden]) :is(.mine:not([hidden]),.find:has(#lot))')?.getBoundingClientRect(); const o = app.querySelector(':scope>div:not([hidden]) .find .box')?.getBoundingClientRect(); b.classList.toggle('off', !!f && f.bottom > 60 && f.top < innerHeight - 80 || !!o && o.bottom > innerHeight - 160 && o.top < innerHeight - 70); }
+  addEventListener('scroll', () => { const y = scrollY; if (Math.abs(y - was) > 12) { if (y > was && y > 120) b.classList.add('small'); else if (y < was) speak(); was = y; } look(); }, { passive: true });
+  new MutationObserver(look).observe(app, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); app.append(b); look();
+}
 export const slide = (a, b) => a === b ? 'fade' : b > a ? 'next' : 'prev';
 
 // A finger that moves sideways turns the page. Rows that scroll sideways themselves, fields and the edges of the screen (the phone's own "back") are left alone.
