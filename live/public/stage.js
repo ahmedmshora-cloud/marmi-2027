@@ -3,7 +3,10 @@ import { h, dayName, dayText, PERIOD, EDITION } from './ui.js';
 import './edition.js';
 import { sign } from './art.js';
 import { order, startOf } from './core.js';
-export const hero = (cls, inside, sun) => h('div', { class: 'hero ' + cls }, h('div', { class: 'sun' + (sun ? '' : ' feathers') }, sun || h('marmi-edition', { n: EDITION })), h('i', { class: 'dunes' }), h('div', { class: 'wrap' }, inside));
+export const hero = (cls, inside, sun) => h('div', { class: 'hero ' + cls }, h('div', { class: 'sun' + (sun ? '' : ' feathers') }, sun || h('marmi-edition', { n: EDITION })), h('i', { class: 'heaven' }), h('i', { class: 'dunes' }), h('div', { class: 'wrap' }, inside));
+// The sky of the heading follows the hour in Doha, wherever the visitor is: the sun rises over the dunes, stands behind the medal at noon, and leaves the evening to the crescent and the stars.
+export const skyAt = (now = new Date()) => { const x = (now.getUTCHours() + 3) % 24; return x >= 5 && x < 11 ? 'morning' : x >= 11 && x < 16 ? 'noon' : 'evening'; };
+const sky = () => { const x = skyAt(), r = document.documentElement; if (r.dataset.sky !== x) r.dataset.sky = x; }; sky(); setInterval(sky, 20000); document.addEventListener('visibilitychange', sky);
 
 // The heading of the results stands on a stage: its words come in one after the other, and two lights sweep over them. The page is drawn anew with every result, so the time already played is handed on and nothing starts over.
 const since = new Map();
