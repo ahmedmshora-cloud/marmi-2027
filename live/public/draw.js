@@ -5,7 +5,7 @@ import { turn as shift } from './app.js';
 import { atZero, countdown, hero, lines, lit, opening, title, today as now } from './stage.js';
 import { order, place, qatarDay } from './core.js';
 import { fold, search } from './seasons.js';
-import { card, drop, keep, saved } from './mine.js';
+import { card, drop, full, has, keep, saved } from './mine.js';
 const MOST = 60;
 const flat = s => fold(s).toLowerCase().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)), tight = s => flat(s).replace(/[\s.\-_/]/g, '');
 
@@ -38,10 +38,10 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
     }));
   }
   // Few hits are shown as tickets: the whole answer to "when is my turn" on one card.
-  const hold = name => { const me = saved(); return me && fold(me.name) === fold(name) ? h('p', { class: 'hold is' }, 'هذا موعدك المحفوظ') : h('button', { class: 'hold', onclick: () => shift(() => { if (!keep(rows, name)) return; q = ''; all = false; document.activeElement?.blur(); draw(); show('.mine'); }) }, 'احفظ موعدي'); };
+  const hold = name => { const any = saved().length > 0; return has(name) ? h('p', { class: 'hold is' }, 'محفوظ في موعدي') : full() ? h('p', { class: 'hold is' }, 'حفظت 8 أسماء، أزل اسمًا لتضيف غيره') : h('button', { class: 'hold', onclick: () => shift(() => { if (!keep(rows, name)) return; q = ''; all = false; document.activeElement?.blur(); draw(); show('.mine'); }) }, any ? 'أضفه إلى مواعيدي' : 'احفظ موعدي'); };
   // The card of the news comes back to its place first, so nothing moves after the jump.
   const show = to => requestAnimationFrame(() => root.querySelector(to)?.scrollIntoView());
-  const own = () => v && view === 'draw' && card(rows, today, { change: () => ask(true), remove: () => shift(() => { drop(); draw(); }) });
+  const own = () => v && view === 'draw' && card(rows, today, { add: () => ask(true), remove: n => shift(() => { drop(n); draw(); }), choose: () => shift(draw) });
   const ticket = ({ r, x }, i, hits) => h('li', {}, h('div', { class: 'stub' }, h('small', {}, 'الترتيب'), h('b', {}, x.n)), h('div', { class: 'main' }, h('strong', {}, x.name), h('span', { class: 'in' }, title(r), r.groups > 1 && h('b', {}, `المجموعة ${r.group}`)), h('span', { class: 'facts' }, facts(x))), when(r), hits.findIndex(e => fold(e.x.name) === fold(x.name)) === i && hold(x.name));
   // One name with a long list: the button stands above it.
   const holds = hits => { const names = [...new Map(hits.map(e => [fold(e.x.name), e.x.name])).values()]; return names.length < 3 && h('div', { class: 'holds' }, names.map(n => h('section', {}, h('strong', {}, n), hold(n)))); };
@@ -99,8 +99,8 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
     if (v) fill(); if (v && plan) mark(day || root.querySelector('.plan .on')?.dataset.day || ''); if (x) root.querySelector('.chips') && (root.querySelector('.chips').scrollLeft = x);
   }
   // Straight to the search. A phone opens its keyboard only inside the touch itself, so until the draw arrives a field outside the screen holds it, with whatever is typed.
-  function ask(change) {
-    const m = !change && saved(); if (m) { early?.remove(); early = null; q = ''; if (v) { draw(); show('.mine'); } return; }
+  function ask(add) {
+    if (!add && saved().length) { early?.remove(); early = null; q = ''; if (v) { draw(); show('.mine'); } return; }
     const f = root.querySelector('#lot'); if (f) { if (early) { q = f.value = early.value || q; early.remove(); early = null; fill(); } show('.find'); f.focus({ preventScroll: true }); f.setSelectionRange(q.length, q.length); return; }
     if (!early) { early = h('input', { class: 'early', 'aria-label': 'ابحث عن موعدك' }); document.body.append(early); } early.focus({ preventScroll: true });
   }

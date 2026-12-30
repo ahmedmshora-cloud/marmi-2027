@@ -1,5 +1,6 @@
 // The drawings of the public pages: the cups, the small signs and the dunes behind every heading.
 import { h } from './ui.js';
+import { share } from './card.js';
 export const pic = (svg, cls = '') => { const t = document.createElement('template'); t.innerHTML = svg.trim(); const e = t.content.firstElementChild; if (cls) e.setAttribute('class', cls); e.setAttribute('aria-hidden', 'true'); return e; };
 const METAL = { 1: ['#8f5d10', '#f3cd68', '#fff7d6', '#dca63a', '#7d4e0c', '#ffe9a6'], 2: ['#666d75', '#dfe5ea', '#ffffff', '#a4adb5', '#59616a', '#f4f7f9'], 3: ['#6d3513', '#d58f56', '#ffe0c2', '#ae6431', '#5c2b0f', '#f3bd90'] };
 // One set of gradients for the whole page: they stay even when a view is hidden.
@@ -23,7 +24,15 @@ export function lexus(i) {
   const e = pic(LEXUS, 'car'), at = () => e.style.setProperty('--at', `${i * 450 - (performance.now() - rose)}ms`); if (rose !== null) { at(); return e; }
   e.classList.add('yet'); const eye = new IntersectionObserver(es => { if (!es.some(x => x.isIntersecting)) return; eye.disconnect(); rose ??= performance.now(); at(); e.classList.remove('yet'); }, { threshold: .3 }); eye.observe(e); return e;
 }
-const LINE = { draw: '<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.500V10a2 2 0 0 0 0 4v2.500a1.5 1.5 0 0 1-1.5 1.500h-13A1.5 1.5 0 0 1 4 16.500V14a2 2 0 0 0 0-4z"/><path d="M14 6v2m0 3v2m0 3v2"/>', live: '<path d="M4 20V11h4v9m2 0V5h4v15m2 0v-7h4v7"/>', schedule: '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.500v4m7-4v4"/>', champions: '<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4.500c0 3.5 1.5 5 4 5M16 6h3.500c0 3.5-1.5 5-4 5M12 14v4m-4 2h8"/>', stats: '<path d="M12 3.500a8.5 8.5 0 1 0 8.5 8.500H12z"/><path d="M15.5 3.800A8.5 8.5 0 0 1 20.2 8.500h-4.700z"/>', cast: '<rect x="3.5" y="6" width="17" height="12.5" rx="2"/><path d="M10.5 9.700v5l4-2.500z"/>',
+// The menu, in two tones: a line and a soft fill of the same colour. `m1` and `m2` are the parts that move when the page is chosen.
+const LINE = {
+  draw: '<g class="m1"><path class="f" d="M5 9.200 15.800 5.300a1.300 1.300 0 0 1 1.700.8l.6 1.700"/><path d="M5 9.200 15.800 5.300a1.300 1.300 0 0 1 1.700.8l.6 1.700"/></g><path class="f" d="M3.500 9.300h17v3a2 2 0 0 0 0 4v3h-17v-3a2 2 0 0 0 0-4z"/><path d="M3.500 9.300h17v3a2 2 0 0 0 0 4v3h-17v-3a2 2 0 0 0 0-4z"/><path class="m2" d="m12 11.300.95 1.950 2.150.3-1.550 1.500.37 2.150L12 16.200l-1.920 1 .37-2.150-1.550-1.500 2.150-.3z"/>',
+  live: '<circle class="f" cx="12" cy="13.300" r="7.500"/><circle cx="12" cy="13.300" r="7.500"/><path d="M10 2.800h4M12 2.800v3M18.200 6.300l1.400 1.400"/><path class="m1" d="M12 13.300V9"/><path class="m2" d="M12 13.300h.01" stroke-width="3"/>',
+  schedule: '<rect class="f" x="3.700" y="5.200" width="16.600" height="15" rx="3.200"/><rect x="3.700" y="5.200" width="16.600" height="15" rx="3.200"/><path d="M3.700 9.700h16.600M8.300 3.300v3.500M15.700 3.300v3.500"/><path class="m1" d="M14.700 16.800a3.200 3.200 0 1 1-2.200-5 2.700 2.700 0 0 0 2.200 5z"/>',
+  champions: '<g class="m1"><path class="f" d="M8.200 4h7.600v5.500a3.800 3.800 0 0 1-7.600 0z"/><path d="M8.200 4h7.600v5.500a3.800 3.800 0 0 1-7.600 0zM12 13.400v3.300M8.700 20c0-2 1.300-3.300 3.300-3.300s3.300 1.300 3.300 3.300z"/></g><path class="m2" d="M8.200 10.500C5 10.300 2.800 8 2.300 4.600c1.500 1.200 3.400 1.700 5.900 1.700M15.800 10.500c3.200-.2 5.400-2.500 5.900-5.900-1.500 1.200-3.400 1.700-5.900 1.700"/>',
+  stats: '<path d="M3.500 20.300h17"/><g class="m1"><rect class="f" x="4.800" y="13" width="3.700" height="7.300" rx="1.200"/><rect x="4.800" y="13" width="3.700" height="7.300" rx="1.200"/><rect class="f" x="10.200" y="9.500" width="3.700" height="10.800" rx="1.200"/><rect x="10.200" y="9.500" width="3.700" height="10.800" rx="1.200"/><rect class="f" x="15.600" y="11.300" width="3.700" height="9" rx="1.200"/><rect x="15.600" y="11.300" width="3.700" height="9" rx="1.200"/></g><path class="m2" d="M5 8.300 10 4.500l3.500 1.800 5-3.300"/>',
+  cast: '<circle class="f" cx="12" cy="12" r="4.600"/><circle cx="12" cy="12" r="4.600"/><path class="m1" d="M11 10.200v3.600l2.900-1.800z" fill="currentColor"/><path class="m2" d="M6.300 17.700a8 8 0 0 1 0-11.400M17.700 6.300a8 8 0 0 1 0 11.400M3.600 20.400a11.800 11.800 0 0 1 0-16.800M20.400 3.600a11.800 11.800 0 0 1 0 16.800"/>',
+  send: '<path d="M12 15V4m0 0L8 8m4-4 4 4M5 12.500V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5.500"/>', plus: '<path d="M12 5.500v13M5.500 12h13"/>',
   am: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.5 12H21M5.6 5.600l1.8 1.800M16.6 16.600l1.8 1.800M18.4 5.600l-1.8 1.800M7.4 16.600l-1.8 1.8"/>', pm: '<path d="M4 17h16M7 17a5 5 0 0 1 10 0M12 5v3M5.5 9.500l1.7 1.700M18.5 9.500l-1.7 1.700M8 20.500h8"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', home: '<path d="M4 11.500 12 5l8 6.500M6.5 10v9h11v-9M10 19v-5h4v5"/>', open: '<path d="m6 9.5 6 6 6-6"/>', go: '<path d="m14.5 6-6 6 6 6"/>' };
 export const sign = k => pic(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${LINE[k]}</svg>`, 'sign');
 // A name on one line: when its place is narrower than the name, the size follows the name's real width. Below 14 px it takes a second line instead.
@@ -35,8 +44,9 @@ export function whole(n) {
 }
 // First, second and third of one competition: the winner on top, and every name with the whole width for itself.
 const UNIT = { s: 'ثانية', p: 'درجة' }, PLACE = ['', 'الأول', 'الثاني', 'الثالث'];
-export function podium(rows, unit) {
+// `of`: the competition and the year, for the card that is sent.
+export function podium(rows, unit, of) {
   const first = +rows[0]?.v;
-  return h('ol', { class: 'podium of' + rows.length }, rows.map(r => h('li', { class: 'p' + r.w }, cup(r.w), h('div', { class: 'name' }, h('small', {}, `المركز ${PLACE[r.w]}`), whole(r.name), r.ring && h('span', { class: 'ring' }, 'الحجل: ', h('span', { class: 'num' }, r.ring))),
+  return h('ol', { class: 'podium of' + rows.length }, rows.map(r => h('li', { class: 'p' + r.w }, cup(r.w), h('div', { class: 'name' }, h('small', {}, `المركز ${PLACE[r.w]}`), whole(r.name), r.ring && h('span', { class: 'ring' }, 'الحجل: ', h('span', { class: 'num' }, r.ring)), of && share({ ...of, car: of.cars && r.w < 3, w: r.w, names: [r.name], mark: r.v, unit: UNIT[unit] })),
     r.v && h('p', { class: 'mark' }, h('b', { class: 'num' }, r.v), h('small', {}, r.w > 1 && unit === 's' && first ? h('span', { class: 'num' }, `+${(+r.v - first).toFixed(3)}`) : UNIT[unit])))));
 }

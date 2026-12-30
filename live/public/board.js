@@ -2,6 +2,7 @@
 import { h, bones, dayName, dayText, PERIOD, raceTitle, clock, people, foot, masthead } from './ui.js';
 import { order } from './core.js';
 import { podium, sign } from './art.js';
+import { share } from './card.js';
 import { hero, lines, lit } from './stage.js';
 const PLACE = ['', 'الأول', 'الثاني', 'الثالث'], SHORT = 10;
 
@@ -12,14 +13,14 @@ export function board(root, { go = () => {}, logo } = {}) {
     const win = x.w || r.stage === 'final' && x.place <= 3 && x.place;
     return h('li', { class: [win && 'win', fresh.has(r.id + x.n) && 'fresh'].filter(Boolean).join(' ') }, h('b', {}, win || x.place || (x.q ? '✓' : '')),
       h('span', { class: 'who' }, x.name, x.ring && h('small', {}, 'الحجل: ', h('span', { class: 'num' }, x.ring))),
-      h('span', { class: 'end-side' }, x.t && h('span', { class: 'num' }, x.t), x.w ? h('span', { class: 'q' }, `المركز ${PLACE[x.w]}`) : x.q && h('span', { class: 'q' }, 'متأهل')));
+      h('span', { class: 'end-side' }, x.t && h('span', { class: 'num' }, x.t), x.w ? [h('span', { class: 'q' }, `المركز ${PLACE[x.w]}`), r.stage === 'final' && share({ car: r.kind === 'hadad' && x.w < 3, w: x.w, names: [x.name], comp: r.comp, mark: x.t, unit: r.kind === 'dawo' && 'ثانية', year: r.date.slice(0, 4), live: true })] : x.q && h('span', { class: 'q' }, 'متأهل')));
   }
   function card(r) {
     // A final that is over opens with its cups.
     const top = r.done && r.stage === 'final' ? r.rows.filter(x => (x.w || x.place) <= 3 && (x.w || x.place)).slice(0, 3) : [], list = r.rows.filter(x => !top.includes(x));
     const all = open.has(r.id) || list.length <= SHORT + 2, rows = all ? list : list.slice(0, SHORT);
     return h('section', { class: 'race' }, h('header', {}, h('h3', {}, raceTitle(r)), h('span', { class: 'tag ' + (r.done ? 'end' : r.rows.length ? 'go' : '') }, r.done ? 'انتهت' : r.rows.length ? 'جارية الآن' : people(r.count))),
-      top.length > 0 && podium(top.map(x => ({ w: x.w || x.place, name: x.name, ring: x.ring, v: x.t })), 's'),
+      top.length > 0 && podium(top.map(x => ({ w: x.w || x.place, name: x.name, ring: x.ring, v: x.t })), r.kind === 'dawo' && 's', { cars: r.kind === 'hadad', comp: r.comp, year: r.date.slice(0, 4), live: true }),
       r.rows.length ? rows.length > 0 && h('ol', {}, rows.map(x => row(r, x))) : h('p', { class: 'none' }, r.done ? 'لا يوجد متأهلون في هذه المجموعة' : 'لم تُعلن نتائج بعد'),
       !all && h('button', { class: 'more', onclick: () => { open.add(r.id); draw(); } }, `عرض كل النتائج (${r.rows.length})`));
   }

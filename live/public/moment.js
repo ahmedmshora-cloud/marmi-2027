@@ -1,6 +1,8 @@
-// The moment of victory: when the result of a final is announced, the cup and the name of the winner fill the screen of a phone. In هدد التحدي it is the Lexus, twice.
+// The moment of victory: when the result of a final is announced, golden sand rises from the dunes, becomes the falcon of Marmi, and the name of the winner fills the screen of a phone. In هدد التحدي it is the Lexus, twice.
 import { h, raceTitle } from './ui.js';
-import { cup, lexus } from './art.js';
+import { lexus } from './art.js';
+import { send } from './card.js';
+import { sand } from './sand.js';
 import { isFinal, value } from './core.js';
 const KEY = 'moments', WAIT = 4000, LONG = 15 * 6e4, UNIT = { s: 'ثانية', m: '' }, phone = matchMedia('(max-width: 700px)');
 const told = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }, tell = k => { try { localStorage.setItem(KEY, JSON.stringify([...told(), k].slice(-80))); } catch { /* a private window */ } }, here = new Set();
@@ -11,17 +13,16 @@ export function winners(r) {
   const w = r.rows.filter(x => x.w === 1); if (w.length) return w; return r.done && r.kind === 'dawo' ? r.rows.filter(x => x.place === 1 && value(x.t)) : [];
 }
 const id = (r, w) => `${r.id}|${w.map(x => x.name).join('|')}`;
-export function said(r, w) { const many = w.length > 1, names = w.map(x => x.name).join('، و'); return r.kind === 'hadad' ? `🏆 مبروك! ${names}\n${many ? 'الفائزان بسيارتي لكزس' : 'الفائز بسيارة لكزس'} في ${raceTitle(r)}، مرمي ${r.date.slice(0, 4)}` : `🏆 مبروك! ${names}\nالمركز الأول في ${raceTitle(r)}${w[0].t ? `، ${w[0].t}` : ''}، مرمي ${r.date.slice(0, 4)}`; }
 
-let box = null, shown = null; const line = [];
-const bits = () => h('div', { class: 'bits', 'aria-hidden': 'true' }, Array.from({ length: 44 }, (_, i) => h('i', { style: `--x:${(i * 37 + 11) % 100}%;--t:${3.2 + i * 7 % 24 / 10}s;--d:${-(i * 13 % 50) / 10}s;--r:${(i * 71) % 360}deg;--w:${7 + i % 4 * 2}px;background:${['#ffdf9c', '#fff', '#e0577f', '#d9ac55'][i % 4]}` })));
+let box = null, shown = null, scene = null; const line = [];
 export function show(r, w = winners(r)) {
   if (!w.length) return; shown = r.id; const car = r.kind === 'hadad', two = w.length > 1;
-  if (!box) { box = h('dialog', { class: 'moment', 'aria-label': 'نتيجة الآن', onclose: () => { box.replaceChildren(); shown = null; setTimeout(next, 600); } }); document.body.append(box); }
-  box.replaceChildren(h('div', { class: 'rays' }), bits(), h('div', { class: 'in', tabIndex: -1, autofocus: true }, h('button', { class: 'no', 'aria-label': 'إغلاق', onclick: () => box.close() }, '×'), h('p', { class: 'flash' }, 'نتيجة الآن'),
-    car ? h('div', { class: 'lexus-2' + (two ? ' two' : '') }, w.map((_, i) => lexus(i))) : cup(1), h('p', { class: 'rank' }, car ? two ? 'الفائزان بسيارتي لكزس' : 'الفائز بسيارة لكزس' : 'المركز الأول'), h('div', { class: 'who' + (two ? ' two' : '') }, w.map(x => h('strong', {}, x.name))), h('p', { class: 'comp' }, raceTitle(r)), w[0].t && h('p', { class: 'mark' }, h('b', { class: 'num' }, w[0].t), r.kind === 'dawo' && h('small', {}, UNIT.s)),
-    h('a', { class: 'send', href: 'https://wa.me/?text=' + encodeURIComponent(`${said(r, w)}\nhttps://marmi.live/results`), target: '_blank', rel: 'noopener' }, 'شارك الفوز على واتساب'), h('button', { class: 'shut-it', onclick: () => box.close() }, 'إغلاق')));
-  if (!box.open) box.showModal(); box.scrollTop = 0;
+  if (!box) { box = h('dialog', { class: 'moment', 'aria-label': 'نتيجة الآن', onclose: () => { scene?.stop(); scene = null; box.replaceChildren(); shown = null; setTimeout(next, 600); } }); document.body.append(box); }
+  scene?.stop(); const sky = h('canvas', { 'aria-hidden': 'true' }), air = h('div', { class: 'air' + (car ? ' cars-in' : '') }, car && h('div', { class: 'lexus-2' + (two ? ' two' : '') }, w.map((_, i) => lexus(i))));
+  box.replaceChildren(sky, h('div', { class: 'in', tabIndex: -1, autofocus: true }, h('button', { class: 'no', 'aria-label': 'إغلاق', onclick: () => box.close() }, '×'), h('p', { class: 'flash' }, 'نتيجة الآن'),
+    air, h('p', { class: 'rank' }, car ? two ? 'الفائزان بسيارتي لكزس' : 'الفائز بسيارة لكزس' : 'المركز الأول'), h('div', { class: 'who' + (two ? ' two' : '') }, w.map(x => h('strong', {}, x.name))), h('p', { class: 'comp' }, raceTitle(r)), w[0].t && h('p', { class: 'mark' }, h('b', { class: 'num' }, w[0].t), r.kind === 'dawo' && h('small', {}, UNIT.s)),
+    h('button', { class: 'send', onclick: () => send({ car, w: 1, names: w.map(x => x.name), comp: r.comp, mark: w[0].t, unit: r.kind === 'dawo' && UNIT.s, year: r.date.slice(0, 4), live: true }) }, 'شارك الفوز على واتساب'), h('button', { class: 'shut-it', onclick: () => box.close() }, 'إغلاق')));
+  if (!box.open) box.showModal(); box.scrollTop = 0; scene = sand(sky, air);
 }
 // Never over somebody's typing, another window or a sleeping screen: it waits its turn.
 let later = 0;

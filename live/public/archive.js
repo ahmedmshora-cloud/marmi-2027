@@ -1,5 +1,6 @@
 // The champions of every year. The statistics are in stats.js.
 import { again, h, bones, wonAs, birds as reached, count, foot, masthead, near, strip, stuck } from './ui.js';
+import { share } from './card.js';
 import { cup, podium, sign, whole, lexus } from './art.js';
 import { hero, lit } from './stage.js';
 import { stats } from './stats.js';
@@ -13,7 +14,7 @@ export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = 
   const season = () => list.find(s => s.year === year), won = () => list.filter(s => s.titles.length);
   const pick = y => turn(() => { year = y; group = ''; go(`/champions/${y}`); draw(); }, y < year ? 'next' : 'prev');
 
-  const title = t => h('article', { class: 'title' + (t.rows.length > 1 ? '' : ' one') }, h('h3', {}, t.comp), podium(t.rows, t.unit));
+  const title = t => h('article', { class: 'title' + (t.rows.length > 1 ? '' : ' one') }, h('h3', {}, t.comp), podium(t.rows, t.unit, { comp: t.comp, year }));
   const field = () => h('div', { class: 'box' }, sign('find'), h('input', { id: 'find', type: 'search', placeholder: 'ابحث باسم المشارك أو الفريق', 'aria-label': 'ابحث باسم المشارك أو الفريق', value: q, oninput: e => { q = e.target.value; const at = e.target.selectionStart; draw(); const f = root.querySelector('#find'); f.focus(); f.setSelectionRange(at, at); } }));
   function found() {
     const hits = search(list, q); if (!hits.length) return h('p', { class: 'none' }, 'لا يوجد فائز بهذا الاسم في السنوات المسجلة.');
@@ -23,7 +24,7 @@ export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = 
   // هدد التحدي has no first, second and third: two cars, other winners of the final, and everyone who reached it, once each with how many birds. Beside the other competitions only the winners show.
   function hadad(s) {
     if (!s.cars?.length) return null; const who = s.qualifiers || [], all = who.reduce((n, x) => n + x.n, 0), is = (l, n) => (l || []).some(x => fold(x) === fold(n)), few = who.length > 2 && who.length < 11 ? 'مشاركين' : 'مشاركًا';
-    return h('section', { class: 'hadad' }, h('header', {}, h('h2', {}, HADAD), h('p', {}, s.cars.length === 2 ? 'الفائزان بسيارتي لكزس' : 'الفائزون بسيارات لكزس')), h('ol', { class: 'cars' }, s.cars.map((n, i) => h('li', {}, lexus(i), h('div', {}, whole(n), h('small', {}, 'سيارة لكزس'))))),
+    return h('section', { class: 'hadad' }, h('header', {}, h('h2', {}, HADAD), h('p', {}, s.cars.length === 2 ? 'الفائزان بسيارتي لكزس' : 'الفائزون بسيارات لكزس')), h('ol', { class: 'cars' }, s.cars.map((n, i) => h('li', {}, lexus(i), h('div', {}, whole(n), h('small', {}, 'سيارة لكزس')), share({ car: true, names: [n], comp: HADAD, year })))),
       s.won?.length > 0 && h('div', { class: 'also' }, h('p', {}, 'فاز أيضًا في النهائي'), h('ol', {}, s.won.map(n => h('li', {}, n)))),
       all > 0 && !group && h('button', { class: 'all', onclick: () => choose(HADAD) }, `عرض المتأهلين للنهائي (${all} طيرًا)`),
       all > 0 && group && h('div', { class: 'birds' }, h('h3', {}, 'المتأهلون للنهائي'), h('p', {}, h('b', { class: 'num' }, all), ' طيرًا مع ', h('b', { class: 'num' }, who.length), ` ${few}`),
