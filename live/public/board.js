@@ -1,5 +1,5 @@
 // The public page: one day at a time, and every published result as it arrives.
-import { h, bones, dayName, dayText, PERIOD, raceTitle, clock, people, foot, masthead } from './ui.js';
+import { h, bones, gloss, dayName, dayText, PERIOD, raceTitle, clock, people, foot, masthead } from './ui.js';
 import { order } from './core.js';
 import { podium, sign } from './art.js';
 import { share } from './card.js';
@@ -19,7 +19,7 @@ export function board(root, { go = () => {}, logo } = {}) {
     // A final that is over opens with its cups.
     const top = r.done && r.stage === 'final' ? r.rows.filter(x => (x.w || x.place) <= 3 && (x.w || x.place)).slice(0, 3) : [], list = r.rows.filter(x => !top.includes(x));
     const all = open.has(r.id) || list.length <= SHORT + 2, rows = all ? list : list.slice(0, SHORT);
-    return h('section', { class: 'race' }, h('header', {}, h('h3', {}, raceTitle(r)), h('span', { class: 'tag ' + (r.done ? 'end' : r.rows.length ? 'go' : '') }, r.done ? 'انتهت' : r.rows.length ? 'جارية الآن' : people(r.count))),
+    return h('section', { class: 'race' }, h('header', {}, h('h3', {}, raceTitle(r), gloss(r.comp)), h('span', { class: 'tag ' + (r.done ? 'end' : r.rows.length ? 'go' : '') }, r.done ? 'انتهت' : r.rows.length ? 'جارية الآن' : people(r.count))),
       top.length > 0 && podium(top.map(x => ({ w: x.w || x.place, name: x.name, ring: x.ring, v: x.t })), r.kind === 'dawo' && 's', { cars: r.kind === 'hadad', comp: r.comp, year: r.date.slice(0, 4), live: true }),
       r.rows.length ? rows.length > 0 && h('ol', {}, rows.map(x => row(r, x))) : h('p', { class: 'none' }, r.done ? 'لا يوجد متأهلون في هذه المجموعة' : 'لم تُعلن نتائج بعد'),
       !all && h('button', { class: 'more', onclick: () => { open.add(r.id); draw(); } }, `عرض كل النتائج (${r.rows.length})`));

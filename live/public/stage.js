@@ -2,6 +2,7 @@
 import { h, dayName, dayText, PERIOD, EDITION } from './ui.js';
 import './edition.js';
 import { sign } from './art.js';
+import { heads, tr } from './lang.js';
 import { order, startOf } from './core.js';
 export const hero = (cls, inside, sun) => h('div', { class: 'hero ' + cls }, h('div', { class: 'sun' + (sun ? '' : ' feathers') }, sun || h('marmi-edition', { n: EDITION })), h('i', { class: 'dunes' }), h('div', { class: 'wrap' }, inside));
 
@@ -9,7 +10,7 @@ export const hero = (cls, inside, sun) => h('div', { class: 'hero ' + cls }, h('
 const since = new Map();
 export function lit(words, big, lights = true) {
   const key = words.join() + big; if (!since.has(key)) since.set(key, performance.now()); const style = `--at:${Math.round(since.get(key) - performance.now())}ms`;
-  return [lights && h('div', { class: 'lights', style }, h('i'), h('i')), h('h1', { class: 'lit', style }, words.map((w, i) => [h('span', { style: `--i:${i}` }, w), ' ']), h('span', { class: 'big', style: `--i:${words.length}` }, big))];
+  return [lights && h('div', { class: 'lights', style }, h('i'), h('i')), h('h1', { class: 'lit', style }, (words = heads(words)).map((w, i) => [h('span', { style: `--i:${i}` }, w), ' ']), h('span', { class: 'big', style: `--i:${words.length}` }, big))];
 }
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), PARTS = [['d', 864e5, 1e4, 'يوم'], ['h', 36e5, 24, 'ساعة'], ['m', 6e4, 60, 'دقيقة'], ['s', 1e3, 60, 'ثانية']];
@@ -19,7 +20,7 @@ const said = to => { const [d, x, m] = left(to); return 'باقي على الا�
 const two = n => String(n).padStart(2, '0');
 export function countdown(to, small) {
   const now = left(to);
-  return h('div', { class: 'clock' + (small ? ' small' : ''), 'data-to': String(+to) }, h('p', { class: 'say' }, said(to)), h('div', { class: 'tiles', 'aria-hidden': 'true' }, PARTS.map(([k, , , t], i) => h('div', { class: 'tile ' + k }, h('span', { class: 'digits' }, [...two(now[i])].map(c => h('span', { class: 'slot' }, h('b', {}, c)))), h('small', {}, t)))));
+  return h('div', { class: 'clock' + (small ? ' small' : ''), 'data-to': String(+to) }, h('p', { class: 'say' }, said(to)), h('div', { class: 'tiles', 'aria-hidden': 'true' }, PARTS.map(([k, , , t], i) => h('div', { class: 'tile ' + k }, h('span', { class: 'digits' }, [...two(now[i])].map(c => h('span', { class: 'slot' }, h('b', {}, c)))), h('small', {}, k === 's' ? tr('ثانية') === 'sec' ? 'Seconds' : t : t)))));
 }
 // Each digit that changes rolls up and out while the new one comes from below. Only what is on the screen moves.
 function roll(slot, c) {
@@ -31,7 +32,7 @@ let over = () => {}; export const atZero = f => { over = f; };
 function tick() {
   for (const e of document.querySelectorAll('.clock')) {
     if (!e.offsetParent) continue; const to = +e.dataset.to, now = left(to); e.querySelectorAll('.digits').forEach((d, i) => { const s = two(now[i]); if (d.children.length !== s.length) d.replaceChildren(...[...s].map(c => h('span', { class: 'slot' }, h('b', {}, c)))); [...d.children].forEach((x, j) => roll(x, s[j])); });
-    const t = said(to), p = e.querySelector('.say'); if (p.textContent !== t) p.textContent = t; if (Date.now() >= to) over();
+    const t = tr(said(to)), p = e.querySelector('.say'); if (p.textContent !== t) p.textContent = t; if (Date.now() >= to) over();
   }
 }
 const beat = () => { tick(); setTimeout(beat, 1005 - Date.now() % 1000); }; beat();

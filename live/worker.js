@@ -116,7 +116,7 @@ export class Board extends DurableObject {
     if (at === '/api/archive' && request.method === 'GET') return given(this.ready('archive', () => this.archive()));
     if (at === '/api/draw' && request.method === 'GET') return given(this.drawn ||= { body: bytes(JSON.stringify(this.draw())) });
     if (at === '/api/cast' && request.method === 'GET') return given(this.ready('cast', () => this.cast));
-    if (at === '/api/calendar' && request.method === 'GET') { const text = calendar(this.memo('turns', () => this.draw().races), (url.searchParams.get('name') || '').slice(0, 120)); return text ? new Response(text, { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'inline; filename="marmi.ics"', 'cache-control': 'no-store' } }) : json({ error: 'لا يوجد موعد قادم بهذا الاسم' }, 404); }
+    if (at === '/api/calendar' && request.method === 'GET') { const text = calendar(this.memo('turns', () => this.draw().races), (url.searchParams.get('name') || '').slice(0, 120), new Date(), url.searchParams.get('lang')); return text ? new Response(text, { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'inline; filename="marmi.ics"', 'cache-control': 'no-store' } }) : json({ error: 'لا يوجد موعد قادم بهذا الاسم' }, 404); }
     try {
       if (request.method !== 'GET' && !(request.headers.get('content-type') || '').startsWith('application/json')) return json({ error: 'json only' }, 415);
       if (at === '/api/login') return request.method === 'POST' ? await this.login(request, (await short(request, 2000))?.code) : json({ error: 'post only' }, 405);

@@ -1,5 +1,5 @@
 // The page of the broadcast.
-import { h, foot, masthead, dayName, dayText, PERIOD } from './ui.js';
+import { h, foot, masthead, online, dayName, dayText, PERIOD } from './ui.js';
 import { sign } from './art.js';
 import { countdown, hero, lines, lit, opening } from './stage.js';
 import { castOf, qatarDay } from './core.js';
@@ -22,7 +22,7 @@ export function casting(root, { go = () => {}, logo } = {}) {
     // The draw may arrive after the page: added without touching a player that is running.
     plan(x) { plan = { events: [], ...x }; if (!root.hidden && v) { const n = next(), old = root.querySelector('.next'); if (!(v.on && castOf(v.link))) draw(); else if (old) old.replaceWith(n || ''); else if (n) root.querySelector('.cast').append(n); } },
     show() { draw(); }, hide() { root.replaceChildren(); },
-    online(x) { live = x; const s = root.querySelector('.state'); if (s) { s.className = 'state' + (x ? ' on' : ''); s.lastChild.textContent = x ? 'مباشر' : 'جارٍ الاتصال'; } },
+    online(x) { live = x; online(root, x); },
     get ready() { return !!v; },
   };
 }

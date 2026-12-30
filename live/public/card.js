@@ -2,18 +2,19 @@
 import { h } from './ui.js';
 import { sign } from './art.js';
 import { linkOf } from './proof.js';
+import { EN, tr } from './lang.js';
 import { qr } from './qr.js';
 const CREAM = '#fff6e4', METAL = { 1: ['#fff0c4', '#f3cd7c', '#c48a35'], 2: ['#ffffff', '#dfe5ea', '#98a3ad'], 3: ['#ffe9d6', '#eeb285', '#b56c3a'] }, RANK = ['', 'المركز الأول', 'المركز الثاني', 'المركز الثالث'];
 const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 
 // `x`: { w, car, names, comp, mark, unit, year }.
 export async function card(x) {
-  const c = h('canvas', { width: 1080, height: 1350, role: 'img', 'aria-label': `${x.names.join('، ')}، ${rank(x)}، ${x.comp}، مرمي ${x.year}` }), g = c.getContext('2d'), all = [rank(x), ...x.names, x.comp, x.mark, x.unit, 'امسح الرمز لعرض النتيجة marmi.live 0123456789'].join(' ');
+  const c = h('canvas', { width: 1080, height: 1350, role: 'img', 'aria-label': `${x.names.join('، ')}، ${rank(x)}، ${x.comp}، مرمي ${x.year}` }), g = c.getContext('2d'), all = [tr(rank(x)), ...x.names, tr(x.comp), x.mark, tr(x.unit), 'Scan the code to view the result on the site امسح الرمز لعرض النتيجة marmi.live 0123456789'].join(' ');
   const [back, ribbon, medal] = await Promise.all([picture(`/card/${x.car ? 'lexus' : /سلوقي/.test(x.comp) ? `cup-${x.w}` : 'falcon'}.jpg`), picture('/card/ribbon.webp'), x.car ? null : picture(`/card/medal-${x.w}.webp`), ...[400, 700, 900].map(w => document.fonts.load(`${w} 40px Tajawal`, all))]);
   g.drawImage(back, 0, 0, 1080, 1350);
   const shade = (box, colours) => { const l = g.createLinearGradient(...box); colours.forEach((k, i) => l.addColorStop(i / (colours.length - 1), k)); return l; }, thin = (from, to, y, ...k) => { g.fillStyle = shade([from, 0, to, 0], k); g.fillRect(Math.min(from, to), y - 1, Math.abs(to - from), 2); };
   // A long name grows smaller until it fits its line; nothing of it is cut.
-  const text = (s, at, y, size, weight, fill, wide = 960, align = 'center') => { g.direction = 'rtl'; g.textAlign = align; g.font = `${weight} ${size}px Tajawal`; let m = g.measureText(s).width; if (m > wide) { size *= wide / m; g.font = `${weight} ${size}px Tajawal`; m = wide; } g.fillStyle = Array.isArray(fill) ? shade([0, y - size * .75, 0, y + size * .1], fill) : fill; g.fillText(s, at, y); return m; };
+  const text = (s, at, y, size, weight, fill, wide = 960, align = 'center') => { s = tr(s); g.direction = EN && !/[\u0600-\u06ff]/.test(s) ? 'ltr' : 'rtl'; g.textAlign = align; g.font = `${weight} ${size}px Tajawal`; let m = g.measureText(s).width; if (m > wide) { size *= wide / m; g.font = `${weight} ${size}px Tajawal`; m = wide; } g.fillStyle = Array.isArray(fill) ? shade([0, y - size * .75, 0, y + size * .1], fill) : fill; g.fillText(s, at, y); return m; };
   g.direction = 'ltr'; const year = text(String(x.year), 202, 212, 38, 900, '#ffdf9c') / 2; thin(202 - year - 22, 60, 198, '#d9ac55', '#d9ac5500'); thin(202 + year + 22, 344, 198, '#d9ac55', '#d9ac5500');
   // The place, with the medal of its number beside it. Two cars have no order between them, so theirs has none.
   if (medal) { g.drawImage(medal, 628, 632); text(rank(x), 604, 751, 78, 900, METAL[x.w], 380, 'right'); thin(421, 620, 794, '#d9ac55', '#d9ac5500'); thin(421, 222, 794, '#d9ac55', '#d9ac5500'); }
@@ -31,7 +32,7 @@ export async function card(x) {
   return c;
 }
 const rank = x => x.car ? x.names.length > 1 ? 'الفائزان بسيارتي لكزس' : 'الفائز بسيارة لكزس' : RANK[x.w];
-const words = x => `🏆 ${x.names.join('، و')}\n${rank(x)} في ${x.comp}${x.mark ? `، ${x.mark}${x.unit ? ' ' + x.unit : ''}` : ''}، مرمي ${x.year}\n${linkOf(x)}`;
+const words = x => EN ? `🏆 ${x.names.join(' & ')}\n${tr(rank(x))} in ${tr(x.comp)}${x.mark ? `, ${x.mark}${x.unit ? ' ' + tr(x.unit) : ''}` : ''}, Marmi ${x.year}\n${linkOf(x)}` : `🏆 ${x.names.join('، و')}\n${rank(x)} في ${x.comp}${x.mark ? `، ${x.mark}${x.unit ? ' ' + x.unit : ''}` : ''}، مرمي ${x.year}\n${linkOf(x)}`;
 
 let box = null, turn = 0;
 // The card is ready before the button is pressed, because a phone opens its list of apps only at the moment of a touch.
@@ -41,8 +42,8 @@ export async function send(x) {
   box.replaceChildren(place, go, note, h('button', { class: 'shut-it', onclick: () => box.close() }, 'إغلاق')); if (!box.open) box.showModal();
   let file; try { const c = await card(x); if (mine !== turn) return; place.append(c); const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .93)); if (mine !== turn) return; file = new File([blob], `marmi-${x.year}.jpg`, { type: 'image/jpeg' }); } catch { if (mine !== turn) return; }
   go.disabled = false;
-  if (file && navigator.canShare?.({ files: [file] })) { go.textContent = 'أرسل البطاقة'; note.textContent = 'اختر واتساب من القائمة التي تظهر.'; go.onclick = () => navigator.share({ files: [file] }).catch(e => { if (e.name !== 'AbortError') save(file); }); return; }
-  if (file) { go.textContent = 'احفظ الصورة'; go.onclick = () => save(file); note.replaceChildren(h('a', { href: link, target: '_blank', rel: 'noopener' }, 'أو أرسل النتيجة نصًا على واتساب')); return; }
+  if (file && navigator.canShare?.({ files: [file] })) { go.textContent = tr('أرسل البطاقة'); note.textContent = tr('اختر واتساب من القائمة التي تظهر.'); go.onclick = () => navigator.share({ files: [file] }).catch(e => { if (e.name !== 'AbortError') save(file); }); return; }
+  if (file) { go.textContent = tr('احفظ الصورة'); go.onclick = () => save(file); note.replaceChildren(h('a', { href: link, target: '_blank', rel: 'noopener' }, 'أو أرسل النتيجة نصًا على واتساب')); return; }
   place.remove(); go.replaceWith(h('a', { class: 'go', href: link, target: '_blank', rel: 'noopener' }, 'أرسل النتيجة على واتساب'));
 }
 function save(file) { const u = URL.createObjectURL(file), a = h('a', { href: u, download: file.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 6e4); }

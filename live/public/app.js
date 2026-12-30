@@ -1,6 +1,7 @@
 // What makes the site feel like an application on a phone: pages that slide, a swipe from one to the next, and a list that opens from the card that was touched.
 import { h, NAV } from './ui.js';
 import { sign } from './art.js';
+import { EN, WAY, tr } from './lang.js';
 const phone = matchMedia('(max-width: 700px)'), calm = matchMedia('(prefers-reduced-motion: reduce)'), root = document.documentElement;
 export const alone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const tick = () => { try { navigator.vibrate?.(8); } catch { /* not allowed */ } };
@@ -9,7 +10,7 @@ export const tab = path => path === '/' || path === '/draw' ? 0 : /^\/(champions
 // Changes the page inside a transition where the browser has one, and plainly where it does not. `from` and `to`: a title that travels from the card to the list.
 export function turn(change, way = 'fade', from, to) {
   if (!document.startViewTransition || !phone.matches || calm.matches || document.hidden) return change();
-  let goal; const name = (e, n) => { if (e) e.style.viewTransitionName = n; }; name(from, 'topic'); root.dataset.way = way;
+  if (EN) way = { next: 'prev', prev: 'next' }[way] || way; let goal; const name = (e, n) => { if (e) e.style.viewTransitionName = n; }; name(from, 'topic'); root.dataset.way = way;
   const t = document.startViewTransition(() => { name(from, ''); change(); goal = to?.(); name(goal, 'topic'); }), end = () => { name(goal, ''); if (root.dataset.way === way) delete root.dataset.way; };
   t.ready.catch(() => {}); t.updateCallbackDone.catch(e => reportError(e)); t.finished.then(end, end);
 }
@@ -38,8 +39,8 @@ export function swipe(app, go) {
   app.addEventListener('touchmove', e => {
     if (!s) return; if (e.touches.length > 1) { back(s.on && s.board); return free(); } const dx = e.touches[0].clientX - s.x, dy = e.touches[0].clientY - s.y;
     if (!s.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx) * 0.7) return free(); if (Math.abs(dx) < 14) return; s.on = true; s.x += Math.sign(dx) * 14; s.board = page(); s.board?.classList.add('drag'); return; }
-    // The pages lie from right to left, so a finger that moves right brings the next one.
-    s.dx = dx; const next = NAV[s.at + Math.sign(dx)]; s.next = next; s.board?.style.setProperty('--pull', `${Math.round(next ? dx * 0.55 : dx * 0.16)}px`);
+    // The pages lie from right to left, so a finger that moves right brings the next one. In English it is the other way round.
+    s.dx = dx; const next = NAV[s.at + Math.sign(dx) * WAY]; s.next = next; s.board?.style.setProperty('--pull', `${Math.round(next ? dx * 0.55 : dx * 0.16)}px`);
     if (next) { const far = Math.abs(dx) >= FAR; if (hint.dataset.k !== next[0]) { hint.dataset.k = next[0]; hint.replaceChildren(sign(next[0]), h('b', {}, next[1])); } hint.className = `peek ${dx > 0 ? 'left' : 'right'}${far ? ' far' : ''}`; hint.style.setProperty('--on', Math.min(1, Math.abs(dx) / FAR)); if (far && !s.far) tick(); s.far = far; } else hint.className = 'peek';
   }, { passive: true });
   app.addEventListener('touchend', () => { if (!s) return; const { on, next, dx, board, t, at } = s, fast = Math.abs(dx) > 34 && Math.abs(dx) / (performance.now() - t) > 0.45; free(); if (!on) return; if (next && (Math.abs(dx) >= FAR || fast)) go(next[2], true, () => { board?.classList.remove('drag'); board?.style.removeProperty('--pull'); }, at); else back(board); });
@@ -67,13 +68,13 @@ export function pull(app, refresh) {
     if (!s) return; const dx = e.touches[0].clientX - s.x, dy = e.touches[0].clientY - s.y;
     if (!s.on) { if (e.touches.length > 1 || dy < 0 || Math.abs(dx) > Math.abs(dy) || !top()) { s = null; return; } if (!e.cancelable) { s = null; return; } e.preventDefault(); if (dy < 12) return; s.on = true; s.y += 12; app.classList.remove('back'); app.classList.add('pulled'); }
     if (e.cancelable) e.preventDefault(); if (e.touches.length > 1) { s = null; return close(); }
-    const y = Math.max(0, e.touches[0].clientY - s.y), down = 130 * (1 - Math.exp(-y / 150)); s.ready = down >= PULL; put(down, Math.min(1, down / PULL)); badge.classList.toggle('ready', s.ready); if (s.ready && !s.told) tick(); s.told = s.ready; words.textContent = s.ready ? 'اترك للتحديث' : 'اسحب للتحديث';
+    const y = Math.max(0, e.touches[0].clientY - s.y), down = 130 * (1 - Math.exp(-y / 150)); s.ready = down >= PULL; put(down, Math.min(1, down / PULL)); badge.classList.toggle('ready', s.ready); if (s.ready && !s.told) tick(); s.told = s.ready; words.textContent = tr(s.ready ? 'اترك للتحديث' : 'اسحب للتحديث');
   });
   const end = once(e => { free(); if (!s) return; const { on, ready } = s; s = null; if (!on) return; if (!ready || e.type === 'touchcancel') return close(); ask(); });
   async function ask() {
-    if (busy) return; busy = true; app.classList.add('pulled'); void badge.offsetWidth; app.classList.add('back'); put(PULL, 1); badge.className = 'fresh ready turn'; words.textContent = 'جارٍ التحديث'; const wait = n => new Promise(ok => setTimeout(ok, n));
+    if (busy) return; busy = true; app.classList.add('pulled'); void badge.offsetWidth; app.classList.add('back'); put(PULL, 1); badge.className = 'fresh ready turn'; words.textContent = tr('جارٍ التحديث'); const wait = n => new Promise(ok => setTimeout(ok, n));
     const [ok] = await Promise.all([Promise.race([refresh().then(() => true, () => false), wait(9000).then(() => false)]), wait(750)]);
-    badge.className = 'fresh ready ' + (ok ? 'done' : 'fail'); words.textContent = ok ? 'أحدث البيانات أمامك' : 'لا يوجد اتصال، حاول مرة أخرى'; tick(); await wait(ok ? 750 : 1600); busy = false; close();
+    badge.className = 'fresh ready ' + (ok ? 'done' : 'fail'); words.textContent = tr(ok ? 'أحدث البيانات أمامك' : 'لا يوجد اتصال، حاول مرة أخرى'); tick(); await wait(ok ? 750 : 1600); busy = false; close();
   }
   app.addEventListener('touchmove', move, { passive: false }); app.addEventListener('touchend', end); app.addEventListener('touchcancel', end); return ask;
 }

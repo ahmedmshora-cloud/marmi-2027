@@ -1,5 +1,6 @@
 // <marmi-edition n="18"></marmi-edition>: the edition of the festival as something reached. Golden feathers light one by one round the medal, one for every edition, while the falcon of Marmi is engraved in lines of gold behind a number that rolls like a counter. The last feather opens the celebration, and a tap plays it again.
 // The same file serves marmi.live and its control page. It needs nothing else: put it in a square place, and it fills it with the page's own font.
+import { EN, tr } from './lang.js';
 const START = .5, CLIMB = 4.1, END = START + CLIMB, REST = END + 9, TAU = Math.PI * 2; // seconds
 const S = 900, C = S / 2, R = 276, OUT = 1.25; // The drawing is 900 wide, and its light may reach a quarter beyond the place.
 const calmly = matchMedia('(prefers-reduced-motion: reduce)');
@@ -41,14 +42,14 @@ let art; // Drawn once for the page, and used by every drawing after it.
 
 class Edition extends HTMLElement {
   connectedCallback() {
-    began ??= performance.now(); this.n = +this.getAttribute('n') || 18; this.tabIndex = 0; this.setAttribute('role', 'button'); this.setAttribute('aria-label', `النسخة ${this.n}، إعادة العرض`);
+    began ??= performance.now(); this.n = +this.getAttribute('n') || 18; this.tabIndex = 0; this.setAttribute('role', 'button'); this.setAttribute('aria-label', tr(`النسخة ${this.n}، إعادة العرض`));
     if (!this.shadowRoot) {
       this.attachShadow({ mode: 'open' }).innerHTML = `<style>${css}</style><canvas aria-hidden="true"></canvas>`; this.canvas = this.shadowRoot.querySelector('canvas');
       const again = () => { began = performance.now() - START * 700; this.play(); }; this.addEventListener('click', again); this.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); again(); } });
     }
     art ??= { feather: feather(), falcon: falcon() }; this.family = getComputedStyle(this).fontFamily;
     this.seen = new ResizeObserver(() => this.play()); this.seen.observe(this); this.play();
-    if (document.fonts) Promise.all([900, 700].map(w => document.fonts.load(`${w} 40px ${this.family}`, 'النسخة 18'))).then(() => this.isConnected && this.play(), () => {});
+    if (document.fonts) Promise.all([900, 700].map(w => document.fonts.load(`${w} 40px ${this.family}`, 'النسخة Edition 18'))).then(() => this.isConnected && this.play(), () => {});
   }
   disconnectedCallback() { cancelAnimationFrame(this.frame); this.seen?.disconnect(); }
   // The first ones come quickly and the last ones slowly, so the eye waits for the last.
@@ -80,7 +81,7 @@ class Edition extends HTMLElement {
     const gold = (...box) => shade(g, box, [[0, '#fff3c9'], [.2, '#d9a94c'], [.42, '#fbe3a0'], [.62, '#b98534'], [.82, '#f3d083'], [1, '#a87428']]);
     g.save(); g.shadowColor = '#1a0208'; g.shadowBlur = 14 * k; disc(R); g.lineWidth = R * .034; g.strokeStyle = gold(C - R, C - R, C + R, C + R); g.stroke(); g.restore(); disc(R * .93); g.lineWidth = 2.6; g.strokeStyle = gold(C + R, C - R, C - R, C + R); g.stroke();
     // the word and the number
-    const wy = small ? C + 22 : C + 8, ws = small ? 78 : 46; g.save(); g.globalAlpha = calmly.matches ? 1 : ease(t / .5); g.font = `700 ${ws}px ${this.family}`; g.textAlign = 'center'; g.direction = 'rtl'; g.shadowColor = '#24030e'; g.shadowBlur = 10 * k; g.shadowOffsetY = 3 * k; g.fillStyle = shade(g, [0, wy - ws * .8, 0, wy + ws * .2], [[0, '#fff0c2'], [1, '#d8a84e']]); g.fillText('النسخة', C, wy); g.restore();
+    const wy = small ? C + 22 : C + 8, ws = small ? 78 : 46; g.save(); g.globalAlpha = calmly.matches ? 1 : ease(t / .5); g.font = `700 ${ws}px ${this.family}`; g.textAlign = 'center'; g.direction = 'rtl'; g.shadowColor = '#24030e'; g.shadowBlur = 10 * k; g.shadowOffsetY = 3 * k; g.fillStyle = shade(g, [0, wy - ws * .8, 0, wy + ws * .2], [[0, '#fff0c2'], [1, '#d8a84e']]); g.fillText(EN ? 'Edition' : 'النسخة', C, wy); g.restore();
     const y = small ? C + 132 : C + 112, size = small ? 226 : 210, pop = after > 0 ? 1 + .28 * Math.exp(-after * 4) * Math.cos(after * 9) : 1, flash = after > 0 ? Math.exp(-after * 3) : 0;
     const now = String(Math.max(1, at)), old = String(Math.max(1, at - 1)), roll = at > 1 ? ease((t - this.when(at)) / .24) : 1, fall = size * .95, half = size * .285;
     g.save(); g.translate(C, y); g.scale(pop, pop); if (after < .3) { g.beginPath(); g.rect(-C, -size * .47, S, size * .94); g.clip(); }

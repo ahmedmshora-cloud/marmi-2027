@@ -1,9 +1,10 @@
 // The champions of every year. The statistics are in stats.js.
-import { again, h, bones, wonAs, birds as reached, count, foot, masthead, near, strip, stuck } from './ui.js';
+import { again, gloss, h, bones, online, wonAs, birds as reached, count, foot, masthead, near, strip, stuck } from './ui.js';
 import { share } from './card.js';
 import { cup, podium, sign, whole, lexus } from './art.js';
 import { hero, lit } from './stage.js';
 import { stats } from './stats.js';
+import { tr } from './lang.js';
 import { place } from './core.js';
 import { turn } from './app.js';
 import { GROUPS, crowned, fold, search } from './seasons.js';
@@ -14,7 +15,7 @@ export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = 
   const season = () => list.find(s => s.year === year), won = () => list.filter(s => s.titles.length);
   const pick = y => turn(() => { year = y; group = ''; go(`/champions/${y}`); draw(); }, y < year ? 'next' : 'prev');
 
-  const title = t => h('article', { class: 'title' + (t.rows.length > 1 ? '' : ' one') }, h('h3', {}, t.comp), podium(t.rows, t.unit, { comp: t.comp, year }));
+  const title = t => h('article', { class: 'title' + (t.rows.length > 1 ? '' : ' one') }, h('h3', {}, t.comp, gloss(t.comp)), podium(t.rows, t.unit, { comp: t.comp, year }));
   const field = () => h('div', { class: 'box' }, sign('find'), h('input', { id: 'find', type: 'search', placeholder: 'ابحث باسم المشارك أو الفريق', 'aria-label': 'ابحث باسم المشارك أو الفريق', value: q, oninput: e => { q = e.target.value; const at = e.target.selectionStart; draw(); const f = root.querySelector('#find'); f.focus(); f.setSelectionRange(at, at); } }));
   function found() {
     const hits = search(list, q); if (!hits.length) return h('p', { class: 'none' }, 'لا يوجد فائز بهذا الاسم في السنوات المسجلة.');
@@ -24,11 +25,11 @@ export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = 
   // هدد التحدي has no first, second and third: two cars, other winners of the final, and everyone who reached it, once each with how many birds. Beside the other competitions only the winners show.
   function hadad(s) {
     if (!s.cars?.length) return null; const who = s.qualifiers || [], all = who.reduce((n, x) => n + x.n, 0), is = (l, n) => (l || []).some(x => fold(x) === fold(n)), few = who.length > 2 && who.length < 11 ? 'مشاركين' : 'مشاركًا';
-    return h('section', { class: 'hadad' }, h('header', {}, h('h2', {}, HADAD), h('p', {}, s.cars.length === 2 ? 'الفائزان بسيارتي لكزس' : 'الفائزون بسيارات لكزس')), h('ol', { class: 'cars' }, s.cars.map((n, i) => h('li', {}, lexus(i), h('div', {}, whole(n), h('small', {}, 'سيارة لكزس')), share({ car: true, names: [n], comp: HADAD, year })))),
+    return h('section', { class: 'hadad' }, h('header', {}, h('h2', {}, HADAD, gloss(HADAD)), h('p', {}, s.cars.length === 2 ? 'الفائزان بسيارتي لكزس' : 'الفائزون بسيارات لكزس')), h('ol', { class: 'cars' }, s.cars.map((n, i) => h('li', {}, lexus(i), h('div', {}, whole(n), h('small', {}, 'سيارة لكزس')), share({ car: true, names: [n], comp: HADAD, year })))),
       s.won?.length > 0 && h('div', { class: 'also' }, h('p', {}, 'فاز أيضًا في النهائي'), h('ol', {}, s.won.map(n => h('li', {}, n)))),
       all > 0 && !group && h('button', { class: 'all', onclick: () => choose(HADAD) }, `عرض المتأهلين للنهائي (${all} طيرًا)`),
       all > 0 && group && h('div', { class: 'birds' }, h('h3', {}, 'المتأهلون للنهائي'), h('p', {}, h('b', { class: 'num' }, all), ' طيرًا مع ', h('b', { class: 'num' }, who.length), ` ${few}`),
-        h('ol', {}, who.map(x => h('li', { class: x.n > 1 ? 'many' : '' }, h('b', { class: 'num' }, x.n), h('div', {}, whole(x.name), h('small', {}, reached(x.n).replace(/^\d+ /, ''), is(s.cars, x.name) ? h('em', {}, 'سيارة لكزس') : is(s.won, x.name) && h('em', {}, 'فائز في النهائي'))))))));
+        h('ol', {}, who.map(x => h('li', { class: x.n > 1 ? 'many' : '' }, h('b', { class: 'num' }, x.n), h('div', {}, whole(x.name), h('small', {}, tr(reached(x.n)).replace(/^\d+ /, ''), is(s.cars, x.name) ? h('em', {}, 'سيارة لكزس') : is(s.won, x.name) && h('em', {}, 'فائز في النهائي'))))))));
   }
   // Who stood on the podium most often, each with the cups that were won.
   function most(s) {
@@ -59,7 +60,7 @@ export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = 
   return {
     take(x) { list = x.seasons; if (!season()) year = won().map(s => s.year).sort().at(-1) || list[0]?.year || ''; draw(); },
     show(v, y) { view = v; if (v === 'proof') { code = y; return draw(); } if (v === 'stats') again(); if (y) year = y; else if (list && v === 'champions') year = won().map(s => s.year).sort().at(-1) || year; q = ''; group = ''; draw(); },
-    online(x) { live = x; const s = root.querySelector('.state'); if (s) { s.className = 'state' + (x ? ' on' : ''); s.lastChild.textContent = x ? 'مباشر' : 'جارٍ الاتصال'; } },
+    online(x) { live = x; online(root, x); },
     get ready() { return !!list; },
   };
 }

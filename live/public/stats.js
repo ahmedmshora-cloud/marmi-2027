@@ -1,7 +1,9 @@
 // The statistics: every competition has a colour of its own, the same on the stage, in the ring and on its card. Numbers climb and shapes grow the first time they come into sight.
-import { h, count, seen } from './ui.js';
+import { h, gloss, count, seen } from './ui.js';
 import { hero, lit } from './stage.js';
+import { EN, en } from './lang.js';
 import './show.js';
+if (EN) globalThis.marmiWords = en;
 const HADAD = 'هدد التحدي', num = n => h('span', { class: 'num' }, n.toLocaleString('en-US'));
 // Competitions counted in every year since 2024, so that the years can be compared.
 const SHARED = c => c === HADAD || c === 'الطلع' || /^سباق السلوقي/.test(c) || /^دعو /.test(c) && !/إنتاج محلي/.test(c);
@@ -50,7 +52,7 @@ export function stats(list) {
   }
   const card = ([name, is, hue, short, sub]) => {
     const rows = years(is), n = sum(now.reg, is), kinds = Object.keys(now.reg).filter(is).length; if (!n) return null;
-    return h('section', { class: `panel comp ${hue}` }, h('header', {}, h('h2', {}, name), h('p', {}, h('b', {}, count(n, `h${hue}`)), h('span', {}, kinds > 1 ? `مشاركة في ${kinds} فئات` : n > 10 ? 'طيرًا مسجلًا' : 'طيور مسجلة'))),
+    return h('section', { class: `panel comp ${hue}` }, h('header', {}, h('h2', {}, name, gloss(name)), h('p', {}, h('b', {}, count(n, `h${hue}`)), h('span', {}, kinds > 1 ? `مشاركة في ${kinds} فئات` : n > 10 ? 'طيرًا مسجلًا' : 'طيور مسجلة'))),
       h('div', { class: 'two' }, h('div', {}, h('div', { class: 'over-years' }, h('p', { class: 'sub' }, sub), change(rows.at(-1)[1], rows.at(-2)[1], hue)), columns(rows, hue)), name === HADAD ? [nations(), attended()] : classes(is, short, hue)));
   };
   const totals = years(() => true), a = totals.at(-1)[1], b = totals.at(-2)[1];

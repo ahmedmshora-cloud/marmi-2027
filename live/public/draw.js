@@ -1,5 +1,6 @@
 // The draw of the year: every group with its day, and a search in everything the draw sheet holds.
-import { bones, wonAs, count, h, foot, masthead, dayName, dayText, near, PERIOD, raceTitle, people, strip, up } from './ui.js';
+import { asIs, gloss, bones, wonAs, count, h, online, foot, masthead, dayName, dayText, near, PERIOD, raceTitle, people, strip, up } from './ui.js';
+import { EN, en, tr } from './lang.js';
 import { sign, whole } from './art.js';
 import { turn as shift } from './app.js';
 import { atZero, countdown, hero, lines, lit, opening, title, today as now } from './stage.js';
@@ -10,22 +11,23 @@ const MOST = 60;
 const flat = s => fold(s).toLowerCase().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)), tight = s => flat(s).replace(/[\s.\-_/]/g, '');
 
 // What each participant can be found by. `tags`: whole words only, so that 4 finds group 4 and not every chip with a 4 in it.
+const latin = EN ? s => { const x = flat(en(s)).replace(/[–,()]/g, ' '); return `${x} ${x.replace(/'/g, '')}`; } : () => '';
 export function index(races) {
   return races.flatMap(r => {
-    const [y, m, d] = r.date.split('-').map(Number), place = flat([r.comp, raceTitle(r), dayName(r.date), dayText(r.date), PERIOD[r.period], r.come].join(' ')), tags = flat(place + ` ${r.groups > 1 ? r.group : ''} ${d}/${m}/${y} ${d}/${m} ${d}-${m}-${y} ${d}-${m} ${r.date} ${y}`).split(/[\s،()]+/);
+    const [y, m, d] = r.date.split('-').map(Number), place = flat([r.comp, raceTitle(r), dayName(r.date), dayText(r.date), PERIOD[r.period], r.come].join(' ')) + (EN ? ' ' + [r.comp, dayName(r.date), dayText(r.date), PERIOD[r.period], r.come].map(latin).join(' ') : ''), tags = flat(place + ` ${r.groups > 1 ? r.group : ''} ${d}/${m}/${y} ${d}/${m} ${d}-${m}-${y} ${d}-${m} ${r.date} ${y}`).split(/[\s،()]+/);
     return r.rows.map(x => ({ r, x, group: r.groups > 1 ? String(r.group) : '', text: flat(`${x.name} ${x.ring} ${x.chip} ${x.bird || ''}`) + ' ' + place, tags: new Set([...tags, String(x.n), ...flat(x.ring + ' ' + x.chip).split(' ')]), code: [tight(x.ring), tight(x.chip)] }));
   });
 }
 export function find(rows, q) {
   let s = flat(q), group = null, n = null; if (!s) return rows;
-  s = s.replace(/(?:ال)?مجموعه\s*(\d+)/, (_, g) => { group = String(+g); return ' '; }).replace(/(?:ال)?(?:ترتيب|رقم)\s*(\d{1,2})(?!\d)/, (_, x) => { n = +x; return ' '; });
+  s = s.replace(/(?:(?:ال)?مجموعه|\bgroup)\s*(\d+)/, (_, g) => { group = String(+g); return ' '; }).replace(/(?:(?:ال)?(?:ترتيب|رقم)|\border)\s*(\d{1,2})(?!\d)/, (_, x) => { n = +x; return ' '; });
   const words = s.split(/[\s،]+/).filter(Boolean), code = tight(s), whole = w => /^\d{1,2}$/.test(w) || /^\d+[/-]\d+([/-]\d+)?$/.test(w);
   return rows.filter(e => (group === null || e.group === group) && (n === null || e.x.n === n) && (words.every(w => whole(w) ? e.tags.has(w.replace(/^0(?=\d)/, '')) || e.tags.has(w) : e.text.includes(w)) || code.length > 3 && e.code.some(c => c.includes(code))));
 }
 
 export function drawing(root, { go = () => {}, logo, past = null } = {}) {
   let years = null, v = null, rows = [], q = '', comp = '', live = false, early = null, all = false, view = 'draw', today = qatarDay(), last = null, day = '', still = false; const open = new Set();
-  const facts = x => [x.ring && ['الحجل', h('span', { class: 'num' }, x.ring)], x.chip && ['الشريحة', h('span', { class: 'num' }, x.chip)], x.bird && ['اسم الطير', x.bird]].filter(Boolean).map(([t, y]) => h('small', {}, t + ': ', y));
+  const facts = x => [x.ring && ['الحجل', h('span', { class: 'num' }, x.ring)], x.chip && ['الشريحة', h('span', { class: 'num' }, x.chip)], x.bird && ['اسم الطير', asIs(x.bird)]].filter(Boolean).map(([t, y]) => h('small', {}, t + ': ', y));
   const line = x => h('li', {}, h('b', {}, x.n), h('span', { class: 'who' }, x.name, h('span', { class: 'facts' }, facts(x))));
   const when = r => h('span', { class: 'when' }, h('b', {}, `${dayName(r.date)} ${dayText(r.date)}`), h('small', {}, sign(r.period), PERIOD[r.period] + (r.come ? `، التواجد ${r.come}` : '')));
   // A group is closed until it is pressed, except when it is the whole competition.
@@ -34,7 +36,7 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
   function deck() {
     return h('div', { class: 'deck' }, comps().map(c => {
       const rs = v.races.filter(r => r.comp === c), n = rs.reduce((x, r) => x + r.rows.length, 0), a = rs[0].date, b = rs.at(-1).date;
-      return h('button', { class: rs.length > 1 ? 'big' : '', onclick: e => choose(c, e.currentTarget.querySelector('strong')) }, h('strong', {}, c), h('span', { class: 'sum' }, h('span', {}, h('b', {}, count(n, `n${c}`)), n > 10 ? ' مشاركًا' : ' مشاركين'), rs.length > 1 && h('span', {}, h('b', {}, count(rs.length, `g${c}`)), rs.length > 10 ? ' مجموعة' : ' مجموعات')), h('span', { class: 'dates' }, sign('schedule'), a === b ? `${dayName(a)} ${dayText(a)}` : `من ${dayText(a)} إلى ${dayText(b)}`), sign('go'));
+      return h('button', { class: rs.length > 1 ? 'big' : '', onclick: e => choose(c, e.currentTarget.querySelector('strong')) }, h('strong', {}, c, gloss(c)), h('span', { class: 'sum' }, h('span', {}, h('b', {}, count(n, `n${c}`)), n > 10 ? ' مشاركًا' : ' مشاركين'), rs.length > 1 && h('span', {}, h('b', {}, count(rs.length, `g${c}`)), rs.length > 10 ? ' مجموعة' : ' مجموعات')), h('span', { class: 'dates' }, sign('schedule'), a === b ? `${dayName(a)} ${dayText(a)}` : `من ${dayText(a)} إلى ${dayText(b)}`), sign('go'));
     }));
   }
   // Few hits are shown as tickets: the whole answer to "when is my turn" on one card.
@@ -49,11 +51,11 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
   function record(hits) {
     const names = new Map(); for (const e of hits) names.set(fold(e.x.name), (names.get(fold(e.x.name)) || 0) + 1); if (!years || names.size > 3) return null;
     const cards = [...names].map(([k, n]) => [search(years, k).find(p => fold(p.name) === k), n]).filter(x => x[0]); if (!cards.length) return null;
-    return h('div', { class: 'records' }, cards.map(([p, n]) => h('section', { class: 'record' }, h('h3', {}, whole(p.name)), h('ul', {}, [...p.wins].sort((a, b) => b.year - a.year || (b.n || 0) - (a.n || 0)).map(x => h('li', { class: x.n ? 'reach' : '' }, x.n ? h('b', { class: 'num' }, x.n) : sign('champions'), h('span', {}, h('strong', {}, wonAs(x).replace(/^\d+ /, '')), h('small', {}, `${x.comp}، مرمي ${x.year}`))))))));
+    return h('div', { class: 'records' }, cards.map(([p, n]) => h('section', { class: 'record' }, h('h3', {}, whole(p.name)), h('ul', {}, [...p.wins].sort((a, b) => b.year - a.year || (b.n || 0) - (a.n || 0)).map(x => h('li', { class: x.n ? 'reach' : '' }, x.n ? h('b', { class: 'num' }, x.n) : sign('champions'), h('span', {}, h('strong', {}, tr(wonAs(x)).replace(/^\d+ /, '')), h('small', {}, `${x.comp}، مرمي ${x.year}`))))))));
   }
   function results() {
     const some = rows.filter(e => !comp || e.r.comp === comp);
-    if (!q.trim()) { if (!comp) return deck(); const rs = v.races.filter(r => r.comp === comp); return [h('h2', { class: 'sec' }, comp), h('div', { class: 'races' + (rs.length > 1 ? ' many' : '') }, rs.map(r => group(r, rs.length === 1)))]; }
+    if (!q.trim()) { if (!comp) return deck(); const rs = v.races.filter(r => r.comp === comp); return [h('h2', { class: 'sec' }, comp, gloss(comp)), h('div', { class: 'races' + (rs.length > 1 ? ' many' : '') }, rs.map(r => group(r, rs.length === 1)))]; }
     const hits = find(some, q), shown = all ? hits : hits.slice(0, MOST), by = new Map(); for (const e of shown) { if (!by.has(e.r)) by.set(e.r, []); by.get(e.r).push(e.x); }
     if (!hits.length) return h('p', { class: 'none' }, comp ? `لا توجد نتيجة في ${comp}. جرّب «كل المسابقات».` : 'لا توجد نتيجة. جرّب جزءًا من الاسم أو آخر أرقام الشريحة.');
     return [h('p', { class: 'hits', role: 'status' }, 'عدد النتائج: ', h('b', {}, hits.length)), record(hits), hits.length > 12 && holds(hits), hits.length <= 12 ? h('ol', { class: 'tickets' }, hits.map(ticket)) : h('div', { class: 'races' }, [...by].map(([r, xs]) => h('section', { class: 'race lot' }, h('header', {}, h('h3', {}, raceTitle(r)), when(r)), h('ol', {}, xs.map(line))))),
@@ -74,7 +76,7 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
   // The row of days stands still: it moves only when the chosen day is out of sight or at the very edge, and then by one day.
   const stay = (row, b, smooth) => { const x = b.getBoundingClientRect(), y = row.getBoundingClientRect(), room = x.width * 0.9, by = x.left < y.left + room ? x.left - y.left - room : x.right > y.right - room ? x.right - y.right + room : 0; if (by && y.width) row.scrollBy({ left: by, behavior: smooth ? 'smooth' : 'instant' }); };
   // On a phone the days lie side by side, one on the screen, and a finger brings the next one as in an application.
-  const paged = matchMedia('(max-width:700px)'), gap = (plan, li) => li.getBoundingClientRect().right - plan.getBoundingClientRect().right + parseFloat(getComputedStyle(plan).paddingRight);
+  const paged = matchMedia('(max-width:700px)'), gap = (plan, li) => EN ? li.getBoundingClientRect().left - plan.getBoundingClientRect().left - parseFloat(getComputedStyle(plan).paddingLeft) : li.getBoundingClientRect().right - plan.getBoundingClientRect().right + parseFloat(getComputedStyle(plan).paddingRight);
   const turnTo = (d, smooth) => { const plan = root.querySelector('.plan'), to = plan?.querySelector(`[data-day="${d}"]`); if (!to || !paged.matches || !plan.clientWidth) return; const all = [...plan.children], i = all.indexOf(to), at = near(plan); if (smooth && Math.abs(i - at) > 1) plan.scrollTo({ left: plan.scrollLeft + gap(plan, all[i - Math.sign(i - at)]), behavior: 'instant' }); plan.scrollTo({ left: plan.scrollLeft + gap(plan, to), behavior: smooth && !matchMedia('(prefers-reduced-motion:reduce)').matches ? 'smooth' : 'instant' }); };
   const near = plan => { const xs = [...plan.children].map(li => Math.abs(gap(plan, li))); return xs.indexOf(Math.min(...xs)); };
   const mark = (d, moved) => { day = d; const box = root.querySelector('.when-all'); if (!box) return; box.classList.toggle('picked', !!d); for (const e of box.querySelectorAll('[data-day]')) { const on = e.dataset.day === d; e.classList.toggle('sel', on); if (e.tagName === 'BUTTON') e.setAttribute('aria-pressed', String(on)); } const row = box.querySelector('.jump'), b = row.querySelector('.sel'); if (b) stay(row, b, moved); };
@@ -119,7 +121,7 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
     take(x) { const f = root.querySelector('#lot'), typing = f && document.activeElement === f; v = { events: [], ...x }; rows = index(v.races); draw(); if (typing) { const n = root.querySelector('#lot'); n.focus(); n.setSelectionRange(q.length, q.length); } if (early) { if (view === 'draw' && !root.hidden && document.activeElement === early) ask(); else { early.remove(); early = null; } } },
     ask,
     show(x) { view = x; today = qatarDay(); day = ''; still = false; draw(); },
-    online(x) { live = x; const s = root.querySelector('.state'); if (s) { s.className = 'state' + (x ? ' on' : ''); s.lastChild.textContent = x ? 'مباشر' : 'جارٍ الاتصال'; } },
+    online(x) { live = x; online(root, x); },
     get ready() { return !!v; },
   };
 }

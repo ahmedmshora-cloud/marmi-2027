@@ -1,5 +1,6 @@
 // The news of the public pages: a moving line at the foot of a wide screen, and on a phone a card under the heading that turns from one item to the next. Today's winners first, then who takes part today. It writes itself from the draw and the results, and turns over at midnight in Doha.
 import { h, dayName, dayText, PERIOD, people } from './ui.js';
+import { tr } from './lang.js';
 import { order, isFinal } from './core.js';
 const PLACE = ['', 'الأول', 'الثاني', 'الثالث'], SPEED = 58, TURN = 5500, phone = matchMedia('(max-width: 700px)');
 const name = r => r.comp + (r.stage === 'final' ? ' (النهائي)' : r.stage === 'semi' ? ' (نصف النهائي)' : '');
@@ -24,8 +25,8 @@ export function news(v) {
 
 export function ticker(root) {
   let v = null, text = '', next = null, still = false;
-  const track = h('div', { class: 'track' }), label = h('strong', {}), stop = h('button', { 'aria-label': 'إيقاف الشريط', onclick: () => { still = !still; root.classList.toggle('still', still); stop.setAttribute('aria-label', still ? 'تشغيل الشريط' : 'إيقاف الشريط'); } }, h('i'));
-  root.className = 'ticker'; root.hidden = true; root.setAttribute('role', 'region'); root.setAttribute('aria-label', 'أخبار اليوم'); root.append(label, h('div', { class: 'window' }, track), stop);
+  const track = h('div', { class: 'track' }), label = h('strong', {}), stop = h('button', { 'aria-label': 'إيقاف الشريط', onclick: () => { still = !still; root.classList.toggle('still', still); stop.setAttribute('aria-label', tr(still ? 'تشغيل الشريط' : 'إيقاف الشريط')); } }, h('i'));
+  root.className = 'ticker'; root.hidden = true; root.setAttribute('role', 'region'); root.setAttribute('aria-label', tr('أخبار اليوم')); root.append(label, h('div', { class: 'window' }, track), stop);
   const line = list => list.map(([t, s, k]) => h('span', { class: 'item ' + k }, h('b', {}, t), h('span', {}, s)));
   // Two equal halves, so that the end of one runs into the start of the other.
   function lay(list) {
@@ -35,7 +36,7 @@ export function ticker(root) {
   // News waits for the end of the round, so nothing jumps while it is being read.
   function write(now) {
     const list = v ? news(v) : [], t = JSON.stringify(list); root.hidden = !list.length; document.documentElement.classList.toggle('has-ticker', !!list.length); if (!list.length || t === text && !now) return;
-    label.textContent = v.date === v.today ? 'أخبار اليوم' : 'أخبار مرمي'; if (text && !now && !still) { next = list; text = t; } else { text = t; next = null; lay(list); }
+    label.textContent = tr(v.date === v.today ? 'أخبار اليوم' : 'أخبار مرمي'); if (text && !now && !still) { next = list; text = t; } else { text = t; next = null; lay(list); }
   }
   track.addEventListener('animationiteration', () => { if (next) { const l = next; next = null; lay(l); } });
   // The items lie on one another, so the card keeps the height of the longest and nothing below it moves.

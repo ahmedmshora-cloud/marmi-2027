@@ -3,6 +3,7 @@ import { h, dayName, dayText, raceTitle } from './ui.js';
 import { whole } from './art.js';
 import { title } from './stage.js';
 import { fold } from './seasons.js';
+import { EN } from './lang.js';
 import { order } from './core.js';
 import { alone } from './app.js';
 const KEY = 'my-names', OLD = 'my-name', MOST = 8;
@@ -43,5 +44,5 @@ export function card(rows, today, { add, remove, choose }) {
   return h('section', { class: 'mine over' + (r.date === today ? ' now-mine' : '') }, head, h('p', { class: 'where' }, title(r), r.groups > 1 && `، المجموعة ${r.group}`, h('small', {}, places(ns))),
     h('p', { class: 'left' }, h('span', {}, /اليوم|غدًا/.test(day) ? 'دورك' : 'باقي على دورك'), h('b', {}, day)), h('p', { class: 'on' }, `${dayName(r.date)} ${dayText(r.date)}`, r.come && `، التواجد ${r.come}`),
     rest.length > 0 && h('details', { open: wide, ontoggle: e => { wide = e.currentTarget.open; } }, h('summary', {}, rest.length === 1 ? 'لك موعد آخر' : rest.length === 2 ? 'لك موعدان آخران' : `لك ${rest.length} ${rest.length < 11 ? 'مواعيد أخرى' : 'موعدًا آخر'}`), h('ol', {}, rest.map(([r, ns]) => h('li', {}, h('b', {}, `${dayName(r.date)} ${dayText(r.date)}`), h('span', {}, raceTitle(r)), h('small', {}, places(ns)))))),
-    h('a', { class: 'cal', href: '/api/calendar?name=' + encodeURIComponent(name), onclick: toCalendar }, 'أضفه إلى تقويم جوالك'), foot);
+    h('a', { class: 'cal', href: '/api/calendar?name=' + encodeURIComponent(name) + (EN ? '&lang=en' : ''), onclick: toCalendar }, 'أضفه إلى تقويم جوالك'), foot);
 }
