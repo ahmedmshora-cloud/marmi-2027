@@ -29,10 +29,13 @@ const wire = ticker(app.appendChild(document.createElement('aside'))), getNews =
 let closed = false, latest = '';
 function newest(races) { const x = races.flatMap(r => r.rows.map(x => ({ at: x.at, name: x.name, t: x.t, where: raceTitle(r) }))).sort((a, b) => a.at < b.at ? 1 : -1)[0]; if (x && x.at >= latest) { latest = x.at; lots.last(x); } }
 function gate(x) { closed = x; shut.hidden = !x; if (x) { wire.clear(); moment.clear(); trial.hidden = true; for (const r of rooms) r.hidden = true; } }
-async function get(path) { const r = await fetch(path), x = await r.json(); if (x.closed) gate(true); if (!r.ok) throw new Error(r.status); if (closed) { gate(false); route(); getNews(); } return x; }
-const getPast = () => get('/api/archive').then(x => past.take(x)).catch(() => {});
-const getCast = () => get('/api/cast').then(x => air.take(x)).catch(() => {});
-const getDraw = () => get('/api/draw').then(x => { lots.take(x); air.plan(x); }).catch(() => {});
+// A request that hangs on a weak line is given up after a while, so that it can be asked again.
+async function get(path) { const r = await fetch(path, { signal: AbortSignal.timeout?.(20000) }), x = await r.json(); if (x.closed) gate(true); if (!r.ok) throw new Error(r.status); if (closed) { gate(false); route(); getNews(); } return x; }
+// A page that has nothing to show yet asks again by itself, more slowly each time, until the server answers.
+const again = {}; const sure = (path, room, take) => { const t = again[path] ||= { n: 0, timer: 0 }; clearTimeout(t.timer); return get(path).then(x => { t.n = 0; clearTimeout(t.timer); take(x); }, () => { clearTimeout(t.timer); if (!closed && !room.ready) t.timer = setTimeout(() => { if (!closed && !room.ready) sure(path, room, take); }, Math.min(1500 * 2 ** t.n++, 20000) * (0.5 + Math.random())); }).catch(() => {}); };
+const getPast = () => sure('/api/archive', past, x => past.take(x));
+const getCast = () => sure('/api/cast', air, x => air.take(x));
+const getDraw = () => sure('/api/draw', lots, x => { lots.take(x); air.plan(x); });
 function route() {
   if (closed) return; const m = location.pathname.match(/^\/(champions|stats)(?:\/(\d{4}))?\/?$/) || location.pathname.match(/^\/(v)\/([0-9a-z]{9})\/?$/); const lot = location.pathname.match(/^\/(draw|schedule)?\/?$/); const tv = /^\/live\/?$/.test(location.pathname); rooms[0].hidden = !!m || !!lot || tv; rooms[3].hidden = !tv; if (!tv) air.hide(); if (!air.ready) getCast(); rooms[1].hidden = !m; rooms[2].hidden = !lot;
   if (tv) { if (!lots.ready) getDraw(); return air.show(); }

@@ -95,8 +95,11 @@ export class Board extends DurableObject {
     const { HEAD_CODE, ENTRY_CODE } = this.env, SESSION_KEY = this.key; if (!HEAD_CODE || !ENTRY_CODE || HEAD_CODE === ENTRY_CODE) return json({ error: 'الرموز لم تُضبط على الخادم بعد' }, 503);
     const ip = home(request.headers.get('cf-connecting-ip') || '-'), since = Date.now() - 15 * 60e3; this.sql.exec('DELETE FROM tries WHERE at < ?', since);
     if (this.sql.exec('SELECT count(*) AS n FROM tries WHERE ip = ?', ip).one().n >= 8) return json({ error: 'محاولات كثيرة. جرّب بعد ربع ساعة' }, 429);
+    // Counted before the code is compared, so that many guesses sent at the same moment are not let through together.
+    this.sql.exec('INSERT INTO tries VALUES (?, ?)', ip, Date.now());
     const given = String(code || ''), role = await equal(SESSION_KEY, given, HEAD_CODE) ? 'head' : await equal(SESSION_KEY, given, ENTRY_CODE) ? 'entry' : null;
-    if (!role) { this.sql.exec('INSERT INTO tries VALUES (?, ?)', ip, Date.now()); return json({ error: 'الرمز غير صحيح' }, 401); }
+    if (!role) return json({ error: 'الرمز غير صحيح' }, 401);
+    this.sql.exec('DELETE FROM tries WHERE rowid = (SELECT max(rowid) FROM tries WHERE ip = ?)', ip);
     return json({ role }, 200, { 'set-cookie': `marmi=${await this.token(role, Date.now() + 40 * 864e5)}; Path=/; Max-Age=${40 * 86400}; HttpOnly; Secure; SameSite=Strict` });
   }
 
@@ -116,7 +119,9 @@ export class Board extends DurableObject {
     if (at === '/api/calendar' && request.method === 'GET') { const text = calendar(this.memo('turns', () => this.draw().races), (url.searchParams.get('name') || '').slice(0, 120)); return text ? new Response(text, { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'inline; filename="marmi.ics"', 'cache-control': 'no-store' } }) : json({ error: 'لا يوجد موعد قادم بهذا الاسم' }, 404); }
     try {
       if (request.method !== 'GET' && !(request.headers.get('content-type') || '').startsWith('application/json')) return json({ error: 'json only' }, 415);
-      if (at === '/api/login') return await this.login(request, request.method === 'GET' ? '' : (await short(request, 2000))?.code);
+      if (at === '/api/login') return request.method === 'POST' ? await this.login(request, (await short(request, 2000))?.code) : json({ error: 'post only' }, 405);
+      // Nothing changes by opening an address: every step but reading the desk must be sent.
+      if (request.method !== 'POST' && at !== '/api/desk') return json({ error: 'post only' }, 405);
       let role = await this.role(request); if (!role) { const wrong = await this.helper(request); if (wrong) return json({ error: wrong }, 401); role = 'data'; }
       const body = request.method === 'GET' ? {} : await short(request, 20e6);
       const head = role === 'head', now = new Date().toISOString(), how = { direct: this.direct, at: now }, full = r => ({ role, direct: this.direct, race: r });
