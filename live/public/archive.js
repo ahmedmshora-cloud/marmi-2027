@@ -1,6 +1,6 @@
 // The champions of every year, and the statistics.
 import { h, count, foot, masthead, near, strip, stuck } from './ui.js';
-import { cup, podium, sign, whole } from './art.js';
+import { cup, podium, sign, whole, lexus } from './art.js';
 import { hero, lit } from './stage.js';
 import './show.js';
 import { place } from './core.js';
@@ -28,7 +28,7 @@ export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = 
   // هدد التحدي has no first, second and third: two cars, other winners of the final, and every bird that reached it, one line each in the order of the official list. Beside the other competitions only the winners show.
   function hadad(s) {
     if (!s.cars?.length) return null; const birds = s.birds || (s.qualifiers || []).flatMap(x => Array(x.n).fill(x.name));
-    return h('section', { class: 'hadad' }, h('header', {}, h('h2', {}, HADAD), h('p', {}, s.cars.length === 2 ? 'الفائزان بسيارتي لكزس' : 'الفائزون بسيارات لكزس')), h('ol', { class: 'cars' }, s.cars.map(n => h('li', {}, cup(1, 'plain'), h('div', {}, whole(n), h('small', {}, 'سيارة لكزس'))))),
+    return h('section', { class: 'hadad' }, h('header', {}, h('h2', {}, HADAD), h('p', {}, s.cars.length === 2 ? 'الفائزان بسيارتي لكزس' : 'الفائزون بسيارات لكزس')), h('ol', { class: 'cars' }, s.cars.map((n, i) => h('li', {}, lexus(i), h('div', {}, whole(n), h('small', {}, 'سيارة لكزس'))))),
       s.won?.length > 0 && h('div', { class: 'also' }, h('p', {}, 'فاز أيضًا في النهائي'), h('ol', {}, s.won.map(n => h('li', {}, n)))),
       birds.length > 0 && !group && h('button', { class: 'all', onclick: () => choose(HADAD) }, `عرض المتأهلين للنهائي (${birds.length})`),
       birds.length > 0 && group && h('div', { class: 'birds' }, h('h3', {}, 'المتأهلون للنهائي: ', h('span', { class: 'num' }, birds.length), ' طيرًا'), h('ol', {}, birds.map((n, i) => h('li', {}, h('b', { class: 'num' }, i + 1), whole(n))))));
