@@ -18,10 +18,10 @@ export async function card(x) {
   // The place, with the medal of its number beside it. Two cars have no order between them, so theirs has none.
   if (medal) { g.drawImage(medal, 628, 632); text(rank(x), 604, 751, 78, 900, METAL[x.w], 380, 'right'); thin(421, 620, 794, '#d9ac55', '#d9ac5500'); thin(421, 222, 794, '#d9ac55', '#d9ac5500'); }
   else text(rank(x), 540, 789, 66, 900, METAL[1]);
-  // The name on the ribbon. One that would be too small on one line is written on two, and «آل» and «بن» stay with the word after them.
-  const wide = n => { g.font = '900 100px Tajawal'; return g.measureText(n).width; }, halves = n => { const p = n.split(' '); return p.slice(1).map((_, i) => [p.slice(0, i + 1).join(' '), p.slice(i + 1).join(' ')]).filter(([a]) => !/(^| )(ال|آل|بن|بنت|ابو|أبو|عبد)$/.test(a)).sort((a, b) => Math.max(...a.map(wide)) - Math.max(...b.map(wide)))[0] || [n]; };
-  g.drawImage(ribbon, 62, 816); const lines = x.names.length === 1 && wide(x.names[0]) > 1200 ? halves(x.names[0]) : x.names, two = lines.length > 1, size = Math.min(two ? 62 : 106, ...lines.map(n => 70000 / wide(n)));
-  lines.forEach((n, i) => text(n, 540, (two ? 869 + i * 64 : 899) + size * .3, size, 900, '#3d0818', 700));
+  // Every name is whole and on one line. For a long one the ribbon grows wider, and the letters taller, so it stays easy to read.
+  const wide = n => { g.font = '900 100px Tajawal'; return g.measureText(n).width; }, two = x.names.length > 1, long = Math.max(...x.names.map(wide)), full = long > 1000, size = Math.min(two ? 60 : 106, (full ? 79000 : 70000) / long), tall = two ? 1 : Math.min(1.3, Math.max(1, 58 / size));
+  g.drawImage(ribbon, full ? 8 : 62, 816, full ? 1064 : 956, 201);
+  x.names.forEach((n, i) => { g.save(); g.translate(540, (two ? 869 + i * 64 : 899) + size * tall * .3); g.scale(1, tall); text(n, 0, 0, size, 900, '#3d0818', 800); g.restore(); });
   text(x.comp, 540, 1059, 50, 500, '#f7d894'); thin(540, 60, 1090, '#d9ac55', '#d9ac5533'); thin(540, 1020, 1090, '#d9ac55', '#d9ac5533');
   // The code opens this very result on the site. Every square is a whole number of dots, so a small or squeezed picture can still be read.
   const z = 6, side = z * 37, left = 60, top = 1112; g.fillStyle = '#fffdf8'; g.beginPath(); g.roundRect(left, top, side, side, 14); g.fill(); g.fillStyle = '#3a0616'; qr(linkOf(x)).forEach((r, y) => r.forEach((v, k) => v && g.fillRect(left + (k + 4) * z, top + (y + 4) * z, z, z)));
