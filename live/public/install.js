@@ -10,19 +10,24 @@ const DRAW = {
   plus: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.500v7M8.500 12h7"/>', back: '<path d="m14.500 5-7 7 7 7"/>', on: '<path d="m9.500 5 7 7-7 7"/>', again: '<path d="M18.500 9A7.500 7.500 0 1 0 19.500 13M19 4.500V9h-4.500"/>', book: '<path d="M12 6.500C10 5 7 4.800 4 5.300v13c3-.5 6-.3 8 1.200 2-1.500 5-1.700 8-1.200v-13c-3-.5-6-.3-8 1.200zv13"/>', tabs: '<rect x="4" y="8" width="12" height="12" rx="2.500"/><path d="M8 8V6.500A2.500 2.500 0 0 1 10.500 4h7A2.500 2.500 0 0 1 20 6.500v7a2.500 2.500 0 0 1-2.500 2.500H16"/>',
 };
 const pic = (k, hit) => { const e = h('i', { class: 'pic' + (hit ? ' hit' : ''), 'aria-hidden': 'true' }); e.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${DRAW[k]}</svg>`; return e; };
+// Every word here is written in both languages, whatever the phone speaks, and the names of the buttons are as each phone writes them.
+const en = t => h('span', { class: 'en', lang: 'en', dir: 'ltr' }, t), two = (ar, e) => [h('span', {}, ar), en(e)];
 // Pictures of the phone's own bars, with the button to press lit in them. In Arabic the address turns round, and the dots stay at the right.
 const site = (...x) => h('span', { class: 'site' }, ...(/^ar/.test(navigator.language) ? x.reverse() : x)), url = () => h('b', {}, 'marmi.live');
-const bar = (...x) => h('div', { class: 'bar', 'aria-hidden': 'true' }, ...x), row = (k, t) => h('div', { class: 'row hit', 'aria-hidden': 'true' }, h('span', {}, t), pic(k)), key = t => h('div', { class: 'bar end', 'aria-hidden': 'true' }, h('span', { class: 'key hit' }, t));
+const bar = (...x) => h('div', { class: 'bar', 'aria-hidden': 'true' }, ...x), row = (k, ar, e) => h('div', { class: 'row hit' }, h('div', {}, two(ar, e)), pic(k)), key = (ar, e) => h('div', { class: 'key hit' }, two(ar, e));
+const safari = IOS && !/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/.test(UA), at = safari ? +(UA.match(/Version\/(\d+)/)?.[1] || 0) : 0;
 function steps() {
-  if (DROID) return [['اضغط قائمة المتصفح', bar(site(url()), pic('more', true))], ['اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»', null], ['أكّد، فتظهر أيقونة مرمي على شاشتك', null]];
-  const safari = !/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/.test(UA), at = safari ? +(UA.match(/Version\/(\d+)/)?.[1] || 0) : 0, share = ['ثم اختر', row('share', 'مشاركة')];
-  const first = !safari ? [['اضغط زر المشاركة أعلى الشاشة', bar(site(url(), pic('share', true)))]]
-    : at >= 27 ? [['اضغط هذا الرمز أسفل الشاشة', bar(pic('back'), site(pic('page', true), url(), pic('again')), pic('dots'))], share]
-    : at === 26 ? [['اضغط هذا الزر أسفل الشاشة', bar(pic('back'), site(pic('page'), url(), pic('again')), pic('dots', true))], share]
-    : [['اضغط زر المشاركة أسفل الشاشة', bar(pic('back'), pic('on'), pic('share', true), pic('book'), pic('tabs'))]];
-  return [...first, ['مرّر القائمة لأسفل واختر', row('plus', 'إضافة إلى الشاشة الرئيسية')], ['ثم اضغط', key('إضافة')]];
+  const press = ['اضغط هذا الزر', 'Tap this button'], pick = ['ثم اختر', 'Then choose'];
+  if (DROID) return [[press, bar(site(url()), pic('more', true))], [pick, row('plus', 'إضافة إلى الشاشة الرئيسية', 'Add to Home screen')], [['ثم اضغط', 'Then tap'], key('تثبيت', 'Install')]];
+  const share = [pick, row('share', 'مشاركة', 'Share')];
+  const first = !safari ? [[press, bar(site(url(), pic('share', true)))]]
+    : at >= 27 ? [[press, bar(pic('back'), site(pic('page', true), url(), pic('again')), pic('dots'))], share]
+    : at === 26 ? [[press, bar(pic('back'), site(pic('page'), url(), pic('again')), pic('dots', true))], share]
+    : [[press, bar(pic('back'), pic('on'), pic('share', true), pic('book'), pic('tabs'))]];
+  return [...first, [['مرّر لأسفل واختر', 'Then scroll to'], row('plus', 'إضافة إلى الشاشة الرئيسية', 'Add to Home Screen')], [['ثم اضغط', 'Then tap'], key('إضافة', 'Add')]];
 }
-const hint = () => { const at = IOS && !/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/.test(UA) ? +(UA.match(/Version\/(\d+)/)?.[1] || 0) : 0; return at >= 26 ? h('p', { class: 'hint' }, 'إذا لم تجد «مشاركة» هناك، فاضغط ', pic(at >= 27 ? 'dots' : 'page'), ' أو زر المشاركة ', pic('share'), ' إن كان ظاهرًا.') : null; };
+const note = (ar, e) => [h('p', { class: 'hint' }, ...ar), h('p', { class: 'hint en', lang: 'en', dir: 'ltr' }, ...e)];
+const hint = () => { if (at < 26) return []; const other = at >= 27 ? 'dots' : 'page'; return note(['لم تجد «مشاركة»؟ اضغط ', pic(other), ' أو ', pic('share')], ['No Share there? Tap ', pic(other), ' or ', pic('share')]); };
 
 export function phone() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -35,22 +40,24 @@ export function phone() {
   let ask = null, came = () => {};
   const leave = () => { offer.hidden = true; mark(); }, done = () => { ask = null; leave(); if (box.open) box.close(); root.classList.remove('can-add'); };
   const box = h('dialog', { class: 'to-phone-box', 'aria-label': 'إضافة مرمي إلى شاشة الجوال', onclick: e => { if (e.target === box) box.close(); }, onclose: () => { came = () => {}; } });
-  const show = (say, ...x) => { box.replaceChildren(h('div', { class: 'in' }, h('header', {}, h('img', { src: '/icons/icon-192.png', alt: '' }), h('div', {}, h('h2', {}, 'مرمي على شاشة جوالك'), h('p', {}, say))), ...x.filter(Boolean), h('button', { class: 'shut-box', onclick: () => box.close() }, 'إغلاق'))); if (!box.open) box.showModal(); };
-  const list = () => h('ol', {}, steps().map(([t, p]) => h('li', {}, h('span', {}, t), p)));
+  const READY = ['يفتح بشاشة كاملة، بلمسة واحدة.', 'Add Marmi to your Home Screen.'];
+  const show = (say, ...x) => { box.replaceChildren(h('div', { class: 'in' }, h('header', {}, h('img', { src: '/icons/icon-192.png', alt: '' }), h('div', {}, h('h2', {}, 'مرمي على شاشة جوالك'), h('p', {}, two(...say)))), ...x, h('button', { class: 'shut-box', onclick: () => box.close() }, two('إغلاق', 'Close')))); if (!box.open) box.showModal(); box.scrollTop = 0; };
+  const list = () => h('ol', {}, steps().map(([t, p]) => h('li', {}, two(...t), p)));
   // The phone's own window for adding, which opens only at a touch. It returns false when the phone did not allow it.
   const install = async () => { try { await ask.prompt(); ask = null; if (box.open) box.close(); return true; } catch { return false; } };
-  const button = () => h('button', { class: 'ok', onclick: install }, 'أضف مرمي الآن');
+  const button = () => h('button', { class: 'ok', onclick: install }, two('أضف مرمي الآن', 'Add Marmi now'));
   async function begin(e) {
     leave(); if (ask && e && await install()) return;
     if (INSIDE) {
-      const to = IOS ? 'x-safari-https://marmi.live/?add' : 'intent://marmi.live/?add#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fmarmi.live%2F;end', name = IOS ? 'سفاري' : 'كروم';
-      return show(`هذه الصفحة مفتوحة داخل تطبيق آخر، والإضافة تتم من ${name}.`, h('a', { class: 'ok', href: to }, `افتح في ${name}`), h('p', { class: 'hint' }, 'إذا لم يفتح، فاضغط ', pic('dots'), ` في أعلى الشاشة واختر الفتح في المتصفح، أو اكتب marmi.live في ${name}.`));
+      const to = IOS ? 'x-safari-https://marmi.live/?add' : 'intent://marmi.live/?add#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fmarmi.live%2F;end', name = IOS ? 'سفاري' : 'كروم', e = IOS ? 'Safari' : 'Chrome';
+      return show([`الإضافة تتم من ${name}، وهذه الصفحة داخل تطبيق آخر.`, `This page is inside another app. Add Marmi from ${e}.`], h('a', { class: 'ok', href: to }, two(`افتح في ${name}`, `Open in ${e}`)),
+        ...note(['لم يفتح؟ اضغط ', pic('dots'), ` واختر الفتح في المتصفح، أو اكتب marmi.live في ${name}.`], ['Did not open? Tap ', pic('dots'), ` and open it in the browser, or type marmi.live in ${e}.`]));
     }
-    if (IOS) return show('يفتح بشاشة كاملة، بلمسة واحدة.', list(), hint());
-    if (ask) return show('يفتح بشاشة كاملة، بلمسة واحدة.', button());
+    if (IOS) return show(READY, list(), ...hint());
+    if (ask) return show(READY, button());
     // The phone is still making its window ready. If it does not come, the steps are shown, and the button takes their place as soon as it does.
-    show('لحظة، جارٍ التجهيز.'); const late = setTimeout(() => { if (box.open) show('يفتح بشاشة كاملة، بلمسة واحدة.', list()); }, 2500);
-    came = async () => { came = () => {}; clearTimeout(late); if (!await install() && box.open) show('يفتح بشاشة كاملة، بلمسة واحدة.', button()); };
+    show(['لحظة، جارٍ التجهيز.', 'One moment, getting ready.']); const late = setTimeout(() => { if (box.open) show(READY, list()); }, 2500);
+    came = async () => { came = () => {}; clearTimeout(late); if (!await install() && box.open) show(READY, button()); };
   }
   const offer = h('aside', { class: 'to-phone-offer', hidden: true, 'aria-label': 'إضافة مرمي إلى شاشة الجوال' }, h('img', { src: '/icons/icon-192.png', alt: '' }), h('p', {}, h('b', {}, 'مرمي على شاشة جوالك'), h('span', {}, 'النتائج بلمسة واحدة')), h('button', { class: 'add', onclick: begin }, 'إضافة'), h('button', { class: 'no', 'aria-label': 'إغلاق', onclick: leave }, '×'));
   document.body.append(offer, box); root.classList.add('can-add');
