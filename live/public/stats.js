@@ -8,8 +8,8 @@ const SHARED = c => c === HADAD || c === 'الطلع' || /^سباق السلوق
 // The order the festival gives its registration numbers in.
 const ORDER = ['دعو فرخ حر', 'دعو قرناس حر', 'دعو قرناس شاهين', 'دعو فرخ جير', 'دعو قرناس جير', 'دعو فرخ جير شاهين', 'دعو قرناس جير شاهين', 'دعو فرخ حر إنتاج محلي', 'دعو فرخ إنتاج محلي - كل الفئات', 'سباق السلوقي ذكور', 'سباق السلوقي إناث', 'سباق السلوقي العربي'], rank = c => (ORDER.indexOf(c) + 1 || 99);
 // Name, which registrations, its colour, what is cut from the names of its classes, and what its years count.
-const ALL = [[HADAD, c => c === HADAD, 'rose', '', 'عدد الطيور المسجلة كل سنة'], ['الطلع', c => c === 'الطلع', 'gold', '', 'عدد الطيور المسجلة كل سنة'], ['الدعو المحلي', c => /^دعو /.test(c), 'teal', /^دعو /, 'مجموع الفئات السبع المشتركة كل سنة'], ['سباق السلوقي', c => /^سباق السلوقي/.test(c), 'plum', /^سباق السلوقي /, 'عدد المشاركات كل سنة']];
-const HUE = { rose: '#c2185b', gold: '#e39a00', teal: '#00897b', plum: '#6f42c9' };
+const ALL = [[HADAD, c => c === HADAD, 'rose', '', 'عدد الطيور المسجلة كل سنة'], ['الطلع', c => c === 'الطلع', 'gold', '', 'عدد الطيور المسجلة كل سنة'], ['الدعو المحلي', c => /^دعو /.test(c), 'blush', /^دعو /, 'مجموع الفئات السبع المشتركة كل سنة'], ['سباق السلوقي', c => /^سباق السلوقي/.test(c), 'bronze', /^سباق السلوقي /, 'عدد المشاركات كل سنة']];
+const HUE = { rose: '#8a1538', gold: '#c98d26', blush: '#b84b6b', bronze: '#7a4a20' };
 const sum = (reg, f = () => true) => Object.entries(reg).filter(([c]) => f(c)).reduce((n, x) => n + x[1], 0);
 const NAT = [['qa', 'قطر', 'a'], ['ae', 'الإمارات', 'b'], ['rest', 'باقي الدول', 'c']];
 
