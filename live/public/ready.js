@@ -1,3 +1,5 @@
+// One address for everybody: names kept on a phone belong to the address they were kept under.
+if (location.hostname === 'www.marmi.live') location.replace('https://marmi.live' + location.pathname + location.search);
 // While a new version is being published, a visitor can be handed files of both versions for a few seconds, and then nothing would show. The page says so and opens itself again until it is whole.
 (() => {
   const KEY = 'again', empty = () => !document.getElementById('app')?.childElementCount; let waiting = false;
