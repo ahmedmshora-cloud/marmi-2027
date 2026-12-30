@@ -52,4 +52,6 @@ let date = qatarDay(); setInterval(() => { if (qatarDay() !== date && !closed) {
 // A phone that was asleep may hold a dead socket.
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ws.readyState > 1) { wait = 1000; connect(); } });
 route(); getNews(); connect(); phone(); swipe(app, go);
+// Once the first page stands, the others are brought in quietly, so that a touch of the menu opens them at once.
+const idle = window.requestIdleCallback || (f => setTimeout(f, 600)); setTimeout(() => idle(() => { if (closed) return; if (!lots.ready) getDraw(); if (!past.ready) getPast(); }), 1500);
 myTurn(app, () => { if (tab(location.pathname)) { history.pushState(null, '', '/'); route(); } lots.ask(); });
