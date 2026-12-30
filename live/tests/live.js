@@ -23,7 +23,7 @@ try {
   for (const p of ['/api/open', '/api/reset', '/api/mode', '/api/approve']) assert.equal((await send(p, { open: true, year: '2027', direct: true, id: 'd' })).status, 403, p);
   assert.equal((await fetch(at + '/api/day', { headers: { authorization: 'Bearer data-test-key-long-enough-1' } })).status, 403);
   // Closed: no name leaves the server without a code, by any road.
-  for (const p of ['/api/day', '/api/day?d=2027-01-02', '/api/archive', '/api/draw', '/api/desk', '/ws']) { const r = await fetch(at + p); assert.ok([401, 403].includes(r.status), p); assert.ok(!(await r.text()).includes('متسابق')); }
+  for (const p of ['/api/day', '/api/day?d=2027-01-02', '/api/archive', '/api/draw', '/api/calendar?name=x', '/api/desk', '/ws']) { const r = await fetch(at + p); assert.ok([401, 403].includes(r.status), p); assert.ok(!(await r.text()).includes('متسابق')); }
   assert.equal((await post('/api/open', { open: true }, clerk)).status, 403); assert.equal((await post('/api/reset', { year: '2027' }, clerk)).status, 403);
   assert.equal((await fetch(at + '/api/day?d=2027-01-02', { headers: { cookie: clerk } })).status, 200);
   assert.equal((await post('/api/mode', { direct: false }, clerk)).status, 403); assert.equal((await post('/api/enter', { id: 'd', k: 'd0', t: '1' }, clerk.replace('entry', 'head'))).status, 401);
@@ -82,9 +82,17 @@ try {
   assert.ok((await b.locator('.ticker .half').first().innerText()).includes('دعو تجريبي')); await b.getByRole('button', { name: 'إيقاف الشريط' }).click(); assert.equal(await b.locator('.track').evaluate(x => getComputedStyle(x).animationPlayState), 'paused'); await b.getByRole('button', { name: 'تشغيل الشريط' }).click();
   // A final that closes on the live board becomes that year's champions.
   await post('/api/mode', { direct: true }, head); program.races.push({ id: 'z', date: '2027-01-17', period: 'am', comp: 'دعو النهائي التجريبي', kind: 'dawo', group: 1, groups: 1, stage: 'final', entries: entries('z', 3) }); await post('/api/program', program, head);
+  const m = await open('/stats', phone); await m.locator('.state.on:visible').waitFor();
   for (const [k, t] of [['z0', '18000'], ['z1', '17000']]) await post('/api/enter', { id: 'z', k, t }, clerk); await post('/api/close', { id: 'z', done: true }, clerk);
   assert.equal((await (await fetch(at + '/api/archive')).json()).seasons[0].titles[0].rows[0].name, 'متسابق تجريبي z2');
-  for (const p of [a, e, f]) assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
+  // Every phone sees the cup of a final that has just ended, once, and it closes. A corrected winner is shown again.
+  await m.locator('.moment[open] .who', { hasText: 'متسابق تجريبي z2' }).waitFor(); assert.match(decodeURIComponent(await m.locator('.moment .send').getAttribute('href')), /المركز الأول في دعو النهائي التجريبي/); await m.locator('.moment .no').click(); await m.reload(); await m.locator('.state.on:visible').waitFor(); assert.equal(await m.locator('.moment').count(), 0);
+  await post('/api/enter', { id: 'z', k: 'z0', t: '16000' }, clerk); await m.locator('.moment[open] .who', { hasText: 'متسابق تجريبي z1' }).waitFor(); await m.locator('.shut-it').click(); await m.locator('.moment[open]').waitFor({ state: 'detached' });
+  // «متى دورك؟» leads to the search, the name is kept on the phone, and the next visit begins with it.
+  await m.locator('.my-turn').click(); assert.equal(await m.evaluate(() => document.activeElement.id), 'lot'); await m.locator('#lot').fill('متسابق تجريبي h2'); await m.locator('.hold').first().click(); await m.locator('.mine .left').waitFor(); await m.reload(); await m.locator('.mine', { hasText: 'متسابق تجريبي h2' }).waitFor();
+  const ics = await fetch(at + await m.locator('.mine .cal').getAttribute('href')); assert.match(ics.headers.get('content-type'), /text\/calendar/); assert.match(await ics.text(), /DTSTART:20270102T080000Z/); assert.equal((await fetch(at + '/api/calendar?name=x')).status, 404);
+  await m.getByRole('button', { name: 'إزالة' }).click(); await m.locator('.mine').waitFor({ state: 'detached' });
+  for (const p of [a, e, f, m]) assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
   for (let i = 0; i < 8; i++) await post('/api/login', { code: 'x' }); assert.equal((await post('/api/login', { code: 'x' })).status, 429);
   assert.deepEqual(problems, []); console.log(`live ok: a result reached both visitors ${ms} ms after Enter`);
 } finally { await browser?.close(); process.kill(-server.pid); }

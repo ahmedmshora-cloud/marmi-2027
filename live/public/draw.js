@@ -5,6 +5,7 @@ import { turn as shift } from './app.js';
 import { atZero, countdown, hero, lines, lit, opening, title, today as now } from './stage.js';
 import { order, place, qatarDay } from './core.js';
 import { fold, search } from './seasons.js';
+import { card, drop, keep, saved } from './mine.js';
 const MOST = 60;
 const flat = s => fold(s).toLowerCase().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)), tight = s => flat(s).replace(/[\s.\-_/]/g, '');
 
@@ -23,7 +24,7 @@ export function find(rows, q) {
 }
 
 export function drawing(root, { go = () => {}, logo, past = null } = {}) {
-  let years = null, v = null, rows = [], q = '', comp = '', live = false, all = false, view = 'draw', today = qatarDay(), last = null, day = '', still = false; const open = new Set();
+  let years = null, v = null, rows = [], q = '', comp = '', live = false, early = null, all = false, view = 'draw', today = qatarDay(), last = null, day = '', still = false; const open = new Set();
   const facts = x => [x.ring && ['الحجل', h('span', { class: 'num' }, x.ring)], x.chip && ['الشريحة', h('span', { class: 'num' }, x.chip)], x.bird && ['اسم الطير', x.bird]].filter(Boolean).map(([t, y]) => h('small', {}, t + ': ', y));
   const line = x => h('li', {}, h('b', {}, x.n), h('span', { class: 'who' }, x.name, h('span', { class: 'facts' }, facts(x))));
   const when = r => h('span', { class: 'when' }, h('b', {}, `${dayName(r.date)} ${dayText(r.date)}`), h('small', {}, sign(r.period), PERIOD[r.period] + (r.come ? `، التواجد ${r.come}` : '')));
@@ -37,7 +38,13 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
     }));
   }
   // Few hits are shown as tickets: the whole answer to "when is my turn" on one card.
-  const ticket = ({ r, x }) => h('li', {}, h('div', { class: 'stub' }, h('small', {}, 'الترتيب'), h('b', {}, x.n)), h('div', { class: 'main' }, h('strong', {}, x.name), h('span', { class: 'in' }, title(r), r.groups > 1 && h('b', {}, `المجموعة ${r.group}`)), h('span', { class: 'facts' }, facts(x))), when(r));
+  const hold = name => { const me = saved(); return me && fold(me.name) === fold(name) ? h('p', { class: 'hold is' }, 'هذا موعدك المحفوظ') : h('button', { class: 'hold', onclick: () => shift(() => { if (!keep(rows, name)) return; q = ''; all = false; document.activeElement?.blur(); draw(); show('.mine'); }) }, 'احفظ موعدي'); };
+  // The card of the news comes back to its place first, so nothing moves after the jump.
+  const show = to => requestAnimationFrame(() => root.querySelector(to)?.scrollIntoView());
+  const own = () => v && view === 'draw' && card(rows, today, { change: () => ask(true), remove: () => shift(() => { drop(); draw(); }) });
+  const ticket = ({ r, x }, i, hits) => h('li', {}, h('div', { class: 'stub' }, h('small', {}, 'الترتيب'), h('b', {}, x.n)), h('div', { class: 'main' }, h('strong', {}, x.name), h('span', { class: 'in' }, title(r), r.groups > 1 && h('b', {}, `المجموعة ${r.group}`)), h('span', { class: 'facts' }, facts(x))), when(r), hits.findIndex(e => fold(e.x.name) === fold(x.name)) === i && hold(x.name));
+  // One name with a long list: the button stands above it.
+  const holds = hits => { const names = [...new Map(hits.map(e => [fold(e.x.name), e.x.name])).values()]; return names.length < 3 && h('div', { class: 'holds' }, names.map(n => h('section', {}, h('strong', {}, n), hold(n)))); };
   // Whoever is found, with what that name won before: the birds that reached the final of هدد التحدي and how many, the cars and the places.
   function record(hits) {
     const names = new Map(); for (const e of hits) names.set(fold(e.x.name), (names.get(fold(e.x.name)) || 0) + 1); if (!years || names.size > 3) return null;
@@ -49,7 +56,7 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
     if (!q.trim()) { if (!comp) return deck(); const rs = v.races.filter(r => r.comp === comp); return [h('h2', { class: 'sec' }, comp), h('div', { class: 'races' + (rs.length > 1 ? ' many' : '') }, rs.map(r => group(r, rs.length === 1)))]; }
     const hits = find(some, q), shown = all ? hits : hits.slice(0, MOST), by = new Map(); for (const e of shown) { if (!by.has(e.r)) by.set(e.r, []); by.get(e.r).push(e.x); }
     if (!hits.length) return h('p', { class: 'none' }, comp ? `لا توجد نتيجة في ${comp}. جرّب «كل المسابقات».` : 'لا توجد نتيجة. جرّب جزءًا من الاسم أو آخر أرقام الشريحة.');
-    return [h('p', { class: 'hits', role: 'status' }, 'عدد النتائج: ', h('b', {}, hits.length)), record(hits), hits.length <= 12 ? h('ol', { class: 'tickets' }, hits.map(ticket)) : h('div', { class: 'races' }, [...by].map(([r, xs]) => h('section', { class: 'race lot' }, h('header', {}, h('h3', {}, raceTitle(r)), when(r)), h('ol', {}, xs.map(line))))),
+    return [h('p', { class: 'hits', role: 'status' }, 'عدد النتائج: ', h('b', {}, hits.length)), record(hits), hits.length > 12 && holds(hits), hits.length <= 12 ? h('ol', { class: 'tickets' }, hits.map(ticket)) : h('div', { class: 'races' }, [...by].map(([r, xs]) => h('section', { class: 'race lot' }, h('header', {}, h('h3', {}, raceTitle(r)), when(r)), h('ol', {}, xs.map(line))))),
       shown.length < hits.length && h('button', { class: 'more alone', onclick: () => { all = true; fill(); } }, `عرض كل النتائج (${hits.length})`)];
   }
   const comps = () => [...new Set(v.races.map(r => r.comp))].sort((a, b) => place(a) - place(b));
@@ -81,15 +88,21 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
       h('p', { class: 'key' }, 'يُعلن عن موعدي نصف نهائي الطلع ونهائي الطلع بعد انتهاء التصفيات.')));
   }
   // Only the list is redrawn while typing, so the keyboard stays open.
-  function fill() { root.querySelector('.found')?.replaceChildren(...[results()].flat(3).filter(Boolean)); const t = root.querySelector('.today'); if (t) t.hidden = !!q.trim(); for (const b of root.querySelectorAll('.chips button')) b.setAttribute('aria-pressed', String(b.value === comp)); }
+  function fill() { root.querySelector('.found')?.replaceChildren(...[results()].flat(3).filter(Boolean)); const m = root.querySelector('.mine'); if (m) m.hidden = !!q.trim(); const t = root.querySelector('.today'); if (t) t.hidden = !!q.trim(); for (const b of root.querySelectorAll('.chips button')) b.setAttribute('aria-pressed', String(b.value === comp)); }
   function draw() {
     const x = root.querySelector('.chips')?.scrollLeft, plan = view === 'schedule';
     root.replaceChildren(h('div', { class: 'board' }, masthead({ live, on: view, go, logo }), !v ? bones('جارٍ التحميل') : [
       hero(plan ? 'slim' : 'front', [lit(plan ? ['جدول', 'مهرجان', 'مرمي'] : ['قرعة', 'مرمي'], v.year, false), lead(plan)]),
       plan ? schedule() : h('main', { class: 'wrap' }, !v.races.length ? h('p', { class: 'none' }, 'تظهر القرعة هنا بعد إعلانها.') : [
-        h('div', { class: 'find over' }, h('label', { for: 'lot' }, 'ابحث عن موعدك'), h('div', { class: 'box' }, sign('find'), h('input', { id: 'lot', type: 'search', autocomplete: 'off', placeholder: 'الاسم أو الحجل أو الشريحة', value: q, oninput: e => { q = e.target.value; all = false; fill(); if (past && !years) { const ask = past; past = null; ask().then(x => { years = x.seasons; if (q.trim()) fill(); }, () => { past = ask; }); } } })), h('p', { class: 'key' }, 'يمكنك البحث أيضًا باسم الطير أو المسابقة أو المجموعة أو التاريخ، مثل: المجموعة 4، أو 2 يناير.')),
+        own(), h('div', { class: 'find over' }, h('label', { for: 'lot' }, 'ابحث عن موعدك'), h('div', { class: 'box' }, sign('find'), h('input', { id: 'lot', type: 'search', autocomplete: 'off', placeholder: 'الاسم أو الحجل أو الشريحة', value: q, oninput: e => { q = e.target.value; all = false; fill(); if (past && !years) { const ask = past; past = null; ask().then(x => { years = x.seasons; if (q.trim()) fill(); }, () => { past = ask; }); } } })), h('p', { class: 'key' }, 'يمكنك البحث أيضًا باسم الطير أو المسابقة أو المجموعة أو التاريخ، مثل: المجموعة 4، أو 2 يناير.')),
         turn(), bar(), h('div', { class: 'found' })])], foot()));
     if (v) fill(); if (v && plan) mark(day || root.querySelector('.plan .on')?.dataset.day || ''); if (x) root.querySelector('.chips') && (root.querySelector('.chips').scrollLeft = x);
+  }
+  // Straight to the search. A phone opens its keyboard only inside the touch itself, so until the draw arrives a field outside the screen holds it, with whatever is typed.
+  function ask(change) {
+    const m = !change && saved(); if (m) { early?.remove(); early = null; q = ''; if (v) { draw(); show('.mine'); } return; }
+    const f = root.querySelector('#lot'); if (f) { if (early) { q = f.value = early.value || q; early.remove(); early = null; fill(); } show('.find'); f.focus({ preventScroll: true }); f.setSelectionRange(q.length, q.length); return; }
+    if (!early) { early = h('input', { class: 'early', 'aria-label': 'ابحث عن موعدك' }); document.body.append(early); } early.focus({ preventScroll: true });
   }
   // At midnight in Doha the page turns to the new day by itself, but never under somebody's typing.
   setInterval(() => { const d = qatarDay(); if (d !== today && document.activeElement !== root.querySelector('#lot')) { today = d; if (v) draw(); } }, 20000);
@@ -97,7 +110,8 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
   return {
     // The newest published result, for the heading once the festival has begun.
     last(x) { if (JSON.stringify(x) !== JSON.stringify(last)) { last = x; if (v && begun() && document.activeElement !== root.querySelector('#lot')) draw(); } },
-    take(x) { const f = root.querySelector('#lot'), typing = f && document.activeElement === f; v = { events: [], ...x }; rows = index(v.races); draw(); if (typing) { const n = root.querySelector('#lot'); n.focus(); n.setSelectionRange(q.length, q.length); } },
+    take(x) { const f = root.querySelector('#lot'), typing = f && document.activeElement === f; v = { events: [], ...x }; rows = index(v.races); draw(); if (typing) { const n = root.querySelector('#lot'); n.focus(); n.setSelectionRange(q.length, q.length); } if (early) { if (view === 'draw' && !root.hidden && document.activeElement === early) ask(); else { early.remove(); early = null; } } },
+    ask,
     show(x) { view = x; today = qatarDay(); day = ''; still = false; draw(); },
     online(x) { live = x; const s = root.querySelector('.state'); if (s) { s.className = 'state' + (x ? ' on' : ''); s.lastChild.textContent = x ? 'مباشر' : 'جارٍ الاتصال'; } },
     get ready() { return !!v; },
