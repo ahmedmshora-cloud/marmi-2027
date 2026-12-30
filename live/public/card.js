@@ -9,7 +9,7 @@ const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload
 // `x`: { w, car, names, comp, mark, unit, year }.
 export async function card(x) {
   const c = h('canvas', { width: 1080, height: 1350, role: 'img', 'aria-label': `${x.names.join('، ')}، ${rank(x)}، ${x.comp}، مرمي ${x.year}` }), g = c.getContext('2d'), all = [rank(x), ...x.names, x.comp, x.mark, x.unit, 'امسح الرمز لعرض النتيجة 0123456789'].join(' ');
-  const dog = /سلوقي/.test(x.comp), [back] = await Promise.all([picture(`/card/${x.car ? 'lexus' : dog ? 'saluki' : 'falcon'}.jpg`), ...[400, 700, 900].map(w => document.fonts.load(`${w} 40px Tajawal`, all))]);
+  const [back] = await Promise.all([picture(`/card/${x.car ? 'lexus' : /سلوقي/.test(x.comp) ? `cup-${x.w}` : 'falcon'}.jpg`), ...[400, 700, 900].map(w => document.fonts.load(`${w} 40px Tajawal`, all))]);
   g.drawImage(back, 0, 0, 1080, 1350);
   const shade = (box, colours) => { const l = g.createLinearGradient(...box); colours.forEach((k, i) => l.addColorStop(i / (colours.length - 1), k)); return l; }, thin = (from, to, y, ...k) => { g.fillStyle = shade([from, 0, to, 0], k); g.fillRect(Math.min(from, to), y - 1, Math.abs(to - from), 2); };
   // A long name grows smaller until it fits its line; nothing of it is cut.
@@ -23,8 +23,6 @@ export async function card(x) {
   const z = 6, side = z * 37, left = 60, top = 1112; g.fillStyle = '#fffdf8'; g.beginPath(); g.roundRect(left, top, side, side, 14); g.fill(); g.fillStyle = '#3a0616'; qr(linkOf(x)).forEach((r, y) => r.forEach((v, k) => v && g.fillRect(left + (k + 4) * z, top + (y + 4) * z, z, z)));
   if (x.mark) { const m = text(x.mark, 1020, 1226, 118, 900, CREAM, 520, 'right'); if (x.unit) text(x.unit, 1020 - m - 26, 1222, 48, 700, '#f7d894', 160, 'right'); text('امسح الرمز لعرض النتيجة', 1020, 1300, 40, 400, CREAM, 640, 'right'); }
   else { text('امسح الرمز', 1020, 1216, 74, 900, CREAM, 640, 'right'); text('لعرض النتيجة على الموقع', 1020, 1286, 44, 400, '#f7d894', 640, 'right'); }
-  // The dog is a real one: the photograph is by ROVER_JP on Flickr (2194305070), changed here, and its licence asks for the name.
-  if (dog) { g.globalAlpha = .6; g.direction = 'ltr'; g.textAlign = 'right'; g.font = '400 17px Tajawal'; g.fillStyle = CREAM; g.fillText('Photo: ROVER_JP, CC BY 2.0 (edited)', 1020, 1336); g.globalAlpha = 1; }
   return c;
 }
 const rank = x => x.car ? x.names.length > 1 ? 'الفائزان بسيارتي لكزس' : 'الفائز بسيارة لكزس' : RANK[x.w];
