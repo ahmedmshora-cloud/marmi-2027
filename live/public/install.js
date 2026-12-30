@@ -1,5 +1,5 @@
 // The site as an icon on the visitor's phone: an offer that shows once, a button at the foot of every page, and the steps for the phone in hand.
-import { h } from './ui.js';
+import { asIs, h } from './ui.js';
 import { alone } from './app.js';
 const UA = navigator.userAgent, IOS = /iPhone|iPod/.test(UA), DROID = /Android/.test(UA), KEY = 'phone-offer', LONG = 3 * 36e5;
 // Opened inside another application, which cannot add anything to the phone. On an iPhone such a page does not call itself Safari.
@@ -11,7 +11,7 @@ const DRAW = {
 };
 const pic = (k, hit) => { const e = h('i', { class: 'pic' + (hit ? ' hit' : ''), 'aria-hidden': 'true' }); e.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${DRAW[k]}</svg>`; return e; };
 // Every word here is written in both languages, whatever the phone speaks, and the names of the buttons are as each phone writes them.
-const en = t => h('span', { class: 'en', lang: 'en', dir: 'ltr' }, t), two = (ar, e) => [h('span', {}, ar), en(e)];
+const en = t => h('span', { class: 'en', lang: 'en', dir: 'ltr' }, t), two = (ar, e) => [h('span', {}, asIs(ar)), en(e)];
 // Pictures of the phone's own bars, with the button to press lit in them. In Arabic the address turns round, and the dots stay at the right.
 const site = (...x) => h('span', { class: 'site' }, ...(/^ar/.test(navigator.language) ? x.reverse() : x)), url = () => h('b', {}, 'marmi.live');
 const bar = (...x) => h('div', { class: 'bar', 'aria-hidden': 'true' }, ...x), row = (k, ar, e) => h('div', { class: 'row hit' }, h('div', {}, two(ar, e)), pic(k)), key = (ar, e) => h('div', { class: 'key hit' }, two(ar, e));
