@@ -2,7 +2,8 @@
   "name": "marmi-live",
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
-  "routes": [{ "pattern": "marmi.live", "custom_domain": true }],
+  // Whoever types www reaches the same pages, and ready.js takes them on to marmi.live.
+  "routes": [{ "pattern": "marmi.live", "custom_domain": true }, { "pattern": "www.marmi.live/*", "zone_name": "marmi.live" }],
   "build": { "command": "node tools/admin.mjs", "watch_dir": "tools" },
   "workers_dev": false,
   "preview_urls": false,
