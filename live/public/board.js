@@ -31,7 +31,7 @@ export function board(root, { go = () => {}, logo } = {}) {
         : h('p', { class: 'wait' }, h('i'), v.date > v.today ? 'تظهر النتائج هنا لحظة إعلانها' : v.date === v.today ? 'بانتظار أول نتيجة' : 'لم تُعلن نتائج لهذا اليوم')),
       !n && parts.length > 0 && h('ul', { class: 'bill' }, parts.flatMap(([p]) => lines(v, v.date, p).map(x => h('li', {}, sign(p), h('b', {}, x.t), ' ', x.g))))]),
     h('nav', { class: 'days', 'aria-label': 'أيام المهرجان' }, h('ol', { class: 'wrap' }, v.days.map(d => h('li', {}, h('button', { 'aria-current': d.date === v.date && 'date', onclick: () => pick(d.date) }, dayName(d.date), h('b', {}, dayText(d.date))))))),
-    h('main', { class: 'wrap' }, h('div', { class: 'bar' }, h('h2', {}, 'نتائج اليوم حسب المسابقة'), h('button', { class: 'link', onclick: () => { year = true; go(`/${v.year}`); draw(); } }, `كل أيام ${v.year}`)),
+    h('main', { class: 'wrap' }, h('div', { class: 'bar' }, h('h2', {}, 'نتائج اليوم حسب المسابقة'), h('button', { class: 'link', onclick: () => { year = true; go(`/${v.year}`); draw(); } }, 'كل النتائج')),
       parts.length ? parts.map(([p, races, events]) => [h('div', { class: 'period' }, sign(p), PERIOD[p]), events.length > 0 && h('p', { class: 'soon' }, events.map(e => h('b', {}, e.title))), h('div', { class: 'races' }, races.map(card))]) : h('p', { class: 'none' }, 'لا توجد مسابقات في هذا اليوم.'))];
   }
   function whole() {
