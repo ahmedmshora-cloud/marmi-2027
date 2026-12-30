@@ -19,12 +19,18 @@ export const masthead = ({ live, on, go, logo = '/marmi.png' }) => [h('div', { c
   h('nav', { class: 'site', 'aria-label': 'أقسام الموقع' }, h('div', { class: 'wrap' }, NAV.map(([k, t, path]) => h('a', { href: path, class: k === 'cast' && 'to-cast', 'aria-current': k === on && 'page', onclick: e => { e.preventDefault(); go(path, true); } }, sign(k), h('span', {}, t)))))];
 // The edition of the festival, on the sun of every heading and at the foot.
 export const EDITION = 18;
-// A number that climbs to its value once, the first time it is on the screen.
+// A number that climbs to its value once, the first time it is on the screen. `dec`: digits after the point; `end`: what stands after it.
 const climbed = new Set(), calm = matchMedia('(prefers-reduced-motion: reduce)');
-export function count(n, key) {
-  const text = x => x.toLocaleString('en-US'), e = h('span', { class: 'num' }, text(n)); if (climbed.has(key) || calm.matches) return e;
-  const eye = new IntersectionObserver(es => { if (!es.some(x => x.isIntersecting)) return; eye.disconnect(); if (climbed.has(key)) return; climbed.add(key); const t0 = performance.now(); (function step(t) { const k = Math.min(1, Math.max(0, (t - t0) / 1100)); e.textContent = text(Math.round(n * (1 - (1 - k) ** 3))); if (k < 1) requestAnimationFrame(step); })(t0); });
+export const again = () => climbed.clear();
+// Tells an element once that it has come into sight; when the page is drawn anew it is told at once and stays as it was.
+export function seen(e, key, then) {
+  if (climbed.has(key) || calm.matches) { e.classList.add('go', 'still'); return e; }
+  const eye = new IntersectionObserver(es => { if (!es.some(x => x.isIntersecting)) return; eye.disconnect(); if (climbed.has(key)) { e.classList.add('still'); then?.(true); } climbed.add(key); e.classList.add('go'); then?.(); }, { rootMargin: '0px 0px -60px' });
   eye.observe(e); return e;
+}
+export function count(n, key, dec = 0, end = '') {
+  const text = x => x.toLocaleString('en-US', { maximumFractionDigits: dec }) + end, e = h('span', { class: 'num' }, text(n)); if (climbed.has(key) || calm.matches) return e; e.textContent = '0' + end; let over = false;
+  return seen(e, key, done => { if (over) return; if (done) { over = true; e.textContent = text(n); return; } const t0 = performance.now(); (function step(t) { const k = Math.min(1, Math.max(0, (t - t0) / 1300)), x = n * (1 - (1 - k) ** 4); e.textContent = text(k < 1 ? +x.toFixed(dec) : n); if (k < 1) requestAnimationFrame(step); })(t0); });
 }
 export const foot = () => h('footer', {}, h('div', { class: 'wrap' }, h('button', { class: 'to-phone', onclick: () => dispatchEvent(new Event('to-phone')) }, 'أضف مرمي إلى شاشة جوالك'), 'مهرجان قطر الدولي للصقور والصيد - مرمي النسخة ' + EDITION));
 
