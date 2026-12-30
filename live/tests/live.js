@@ -15,6 +15,9 @@ try {
   const program = { year: '2027', events: [], races: [{ id: 'd', date: '2027-01-02', period: 'am', comp: 'دعو تجريبي', kind: 'dawo', group: 1, groups: 1, stage: 'first', entries: entries('d', 4, true) }, { id: 'h', date: '2027-01-02', period: 'pm', comp: 'هدد التحدي', kind: 'hadad', group: 3, groups: 25, stage: 'first', entries: entries('h', 5) }] };
   assert.equal((await post('/api/program', program)).status, 401); assert.equal((await post('/api/login', { code: 'no' })).status, 401);
   const cookie = async code => (await post('/api/login', { code })).headers.get('set-cookie').split(';')[0], head = await cookie('head-test'), clerk = await cookie('entry-test');
+  // A stranger is turned away before anything of a long message is kept.
+  assert.equal((await post('/api/login', { code: 'x'.repeat(5000) })).status, 400); assert.equal((await post('/api/program', { x: 'x'.repeat(3e6) })).status, 401);
+  { const r = await fetch(at + '/'), x = r.headers; assert.match(x.get('content-security-policy'), /default-src 'self'.*frame-ancestors 'none'.*object-src 'none'/); assert.match(x.get('strict-transport-security'), /max-age/); assert.match(x.get('permissions-policy'), /camera=\(\)/); assert.match((await fetch(at + '/admin/')).headers.get('permissions-policy'), /^camera=\(self\)/); assert.equal((await fetch(at + '/api/day')).headers.get('x-content-type-options'), 'nosniff'); }
   assert.equal((await post('/api/program', program, clerk)).status, 403); assert.deepEqual(await (await post('/api/program', program, head)).json(), { races: 2, kept: [] });
   // The assistant's key changes data and nothing else, and does not open the closed pages.
   const send = (path, body, key = 'data-test-key-long-enough-1') => fetch(at + path, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` }, body: JSON.stringify(body) });
