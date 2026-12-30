@@ -4,7 +4,7 @@ import { sign } from './art.js';
 const phone = matchMedia('(max-width: 700px)'), calm = matchMedia('(prefers-reduced-motion: reduce)'), root = document.documentElement;
 export const alone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const tick = () => { try { navigator.vibrate?.(8); } catch { /* not allowed */ } };
-export const tab = path => path === '/' || path === '/draw' ? 0 : /^\/champions/.test(path) ? 3 : /^\/stats/.test(path) ? 4 : /^\/schedule/.test(path) ? 2 : /^\/live/.test(path) ? 5 : 1;
+export const tab = path => path === '/' || path === '/draw' ? 0 : /^\/(champions|v\/)/.test(path) ? 3 : /^\/stats/.test(path) ? 4 : /^\/schedule/.test(path) ? 2 : /^\/live/.test(path) ? 5 : 1;
 
 // Changes the page inside a transition where the browser has one, and plainly where it does not. `from` and `to`: a title that travels from the card to the list.
 export function turn(change, way = 'fade', from, to) {
@@ -69,11 +69,11 @@ export function pull(app, refresh) {
     if (e.cancelable) e.preventDefault(); if (e.touches.length > 1) { s = null; return close(); }
     const y = Math.max(0, e.touches[0].clientY - s.y), down = 130 * (1 - Math.exp(-y / 150)); s.ready = down >= PULL; put(down, Math.min(1, down / PULL)); badge.classList.toggle('ready', s.ready); if (s.ready && !s.told) tick(); s.told = s.ready; words.textContent = s.ready ? 'اترك للتحديث' : 'اسحب للتحديث';
   });
-  const end = once(async e => {
-    free(); if (!s) return; const { on, ready } = s; s = null; if (!on) return; if (!ready || e.type === 'touchcancel') return close();
-    busy = true; app.classList.add('back'); put(PULL, 1); badge.className = 'fresh ready turn'; words.textContent = 'جارٍ التحديث'; const wait = n => new Promise(ok => setTimeout(ok, n));
+  const end = once(e => { free(); if (!s) return; const { on, ready } = s; s = null; if (!on) return; if (!ready || e.type === 'touchcancel') return close(); ask(); });
+  async function ask() {
+    if (busy) return; busy = true; app.classList.add('pulled'); void badge.offsetWidth; app.classList.add('back'); put(PULL, 1); badge.className = 'fresh ready turn'; words.textContent = 'جارٍ التحديث'; const wait = n => new Promise(ok => setTimeout(ok, n));
     const [ok] = await Promise.all([Promise.race([refresh().then(() => true, () => false), wait(9000).then(() => false)]), wait(750)]);
     badge.className = 'fresh ready ' + (ok ? 'done' : 'fail'); words.textContent = ok ? 'أحدث البيانات أمامك' : 'لا يوجد اتصال، حاول مرة أخرى'; tick(); await wait(ok ? 750 : 1600); busy = false; close();
-  });
-  app.addEventListener('touchmove', move, { passive: false }); app.addEventListener('touchend', end); app.addEventListener('touchcancel', end);
+  }
+  app.addEventListener('touchmove', move, { passive: false }); app.addEventListener('touchend', end); app.addEventListener('touchcancel', end); return ask;
 }

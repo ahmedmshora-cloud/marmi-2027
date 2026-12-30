@@ -14,7 +14,10 @@ document.body.append(metals());
 const place = () => { const m = location.pathname.match(/^\/(\d{4})(?:\/(\d\d-\d\d))?\/?$/); return { date: m?.[2] ? `${m[1]}-${m[2]}` : null, year: m && !m[2] ? m[1] : null }; };
 const app = document.getElementById('app'), rooms = ['live', 'past', 'draw', 'cast'].map(() => app.appendChild(document.createElement('div')));
 // `turn`: a link of the main menu, which also changes the page being shown.
+// The button of the home page also asks for the newest, as the pull does.
+let fresh = () => {};
 const go = (path, page, first, from = tab(location.pathname)) => {
+  if (page === 'home') setTimeout(() => fresh(), path === location.pathname ? 0 : 420);
   if (!page) return history.pushState(null, '', path); if (path === location.pathname && scrollY > 0) return scrollTo({ top: 0, behavior: 'smooth' });
   const way = slide(from, tab(path)); history.pushState(null, '', path); turn(() => { first?.(); route(); scrollTo({ top: 0, behavior: 'instant' }); }, way);
 };
@@ -31,10 +34,10 @@ const getPast = () => get('/api/archive').then(x => past.take(x)).catch(() => {}
 const getCast = () => get('/api/cast').then(x => air.take(x)).catch(() => {});
 const getDraw = () => get('/api/draw').then(x => { lots.take(x); air.plan(x); }).catch(() => {});
 function route() {
-  if (closed) return; const m = location.pathname.match(/^\/(champions|stats)(?:\/(\d{4}))?\/?$/); const lot = location.pathname.match(/^\/(draw|schedule)?\/?$/); const tv = /^\/live\/?$/.test(location.pathname); rooms[0].hidden = !!m || !!lot || tv; rooms[3].hidden = !tv; if (!tv) air.hide(); if (!air.ready) getCast(); rooms[1].hidden = !m; rooms[2].hidden = !lot;
+  if (closed) return; const m = location.pathname.match(/^\/(champions|stats)(?:\/(\d{4}))?\/?$/) || location.pathname.match(/^\/(v)\/([0-9a-z]{9})\/?$/); const lot = location.pathname.match(/^\/(draw|schedule)?\/?$/); const tv = /^\/live\/?$/.test(location.pathname); rooms[0].hidden = !!m || !!lot || tv; rooms[3].hidden = !tv; if (!tv) air.hide(); if (!air.ready) getCast(); rooms[1].hidden = !m; rooms[2].hidden = !lot;
   if (tv) { if (!lots.ready) getDraw(); return air.show(); }
   if (lot) { lots.show(lot[1] === 'schedule' ? 'schedule' : 'draw'); if (!lots.ready) getDraw(); return; }
-  if (m) { if (!past.ready) getPast(); past.show(m[1], m[2]); } else { want = place(); page.whole(!!want.year); load().catch(() => {}); }
+  if (m) { if (!past.ready) getPast(); past.show(m[1] === 'v' ? 'proof' : m[1], m[2]); } else { want = place(); page.whole(!!want.year); load().catch(() => {}); }
 }
 let want = place(), ws, wait = 1000, beat, dead, poll, asked = 0;
 const query = () => want.date ? `?d=${want.date}` : want.year ? `?d=${want.year}` : '';
@@ -58,7 +61,7 @@ async function refresh() {
   if (closed) return; wire.take(x); newest(x.races); if (ws.readyState > 1) { wait = 1000; connect(); }
   await (!rooms[0].hidden ? load() : !rooms[1].hidden ? getPast() : !rooms[2].hidden ? getDraw() : getCast());
 }
-route(); getNews(); connect(); phone(); swipe(app, go); pull(app, refresh);
+route(); getNews(); connect(); phone(); swipe(app, go); fresh = pull(app, refresh);
 // Once the first page stands, the others are brought in quietly, so that a touch of the menu opens them at once.
 const idle = window.requestIdleCallback || (f => setTimeout(f, 600)); setTimeout(() => idle(() => { edition().then(x => { mark ||= x; }); if (closed) return; if (!lots.ready) getDraw(); if (!past.ready) getPast(); }), 1500);
 myTurn(app, () => { if (tab(location.pathname)) { history.pushState(null, '', '/'); route(); } lots.ask(); });
