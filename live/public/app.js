@@ -33,7 +33,7 @@ export function swipe(app, go) {
   const back = b => { if (!b) return; b.classList.add('let'); b.style.setProperty('--pull', '0px'); setTimeout(() => { b.classList.remove('drag', 'let'); b.style.removeProperty('--pull'); }, 260); };
   app.addEventListener('touchstart', e => {
     if (s) { back(s.on && s.board); free(); } if (!phone.matches || e.touches.length > 1 || visualViewport?.scale > 1.05) return;
-    const { clientX: x, clientY: y } = e.touches[0]; if (x < EDGE || x > innerWidth - EDGE || rolls(e.target) || e.target.closest('nav.site,.top')) return; s = { x, y, t: performance.now(), dx: 0, at: tab(location.pathname) };
+    const { clientX: x, clientY: y } = e.touches[0]; if (x < EDGE || x > innerWidth - EDGE || rolls(e.target) || e.target.closest('nav.site,.top') || page()?.querySelector('.when-all')) return; s = { x, y, t: performance.now(), dx: 0, at: tab(location.pathname) };
   }, { passive: true });
   app.addEventListener('touchmove', e => {
     if (!s) return; if (e.touches.length > 1) { back(s.on && s.board); return free(); } const dx = e.touches[0].clientX - s.x, dy = e.touches[0].clientY - s.y;
