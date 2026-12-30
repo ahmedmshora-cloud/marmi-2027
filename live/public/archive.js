@@ -1,11 +1,12 @@
 // The champions of every year, and the statistics.
-import { h, count, foot, masthead, near, strip, stuck } from './ui.js';
+import { h, bones, wonAs, birds as reached, count, foot, masthead, near, strip, stuck } from './ui.js';
 import { cup, podium, sign, whole, lexus } from './art.js';
 import { hero, lit } from './stage.js';
 import './show.js';
 import { place } from './core.js';
+import { turn } from './app.js';
 import { GROUPS, crowned, fold, search } from './seasons.js';
-const HADAD = 'هدد التحدي', PLACE = ['', 'الأول', 'الثاني', 'الثالث'], num = n => h('span', { class: 'num' }, n.toLocaleString('en-US'));
+const HADAD = 'هدد التحدي', num = n => h('span', { class: 'num' }, n.toLocaleString('en-US'));
 // Competitions counted in every year since 2024, so that the years can be compared.
 const SHARED = c => c === 'هدد التحدي' || c === 'الطلع' || /^سباق السلوقي/.test(c) || /^دعو /.test(c) && !/إنتاج محلي/.test(c);
 // The order the festival gives its registration numbers in.
@@ -16,22 +17,23 @@ const sum = (reg, f = () => true) => Object.entries(reg).filter(([c]) => f(c)).r
 export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = {}) {
   let list = null, view = 'champions', year = '', group = '', q = '', live = false;
   const season = () => list.find(s => s.year === year), won = () => list.filter(s => s.titles.length);
-  const pick = y => { year = y; group = ''; go(`/champions/${y}`); draw(); };
+  const pick = y => turn(() => { year = y; group = ''; go(`/champions/${y}`); draw(); }, y < year ? 'next' : 'prev');
 
   const title = t => h('article', { class: 'title' + (t.rows.length > 1 ? '' : ' one') }, h('h3', {}, t.comp), podium(t.rows, t.unit));
   const field = () => h('div', { class: 'box' }, sign('find'), h('input', { id: 'find', type: 'search', placeholder: 'ابحث باسم المشارك أو الفريق', 'aria-label': 'ابحث باسم المشارك أو الفريق', value: q, oninput: e => { q = e.target.value; const at = e.target.selectionStart; draw(); const f = root.querySelector('#find'); f.focus(); f.setSelectionRange(at, at); } }));
   function found() {
     const hits = search(list, q); if (!hits.length) return h('p', { class: 'none' }, 'لا يوجد فائز بهذا الاسم في السنوات المسجلة.');
-    return h('div', { class: 'people' }, hits.slice(0, 20).map(p => h('section', {}, h('h3', {}, whole(p.name)), h('ul', {}, p.wins.map(x => h('li', {}, h('b', {}, x.year), h('span', {}, x.comp), h('span', { class: 'res' }, x.car ? 'سيارة لكزس' : x.won ? 'فائز في النهائي' : x.n ? x.n > 2 ? `${x.n} طيور متأهلة` : x.n === 2 ? 'طيران متأهلان' : 'طير متأهل' : `المركز ${PLACE[x.w]}`)))))));
+    return h('div', { class: 'people' }, hits.slice(0, 20).map(p => h('section', {}, h('h3', {}, whole(p.name)), h('ul', {}, p.wins.map(x => h('li', {}, h('b', {}, x.year), h('span', {}, x.comp), h('span', { class: 'res' }, wonAs(x))))))));
   }
-  const choose = g => { const held = stuck(root); group = g; draw(); if (held) root.querySelector('.comps + *').scrollIntoView(); near(root); };
-  // هدد التحدي has no first, second and third: two cars, other winners of the final, and every bird that reached it, one line each in the order of the official list. Beside the other competitions only the winners show.
+  const choose = g => turn(() => { const held = stuck(root); group = g; draw(); if (held) root.querySelector('.comps + *').scrollIntoView(); near(root); });
+  // هدد التحدي has no first, second and third: two cars, other winners of the final, and everyone who reached it, once each with how many birds. Beside the other competitions only the winners show.
   function hadad(s) {
-    if (!s.cars?.length) return null; const birds = s.birds || (s.qualifiers || []).flatMap(x => Array(x.n).fill(x.name));
+    if (!s.cars?.length) return null; const who = s.qualifiers || [], all = who.reduce((n, x) => n + x.n, 0), is = (l, n) => (l || []).some(x => fold(x) === fold(n)), few = who.length > 2 && who.length < 11 ? 'مشاركين' : 'مشاركًا';
     return h('section', { class: 'hadad' }, h('header', {}, h('h2', {}, HADAD), h('p', {}, s.cars.length === 2 ? 'الفائزان بسيارتي لكزس' : 'الفائزون بسيارات لكزس')), h('ol', { class: 'cars' }, s.cars.map((n, i) => h('li', {}, lexus(i), h('div', {}, whole(n), h('small', {}, 'سيارة لكزس'))))),
       s.won?.length > 0 && h('div', { class: 'also' }, h('p', {}, 'فاز أيضًا في النهائي'), h('ol', {}, s.won.map(n => h('li', {}, n)))),
-      birds.length > 0 && !group && h('button', { class: 'all', onclick: () => choose(HADAD) }, `عرض المتأهلين للنهائي (${birds.length})`),
-      birds.length > 0 && group && h('div', { class: 'birds' }, h('h3', {}, 'المتأهلون للنهائي: ', h('span', { class: 'num' }, birds.length), ' طيرًا'), h('ol', {}, birds.map((n, i) => h('li', {}, h('b', { class: 'num' }, i + 1), whole(n))))));
+      all > 0 && !group && h('button', { class: 'all', onclick: () => choose(HADAD) }, `عرض المتأهلين للنهائي (${all} طيرًا)`),
+      all > 0 && group && h('div', { class: 'birds' }, h('h3', {}, 'المتأهلون للنهائي'), h('p', {}, h('b', { class: 'num' }, all), ' طيرًا مع ', h('b', { class: 'num' }, who.length), ` ${few}`),
+        h('ol', {}, who.map(x => h('li', { class: x.n > 1 ? 'many' : '' }, h('b', { class: 'num' }, x.n), h('div', {}, whole(x.name), h('small', {}, reached(x.n).replace(/^\d+ /, ''), is(s.cars, x.name) ? h('em', {}, 'سيارة لكزس') : is(s.won, x.name) && h('em', {}, 'فائز في النهائي'))))))));
   }
   // Who stood on the podium most often, each with the cups that were won.
   function most(s) {
@@ -77,7 +79,7 @@ export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = 
   }
   function draw() {
     const x = root.querySelector('.chips')?.scrollLeft;
-    root.replaceChildren(h('div', { class: 'board' }, masthead({ live, on: view, go, logo }), !list ? h('main', { class: 'wrap' }, 'جارٍ التحميل') : view === 'stats' ? stats() : champions(), foot()));
+    root.replaceChildren(h('div', { class: 'board' }, masthead({ live, on: view, go, logo }), !list ? bones('جارٍ التحميل') : view === 'stats' ? stats() : champions(), foot()));
     if (x) root.querySelector('.chips') && (root.querySelector('.chips').scrollLeft = x);
   }
   return {

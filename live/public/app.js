@@ -1,0 +1,38 @@
+// What makes the site feel like an application on a phone: pages that slide, a swipe from one to the next, and a list that opens from the card that was touched.
+import { h, NAV } from './ui.js';
+import { sign } from './art.js';
+const phone = matchMedia('(max-width: 700px)'), calm = matchMedia('(prefers-reduced-motion: reduce)'), root = document.documentElement;
+export const alone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const tick = () => { try { navigator.vibrate?.(8); } catch { /* not allowed */ } };
+export const tab = path => path === '/' || path === '/draw' ? 0 : /^\/champions/.test(path) ? 3 : /^\/stats/.test(path) ? 4 : /^\/schedule/.test(path) ? 2 : /^\/live/.test(path) ? 5 : 1;
+
+// Changes the page inside a transition where the browser has one, and plainly where it does not. `from` and `to`: a title that travels from the card to the list.
+export function turn(change, way = 'fade', from, to) {
+  if (!document.startViewTransition || !phone.matches || calm.matches || document.hidden) return change();
+  let goal; const name = (e, n) => { if (e) e.style.viewTransitionName = n; }; name(from, 'topic'); root.dataset.way = way;
+  const t = document.startViewTransition(() => { name(from, ''); change(); goal = to?.(); name(goal, 'topic'); }), end = () => { name(goal, ''); if (root.dataset.way === way) delete root.dataset.way; };
+  t.ready.catch(() => {}); t.updateCallbackDone.catch(e => reportError(e)); t.finished.then(end, end);
+}
+export const slide = (a, b) => a === b ? 'fade' : b > a ? 'next' : 'prev';
+
+// A finger that moves sideways turns the page. Rows that scroll sideways themselves, fields and the edges of the screen (the phone's own "back") are left alone.
+const EDGE = 26, FAR = 76;
+const rolls = e => { for (; e && e !== document.body; e = e.parentElement) if (e === document.activeElement || e.matches('iframe,dialog,.to-phone-offer') || e.scrollWidth > e.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(e).overflowX)) return true; return false; };
+export function swipe(app, go) {
+  let s = null; const hint = h('div', { class: 'peek', 'aria-hidden': 'true' }); document.body.append(hint);
+  const page = () => app.querySelector(':scope>div:not([hidden])>.board'), free = () => { s = null; hint.className = 'peek'; };
+  const back = b => { if (!b) return; b.classList.add('let'); b.style.setProperty('--pull', '0px'); setTimeout(() => { b.classList.remove('drag', 'let'); b.style.removeProperty('--pull'); }, 260); };
+  app.addEventListener('touchstart', e => {
+    if (s) { back(s.on && s.board); free(); } if (!phone.matches || e.touches.length > 1 || visualViewport?.scale > 1.05) return;
+    const { clientX: x, clientY: y } = e.touches[0]; if (x < EDGE || x > innerWidth - EDGE || rolls(e.target) || e.target.closest('nav.site,.top')) return; s = { x, y, t: performance.now(), dx: 0, at: tab(location.pathname) };
+  }, { passive: true });
+  app.addEventListener('touchmove', e => {
+    if (!s) return; if (e.touches.length > 1) { back(s.on && s.board); return free(); } const dx = e.touches[0].clientX - s.x, dy = e.touches[0].clientY - s.y;
+    if (!s.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx) * 0.7) return free(); if (Math.abs(dx) < 14) return; s.on = true; s.x += Math.sign(dx) * 14; s.board = page(); s.board?.classList.add('drag'); return; }
+    // The pages lie from right to left, so a finger that moves right brings the next one.
+    s.dx = dx; const next = NAV[s.at + Math.sign(dx)]; s.next = next; s.board?.style.setProperty('--pull', `${Math.round(next ? dx * 0.55 : dx * 0.16)}px`);
+    if (next) { const far = Math.abs(dx) >= FAR; if (hint.dataset.k !== next[0]) { hint.dataset.k = next[0]; hint.replaceChildren(sign(next[0]), h('b', {}, next[1])); } hint.className = `peek ${dx > 0 ? 'left' : 'right'}${far ? ' far' : ''}`; hint.style.setProperty('--on', Math.min(1, Math.abs(dx) / FAR)); if (far && !s.far) tick(); s.far = far; } else hint.className = 'peek';
+  }, { passive: true });
+  app.addEventListener('touchend', () => { if (!s) return; const { on, next, dx, board, t, at } = s, fast = Math.abs(dx) > 34 && Math.abs(dx) / (performance.now() - t) > 0.45; free(); if (!on) return; if (next && (Math.abs(dx) >= FAR || fast)) go(next[2], true, () => { board?.classList.remove('drag'); board?.style.removeProperty('--pull'); }, at); else back(board); });
+  app.addEventListener('touchcancel', () => { if (s) { back(s.on && s.board); free(); } });
+}

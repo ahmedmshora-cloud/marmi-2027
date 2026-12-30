@@ -14,7 +14,7 @@ export const clock = at => new Intl.DateTimeFormat('ar-QA-u-nu-latn', { timeZone
 const DOHA = { timeZone: 'Asia/Qatar' }, nowText = () => { const d = new Date(), day = new Intl.DateTimeFormat('en-CA', DOHA).format(d); return [`${dayName(day)} ${dayText(day)} ${day.slice(0, 4)}`, clock(d)]; };
 const now = () => { const [day, time] = nowText(); return h('span', { class: 'now' }, h('b', {}, time), h('span', {}, day), h('small', {}, 'بتوقيت الدوحة')); };
 setInterval(() => { const [day, time] = nowText(); for (const e of document.querySelectorAll('.now')) if (e.children[0].textContent !== time) { e.children[0].textContent = time; e.children[1].textContent = day; } }, 1000);
-const NAV = [['draw', 'القرعة', '/'], ['live', 'النتائج', '/results'], ['schedule', 'الجدول', '/schedule'], ['champions', 'الأبطال', '/champions'], ['stats', 'الإحصائيات', '/stats'], ['cast', 'بث مباشر', '/live']];
+export const NAV = [['draw', 'القرعة', '/'], ['live', 'النتائج', '/results'], ['schedule', 'الجدول', '/schedule'], ['champions', 'الأبطال', '/champions'], ['stats', 'الإحصائيات', '/stats'], ['cast', 'بث مباشر', '/live']];
 export const masthead = ({ live, on, go, logo = '/marmi.png' }) => [h('div', { class: 'top wrap' }, h('a', { class: 'home', href: '/', 'aria-label': 'مرمي، الصفحة الرئيسية', onclick: e => { e.preventDefault(); go('/', true); } }, h('img', { src: logo, alt: '' }), h('span', { class: 'go-home', style: `--at:-${Math.round(performance.now())}ms` }, sign('home'))), h('div', { class: 'side' }, now(), h('span', { class: 'state' + (live ? ' on' : '') }, h('i'), live ? 'مباشر' : 'جارٍ الاتصال'))),
   h('nav', { class: 'site', 'aria-label': 'أقسام الموقع' }, h('div', { class: 'wrap' }, NAV.map(([k, t, path]) => h('a', { href: path, class: k === 'cast' && 'to-cast', 'aria-current': k === on && 'page', onclick: e => { e.preventDefault(); go(path, true); } }, sign(k), h('span', {}, t)))))];
 // The edition of the festival, on the sun of every heading and at the foot.
@@ -35,6 +35,10 @@ export function strip(items, on, pick, label, every) {
   const box = h('div', { class: 'comps' }, move(1), row, move(-1)), ends = () => { const at = Math.abs(row.scrollLeft); box.classList.toggle('back', at > 4); box.classList.toggle('more-on', at < row.scrollWidth - row.clientWidth - 4); };
   row.addEventListener('scroll', ends); new ResizeObserver(ends).observe(row); return box;
 }
+// The shape of what is coming, while it is on its way.
+export const bones = text => h('main', { class: 'wrap' }, h('div', { class: 'bones', role: 'status', 'aria-label': text }, h('i'), h('i'), h('i'), h('i')));
+export const birds = n => n === 1 ? 'طير متأهل' : n === 2 ? 'طيران متأهلان' : n <= 10 ? `${n} طيور متأهلة` : `${n} طيرًا متأهلًا`;
+export const wonAs = x => x.car ? 'سيارة لكزس' : x.won ? 'فائز في النهائي' : x.n ? birds(x.n) + ' للنهائي' : `المركز ${['', 'الأول', 'الثاني', 'الثالث'][x.w]}`;
 // After a choice: the list from its beginning when the row is already at the top, and the chosen button in sight.
 // On a phone the row stops under the bar of the page, which stays at the top.
 export const stuck = root => { const b = root.querySelector('.comps'); return b.getBoundingClientRect().top <= parseFloat(getComputedStyle(b).top) + 1; };
