@@ -4,7 +4,7 @@ import { sign } from './art.js';
 const phone = matchMedia('(max-width: 700px)'), calm = matchMedia('(prefers-reduced-motion: reduce)'), root = document.documentElement;
 export const alone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const tick = () => { try { navigator.vibrate?.(8); } catch { /* not allowed */ } };
-export const tab = path => path === '/' || path === '/draw' ? 0 : /^\/champions/.test(path) ? 3 : /^\/stats/.test(path) ? 4 : /^\/schedule/.test(path) ? 2 : /^\/live/.test(path) ? 5 : 1;
+export const tab = path => path === '/' || path === '/draw' ? 0 : /^\/(champions|v\/)/.test(path) ? 3 : /^\/stats/.test(path) ? 4 : /^\/schedule/.test(path) ? 2 : /^\/live/.test(path) ? 5 : 1;
 
 // Changes the page inside a transition where the browser has one, and plainly where it does not. `from` and `to`: a title that travels from the card to the list.
 export function turn(change, way = 'fade', from, to) {

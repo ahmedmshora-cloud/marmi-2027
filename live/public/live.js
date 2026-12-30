@@ -31,10 +31,10 @@ const getPast = () => get('/api/archive').then(x => past.take(x)).catch(() => {}
 const getCast = () => get('/api/cast').then(x => air.take(x)).catch(() => {});
 const getDraw = () => get('/api/draw').then(x => { lots.take(x); air.plan(x); }).catch(() => {});
 function route() {
-  if (closed) return; const m = location.pathname.match(/^\/(champions|stats)(?:\/(\d{4}))?\/?$/); const lot = location.pathname.match(/^\/(draw|schedule)?\/?$/); const tv = /^\/live\/?$/.test(location.pathname); rooms[0].hidden = !!m || !!lot || tv; rooms[3].hidden = !tv; if (!tv) air.hide(); if (!air.ready) getCast(); rooms[1].hidden = !m; rooms[2].hidden = !lot;
+  if (closed) return; const m = location.pathname.match(/^\/(champions|stats)(?:\/(\d{4}))?\/?$/) || location.pathname.match(/^\/(v)\/([0-9a-z]{9})\/?$/); const lot = location.pathname.match(/^\/(draw|schedule)?\/?$/); const tv = /^\/live\/?$/.test(location.pathname); rooms[0].hidden = !!m || !!lot || tv; rooms[3].hidden = !tv; if (!tv) air.hide(); if (!air.ready) getCast(); rooms[1].hidden = !m; rooms[2].hidden = !lot;
   if (tv) { if (!lots.ready) getDraw(); return air.show(); }
   if (lot) { lots.show(lot[1] === 'schedule' ? 'schedule' : 'draw'); if (!lots.ready) getDraw(); return; }
-  if (m) { if (!past.ready) getPast(); past.show(m[1], m[2]); } else { want = place(); page.whole(!!want.year); load().catch(() => {}); }
+  if (m) { if (!past.ready) getPast(); past.show(m[1] === 'v' ? 'proof' : m[1], m[2]); } else { want = place(); page.whole(!!want.year); load().catch(() => {}); }
 }
 let want = place(), ws, wait = 1000, beat, dead, poll, asked = 0;
 const query = () => want.date ? `?d=${want.date}` : want.year ? `?d=${want.year}` : '';

@@ -7,10 +7,10 @@ import { stats } from './stats.js';
 import { place } from './core.js';
 import { turn } from './app.js';
 import { GROUPS, crowned, fold, search } from './seasons.js';
-const HADAD = 'هدد التحدي';
+import { HADAD, proven } from './proof.js';
 
 export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = {}) {
-  let list = null, view = 'champions', year = '', group = '', q = '', live = false;
+  let code = '', list = null, view = 'champions', year = '', group = '', q = '', live = false;
   const season = () => list.find(s => s.year === year), won = () => list.filter(s => s.titles.length);
   const pick = y => turn(() => { year = y; group = ''; go(`/champions/${y}`); draw(); }, y < year ? 'next' : 'prev');
 
@@ -45,14 +45,20 @@ export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = 
       groups.filter(g => g !== HADAD && (!group || g === group)).map(g => [h('h2', { class: 'sec' }, g), h('div', { class: 'titles' }, s.titles.filter(t => t.group === g).sort((a, b) => place(a.comp) - place(b.comp)).map(title))]),
       !group && most(s))])];
   }
+  // What the code on a card opens: the result as the site records it, to be compared with the card.
+  function proof() {
+    const x = proven(list, code), all = y => h('a', { class: 'more', href: `/champions${y ? '/' + y : ''}`, onclick: e => { e.preventDefault(); go(`/champions${y ? '/' + y : ''}`, true); } }, y ? `كل أبطال مرمي ${y}` : 'كل الأبطال');
+    if (!x) return h('main', { class: 'wrap proof no' }, h('h1', {}, 'لا توجد نتيجة بهذا الرمز'), h('p', {}, 'لم نجد هذه النتيجة على الموقع الرسمي، فلا تعتمد على البطاقة التي وصلتك.'), all());
+    return h('main', { class: 'wrap proof' }, h('p', { class: 'sure' }, h('i', {}), 'نتيجة رسمية من موقع مرمي'), h('section', {}, x.car ? lexus(0) : cup(x.w), h('small', {}, x.car ? x.names.length > 1 ? 'الفائزان بسيارتي لكزس' : 'الفائز بسيارة لكزس' : `المركز ${['', 'الأول', 'الثاني', 'الثالث'][x.w]}`), h('h1', { class: x.names.length > 1 ? 'two' : '' }, x.names.map(n => h('span', {}, n))), h('h2', {}, x.comp), x.mark && h('p', { class: 'mark' }, h('b', { class: 'num' }, x.mark), ' ', { s: 'ثانية', p: 'درجة' }[x.unit]), h('p', { class: 'of' }, `مرمي ${x.year}`, x.ring && h('span', {}, 'الحجل: ', h('span', { class: 'num' }, x.ring)))), h('p', {}, 'قارن الاسم والمركز والنتيجة بالبطاقة التي وصلتك.'), all(x.year));
+  }
   function draw() {
     const x = root.querySelector('.chips')?.scrollLeft;
-    root.replaceChildren(h('div', { class: 'board' }, masthead({ live, on: view, go, logo }), !list ? bones('جارٍ التحميل') : view === 'stats' ? stats(list) : champions(), foot()));
+    root.replaceChildren(h('div', { class: 'board' }, masthead({ live, on: view === 'proof' ? 'champions' : view, go, logo }), !list ? bones('جارٍ التحميل') : view === 'stats' ? stats(list) : view === 'proof' ? proof() : champions(), foot()));
     if (x) root.querySelector('.chips') && (root.querySelector('.chips').scrollLeft = x);
   }
   return {
     take(x) { list = x.seasons; if (!season()) year = won().map(s => s.year).sort().at(-1) || list[0]?.year || ''; draw(); },
-    show(v, y) { view = v; if (v === 'stats') again(); if (y) year = y; else if (list && v === 'champions') year = won().map(s => s.year).sort().at(-1) || year; q = ''; group = ''; draw(); },
+    show(v, y) { view = v; if (v === 'proof') { code = y; return draw(); } if (v === 'stats') again(); if (y) year = y; else if (list && v === 'champions') year = won().map(s => s.year).sort().at(-1) || year; q = ''; group = ''; draw(); },
     online(x) { live = x; const s = root.querySelector('.state'); if (s) { s.className = 'state' + (x ? ' on' : ''); s.lastChild.textContent = x ? 'مباشر' : 'جارٍ الاتصال'; } },
     get ready() { return !!list; },
   };
