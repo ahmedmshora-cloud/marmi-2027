@@ -9,7 +9,7 @@ import { h, raceTitle } from './ui.js';
 import { metals } from './art.js';
 import { phone } from './install.js';
 import { moment } from './moment.js';
-import { myTurn, slide, swipe, tab, turn } from './app.js';
+import { myTurn, pull, slide, swipe, tab, turn } from './app.js';
 document.body.append(metals());
 const place = () => { const m = location.pathname.match(/^\/(\d{4})(?:\/(\d\d-\d\d))?\/?$/); return { date: m?.[2] ? `${m[1]}-${m[2]}` : null, year: m && !m[2] ? m[1] : null }; };
 const app = document.getElementById('app'), rooms = ['live', 'past', 'draw', 'cast'].map(() => app.appendChild(document.createElement('div')));
@@ -51,7 +51,14 @@ addEventListener('popstate', route);
 let date = qatarDay(); setInterval(() => { if (qatarDay() !== date && !closed) { date = qatarDay(); setTimeout(getNews, 1000 + Math.random() * 5000); } }, 15000);
 // A phone that was asleep may hold a dead socket.
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ws.readyState > 1) { wait = 1000; connect(); } });
-route(); getNews(); connect(); phone(); swipe(app, go);
+// The pull of a finger. The results come by themselves anyway, so within ten seconds of the last one the server is not asked again. When the site itself was published anew, the page opens again with it.
+const edition = () => fetch('/version.txt', { cache: 'no-store' }).then(r => r.text()).then(x => /^[0-9a-f]{16}$/.test(x) ? x : '').catch(() => ''); let mark = '', last = -1e9;
+async function refresh() {
+  if (performance.now() - last < 10000 && navigator.onLine) return; const [x, now] = await Promise.all([get('/api/day'), edition()]); last = performance.now(); if (mark && now && now !== mark) { location.reload(); return new Promise(() => {}); } mark ||= now;
+  if (closed) return; wire.take(x); newest(x.races); if (ws.readyState > 1) { wait = 1000; connect(); }
+  await (!rooms[0].hidden ? load() : !rooms[1].hidden ? getPast() : !rooms[2].hidden ? getDraw() : getCast());
+}
+route(); getNews(); connect(); phone(); swipe(app, go); pull(app, refresh);
 // Once the first page stands, the others are brought in quietly, so that a touch of the menu opens them at once.
-const idle = window.requestIdleCallback || (f => setTimeout(f, 600)); setTimeout(() => idle(() => { if (closed) return; if (!lots.ready) getDraw(); if (!past.ready) getPast(); }), 1500);
+const idle = window.requestIdleCallback || (f => setTimeout(f, 600)); setTimeout(() => idle(() => { edition().then(x => { mark ||= x; }); if (closed) return; if (!lots.ready) getDraw(); if (!past.ready) getPast(); }), 1500);
 myTurn(app, () => { if (tab(location.pathname)) { history.pushState(null, '', '/'); route(); } lots.ask(); });

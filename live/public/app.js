@@ -45,3 +45,35 @@ export function swipe(app, go) {
   app.addEventListener('touchend', () => { if (!s) return; const { on, next, dx, board, t, at } = s, fast = Math.abs(dx) > 34 && Math.abs(dx) / (performance.now() - t) > 0.45; free(); if (!on) return; if (next && (Math.abs(dx) >= FAR || fast)) go(next[2], true, () => { board?.classList.remove('drag'); board?.style.removeProperty('--pull'); }, at); else back(board); });
   app.addEventListener('touchcancel', () => { if (s) { back(s.on && s.board); free(); } });
 }
+
+// A short pull downwards at the top of a page asks for the newest. The golden feathers of the edition gather round the falcon while the finger moves, and turn while the answer is on its way.
+const PULL = 74, FEATHERS = 14;
+const inside = e => { for (; e && e !== document.body; e = e.parentElement) if (e.scrollTop > 0 || e.matches('iframe,dialog,input,textarea,nav.site,.to-phone-offer')) return true; return false; };
+export function pull(app, refresh) {
+  let s = null, busy = false; const words = h('span', { role: 'status' }), ring = h('i', {}, Array.from({ length: FEATHERS }, (_, i) => h('b', { style: `--a:${i * 360 / FEATHERS}deg;--i:${i / FEATHERS}` })));
+  const badge = h('div', { class: 'fresh' }, h('div', {}, ring, h('img', { src: '/shield.png', alt: '' })), words); app.append(badge);
+  const put = (y, k) => { app.style.setProperty('--down', `${y.toFixed(1)}px`); badge.style.setProperty('--k', k.toFixed(3)); };
+  const close = () => { app.classList.add('back'); put(0, 0); badge.className = 'fresh'; setTimeout(() => { if (!s && !busy) { app.classList.remove('pulled', 'back'); app.style.removeProperty('--down'); words.textContent = ''; } }, 320); };
+  const top = () => scrollY <= 0;
+  // A page may draw itself anew under the finger, and then the touch goes on only at the element where it began. So that element is listened to as well, and each event is taken once.
+  let held = null, seen = null; const once = f => e => { if (e === seen) return; seen = e; f(e); };
+  const hold = e => { free(); held = e; for (const [k, f] of [['touchmove', move], ['touchend', end], ['touchcancel', end]]) e.addEventListener(k, f, { passive: false }); }, free = () => { for (const [k, f] of [['touchmove', move], ['touchend', end], ['touchcancel', end]]) held?.removeEventListener(k, f); held = null; };
+  app.addEventListener('touchstart', e => {
+    if (s?.on) close(); s = null; if (busy || !phone.matches || e.touches.length > 1 || !top() || visualViewport?.scale > 1.05 || app.querySelector('.shut:not([hidden])') || inside(e.target)) return;
+    s = { x: e.touches[0].clientX, y: e.touches[0].clientY }; hold(e.composedPath()[0]);
+  }, { passive: true });
+  // It answers only a finger that goes down from the very top. Any other movement is left to the page and to the swipe between the pages.
+  const move = once(e => {
+    if (!s) return; const dx = e.touches[0].clientX - s.x, dy = e.touches[0].clientY - s.y;
+    if (!s.on) { if (e.touches.length > 1 || dy < 0 || Math.abs(dx) > Math.abs(dy) || !top()) { s = null; return; } if (!e.cancelable) { s = null; return; } e.preventDefault(); if (dy < 12) return; s.on = true; s.y += 12; app.classList.remove('back'); app.classList.add('pulled'); }
+    if (e.cancelable) e.preventDefault(); if (e.touches.length > 1) { s = null; return close(); }
+    const y = Math.max(0, e.touches[0].clientY - s.y), down = 130 * (1 - Math.exp(-y / 150)); s.ready = down >= PULL; put(down, Math.min(1, down / PULL)); badge.classList.toggle('ready', s.ready); if (s.ready && !s.told) tick(); s.told = s.ready; words.textContent = s.ready ? 'اترك للتحديث' : 'اسحب للتحديث';
+  });
+  const end = once(async e => {
+    free(); if (!s) return; const { on, ready } = s; s = null; if (!on) return; if (!ready || e.type === 'touchcancel') return close();
+    busy = true; app.classList.add('back'); put(PULL, 1); badge.className = 'fresh ready turn'; words.textContent = 'جارٍ التحديث'; const wait = n => new Promise(ok => setTimeout(ok, n));
+    const [ok] = await Promise.all([Promise.race([refresh().then(() => true, () => false), wait(9000).then(() => false)]), wait(750)]);
+    badge.className = 'fresh ready ' + (ok ? 'done' : 'fail'); words.textContent = ok ? 'أحدث البيانات أمامك' : 'لا يوجد اتصال، حاول مرة أخرى'; tick(); await wait(ok ? 750 : 1600); busy = false; close();
+  });
+  app.addEventListener('touchmove', move, { passive: false }); app.addEventListener('touchend', end); app.addEventListener('touchcancel', end);
+}

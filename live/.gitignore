@@ -6,3 +6,4 @@ program*.json
 seasons*.json
 seasons-local.mjs
 public/admin/
+public/version.txt
