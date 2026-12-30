@@ -8,7 +8,7 @@ const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload
 
 // `x`: { w, car, names, comp, mark, unit, year }.
 export async function card(x) {
-  const c = h('canvas', { width: 1080, height: 1350, role: 'img', 'aria-label': `${x.names.join('، ')}، ${rank(x)}، ${x.comp}، مرمي ${x.year}` }), g = c.getContext('2d'), all = [rank(x), ...x.names, x.comp, x.mark, x.unit, 'امسح الرمز وتأكد من النتيجة على الموقع marmi.live مرمي 0123456789'].join(' ');
+  const c = h('canvas', { width: 1080, height: 1350, role: 'img', 'aria-label': `${x.names.join('، ')}، ${rank(x)}، ${x.comp}، مرمي ${x.year}` }), g = c.getContext('2d'), all = [rank(x), ...x.names, x.comp, x.mark, x.unit, 'امسح الرمز وتأكد من النتيجة على الموقع مرمي 0123456789'].join(' ');
   const [back] = await Promise.all([picture(`/card/${x.car ? 'car' : x.w}.jpg`), ...[400, 700, 900].map(w => document.fonts.load(`${w} 40px Tajawal`, all))]);
   g.drawImage(back, 0, 0, 1080, 1350); g.scale(X, X);
   const text = (s, at, y, size, weight, fill, wide = W - 40, align = 'center') => { g.direction = 'rtl'; g.textAlign = align; g.font = `${weight} ${size}px Tajawal`; let m = g.measureText(s).width; if (m > wide) { g.font = `${weight} ${size * wide / m}px Tajawal`; m = wide; } if (Array.isArray(fill)) { const l = g.createLinearGradient(0, y - size * .8, 0, y + size * .15); fill.forEach((k, i) => l.addColorStop(i, k)); fill = l; } g.fillStyle = fill; g.fillText(s, at, y); return m; };
@@ -21,7 +21,7 @@ export async function card(x) {
   const R = W - 24; if (x.mark) {
     g.font = '900 36px Tajawal'; const m = g.measureText(x.mark).width; g.direction = 'ltr'; g.textAlign = 'left'; g.fillStyle = RED; g.fillText(x.mark, R - m, top + 34); if (x.unit) text(x.unit, R - m - 8, top + 33, 19.8, 700, '#6b3d33', 90, 'right'); text('امسح الرمز وتأكد من النتيجة', R, top + 59, 15, 700, INK, 235, 'right');
   } else { text('امسح الرمز', R, top + 31, 24, 900, RED, 235, 'right'); text('وتأكد من النتيجة على الموقع', R, top + 57, 15, 700, INK, 235, 'right'); }
-  text(`مرمي ${x.year}`, R, top + 87, 15, 900, RED, 120, 'right'); g.direction = 'ltr'; g.textAlign = 'left'; g.fillText('marmi.live', 132, top + 87);
+  text(`مرمي ${x.year}`, R, top + 87, 15, 900, RED, 120, 'right');
   return c;
 }
 const rank = x => x.car ? x.names.length > 1 ? 'الفائزان بسيارتي لكزس' : 'الفائز بسيارة لكزس' : RANK[x.w];
