@@ -292,6 +292,9 @@ body{background:#fdfaf6}
 .board nav.site a[aria-current] .orb{width:50px;height:50px;margin-bottom:6px;color:#3a0616;background:radial-gradient(circle at 36% 26%,#fff3d0,#f0cd80 45%,#cf9c40);box-shadow:0 0 0 4px #3d0719,0 0 0 5px #d9ac5599,0 8px 18px #0007}.board nav.site a[aria-current] .orb .sign{color:inherit;width:28px;height:28px}
 }
 @media(max-width:374px){.board nav.site a{font-size:11.8px}.board nav.site .wrap{padding:0 4px}}
+@media(max-width:340px){.board nav.site a{font-size:11px}.board nav.site .wrap{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.42fr) minmax(0,1.3fr);padding:0 6px}}
+/* The page a card's code opens holds the result alone: on a phone the news would fall under its foot. */
+@media(max-width:700px){#app:has(>div:not([hidden]) main.proof) .ticker{display:none}}
 @media(prefers-reduced-motion:reduce){.board nav.site a[aria-current] :is(.m1,.m2){animation:none!important}}
 /* Several names on «موعدي». */
 .names{display:flex;gap:8px;margin:8px -22px 12px;padding:2px 22px;overflow-x:auto;scrollbar-width:none}.names button{flex:none;display:grid;justify-items:center;min-height:54px;padding:8px 16px 5px;border:1px solid #d9ac5580;border-radius:18px;background:#ffffff14;color:#fbeedd;line-height:1.25;font-size:16px}.names small{font-size:14px;color:#f0d3ae}.names [aria-pressed=true]{background:linear-gradient(#ffe9b8,#d9ac55);color:#3a0616;border-color:#ffe9b8}.names [aria-pressed=true] small{color:#5c2a12;font-weight:700}
