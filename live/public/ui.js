@@ -5,7 +5,7 @@ const SPOKEN = ['aria-label', 'placeholder', 'title', 'alt'];
 export function h(tag, props = {}, ...kids) {
   const e = document.createElement(tag);
   for (let [k, v] of Object.entries(props || {})) if (EN && SPOKEN.includes(k) && (v = tr(v), false)) continue; else if (v === undefined || v === null || v === false) continue; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'class') e.className = v; else if (k in e && k !== 'list' && !k.startsWith('aria')) e[k] = v; else e.setAttribute(k, v === true ? '' : v);
-  e.append(...kids.flat(9).filter(x => x !== null && x !== undefined && x !== false && x !== '').map(x => x instanceof Node ? x : tr(String(x)))); return e;
+  e.append(...kids.flat(9).filter(x => x !== null && x !== undefined && x !== false && x !== '').map(x => x instanceof Node ? x : EN ? tr(String(x)).replace(/\b(AL-)(?=[A-Z])/g, '$1\u2060') : String(x))); return e;
 }
 // A text that is shown as it was written, in both languages: the name of a bird, for one.
 export const asIs = s => document.createTextNode(s);
