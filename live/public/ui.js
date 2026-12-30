@@ -26,7 +26,7 @@ export function count(n, key) {
   const eye = new IntersectionObserver(es => { if (!es.some(x => x.isIntersecting)) return; eye.disconnect(); if (climbed.has(key)) return; climbed.add(key); const t0 = performance.now(); (function step(t) { const k = Math.min(1, Math.max(0, (t - t0) / 1100)); e.textContent = text(Math.round(n * (1 - (1 - k) ** 3))); if (k < 1) requestAnimationFrame(step); })(t0); });
   eye.observe(e); return e;
 }
-export const foot = () => h('footer', {}, h('div', { class: 'wrap' }, 'مهرجان قطر الدولي للصقور والصيد - مرمي النسخة ' + EDITION));
+export const foot = () => h('footer', {}, h('div', { class: 'wrap' }, h('button', { class: 'to-phone', onclick: () => dispatchEvent(new Event('to-phone')) }, 'أضف مرمي إلى شاشة جوالك'), 'مهرجان قطر الدولي للصقور والصيد - مرمي النسخة ' + EDITION));
 
 // The competitions, in one row that stays in sight while the list scrolls. The arrows show only where there is more to reach.
 export function strip(items, on, pick, label, every) {
