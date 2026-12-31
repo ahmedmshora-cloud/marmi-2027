@@ -45,7 +45,7 @@ const WORK = ['finalists', 'results', 'wiped', 'edits', 'log', 'gone', 'moves', 
 // The published data. What is not named here is left out, so something new stays hidden until it is added on purpose.
 export async function veilData(data, mask) {
   const { comps, draws, ...rest } = only(data, DATA), out = await veil([[rest, null], ...comps.map(c => [c, c.cols])], mask);
-  return { ...out[0], comps: out.slice(1), draws: each(draws, d => ({ ...drawn(d), run: true })), ...(data.staff ? { staff: { names: data.staff.names } } : {}) };
+  return { ...out[0], comps: out.slice(1), draws: each(draws, d => ({ ...drawn(d), run: true })), ...(data.staff ? { staff: { names: data.staff.names } } : {}), ...(data.finance?.items ? { prizes: data.finance.items.map(x => only(x, ['id', 'name', 'label', 'prizes', 'each', 'rest', 'comp'])) } : {}) };
 }
 // The work of the devices since then.
 export async function veilWork(doc, cols, mask) {
