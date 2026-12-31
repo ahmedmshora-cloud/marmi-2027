@@ -1,27 +1,27 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261231a';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261231a';
-import { people, pairKey } from './kin.js?v=20261231a';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20261231a';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261231a';
-import { knownBox, calmEnter } from './known.js?v=20261231a';
-import { scan, listen, refIn, digits } from './scan.js?v=20261231a';
-import { check, versionLine } from './fresh.js?v=20261231a';
-import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261231a';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261231a';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261231a';
-import { findings } from './review.js?v=20261231a';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261231a';
-import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261231a';
-import { personView } from './person.js?v=20261231a';
-import './edition.js?v=20261231a'; // <marmi-edition>, the same file as marmi.live
-import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20261231a';
-import { boxesView } from './boxes.js?v=20261231a';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20261231a';
-import { moveBird } from './move.js?v=20261231a';
-import { openPurse } from './purse.js?v=20261231a';
-import { financeView, leaveFinance } from './finance.js?v=20261231a';
-import { figures, statsView, statsSheets } from './stats.js?v=20261231a';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261231b';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261231b';
+import { people, pairKey } from './kin.js?v=20261231b';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20261231b';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261231b';
+import { knownBox, calmEnter } from './known.js?v=20261231b';
+import { scan, listen, refIn, digits } from './scan.js?v=20261231b';
+import { check, versionLine } from './fresh.js?v=20261231b';
+import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261231b';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261231b';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261231b';
+import { findings } from './review.js?v=20261231b';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261231b';
+import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261231b';
+import { personView } from './person.js?v=20261231b';
+import './edition.js?v=20261231b'; // <marmi-edition>, the same file as marmi.live
+import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20261231b';
+import { boxesView } from './boxes.js?v=20261231b';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20261231b';
+import { moveBird } from './move.js?v=20261231b';
+import { openPurse } from './purse.js?v=20261231b';
+import { financeView, leaveFinance } from './finance.js?v=20261231b';
+import { figures, statsView, statsSheets } from './stats.js?v=20261231b';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -552,7 +552,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20261231a');
+const office = () => import('./office.js?v=20261231b');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -1330,7 +1330,7 @@ function kassPage() {
 // ---------- transfers of ownership: those recorded before the site, then those made here
 const dayMonth = s => s.slice(0, 10).split('-').reverse().map(Number).join('-');
 function transfers() {
-  const mine = sealed.moves.map(m => ({ ...m, day: m.day || new Date(+new Date(m.at) + 3 * 36e5).toISOString(), own: m }));
+  const mine = ownMoves().map(m => ({ ...m, day: m.day || new Date(+new Date(m.at) + 3 * 36e5).toISOString(), own: m }));
   return [...DATA.transfers || [], ...mine.reverse()].filter(m => !ui.moves || DATA.comps.find(c => c.name === m.comp).kind === ui.moves);
 }
 // Where the bird of a transfer stands in the draw. The transfers made before the site name the bird by its chip or ring.
@@ -1408,7 +1408,9 @@ function requestOf(moves) {
     ...pages().map(p => { const s = h('div', { class: 'sheet' }); s.innerHTML = toSvg(p); return s; }));
   d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
 }
-const transfersAll = () => [...DATA.transfers || [], ...sealed.moves];
+// A transfer recorded on this device stays in its own list after it is published with the data, and counts once.
+const published = m => (DATA.transfers || []).some(t => t.comp === m.comp && t.day >= moveDay(m) && (t.chip ? t.chip === m.chip : t.ring === m.ring) && (t.to.id && t.to.id === m.to.id || (t.to.t || t.to.n) === (m.to.t || m.to.n)));
+const ownMoves = () => sealed.moves.filter(m => !published(m)), transfersAll = () => [...DATA.transfers || [], ...ownMoves()];
 // What the buyer already has near the bird in every draw it stands in.
 function meets(c, k, v) {
   const rows = c.rows.map(r => r.k === k ? { ...r, v, ...derive(c.kind, c.cols, v) } : r), P = crowdWith(c, rows), me = P.of.get(k), name = new Map(rows.map(r => [r.k, r.n])), out = [];
@@ -1878,7 +1880,7 @@ const ABOUT = {
   kass: ['عمليات اليوم', 'كشوف اليوم التالي وجوالات المتأهلين، ملفات جاهزة لفريق البث.', () => { const r = onDay(ui.kass); return [[new Set(r.map(g => g.c.name)).size, 'مسابقة'], [r.length, 'مجموعة'], [r.reduce((n, g) => n + g.keys.length, 0), 'طير']]; }],
   plan: ['تنظيم المهرجان', 'موعد كل مسابقة وفترتها. الكشوف والتقارير تأخذ تاريخها من هنا.', () => { const { days } = agenda(), on = days.filter(([, x]) => x.am.length + x.pm.length + x[''].length), all = on.flatMap(([, x]) => [...x.am, ...x.pm, ...x['']]); return [[on.length, 'يوم منافسات'], [all.length, 'موعد'], [all.filter(x => x.done).length, 'مكتمل'], [all.filter(x => x.moved).length, 'تغير موعده']]; }],
   shifts: ['تنظيم المهرجان', 'كل طير انتقل من مكان إلى مكان بعد القرعة: من أين، وإلى أين.', () => [[view.querySelectorAll('.shift').length, 'حركة نقل']]],
-  moves: ['تنظيم المهرجان', 'سجل نقل طير من مالك إلى آخر، واطبع كشف النقل المعتمد.', () => { const l = [...DATA.transfers || [], ...sealed.moves]; return [[l.length, 'عملية نقل'], [new Set(l.map(m => m.comp)).size, 'مسابقة']]; }],
+  moves: ['تنظيم المهرجان', 'سجل نقل طير من مالك إلى آخر، واطبع كشف النقل المعتمد.', () => { const l = transfersAll(); return [[l.length, 'عملية نقل'], [new Set(l.map(m => m.comp)).size, 'مسابقة']]; }],
   teams: ['تنظيم المهرجان', 'الفرق ومسؤولوها وعدد مشاركات كل فريق.'],
   boxes: ['تنظيم المهرجان', 'ملصق لكل صندوق باسمه ورقمه، بالمقاس والعدد الذي تحتاجه.', () => [[boxCount(), 'صندوق']]],
   review: ['الإدارة والمتابعة', 'البيانات المتعارضة أو الناقصة في كل المسابقات. لا يتغير شيء إلا بتعديل منك.'],
@@ -1975,7 +1977,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261231a').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261231b').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney();
