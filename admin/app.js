@@ -1,27 +1,28 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261231c';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261231c';
-import { people, pairKey } from './kin.js?v=20261231c';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20261231c';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261231c';
-import { knownBox, calmEnter } from './known.js?v=20261231c';
-import { scan, listen, refIn, digits } from './scan.js?v=20261231c';
-import { check, versionLine } from './fresh.js?v=20261231c';
-import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261231c';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261231c';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261231c';
-import { findings } from './review.js?v=20261231c';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261231c';
-import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261231c';
-import { personView } from './person.js?v=20261231c';
-import './edition.js?v=20261231c'; // <marmi-edition>, the same file as marmi.live
-import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20261231c';
-import { boxesView } from './boxes.js?v=20261231c';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20261231c';
-import { moveBird } from './move.js?v=20261231c';
-import { openPurse } from './purse.js?v=20261231c';
-import { financeView, leaveFinance } from './finance.js?v=20261231c';
-import { figures, statsView, statsSheets } from './stats.js?v=20261231c';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261231d';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261231d';
+import { people, pairKey } from './kin.js?v=20261231d';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20261231d';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261231d';
+import { knownBox, calmEnter } from './known.js?v=20261231d';
+import { scan, listen, refIn, digits } from './scan.js?v=20261231d';
+import { check, renew, versionLine } from './fresh.js?v=20261231d';
+import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261231d';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261231d';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261231d';
+import { findings } from './review.js?v=20261231d';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261231d';
+import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261231d';
+import { personView } from './person.js?v=20261231d';
+import './edition.js?v=20261231d'; // <marmi-edition>, the same file as marmi.live
+import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20261231d';
+import { boxesView } from './boxes.js?v=20261231d';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20261231d';
+import { moveBird } from './move.js?v=20261231d';
+import { openPurse } from './purse.js?v=20261231d';
+import { financeView, leaveFinance } from './finance.js?v=20261231d';
+import { shell, turn, between, appCard } from './shell.js?v=20261231d';
+import { figures, statsView, statsSheets } from './stats.js?v=20261231d';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -32,8 +33,10 @@ const clean = s => s.trim().toLowerCase();
 const store = (kind, key, value) => { try { return value === undefined ? kind.getItem(key) : value === null ? kind.removeItem(key) : (kind.setItem(key, value), true); } catch { return null; } };
 export const activated = () => !!store(localStorage, DEVICE);
 export function activate(code) {
-  const m = code.trim().match(/(?:#admin=)?([A-Za-z0-9_-]{22})$/);
-  return !!m && !!store(localStorage, DEVICE, m[1]);
+  // The link for the icon on a phone carries the way to the other devices as well. It is read after the login, as when such a link is opened.
+  const m = /#(staff|sync)=/.test(code) ? null : code.trim().match(/#admin=([\w-]{22})(?:\.([\w-]+))?$/) || code.trim().match(/([\w-]{22})$/);
+  if (!m || !store(localStorage, DEVICE, m[1])) return false;
+  if (m[2]) history.replaceState(null, '', `${location.pathname}#sync=${m[2]}`); return true;
 }
 const raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), text64 = b => { let s = ''; for (const x of new Uint8Array(b)) s += String.fromCharCode(x); return btoa(s); };
 // Who is signed in. Staff do the day's work, but do not delete participants, change a draw, or put an old copy back.
@@ -276,7 +279,14 @@ async function toTwin() {
   if (!navigator.onLine) throw new Error('ما في إنترنت. جرب لما يرجع.');
   await syncNow(); for (let i = 0; i < 20 && (busy || pending().length); i++) { await new Promise(ok => setTimeout(ok, 500)); if (!busy && pending().length) await syncNow(); }
   if (cloud.bad) throw new Error(cloud.bad); if (busy || pending().length || !cloud.at) throw new Error('فيه شغل لسه ما انرسل. انتظر لين يكتب «متزامن» وجرب مرة ثانية.');
-  location.href = `${TWIN}#${me.staff ? 'staff' : 'admin'}=${store(localStorage, me.staff ? STAFF : DEVICE)}.${urlSafe(me.staff ? await sealShared(link) : await seal(link))}`;
+  location.href = await deviceLink(TWIN);
+}
+// The activation of this device, with the way to the shared space still sealed: for the other address, and for the icon on a phone, which has a memory of its own.
+const deviceLink = async at => `${at}#${me.staff ? 'staff' : 'admin'}=${store(localStorage, me.staff ? STAFF : DEVICE)}${link ? `.${urlSafe(me.staff ? await sealShared(link) : await seal(link))}` : ''}`, iconLink = () => deviceLink(location.origin + location.pathname);
+// The pull of a finger: a newer site opens by itself, and otherwise the work of the other devices comes.
+async function pulled() {
+  if (!navigator.onLine) throw new Error('offline'); if (await renew()) return new Promise(() => {}); if (!link) return;
+  const was = cloud.at; for (let i = 0; i < 20 && busy; i++) await new Promise(ok => setTimeout(ok, 250)); if (cloud.at === was) await syncNow(); if (cloud.at === was) throw new Error('not synced');
 }
 const twinCard = () => link && location.host !== new URL(TWIN).host && h('section', { class: 'card' }, h('h2', {}, 'الموقع على marmi.live'), h('p', {}, 'نفس الموقع ونفس الحسابات، وأي شغل هنا يظهر هناك والعكس. اضغط مرة واحدة على كل جهاز، وبعدها ادخل بنفس اسمك وكلمة مرورك.'), h('div', { class: 'row' }, button('فتح marmi.live/admin على هذا الجهاز', toTwin, 'btn gold big')));
 function linkCard() {
@@ -561,7 +571,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20261231c');
+const office = () => import('./office.js?v=20261231d');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -1829,7 +1839,7 @@ function trials() {
 }
 
 // ---------- frame
-const TABS = [['draw', 'القرعة', drawTab], ['sheets', 'الكشوف والطباعة', sheetsTab], ['results', 'النتائج', resultsTab], ['data', 'سجل المشاركين', dataTab], ['keep', 'الحفظ والمزامنة', () => [...[linkCard()].flat(), twinCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]]];
+const TABS = [['draw', 'القرعة', drawTab], ['sheets', 'الكشوف والطباعة', sheetsTab], ['results', 'النتائج', resultsTab], ['data', 'سجل المشاركين', dataTab], ['keep', 'الحفظ والمزامنة', () => [...[linkCard()].flat(), twinCard(), appCard(iconLink, shareText), staffCard(), crossCard(), freshNote(true), backup(), trials()]]];
 let page = 'home';
 function go(c) { page = ''; comp = c; stage = 'main'; ui.search = ''; render(); scrollTo(0, 0); }
 // ---------- المالية: for the admin login only. Staff do not get the prizes, the page or the key.
@@ -1858,7 +1868,7 @@ function prizeResults(name) {
 }
 const moneyPage = () => financeView({ prizes: DATA.finance, purse, site: prizeWinners, races: DATA.comps.map(c => [c.name, nice(c)]), names: () => new Map(DATA.comps.flatMap(c => c.rows.map(r => personOf(c, r.v))).filter(x => x.o || x.n).map(x => [x.o || x.n, x])), today, dateText, again: () => page === 'money' && render(), link: () => visit('keep') },
   { print, pdfFile, preview, download, lib, office, results: prizeResults, XLSX, year: YEAR });
-const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], stats: ['إحصائيات المهرجان', () => statsPage()], look: ['معاينة الطيور', () => lookPage()], enter: ['رصد النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], shifts: ['سجل تحركات القرعة', () => shiftsPage()], review: ['تدقيق البيانات', () => reviewPage()], teams: ['الفرق المشاركة', () => teamsPage()], person: ['كشف شخص أو فريق', () => personPage()], boxes: ['ملصقات الصناديق', () => boxesView({ names: DATA.boxes, edits: sealed.boxes, linked: !!link, link: () => visit('keep'), keep: async (id, x) => { await saveSealed(s => { s.boxes = { ...s.boxes, [id]: { ...x, at: new Date().toISOString(), by: me.name } }; }); render(); } }, () => page === 'boxes' && render(), { picture, print, pdf, preview, waButton, download, lib, office, XLSX })], money: ['مالية الجوائز', () => moneyPage()], staff: ['سجل عمل الموظفين', () => staffPage()], keep: ['الحفظ والمزامنة', () => [h('div', { class: 'head' }, h('h1', {}, 'الحفظ والمزامنة')), ...[linkCard()].flat(), twinCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]] };
+const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], stats: ['إحصائيات المهرجان', () => statsPage()], look: ['معاينة الطيور', () => lookPage()], enter: ['رصد النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], shifts: ['سجل تحركات القرعة', () => shiftsPage()], review: ['تدقيق البيانات', () => reviewPage()], teams: ['الفرق المشاركة', () => teamsPage()], person: ['كشف شخص أو فريق', () => personPage()], boxes: ['ملصقات الصناديق', () => boxesView({ names: DATA.boxes, edits: sealed.boxes, linked: !!link, link: () => visit('keep'), keep: async (id, x) => { await saveSealed(s => { s.boxes = { ...s.boxes, [id]: { ...x, at: new Date().toISOString(), by: me.name } }; }); render(); } }, () => page === 'boxes' && render(), { picture, print, pdf, preview, waButton, download, lib, office, XLSX })], money: ['مالية الجوائز', () => moneyPage()], staff: ['سجل عمل الموظفين', () => staffPage()], keep: ['الحفظ والمزامنة', () => [h('div', { class: 'head' }, h('h1', {}, 'الحفظ والمزامنة')), ...[linkCard()].flat(), twinCard(), appCard(iconLink, shareText), staffCard(), crossCard(), freshNote(true), backup(), trials()]] };
 const MENU = [['نظرة عامة', ['home', 'stats', 'person']], ['عمليات اليوم', ['enter', 'look', 'day', 'kass']], ['تنظيم المهرجان', ['plan', 'shifts', 'moves', 'teams', 'boxes']], ['الإدارة والمتابعة', ['review', 'money', 'staff', 'keep']]];
 const menu = () => MENU.map(([t, list]) => [t, list.filter(k => k === 'money' ? !!purse : k === 'staff' ? !me.staff && DATA.staff : k !== 'boxes' || DATA.boxes)]);
 const ICON = { person: '<circle cx="8" cy="8" r="3.500"/><path d="M2 20c0-3.600 2.600-6 6-6 1.600 0 3 .5 4 1.400M15 5h7M15 10h7M16 15h6M16 20h6"/>', shifts: '<path d="M7 4v14M3.500 7.500L7 4l3.500 3.500M17 20V6M13.500 16.500L17 20l3.500-3.500"/>', teams: '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6"/><path d="M15.500 5a3.300 3.300 0 0 1 0 6.200M18 14.500c2.200.8 3.500 2.800 3.500 5.500"/>', boxes: '<path d="M3.500 8L12 3.500 20.500 8v8.500L12 21l-8.500-4.500zM3.500 8l8.500 4.500L20.500 8M12 12.500V21"/>', moves: '<path d="M4 9h15M15 5l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>', review: '<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/>', money: '<path d="M3 6.500h18v11H3z"/><circle cx="12" cy="12" r="2.800"/><path d="M6.500 12h.01M17.500 12h.01"/>', staff: '<path d="M4 7.500h16V20H4zM9 7.500V4h6v3.500M4 13h16M12 12v2.500"/>', comp: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5.500H3.500c0 3 1.500 5 4 5M17 5.500h3.500c0 3-1.500 5-4 5M12 14v3.500M8 20.500h8"/>', stats: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M16 3.500A9 9 0 0 1 20.500 8H16z"/>', plus: '<circle cx="10" cy="8" r="4"/><path d="M3 20c0-4 3-6 7-6M18 13v8M14 17h8"/>', plan: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>', look: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', back: '<path d="M5 12h14M13 6l6 6-6 6"/>', enter: '<path d="M9 5h11v15H4V5h5zM9 3h6v4H9zM8 14l3 3 5-6"/>', home: '<path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/>', find: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>', day: '<path d="M5 20V11M12 20V4M19 20v-6"/>', kass: '<path d="M3 11.500L21 4l-6 17-4-7z"/>', keep: '<path d="M12 15V4M7.500 8.500L12 4l4.500 4.500M4 14v6h16v-6"/>' };
@@ -1954,7 +1964,7 @@ function render() {
     back(''),
     h('div', { class: 'head' }, h('h1', {}, nice(comp)), h('div', { class: 'stats' }, [[comp.kind === 'saluki' ? 'سلوقي' : 'طير', comp.rows.length], fees && ['منها رسوم', fees], ['مالك وفريق', owners], ['القرعة', d ? d.approved ? 'معتمدة' : 'منفذة' : 'لم تُعمل']].filter(Boolean).map(([t, v]) => h('div', {}, h('b', {}, v), h('span', {}, t))))),
     comp.kind === 'hadad' && h('div', { class: 'row look-open' }, button(`طيور تحتاج معاينة (${lookLists().rows.length})`, () => visit('look'), 'btn gold')),
-    h('div', { class: 'tabs', role: 'tablist' }, TABS.map(([k, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tabName), onclick: () => { tabName = k; render(); } }, t))),
+    h('div', { class: 'tabs', role: 'tablist' }, TABS.map(([k, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tabName), onclick: () => turn(() => { tabName = k; render(); }, between(TABS.map(x => x[0]), tabName, k)) }, t))),
     ...drawChoice(comp.name) || [], ...TABS.find(([k]) => k === tabName)[2](),
   ].filter(Boolean));
   dress('comp');
@@ -1986,7 +1996,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261231c').href, onload: ok, onerror: no })));
+  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20261231d`).href, onload: ok, onerror: no })))));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney();
@@ -1997,11 +2007,11 @@ async function open(data) {
     h('header', { class: 'top pg-top' }, h('button', { type: 'button', class: 'pg-logo', 'aria-label': 'اللوحة الرئيسية', title: 'اللوحة الرئيسية', onclick: () => goHome() }, h('img', { src: url('admin/img/marmi.png').href, alt: 'مرمي' }), icon('home')), h('div', {}, h('b', {}, me.staff ? [`${YEAR} · `, h('bdi', {}, me.name)] : `إدارة ${YEAR}`), h('span', { class: 'up' })), h('button', { type: 'button', class: 'btn light wide-only', onclick: finder }, 'بحث سريع'), h('button', { type: 'button', class: 'btn light wide-only', 'data-work': 'الحفظ والمزامنة', onclick: () => visit('keep') }, 'الحفظ والمزامنة ', h('i', { hidden: true })), h('button', { type: 'button', class: 'btn light', onclick: out }, 'تسجيل الخروج')),
     h('div', { class: 'phone' }, back('on-phone'), h('label', {}, h('span', { class: 'sr' }, 'المسابقة'), h('select', { onchange: e => PAGES[e.target.value] ? visit(e.target.value) : go(DATA.comps.find(c => c.name === e.target.value)) }, menu().map(([t, list]) => h('optgroup', { label: t }, list.map(k => h('option', { value: k }, PAGES[k][0])))), h('optgroup', { label: 'المسابقات' }, DATA.comps.map(c => h('option', { value: c.name }, `${nice(c)} (${c.rows.length})`)))))),
     h('nav', { 'aria-label': 'المسابقات' }, menu().map(([t, list]) => [h('h2', {}, t), list.map(k => h('button', { type: 'button', class: 'daily', 'data-c': k, onclick: () => visit(k) }, icon(k), h('span', {}, PAGES[k][0])))]), sections.map(([t, k]) => [h('h2', {}, t), DATA.comps.filter(c => c.kind === k).map(c => h('button', { type: 'button', 'data-c': c.name, onclick: () => go(c) }, h('span', {}, k === 'dawo' ? called(c.name).replace('دعو ', '') : k === 'saluki' ? c.name.replace('السلوقي ', '') : c.name), h('i', {}, c.rows.length)))])), view);
-  dock = h('div', { class: 'dock', role: 'navigation', 'aria-label': 'اختصارات' }, [['home', 'الرئيسية'], ['enter', 'النتائج'], ['find', 'بحث'], ['day', 'التقرير'], ['kass', 'الكأس'], ['keep', 'إرسال']].map(([k, t]) => h('button', { type: 'button', ...(k === 'find' ? {} : { 'data-p': k }), ...(k === 'keep' ? { 'data-work': 'الحفظ والمزامنة' } : {}), onclick: () => k === 'find' ? finder() : visit(k) }, icon(k), h('span', {}, t), k === 'keep' && h('i', { hidden: true }))));
+  dock = h('div', { class: 'dock', role: 'navigation', 'aria-label': 'اختصارات' }, [['home', 'الرئيسية'], ['enter', 'النتائج'], ['find', 'بحث'], ['day', 'التقرير'], ['kass', 'الكأس'], ['keep', 'إرسال']].map(([k, t]) => h('button', { type: 'button', ...(k === 'find' ? {} : { 'data-p': k }), ...(k === 'keep' ? { 'data-work': 'الحفظ والمزامنة' } : {}), onclick: () => k === 'find' ? finder() : turn(() => visit(k), between([...dock.querySelectorAll('[data-p]')].map(b => b.dataset.p), page, k)) }, icon(k), h('span', {}, t), k === 'keep' && h('i', { hidden: true }))));
   const up = back('stay'); root.append(dock, up); document.body.replaceChildren(root); const far = () => { up.hidden = page === 'home' || scrollY < 170; }; addEventListener('scroll', far, { passive: true }); far();
   const signal = () => { root.querySelector('.top').classList.toggle('off', !navigator.onLine); root.querySelector('.top .up').textContent = navigator.onLine ? `آخر تحديث ${DATA.updated}` : 'بدون إنترنت، شغلك ينحفظ'; };
   hearReader(); addEventListener('online', signal); addEventListener('offline', signal); signal();
   navigator.storage?.persist?.().catch(() => {}); navigator.serviceWorker?.register(url('sw.js'), { updateViaCache: 'none' }).catch(e => console.warn(e));
   addEventListener('storage', async e => { if (e.key !== STORE && e.key !== SEALED) return; saved = latest(); if (e.key === SEALED && !lost.sealed) { await loadSealed(); setUp(); } if (!document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input'))) render(); });
-  addEventListener('popstate', onBack); root.append(h('footer', {}, versionLine())); comeBack(); render(); startSync(); check(true);
+  addEventListener('popstate', onBack); root.append(h('footer', {}, versionLine())); comeBack(); render(); shell(root, view, { refresh: pulled, makeLink: iconLink }); startSync(); check(true);
 }

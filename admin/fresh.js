@@ -45,6 +45,8 @@ export async function check(force) {
   if (!navigator.onLine || !force && (document.hidden || Date.now() - last < GAP)) return;
   try { if (await look() && !(idle() && first() && await move().catch(() => false))) show(); } catch { /* no signal: the next check asks again */ }
 }
+// Asked for by hand: true when the page is on its way to a newer version. Work the browser refused to store keeps the page where it is.
+export const renew = async () => !!await look() && !document.querySelector('.lost') && await move();
 // The version, with a button that asks for a newer one at once.
 export function versionLine() {
   const p = document.createElement('p'), say = document.createElement('span'), code = document.createElement('bdi'); p.className = 'version';
