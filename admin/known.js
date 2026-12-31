@@ -1,6 +1,6 @@
 // Finding someone who registered before, by a whole number: the chip, the phone, the personal number or the reference of a request. Typed, or read by a barcode reader or the camera.
-import { h, fold, latin, button } from './ui.js?v=20261230b';
-import { chips } from './records.js?v=20261230b';
+import { h, fold, latin, button } from './ui.js?v=20261231a';
+import { chips } from './records.js?v=20261231a';
 
 const cell = (c, r, test) => { const i = c.cols.findIndex(t => test.test(t)); return i < 0 ? '' : String(r.v[i] || '').trim(); };
 const bareId = s => latin(s).replace(/[^0-9a-z]/gi, '').toUpperCase(), bareTel = s => latin(s).replace(/\D/g, '').replace(/^00(?=\d{9})/, '');

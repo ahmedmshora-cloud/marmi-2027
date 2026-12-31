@@ -480,7 +480,7 @@ export const FRAME = { size: PORTRAIT, side: SIDE, W: PORTRAIT[0] - SIDE * 2, bo
 export const sectionPicture = (title, look, h = 25, w = PORTRAIT[0] - SIDE * 2) => { const p = new Page([w, h]); section(p, 0, 0, w, h, title, look); return picture(p, w, h); };
 
 // ---------- PDF
-const AR = /[\u0600-\u06ff\ufb50-\ufdff\ufe70-\ufeff]/, LAT = /[A-Za-z0-9\u00c0-\u024f]/, SWAP = { '(': ')', ')': '(', '[': ']', ']': '[', '«': '»', '»': '«', '<': '>', '>': '<' };
+const AR = /[\u0600-\u06ff\ufb50-\ufdff\ufe70-\ufeff]/, LAT = /[A-Za-z0-9\u00c0-\u024f]/, LETTER = /[\u0620-\u06ff\ufb50-\ufdff\ufe70-\ufeff]/, SWAP = { '(': ')', ')': '(', '[': ']', ']': '[', '«': '»', '»': '«', '<': '>', '>': '<' };
 export function visualRuns(text, ltr) {
   const chars = [...text], base = ltr ? 'L' : 'R', kind = chars.map(c => AR.test(c) ? 'R' : LAT.test(c) ? 'L' : 'N');
   for (let i = 0; i < kind.length; i++) if (kind[i] === 'N') {
@@ -490,7 +490,7 @@ export function visualRuns(text, ltr) {
   }
   const runs = [];
   chars.forEach((c, i) => { if (runs.length && runs.at(-1).k === kind[i]) runs.at(-1).s += c; else runs.push({ k: kind[i], s: c }); });
-  for (const r of runs) if (r.k === 'R') { r.s = r.s.replace(/[()[\]«»<>]/g, c => SWAP[c]); if (!AR.test(r.s)) r.s = [...r.s].reverse().join(''); }
+  for (const r of runs) if (r.k === 'R') { r.s = r.s.replace(/[()[\]«»<>]/g, c => SWAP[c]); if (!LETTER.test(r.s)) r.s = [...r.s].reverse().join(''); }
   return ltr ? runs : runs.reverse();
 }
 export async function toPdf(pages, { PDFLib, fontkit, title }) {

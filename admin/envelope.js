@@ -1,6 +1,6 @@
-// Envelopes, one for each group: what is inside, the competition, the group and the day it takes part. The society's envelope already carries its logo, falcon and address, so only the text is printed, in the empty part between them.
-import { h } from './ui.js?v=20261230b';
-import { heavy, measure, fit, IMAGES, MAROON, INK, LINE } from './sheets.js?v=20261230b';
+// Envelopes, one for each group, or for several groups of الطلع that run together: what is inside, the competition, the group and the day it takes part. The society's envelope already carries its logo, falcon and address, so only the text is printed, in the empty part between them.
+import { h } from './ui.js?v=20261231a';
+import { heavy, measure, fit, IMAGES, MAROON, INK, LINE } from './sheets.js?v=20261231a';
 
 const MM = 72 / 25.4, GOLD = '#A87B32';
 export const SIZES = { a4: ['A4', 210, 297], c4: ['C4', 229, 324], c5: ['C5', 162, 229], own: ['مقاس آخر'] };
@@ -32,7 +32,7 @@ export function envelopePages(list, set) {
     let from = (w.reduce((a, b) => a + b) + gap * 2) / 2; fest.forEach((t, i) => { text(t, from, 64, 16, i === 1 ? GOLD : MAROON, { align: 'r' }); from -= w[i] + gap; });
     const kind = INSIDE[x.inside], ks = small(kind, 116 * MM, 27), side = heavy(kind, ks) / MM / 2 + 6; text(kind, 0, 78.5, ks, GOLD, { heavy: true }); line(-82, -side, 75.3); line(side, 82, 75.3);
     const [lines, size] = nameLines(x.name, 168 * MM, x.n ? 62 : 64, x.n ? 40 : 46), two = lines.length > 1; lines.forEach((t, i) => text(t, 0, (two ? 95 + i * 17 : 101.5) + (x.n ? 0 : 8), size, MAROON, { heavy: true }));
-    if (x.n) text(`${x.label} ${x.n}`, 0, two ? 127 : 122, 38, INK, { heavy: true });
+    if (x.n) text(`${x.label} ${x.n}`, 0, two ? 127 : 122, small(`${x.label} ${x.n}`, 168 * MM, 38), INK, { heavy: true });
     ops.push({ t: 'img', id: 'feather', x: mid - 59 * k, y: down(130), w: 118 * k, h: 118 * k / IMAGES.feather[1] });
     text('تاريخ المشاركة', 0, 145, 14, GOLD); text(x.day, 0, 154.8, fit(x.day, 160 * MM, 28), INK); if (x.period) text(x.period, 0, 163.5, 17, MAROON);
     return { w: W, h: H, ops, paper: [set.w, set.h] };

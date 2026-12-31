@@ -1,7 +1,7 @@
 // The page of the box labels, for admin and staff alike: the size, the order, the copies and the boxes, every way to print or send them, and the names of the boxes themselves.
-import { h, plural, fold, toast, ask, button, pick } from './ui.js?v=20261230b';
-import { LARGE } from './sheets.js?v=20261230b';
-import { boxList, SIZES, ORDERS, FULL, labelList, labelPages, labelName, labelPicture } from './labels.js?v=20261230b';
+import { h, plural, fold, toast, ask, button, pick } from './ui.js?v=20261231a';
+import { LARGE } from './sheets.js?v=20261231a';
+import { boxList, SIZES, ORDERS, FULL, labelList, labelPages, labelName, labelPicture } from './labels.js?v=20261231a';
 
 const ui = { size: 'label', order: 'same', copies: {}, only: null, fix: false }, MOST = 100;
 let ready;

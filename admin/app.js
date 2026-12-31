@@ -1,27 +1,27 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261230b';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261230b';
-import { people, pairKey } from './kin.js?v=20261230b';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20261230b';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261230b';
-import { knownBox, calmEnter } from './known.js?v=20261230b';
-import { scan, listen, refIn, digits } from './scan.js?v=20261230b';
-import { check, versionLine } from './fresh.js?v=20261230b';
-import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261230b';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261230b';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261230b';
-import { findings } from './review.js?v=20261230b';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261230b';
-import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261230b';
-import { personView } from './person.js?v=20261230b';
-import './edition.js?v=20261230b'; // <marmi-edition>, the same file as marmi.live
-import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20261230b';
-import { boxesView } from './boxes.js?v=20261230b';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20261230b';
-import { moveBird } from './move.js?v=20261230b';
-import { openPurse } from './purse.js?v=20261230b';
-import { financeView, leaveFinance } from './finance.js?v=20261230b';
-import { figures, statsView, statsSheets } from './stats.js?v=20261230b';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20261231a';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20261231a';
+import { people, pairKey } from './kin.js?v=20261231a';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20261231a';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261231a';
+import { knownBox, calmEnter } from './known.js?v=20261231a';
+import { scan, listen, refIn, digits } from './scan.js?v=20261231a';
+import { check, versionLine } from './fresh.js?v=20261231a';
+import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261231a';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261231a';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261231a';
+import { findings } from './review.js?v=20261231a';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20261231a';
+import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20261231a';
+import { personView } from './person.js?v=20261231a';
+import './edition.js?v=20261231a'; // <marmi-edition>, the same file as marmi.live
+import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20261231a';
+import { boxesView } from './boxes.js?v=20261231a';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20261231a';
+import { moveBird } from './move.js?v=20261231a';
+import { openPurse } from './purse.js?v=20261231a';
+import { financeView, leaveFinance } from './finance.js?v=20261231a';
+import { figures, statsView, statsSheets } from './stats.js?v=20261231a';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -552,7 +552,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20261230b');
+const office = () => import('./office.js?v=20261231a');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -835,14 +835,17 @@ function whenField(on) {
 // One envelope for each group, with the day it takes part. A group without a day leaves room to write it.
 const paperSet = () => envelopeSet(store(localStorage, PAPER));
 const envelopeKind = () => INSIDE[ui.inside] ? ui.inside : 'names', envelopeWord = () => `أظرف ${INSIDE[envelopeKind()].replace(' - ', ' ')}`, envelopeField = () => insideField(envelopeKind(), v => { const y = scrollY; ui.inside = v; render(); scrollTo(0, y); });
-const envelopeOf = (c, s, n, inside = envelopeKind()) => { const d = drawOf(c, s), day = dayOf(c, s, n); return { inside, name: stageWord(s) + nice(c), label: d?.label || 'المجموعة', n: d?.groups.length > 1 ? n : 0, day: day ? dateText(day) : '.......... / .......... / 2027', period: day ? PERIOD[periodOf(c, s, n)] : '' }; };
+const envelopeOf = (c, s, ns, inside = envelopeKind()) => { const d = drawOf(c, s), n = ns[0], day = dayOf(c, s, n), many = ns.length > 1; return { inside, name: stageWord(s) + nice(c), label: many ? d?.label === 'الشوط' ? 'الأشواط' : 'المجموعات' : d?.label || 'المجموعة', n: d?.groups.length > 1 ? ns.join('، ') : 0, day: day ? dateText(day) : '.......... / .......... / 2027', period: day ? PERIOD[periodOf(c, s, n)] : '' }; };
+// The groups that share one envelope, as [competition, stage, groups]: in الطلع the chosen groups of the same day and time go together, and elsewhere each group has its own.
+const envelopeSets = list => { const out = new Map(); for (const [c, s, n] of list) { const id = c.kind === 'tala' ? [c.name, s, dayOf(c, s, n), periodOf(c, s, n)].join('|') : `${c.name}|${s}|#${n}`; if (out.has(id)) out.get(id)[2].push(n); else out.set(id, [c, s, [n]]); } for (const x of out.values()) x[2].sort((a, b) => a - b); return [...out.values()]; };
 // Every kind for each group, one after the other, so that the envelopes of a group come out together.
-const everyEnvelope = list => envelopePages(list.flatMap(([c, s, n]) => Object.keys(INSIDE).map(k => envelopeOf(c, s, n, k))), paperSet());
+const everyEnvelope = list => envelopePages(envelopeSets(list).flatMap(([c, s, ns]) => Object.keys(INSIDE).map(k => envelopeOf(c, s, ns, k))), paperSet());
 function envelopeCard(tag, choose, on) {
-  const set = paperSet(), pages = envelopePages(on.map(n => envelopeOf(comp, stage, n)), set), name = fileName(envelopeWord()), every = () => [everyEnvelope(on.map(n => [comp, stage, n])), fileName('جميع الأظرف')], redo = () => { const y = scrollY; render(); scrollTo(0, y); };
+  const set = paperSet(), pages = envelopePages(envelopeSets(on.map(n => [comp, stage, n])).map(x => envelopeOf(...x)), set), name = fileName(envelopeWord()), every = () => [everyEnvelope(on.map(n => [comp, stage, n])), fileName('جميع الأظرف')], redo = () => { const y = scrollY; render(); scrollTo(0, y); };
   return [h('section', { class: 'card' }, tag, choose, h('div', { class: 'fields' }, envelopeField(), whenField(on)), envelopeFields(set, x => { store(localStorage, PAPER, JSON.stringify(envelopeSet(JSON.stringify(x)))); redo(); }),
     h('div', { class: 'row exports' }, button('طباعة', () => print(pages, name), 'btn big'), button('PDF', () => pdf(pages, name)), waButton(() => [pages, name])),
-    h('div', { class: 'row exports env-all' }, button('طباعة جميع الأظرف', () => print(...every()), 'btn gold big'), button('PDF لجميع الأظرف', () => pdf(...every()), 'btn ghost'), h('small', { class: 'muted' }, `الأنواع الثلاثة مع بعض لكل مجموعة مختارة (${on.length * Object.keys(INSIDE).length})`)),
+    h('div', { class: 'row exports env-all' }, button('طباعة جميع الأظرف', () => print(...every()), 'btn gold big'), button('PDF لجميع الأظرف', () => pdf(...every()), 'btn ghost'), h('small', { class: 'muted' }, `${comp.kind === 'tala' ? 'الأنواع الثلاثة مع بعض للمجموعات المختارة' : 'الأنواع الثلاثة مع بعض لكل مجموعة مختارة'} (${pages.length * Object.keys(INSIDE).length})`)),
+    comp.kind === 'tala' && on.length > 1 && h('p', { class: 'note' }, 'المجموعات المختارة من نفس اليوم والفترة تطلع في ظرف واحد مكتوب عليه أرقامها.'),
     h('p', { class: 'muted' }, 'صورة الظرف للمعاينة فقط. الطباعة تطلع الكتابة لوحدها على ظرف الجمعية.')), ...preview(onEnvelope(pages))];
 }
 function sheetsTab() {
@@ -1624,14 +1627,14 @@ function dayPrint(day, ...more) {
       [button('طباعة الكل', () => printEach(files), 'btn small'), button('PDF للكل', async () => downloadAll(await pdfFiles(files)), 'btn ghost small'), button('واتساب للكل', () => whatsAll(files, `${KINDS[type]} ${dayName(day)} ${YEAR}`), 'btn wa small')]) : h('p', { class: 'muted' }, 'ما في كشوف لهذا اليوم'),
     more.some(Boolean) && h('div', { class: 'row' }, ...more));
 }
-const dayEnvelopes = day => [envelopePages(onDay(day).map(g => envelopeOf(g.c, g.s, g.n)), paperSet()), `${envelopeWord()} ${dayName(day)} ${YEAR}`];
+const dayEnvelopes = day => [envelopePages(envelopeSets(onDay(day).map(g => [g.c, g.s, g.n])).map(x => envelopeOf(...x)), paperSet()), `${envelopeWord()} ${dayName(day)} ${YEAR}`];
 const dayEvery = day => [everyEnvelope(onDay(day).map(g => [g.c, g.s, g.n])), `جميع الأظرف ${dayName(day)} ${YEAR}`];
 async function sensorDay(day) {
   const list = kassSheets(day).filter(g => g.kind === 'dawo');
   for (const g of list) download(`كشف أسماء ${g.from.name} ${YEAR} بدون تنسيق.xlsx`, await (await office()).sensorXlsx(await lib('exceljs.min.js', 'ExcelJS'), [g], g.o), XLSX);
 }
 function enterPage() {
-  const day = ui.enter ||= focusDay(), list = onDay(day), all = [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).filter(Boolean).concat(day))].sort(), i = all.indexOf(day), turn = d => { ui.enter = d; render(); }, states = list.map(stateOf), full = states.filter(x => x.state === 'full').length, next = list.find((g, k) => states[k].left), now = workday();
+  const day = ui.enter ||= focusDay(), list = onDay(day), bags = envelopeSets(list.map(g => [g.c, g.s, g.n])).length, all = [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).filter(Boolean).concat(day))].sort(), i = all.indexOf(day), turn = d => { ui.enter = d; render(); }, states = list.map(stateOf), full = states.filter(x => x.state === 'full').length, next = list.find((g, k) => states[k].left), now = workday();
   const sum = f => states.reduce((n, x) => n + f(x.t), 0), old = overdue().filter(([d]) => d !== day), step = (n, t, ...x) => h('li', {}, h('i', {}, n), h('div', {}, h('b', {}, t), ...x));
   return [h('div', { class: 'head' }, h('h1', {}, 'رصد النتائج'), !me.staff && h('div', { class: 'row' }, ...deleteButtons())),
     dayStrip(all, day, turn, d => { const l = onDay(d).map(stateOf); return !l.some(x => x.state) ? '' : l.every(x => x.state === 'full') ? 'full' : 'some'; }), h('div', { class: 'pg-desk' }, h('section', { class: 'card pg-work' }, h('h2', {}, dateText(day)),
@@ -1640,7 +1643,7 @@ function enterPage() {
       extras(day).length > 0 && h('p', { class: 'note' }, `في الجدول أيضًا: ${extras(day).map(([, p, t]) => `${t} (${PERIOD[p]})`).join('، ')}`),
       old.length > 0 && h('div', { class: 'note bad' }, h('p', {}, 'أيام سابقة ما خلصت نتائجها:'), h('div', { class: 'row' }, old.map(([d, n]) => button(`${short(d)} (${groupsText(n)})`, () => turn(d), 'btn ghost small')))), fixButtons(list), ...daySections(day)),
     h('section', { class: 'card pg-steps' }, h('h2', {}, 'خطة عمل اليوم'), h('ol', { class: 'steps' },
-      step(1, 'اطبع الكشوف والأظرف قبل البداية', dayPrint(day, list.length > 0 && envelopeField(), list.length > 0 && button(`طباعة أظرف اليوم (${list.length})`, () => print(...dayEnvelopes(day)), 'btn ghost small'), list.length > 0 && button('PDF للأظرف', () => pdf(...dayEnvelopes(day)), 'btn ghost small'), list.length > 0 && button(`طباعة جميع الأظرف (${list.length * Object.keys(INSIDE).length})`, () => print(...dayEvery(day)), 'btn gold small'), list.length > 0 && button('PDF لجميع الأظرف', () => pdf(...dayEvery(day)), 'btn ghost small'), list.some(g => g.c.kind === 'dawo') && button('إكسل للسنسور', () => sensorDay(day), 'btn ghost small'))),
+      step(1, 'اطبع الكشوف والأظرف قبل البداية', dayPrint(day, list.length > 0 && envelopeField(), list.length > 0 && button(`طباعة أظرف اليوم (${bags})`, () => print(...dayEnvelopes(day)), 'btn ghost small'), list.length > 0 && button('PDF للأظرف', () => pdf(...dayEnvelopes(day)), 'btn ghost small'), list.length > 0 && button(`طباعة جميع الأظرف (${bags * Object.keys(INSIDE).length})`, () => print(...dayEvery(day)), 'btn gold small'), list.length > 0 && button('PDF لجميع الأظرف', () => pdf(...dayEvery(day)), 'btn ghost small'), list.some(g => g.c.kind === 'dawo') && button('إكسل للسنسور', () => sensorDay(day), 'btn ghost small'))),
       step(2, 'أدخل النتائج', h('p', { class: 'muted' }, full === list.length ? 'كل المجموعات مكتملة.' : `اكتمل ${full} من ${list.length}.`)),
       step(3, 'اطبع التقرير اليومي', h('div', { class: 'row' }, button('التقرير اليومي', () => { visit('day'); ui.day = day; render(); }, 'btn ghost small'))),
       step(4, 'أرسل ملفات بكرة لقناة الكأس', h('div', { class: 'row' }, button('ملفات قناة الكأس', () => { visit('kass'); ui.kass = inFestival(nextDay(day)); render(); }, 'btn ghost small'))))))];
@@ -1972,7 +1975,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261230b').href, onload: ok, onerror: no })));
+  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261231a').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney();
