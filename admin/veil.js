@@ -36,7 +36,7 @@ async function veil(parts, mask) {
   return parts.map(([x, cols]) => walk(x, cols, s => stand.get(s), known));
 }
 const only = (x, keys) => Object.fromEntries(keys.filter(k => x?.[k] !== undefined).map(k => [k, x[k]])), each = (x, f) => Object.fromEntries(Object.entries(x || {}).map(([k, v]) => [k, f(v)]));
-// Of a draw only its outcome: the groups, their numbers and whether it is approved.
+// Of a draw only its outcome: the groups, their numbers and whether it is approved. The birds moved or added after it go along in the published data, for the page of movements.
 const drawn = d => only(d, ['groups', 'label', 'seats', 'at', 'approved', 'edited', 'passed']), settings = z => { const { groups, spread, ...x } = z; return x; };
 const HOW = /القرعة|قرعة/; // a movement that tells of a draw made again or put back
 const DATA = ['updated', 'approved', 'clear', 'reset', 'schedule', 'accepted', 'both', 'boxes', 'struck', 'teams', 'transfers', 'comps', 'draws'];
@@ -44,8 +44,8 @@ const WORK = ['finalists', 'results', 'wiped', 'edits', 'log', 'gone', 'moves', 
 
 // The published data. What is not named here is left out, so something new stays hidden until it is added on purpose.
 export async function veilData(data, mask) {
-  const { comps, draws, ...rest } = only(data, DATA), out = await veil([[rest, null], ...comps.map(c => [c, c.cols])], mask);
-  return { ...out[0], comps: out.slice(1), draws: each(draws, d => ({ ...drawn(d), run: true })), ...(data.staff ? { staff: { names: data.staff.names } } : {}), ...(data.finance?.items ? { prizes: data.finance.items.map(x => only(x, ['id', 'name', 'label', 'prizes', 'each', 'rest', 'comp'])) } : {}) };
+  const { comps, draws, ...rest } = only(data, DATA), [head, moves, ...lists] = await veil([[rest, null], [each(draws, d => (d.moves || []).filter(x => x.k && !HOW.test(x.why || ''))), null], ...comps.map(c => [c, c.cols])], mask);
+  return { ...head, comps: lists, draws: Object.fromEntries(Object.entries(draws || {}).map(([c, d]) => [c, { ...drawn(d), run: true, ...(moves[c].length ? { moves: moves[c] } : {}) }])), ...(data.staff ? { staff: { names: data.staff.names } } : {}), ...(data.finance?.items ? { prizes: data.finance.items.map(x => only(x, ['id', 'name', 'label', 'prizes', 'each', 'rest', 'comp'])) } : {}) };
 }
 // The work of the devices since then.
 export async function veilWork(doc, cols, mask) {
