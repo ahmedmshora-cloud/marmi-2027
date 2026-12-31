@@ -26,6 +26,9 @@ export default {
 };
 
 const bytes = s => new TextEncoder().encode(s), hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+// A short mark of a text, to tell whether a page holds the present one.
+const markOf = s => { let a = 5381, b = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a, 33) ^ c; b = Math.imul(b, 31) + c | 0; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
+const marked = x => { const mark = markOf(JSON.stringify(x)); return { mark, body: bytes(JSON.stringify({ ...x, mark })) }; };
 const sign = async (key, text) => hex(await crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', bytes(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), bytes(text)));
 const equal = async (key, a, b) => await sign(key, a) === await sign(key, b);
 
@@ -59,10 +62,13 @@ export class Board extends DurableObject {
   view(date) {
     const today = qatarDay(), years = this.years(), year = date?.slice(0, 4) || (years.includes(today.slice(0, 4)) ? today.slice(0, 4) : years[0] || today.slice(0, 4)), days = this.days(year);
     const day = DAY.test(date || '') ? date : startDay(days, today);
-    return { type: 'day', open: this.open, today, years, year, days, date: day, races: this.races(day).map(publicRace), events: this.events(day) };
+    return { type: 'day', marks: { draw: this.lots.mark, archive: this.past.mark }, open: this.open, today, years, year, days, date: day, races: this.races(day).map(publicRace), events: this.events(day) };
   }
   // The draw of the newest year. Kept in memory until a new one arrives, since every visitor asks for the same.
   draw() { const year = this.years()[0] || ''; return { year, events: this.sql.exec('SELECT date, period, title FROM events WHERE date LIKE ? ORDER BY date', `${year}-%`).toArray(), races: publicDraw(this.sql.exec('SELECT doc FROM races WHERE date LIKE ?', `${year}-%`).toArray().map(x => JSON.parse(x.doc))) }; }
+  // Both carry their mark. It also goes out with every day, so a page that slept through a change learns of it when it wakes.
+  get lots() { return this.drawn ||= marked(this.draw()); }
+  get past() { return this.memo('archive', () => marked(this.archive())); }
   checkSeason(s) { checkYear(s.year); if (!Array.isArray(s.titles) || !s.reg) throw new Wrong('ملف السنة غير صحيح'); }
   season(year) { const x = this.sql.exec('SELECT doc FROM seasons WHERE year = ?', year).toArray()[0]; return x ? JSON.parse(x.doc) : emptySeason(year); }
   keep(s) { this.sql.exec('INSERT OR REPLACE INTO seasons VALUES (?, ?)', s.year, JSON.stringify(s)); for (const ws of this.ctx.getWebSockets()) try { ws.send('{"type":"archive"}'); } catch { /* already gone */ } }
@@ -128,8 +134,8 @@ export class Board extends DurableObject {
       return new Response(null, { status: 101, webSocket: client });
     }
     if (at === '/api/day' && request.method === 'GET') return given(this.day(date));
-    if (at === '/api/archive' && request.method === 'GET') return given(this.ready('archive', () => this.archive()));
-    if (at === '/api/draw' && request.method === 'GET') return given(this.drawn ||= { body: bytes(JSON.stringify(this.draw())) });
+    if (at === '/api/archive' && request.method === 'GET') return given(this.past);
+    if (at === '/api/draw' && request.method === 'GET') return given(this.lots);
     if (at === '/api/cast' && request.method === 'GET') return given(this.ready('cast', () => this.cast));
     if (at === '/api/calendar' && request.method === 'GET') { const text = calendar(this.memo('turns', () => this.draw().races), (url.searchParams.get('name') || '').slice(0, 120)); return text ? new Response(text, { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'inline; filename="marmi.ics"', 'cache-control': 'no-store' } }) : json({ error: 'لا يوجد موعد قادم بهذا الاسم' }, 404); }
     try {
