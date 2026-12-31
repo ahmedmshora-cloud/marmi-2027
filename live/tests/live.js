@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const port = 8799, at = `http://localhost:${port}`, dir = mkdtempSync('/tmp/marmi-live-');
@@ -128,6 +129,12 @@ try {
   // A page left open takes a new version of the site by itself, but not under the hands of somebody typing.
   { const o = await (await browser.newContext(phone)).newPage(); let v = 'a'.repeat(16), loads = 0; await o.route('**/version.txt', r => r.fulfill({ body: v })); o.on('load', () => loads++); const look = () => o.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))), known = () => o.waitForResponse('**/version.txt');
     await Promise.all([known(), o.goto(at + '/')]); await o.waitForTimeout(500); await o.locator('#lot').fill('متسابق'); v = 'b'.repeat(16); await look(); await o.waitForTimeout(1500); assert.equal(loads, 1); await o.locator('#lot').fill(''); await o.evaluate(() => document.activeElement.blur()); await o.waitForTimeout(100); await look(); await o.waitForFunction(() => sessionStorage.getItem('renewed')); await o.locator('#lot').waitFor(); await o.waitForTimeout(500); assert.equal(loads, 2); await o.close(); }
+  // The sealed copy for the viewing accounts of the admin site: anyone reads it, only the committee's key replaces it, and only its mark is kept here.
+  { const post0 = 'ab'.repeat(32), mark = createHash('sha256').update(post0).digest('hex'), V = at + '/api/view', read = async (have = '') => (await fetch(`${V}?have=${have}`)).json(), leave = (key, x) => fetch(V, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` }, body: JSON.stringify(x) }), one = { sha: 's1', was: '', box: { iv: 'aa', box: 'bb' } };
+    assert.deepEqual(await read(), { sha: '' }); assert.equal((await leave(post0, one)).status, 401, 'nothing is taken before a mark is set'); assert.equal((await post('/api/view/key', { hash: mark })).status, 401); assert.equal((await post('/api/view/key', { hash: mark }, clerk)).status, 403); assert.equal((await post('/api/view/key', { hash: mark }, head)).status, 200);
+    assert.equal((await leave(mark, one)).status, 401); assert.equal((await leave('', one)).status, 401); assert.equal((await leave(post0, one)).status, 200); const got = await read(); assert.deepEqual([got.sha, got.box], ['s1', one.box]); assert.equal((await read('s1')).box, undefined);
+    assert.equal((await leave(post0, { ...one, sha: 's2' })).status, 409); assert.equal((await leave(post0, { ...one, sha: 's2', was: 's1' })).status, 200); assert.equal((await leave(post0, { sha: 's3', was: 's2', box: 'no' })).status, 400); assert.equal((await read()).sha, 's2');
+    const pre = await fetch(V, { method: 'OPTIONS' }); assert.equal(pre.status, 204); assert.equal(pre.headers.get('access-control-allow-origin'), '*'); }
   for (const p of [a, e, f, m]) assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
   for (let i = 0; i < 8; i++) await post('/api/login', { code: 'x' }); assert.equal((await post('/api/login', { code: 'x' })).status, 429);
   assert.deepEqual(problems, []); console.log(`live ok: a result reached both visitors ${ms} ms after Enter`);

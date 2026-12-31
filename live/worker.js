@@ -6,7 +6,7 @@ import { castOf, enter, close, approve, publicRace, publicDraw, waiting, order, 
 
 const JSON_HEAD = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }, given = x => new Response(x.body, { headers: JSON_HEAD });
 const json = (x, status = 200, headers = {}) => new Response(JSON.stringify(x), { status, headers: { ...JSON_HEAD, ...headers } });
-const DATA = new Set(['/api/title', '/api/season', '/api/file', '/api/program']);
+const DATA = new Set(['/api/title', '/api/season', '/api/file', '/api/program', '/api/view/key']);
 const DAY = /^\d{4}-\d\d-\d\d$/;
 
 // Reads no more than it was told to, whatever the sender claims, so that a stranger cannot fill the memory of the server.
@@ -33,8 +33,8 @@ export class Board extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); const sql = ctx.storage.sql;
     // What every visitor asks for is made once and kept in memory. Any write empties it before the write is over, so nobody is ever handed an old result.
-    this.kept = new Map(); this.sql = { exec: (q, ...a) => { if (!/^\s*SELECT/i.test(q) && !q.includes('tries')) this.kept.clear(); return sql.exec(q, ...a); } };
-    this.sql.exec('CREATE TABLE IF NOT EXISTS races (id TEXT PRIMARY KEY, date TEXT, doc TEXT); CREATE INDEX IF NOT EXISTS by_date ON races (date); CREATE TABLE IF NOT EXISTS events (date TEXT, period TEXT, title TEXT); CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT); CREATE TABLE IF NOT EXISTS tries (ip TEXT, at INTEGER); CREATE TABLE IF NOT EXISTS seasons (year TEXT PRIMARY KEY, doc TEXT)');
+    this.kept = new Map(); this.sql = { exec: (q, ...a) => { if (!/^\s*SELECT/i.test(q) && !/ (tries|copies)\b/.test(q)) this.kept.clear(); return sql.exec(q, ...a); } };
+    this.sql.exec('CREATE TABLE IF NOT EXISTS races (id TEXT PRIMARY KEY, date TEXT, doc TEXT); CREATE INDEX IF NOT EXISTS by_date ON races (date); CREATE TABLE IF NOT EXISTS events (date TEXT, period TEXT, title TEXT); CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT); CREATE TABLE IF NOT EXISTS tries (ip TEXT, at INTEGER); CREATE TABLE IF NOT EXISTS copies (k TEXT PRIMARY KEY, sha TEXT, at TEXT, box TEXT); CREATE TABLE IF NOT EXISTS seasons (year TEXT PRIMARY KEY, doc TEXT)');
     // The key that signs the logins is made here once and never leaves.
     this.sql.exec("INSERT OR IGNORE INTO meta VALUES ('key', ?)", crypto.randomUUID() + crypto.randomUUID()); this.key = this.sql.exec("SELECT v FROM meta WHERE k = 'key'").one().v;
     // Answered without waking the object, so quiet hours cost nothing.
@@ -103,8 +103,23 @@ export class Board extends DurableObject {
     return json({ role }, 200, { 'set-cookie': `marmi=${await this.token(role, Date.now() + 40 * 864e5)}; Path=/; Max-Age=${40 * 86400}; HttpOnly; Secure; SameSite=Strict` });
   }
 
+  // The sealed copy the two viewing accounts of the admin site read (admin/veil.js). Anyone may fetch it and nobody here can open it. Only a device that holds the committee's own key may replace it, and the server keeps no more than the mark of that key.
+  async copy(request, url) {
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization', 'access-control-max-age': '86400' }, say = (x, status) => json(x, status, cors), now = this.sql.exec("SELECT sha, at, box FROM copies WHERE k = 'view'").toArray()[0];
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    if (request.method === 'GET') return say(!now ? { sha: '' } : now.sha === url.searchParams.get('have') ? { sha: now.sha, at: now.at } : { sha: now.sha, at: now.at, box: JSON.parse(now.box) });
+    if (request.method !== 'POST') return say({ error: 'post only' }, 405);
+    const mark = this.sql.exec("SELECT v FROM meta WHERE k = 'viewkey'").toArray()[0]?.v, given = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    if (!mark || !given || !await equal(this.key, hex(await crypto.subtle.digest('SHA-256', bytes(given))), mark)) return say({ error: 'not allowed' }, 401);
+    const x = await short(request, 1.9e6).catch(() => null), box = x?.box; if (!x || typeof x.sha !== 'string' || !/^\w{1,80}$/.test(x.sha) || typeof box?.iv !== 'string' || typeof box.box !== 'string') return say({ error: 'bad copy' }, 400);
+    // Two devices at once: the later one looks again.
+    if ((this.sql.exec("SELECT sha FROM copies WHERE k = 'view'").toArray()[0]?.sha || '') !== (x.was || '')) return say({ error: 'changed' }, 409);
+    this.sql.exec("INSERT OR REPLACE INTO copies VALUES ('view', ?, ?, ?)", x.sha, new Date().toISOString(), JSON.stringify({ iv: box.iv, box: box.box })); return say({ sha: x.sha });
+  }
+
   async fetch(request) {
     const url = new URL(request.url), at = url.pathname, date = url.searchParams.get('d');
+    if (at === '/api/view') return this.copy(request, url);
     const free = at === '/ws' || request.method === 'GET' && ['/api/day', '/api/archive', '/api/draw', '/api/cast', '/api/calendar'].includes(at);
     if (free && !this.open && !await this.role(request)) return json({ error: 'الموقع مغلق حاليًا', closed: true }, 403);
     if (at === '/ws') {
@@ -158,6 +173,7 @@ export class Board extends DurableObject {
         this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('cast', ?)", JSON.stringify({ on, link })); for (const ws of this.ctx.getWebSockets()) try { ws.send(JSON.stringify({ type: 'cast', on, link })); } catch { /* already gone */ }
         return json({ cast: this.cast });
       }
+      if (at === '/api/view/key') { if (!/^[0-9a-f]{64}$/.test(body.hash)) throw new Wrong('العلامة غير صحيحة'); this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('viewkey', ?)", body.hash); return json({ said: 'ok' }); }
       if (at === '/api/program') return json(this.program(body));
       return json({ error: 'not found' }, 404);
     } catch (e) { if (e instanceof Wrong) return json({ error: e.message }, 400); if (e instanceof SyntaxError) return json({ error: 'bad json' }, 400); throw e; }

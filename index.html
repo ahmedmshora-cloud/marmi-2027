@@ -185,7 +185,10 @@ f.addEventListener('submit',async e=>{e.preventDefault();b.disabled=true;m.textC
  if(f.user.value.trim().toLowerCase()==='admin'){m.textContent=await admin().catch(x=>{console.error(x);return 'تعذر الدخول، تأكد من الإنترنت وجرب مرة ثانية'});b.disabled=false;return}
  if(hand()){if(f.code.value.trim())(await area()).invite(f.code.value);const ok=await area().then(a=>a.staffLogin(f.user.value,f.pass.value)).catch(x=>{console.error(x);return null});if(ok)return;if(ok===null){m.textContent='تعذر الدخول، تأكد من الإنترنت وجرب مرة ثانية';b.disabled=false;return}}
  const s=f.user.value.trim().toLowerCase()+'\n'+f.pass.value.trim().toLowerCase();
- try{await open(s);try{sessionStorage.setItem('marmi',s)}catch{}}catch{m.textContent='اسم المستخدم أو كلمة المرور غير صحيحة.'+(hand()?'':' حساب الموظف يحتاج فتح رابط التفعيل على هذا الجهاز أول مرة.');b.disabled=false}});
+ try{await open(s);try{sessionStorage.setItem('marmi',s)}catch{}}catch{
+ // The two viewing accounts open the committee's pages with a name and a password alone.
+ const seen=await area().then(a=>a.viewLogin(f.user.value,f.pass.value)).catch(x=>{console.error(x);return null});if(seen)return;
+ m.textContent=seen===null?'تعذر الدخول، تأكد من الإنترنت وجرب مرة ثانية':'اسم المستخدم أو كلمة المرور غير صحيحة.'+(hand()?'':' حساب الموظف يحتاج فتح رابط التفعيل على هذا الجهاز أول مرة.');b.disabled=false}});
 import('./admin/fresh.js?v=20261231c').then(m=>{document.getElementById('ver').append(m.versionLine());return m.start(()=>f.isConnected&&!f.pass.value)}).catch(e=>console.warn(e));
 // The activation link may be opened in a tab that already shows the site.
 addEventListener('hashchange',()=>{if(/^#(admin|staff)=/.test(location.hash))location.reload()});

@@ -1,0 +1,59 @@
+// What the two viewing accounts (the head of the committee and the festival's manager) receive: the same data without phones, personal numbers, and how the draw was made.
+// The hiding happens before anything is sealed for them, here on the working devices and in tools/encrypt.js, so what is hidden never reaches their device. Their key opens this copy only: the key the working devices share is not in it and cannot be worked out from it.
+const enc = new TextEncoder(), hexOf = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+const mac = async (key, text) => crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), enc.encode(text));
+// From the shared key of the working devices: what the viewers open, what stands for a hidden number, and what lets a working device send the copy.
+export async function veilKeys(shared) {
+  const raw = Uint8Array.from(shared.match(/../g), x => parseInt(x, 16)), [view, mask, post] = await Promise.all(['view', 'mask', 'post'].map(t => mac(raw, `marmi-${t}-v1`)));
+  return { view: hexOf(view), mask: new Uint8Array(mask), post: hexOf(post) };
+}
+export const HID = 'مخفي';
+const SECRET = /الجوال|الشخصي|الهوية|الميلاد/, FIELD = new Set(['p', 'id', 'nid', 'phone', 'phones', 'more']), PLAIN = /الشريحة|المرجع|رقم الطلب|رقم التسجيل/, KEEP = new Set(['k', 'c', 'no', 'chip', 'slot', 'at', 'edited', 'closed', 'key', 'day']);
+const digits = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '');
+// Phones and personal numbers written inside a note, a ring or any other text.
+const RING = /حجل/, INSIDE = /(?<![\dA-Za-z])(?:\+?974[ -]?)?[3-7]\d{3}[ -]?\d{4}(?!\d)|(?<![\dA-Za-z])[23]\d{10}(?!\d)/g;
+const kindOf = name => PLAIN.test(name) ? 'plain' : RING.test(name) || ['r', 'hr', 'ring'].includes(name) ? 'ring' : '';
+
+// Goes over a value with the columns it belongs to. `on(text)` gives what stands for a hidden value; `known` holds every hidden number, to find it elsewhere too.
+// A chip, a request's number and a ring keep their digits, unless the whole of one is a phone.
+function walk(x, cols, on, known, kind) {
+  const text = s => { const t = s.replace(/\d{7,}/g, m => known.has(m) ? HID : m); return !kind || kind === 'ring' && t.replace(INSIDE, '').trim() === '' ? t.replace(INSIDE, HID) : t; };
+  const hide = v => typeof v === 'string' || typeof v === 'number' ? v === '' ? '' : on(String(v)) : Array.isArray(v) ? v.map(hide) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, y]) => [k, ['at', 'by', 'k'].includes(k) ? y : hide(y)])) : v;
+  if (typeof x === 'string') return text(x);
+  if (Array.isArray(x)) return typeof x[0] === 'string' && x.length === 3 && SECRET.test(x[0]) ? [x[0], hide(x[1]), hide(x[2])] : x.map(y => walk(y, cols, on, known, kind)); // [column, before, after] in the log of a team
+  if (!x || typeof x !== 'object') return x;
+  const secret = typeof x.col === 'string' && SECRET.test(x.col);
+  return Object.fromEntries(Object.entries(x).map(([k, v]) => {
+    if (FIELD.has(k) || SECRET.test(k) || secret && (k === 'from' || k === 'to')) return [k, hide(v)];
+    if (k === 'v' && Array.isArray(v) && cols) return [k, v.map((y, i) => SECRET.test(cols[i] || '') ? hide(y) : walk(y, cols, on, known, kindOf(cols[i] || '')))];
+    return [k, KEEP.has(k) && typeof v !== 'object' ? v : walk(v, cols, on, known, kindOf(['from', 'to'].includes(k) && x.col || k))];
+  }));
+}
+// The parts are walked twice: once to learn what is hidden, and once to replace it. The same number gets the same stand-in, written in signs that do not show, so that one person's birds still count as one person's.
+async function veil(parts, mask) {
+  const seen = new Set(), known = new Set(); for (const [x, cols] of parts) walk(x, cols, s => { seen.add(s); return HID; }, known);
+  const stand = new Map(); for (const s of seen) { const d = digits(s); if (d.length >= 7) known.add(d); if (s.startsWith(HID)) stand.set(s, s); else stand.set(s, HID + [...new Uint8Array(await mac(mask, d || s))].slice(0, 5).flatMap(b => [b >> 6, b >> 4 & 3, b >> 2 & 3, b & 3]).map(n => String.fromCharCode(0x2060 + n)).join('')); }
+  return parts.map(([x, cols]) => walk(x, cols, s => stand.get(s), known));
+}
+const only = (x, keys) => Object.fromEntries(keys.filter(k => x?.[k] !== undefined).map(k => [k, x[k]])), each = (x, f) => Object.fromEntries(Object.entries(x || {}).map(([k, v]) => [k, f(v)]));
+// Of a draw only its outcome: the groups, their numbers and whether it is approved.
+const drawn = d => only(d, ['groups', 'label', 'seats', 'at', 'approved', 'edited', 'passed']), settings = z => { const { groups, spread, ...x } = z; return x; };
+const HOW = /القرعة|قرعة/; // a movement that tells of a draw made again or put back
+const DATA = ['updated', 'approved', 'clear', 'reset', 'schedule', 'accepted', 'both', 'boxes', 'struck', 'teams', 'transfers', 'comps', 'draws'];
+const WORK = ['finalists', 'results', 'wiped', 'edits', 'log', 'gone', 'moves', 'acts', 'teams', 'boxes', 'whys'];
+
+// The published data. What is not named here is left out, so something new stays hidden until it is added on purpose.
+export async function veilData(data, mask) {
+  const { comps, draws, ...rest } = only(data, DATA), out = await veil([[rest, null], ...comps.map(c => [c, c.cols])], mask);
+  return { ...out[0], comps: out.slice(1), draws: each(draws, d => ({ ...drawn(d), run: true })), ...(data.staff ? { staff: { names: data.staff.names } } : {}) };
+}
+// The work of the devices since then.
+export async function veilWork(doc, cols, mask) {
+  const added = Object.entries(doc.added || {}), out = await veil([[only(doc, WORK), null], ...added.map(([c, l]) => [l, cols(c)])], mask);
+  return { ...out[0], added: Object.fromEntries(added.map(([c], i) => [c, out[i + 1]])), draws: each(doc.draws, drawn), set: each(doc.set, settings), shifts: (doc.shifts || []).filter(x => x.k && x.from && x.to && !HOW.test(x.why || '')), kin: {} };
+}
+
+// ---------- the copy on marmi.live: a working device leaves it there, and the viewers read it. It is sealed, and reading it gives no way to write.
+export const PLACE = 'https://marmi.live/api/view';
+export async function lastCopy(have = '') { const r = await fetch(`${PLACE}?have=${encodeURIComponent(have)}`, { cache: 'no-store' }); if (!r.ok) throw new Error(`view ${r.status}`); return r.json(); }
+export async function leaveCopy(post, body) { const r = await fetch(PLACE, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${post}` }, body: JSON.stringify(body) }); if (r.status === 409) return false; if (!r.ok) throw new Error(`view ${r.status}`); return true; }
