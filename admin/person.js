@@ -1,10 +1,10 @@
 // Everything one participant or one team has in the festival, on one sheet: every bird of every competition with its place in the draw, its day, whether it took part and what it won.
 // Two sheets: the full one, and the names alone. Nothing is changed from here; the page only reads. A team stands under its own name, never its owner's.
-import { h, fold, button, pick, plural } from './ui.js?v=20270101k';
-import { chips } from './records.js?v=20270101k';
-import { needsLook } from './look.js?v=20270101k';
-import { winners, tally, through, birdOf, once, RULES } from './outcome.js?v=20270101k';
-import { start, listPages, measure, wrap, fit, FRAME, INK, MAROON, SAND, GREY, LINE } from './sheets.js?v=20270101k';
+import { h, fold, button, pick, plural } from './ui.js?v=20270101m';
+import { chips } from './records.js?v=20270101m';
+import { needsLook } from './look.js?v=20270101m';
+import { winners, tally, through, birdOf, once, RULES } from './outcome.js?v=20270101m';
+import { start, listPages, measure, wrap, fit, FRAME, INK, MAROON, SAND, GREY, LINE } from './sheets.js?v=20270101m';
 
 const PLACE = ['المركز الأول', 'المركز الثاني', 'المركز الثالث'], TO = { semi: 'تأهل لنصف النهائي', final: 'تأهل للنهائي' }, IN = { semi: 'نصف النهائي', final: 'النهائي' };
 const KINDS = ['hadad', 'tala', 'dawo', 'saluki'];
@@ -30,7 +30,7 @@ export function standings(c, T) {
       if (m.t) x.time = m.t;
       if (!(m.s || m.t || m.w)) {
         const again = k !== r.k; x.next = { day, period, stage: R.s, group: R.drawn && R.many ? now[0] : '', turn: R.drawn ? now[1] : '' };
-        if (!n) { if (again) Object.assign(x, { state: 'here', status: 'يعاد', result: `إعادة في المجموعة ${now[0]}` }); else if (day && day < T.workday()) x.status = 'لم تُسجل نتيجته'; else if (c.kind === 'hadad' && needsLook(r.v[c.cols.indexOf('الملاحظات')])) x.status = 'يحتاج معاينة'; }
+        if (!n) { if (again) Object.assign(x, { state: 'here', status: 'يعاد', result: `إعادة في المجموعة ${now[0]}` }); else if (day && day < T.workday()) x.status = 'لم تُسجل نتيجته'; else if (c.kind === 'hadad' && needsLook(r.v[c.cols.indexOf('الملاحظات')])) x.status = 'باقي القرض'; }
         return;
       }
       const off = m.s === 'غ' ? 'غائب' : m.s === 'م' ? 'مستبعد' : '';

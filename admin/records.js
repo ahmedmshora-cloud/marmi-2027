@@ -1,5 +1,5 @@
 // Corrections made by the admin. The registration file stays as it came; corrections are laid over it, so both the old and the new value are always known.
-import { latin } from './ui.js?v=20270101k';
+import { latin } from './ui.js?v=20270101m';
 
 const FALCON = ['اسم المالك', 'اسم الفريق', 'الجوال', 'رقم الهوية', 'حجل القناص', 'حجل المزرعة', 'الشريحة 1', 'الشريحة 2', 'إسم الصقر', 'ملاحظات'];
 export const FIELDS = {
@@ -58,7 +58,9 @@ const HID = '(مخفي)';
 const quiet = (text, team) => { let s = owners ? text.replace(owners, HID) : text; if (short.has(team)) s = s.replace(short.get(team), HID); return s; };
 // What a registration column shows on the screen and in the files.
 export const visible = (r, col, value = '') => { value = String(value ?? ''); return col === TEAMOWNER ? '' : holdsOwner(r, col, value) ? r.t : /ملاحظات/.test(col) ? quiet(value, r.t) : value; };
-export const inLog = (r, col, value) => !value ? 'فاضي' : holdsOwner(r, col, value) ? HID : visible(r, col, value);
+// In the logs, the words of the file for the inspection are said as the page says them.
+const asCut = t => t.replace(/[يت]حتاج\s+(?:[إا]لى\s+|ل)?معاينة/, 'يحتاج قرض').replace('تمت المعاينة', 'تم القرض');
+export const inLog = (r, col, value) => !value ? 'فاضي' : holdsOwner(r, col, value) ? HID : /ملاحظات/.test(col) ? asCut(visible(r, col, value)) : visible(r, col, value);
 
 // The short fields used by the draw and the sheets, worked out from the registration columns.
 export function derive(kind, cols, v) {

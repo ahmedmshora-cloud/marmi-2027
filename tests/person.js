@@ -26,7 +26,7 @@ let failed = 0; const ok = (t, x) => { if (!x) failed++; console.log(x ? 'ok' : 
   // ---------- before anything is recorded
   const a = await open(); ok('nothing is shown until someone is chosen', !await a.locator('.preview').count()); await a.fill('main input[type=search]', 'لا أحد بهذا الاسم'); ok('an unknown name says so', /لا توجد نتائج/.test(await a.innerText('.who-list')));
   await find(a, 'سالم راشد', WHO); let t = await words(a); ok('all their birds are counted, in every competition', t.includes('9') && ['هدد التحدي', 'الطلع', 'الدعو فرخ تجريبي 1', 'سباق السلوقي ذكور'].every(x => t.includes(x)));
-  ok('a bird that waits to be looked at says so', t.includes('يحتاج معاينة')); ok('a past day without a result is not called upcoming', t.includes('لم تُسجل نتيجته') && t.includes('بدون نتيجة')); ok('the next turn is the nearest one still to come', some(t, 'الثلاثاء 12 يناير، الفترة المسائية، هدد التحدي، المجموعة 3'));
+  ok('a bird that waits to be looked at says so', t.includes('باقي القرض')); ok('a past day without a result is not called upcoming', t.includes('لم تُسجل نتيجته') && t.includes('بدون نتيجة')); ok('the next turn is the nearest one still to come', some(t, 'الثلاثاء 12 يناير، الفترة المسائية، هدد التحدي، المجموعة 3'));
   ok("a bird called by its owner's name stays without one", !t.includes('سالم') && t.includes('صقار')); ok('nothing runs out of the page', await inside(a)); await shot(a, 'before');
   await a.fill('main input[type=search]', d1.rows[1].c); ok('a chip finds its participant', await a.locator('.who-list button').count() === 1);
 

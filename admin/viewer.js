@@ -1,10 +1,10 @@
 // The look of a viewing account: every tool is there, and those that change something are dim and closed. The page is only the sign: app.js refuses to save for such an account, and its device holds no key that writes.
 // A new button is closed until its words are named here, or it carries data-free.
-import { h, toast, button } from './ui.js?v=20270101k';
+import { h, toast, button } from './ui.js?v=20270101m';
 export const HINT = 'للعرض فقط، التعديل من حساب admin';
 
 // What only opens, looks for, prints or downloads.
-const OPENS = /^(PDF|Word|إكسل|واتساب|إرسال لواتساب|طباعة|معاينة$|عرض |فتح |كل |كشف التحركات|اللوحة الرئيسية|رجوع$|رجوع للإعادات|السابقة|التالية|التالي:|التقرير اليومي|ملفات قناة|مسح الباركود|الباركود|تحديث |تنزيل (?!نسخة)|مشاركة|استمارة |طيور تحتاج|رصد النتائج|مراجعة النتائج|متابعة|ابدأ: |استكمال النتائج|بحث|إضافة$|إلغاء|إغلاق|تمام$)/;
+const OPENS = /^(PDF|Word|إكسل|واتساب|إرسال لواتساب|طباعة|معاينة$|عرض |فتح |كل |كشف التحركات|اللوحة الرئيسية|رجوع$|رجوع للإعادات|السابقة|التالية|التالي:|التقرير اليومي|ملفات قناة|مسح الباركود|الباركود|تحديث |تنزيل (?!نسخة)|مشاركة|استمارة |قرض الطير \(|رصد النتائج|مراجعة النتائج|متابعة|ابدأ: |استكمال النتائج|بحث|إضافة$|إلغاء|إغلاق|تمام$)/;
 const FIELDS = /^تاريخ المنافسة|^الفترة|^إظهار|متأهلين|يتأهل/; // the date of a group, how many go through, and the phones that are not here
 export const shut = e => {
   if (e.closest('[data-free]')) return false;
