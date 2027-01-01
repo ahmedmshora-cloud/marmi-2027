@@ -1,33 +1,33 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270102b';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270102b';
-import { people, pairKey } from './kin.js?v=20270102b';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270102b';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270102b';
-import { knownBox, calmEnter } from './known.js?v=20270102b';
-import { scan, listen, refIn, digits } from './scan.js?v=20270102b';
-import { check, renew, versionLine } from './fresh.js?v=20270102b';
-import { needsLook, wasLooked, setLook, lookView, CUT, cutIcon, EARLY, turned, setTurned } from './look.js?v=20270102b';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, overall, saidOf, runs, did, regrouped } from './outcome.js?v=20270102b';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270102b';
-import { againView, repeatsOf, countOf } from './again.js?v=20270102b';
-import { findings } from './review.js?v=20270102b';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270102b';
-import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270102b';
-import { personView } from './person.js?v=20270102b';
-import './edition.js?v=20270102b'; // <marmi-edition>, the same file as marmi.live
-import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270102b';
-import { boxesView } from './boxes.js?v=20270102b';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270102b';
-import { moveBird } from './move.js?v=20270102b';
-import { openPurse } from './purse.js?v=20270102b';
-import { financeView, leaveFinance } from './finance.js?v=20270102b';
-import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts, phoneBook, withPhones, heldCuts, sureEdits, cutId, wasSure } from './veil.js?v=20270102b';
-import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270102b';
-import { teamKeys, bossKeys, keysOf, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102b';
-import { usersView, teamTitles } from './users.js?v=20270102b';
-import { shell, turn, between, appCard, slider } from './shell.js?v=20270102b';
-import { figures, statsView, statsSheets } from './stats.js?v=20270102b';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270102c';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270102c';
+import { people, pairKey } from './kin.js?v=20270102c';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270102c';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270102c';
+import { knownBox, calmEnter } from './known.js?v=20270102c';
+import { scan, listen, refIn, digits } from './scan.js?v=20270102c';
+import { check, renew, versionLine } from './fresh.js?v=20270102c';
+import { needsLook, wasLooked, setLook, lookView, CUT, cutIcon, EARLY, turned, setTurned } from './look.js?v=20270102c';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, overall, saidOf, runs, did, regrouped } from './outcome.js?v=20270102c';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270102c';
+import { againView, repeatsOf, countOf } from './again.js?v=20270102c';
+import { findings } from './review.js?v=20270102c';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270102c';
+import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270102c';
+import { personView } from './person.js?v=20270102c';
+import './edition.js?v=20270102c'; // <marmi-edition>, the same file as marmi.live
+import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270102c';
+import { boxesView } from './boxes.js?v=20270102c';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270102c';
+import { moveBird } from './move.js?v=20270102c';
+import { openPurse } from './purse.js?v=20270102c';
+import { financeView, leaveFinance } from './finance.js?v=20270102c';
+import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts, phoneBook, withPhones, heldCuts, sureEdits, cutId, wasSure } from './veil.js?v=20270102c';
+import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270102c';
+import { teamKeys, bossKeys, keysOf, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102c';
+import { usersView, teamTitles } from './users.js?v=20270102c';
+import { shell, turn, between, appCard, slider } from './shell.js?v=20270102c';
+import { figures, statsView, statsSheets } from './stats.js?v=20270102c';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAY = 'marmi-stay', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -773,7 +773,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20270102b');
+const office = () => import('./office.js?v=20270102c');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -960,7 +960,7 @@ function drawTab() {
   // A viewing account sees the outcome and the tools that change it, closed. How the draw is made (its conditions, its settings, who counts as family, earlier draws) is neither shown to it nor sent to it.
   if (me.staff || me.view) return [...out, !n ? noPool() : !d ? h('section', { class: 'card empty' }, h('p', {}, 'القرعة ما انعملت بعد، ويعملها admin.')) : h('section', { class: 'card result' }, h('div', { class: 'row between' }, h('h2', {}, 'القرعة'), h('span', { class: 'tag' + (d.approved ? ' ok' : '') }, d.approved ? 'معتمدة' : 'غير معتمدة')),
     me.view && h('div', { class: 'row' }, !d.approved && button('اعتماد القرعة', shutTool, 'btn gold'), comp.kind === 'hadad' && stage === 'main' && button('نقل طير لمجموعة ثانية', shutTool, 'btn gold'), button('تعديل القرعة يدويًا', shutTool, 'btn ghost')),
-    h('div', { class: 'groups' }, d.groups.map((g, i) => h('article', {}, h('h3', {}, d.groups.length > 1 ? `${d.label} ${i + 1}` : nice(comp), h('span', {}, g.length)), h('ol', {}, g.map((k, n) => { const r = map.get(k); return h('li', { 'data-n': numberOf(d.seats, i + 1, n) }, r ? [h('span', {}, r.n, fee(r)), h('bdi', {}, comp.kind === 'saluki' ? r.b : r.r || chips(r)[0] || '')] : h('em', {}, 'لم يعد مسجلًا')); }))))))];
+    h('div', { class: 'groups' }, d.groups.map((g, i) => h('article', {}, h('h3', {}, d.groups.length > 1 ? `${d.label} ${i + 1}` : nice(comp), g.some(k => toCut(map.get(k))) && h('span', { class: 'names-cut' }, cutIcon(14), ' ', g.filter(k => toCut(map.get(k))).length), h('span', {}, g.length)), h('ol', {}, g.map((k, n) => { const r = map.get(k); return h('li', { 'data-n': numberOf(d.seats, i + 1, n) }, r ? [h('span', {}, r.n, fee(r), toCut(r) && h('span', { class: 'sure no' }, cutIcon(13), 'قرض الطير')), h('bdi', {}, comp.kind === 'saluki' ? r.b : r.r || chips(r)[0] || '')] : h('em', {}, 'لم يعد مسجلًا')); }))))))];
   if (!n) return [...out, noPool(), backup()];
   const cfg = setting(), groups = Math.min(n, cfg.groups || d?.groups.length || usual(n)), auto = usual(n), sizes = groupSizes(n, cfg.groups ? groups : auto), label = cfg.label ?? d?.label ?? 'المجموعة', fees = list.filter(r => r.fee).length, spread = cfg.spread !== false;
   const locked = d?.approved;
@@ -1457,6 +1457,7 @@ const shiftsPage = () => shiftsView(shiftRows(), { linked: joined(), changed: Ob
 // ---------- the birds of هدد التحدي that need an inspection
 const dayDigits = () => today().split('-').reverse().join('-');
 // What stands beside a bird of هدد التحدي: confirmed by the inspection, or still waiting for it.
+const toCut = r => !!r && !!me.view && !!me.team && comp.kind === 'hadad' && needsLook(r.v[comp.cols.indexOf('الملاحظات')]);
 const sureMark = (r, c) => { const n = c.kind === 'hadad' ? r.v[c.cols.indexOf('الملاحظات')] : ''; return wasLooked(n) ? h('span', { class: 'sure' }, 'مؤكد ✓') : needsLook(n) ? h('span', { class: 'sure no' }, turned(n) ? 'مرفوض' : [cutIcon(14), 'قرض الطير']) : ''; };
 function lookLists() {
   const c = DATA.comps.find(x => x.kind === 'hadad'), at = c ? c.cols.indexOf('الملاحظات') : -1; if (at < 0) return { c, at, rows: [], done: [] };
@@ -1486,7 +1487,9 @@ function lookPage() {
   // One press: the bird is confirmed. Done by an account of the team, admin is told of it: the bird, by whom and when. Taking it back is told too.
   const put = async (x, need) => { const y = scrollY, now = new Date().toISOString(), told1 = me.team || me.staff, wait = me.staff && waitsCut() && !need; if (told1) save(s => { (s.acts ||= []).push({ at: now, by: me.name, slot: c.name, k: x.k, col: 'معاينة', from: '', to: need ? 'تراجع عن القرض' : 'اعتماد' }); }); await saveSealed(s => change(s, x.r, 'الملاحظات', at, setLook(x.r.v[at], need, dayDigits()), now)); ui.cut = need || wait ? '' : x.k; render(); scrollTo(0, y); toast(need ? 'رجع الطير إلى القرض' : wait ? 'تم القرض، بانتظار اعتماد admin' : 'تم القرض، والطير مؤكد'); };
   const chip = me.team && mayFirst() && { can: x => canFirst(`${c.name}|${x.k}`, sealed.swaps[`${c.name}|${x.k}`]), read: scan, valid: chipOf1, add: async (x, v) => { const y = scrollY; if (!await newChip(x.k, v, c)) return false; render(); scrollTo(0, y); return true; } };
-  return lookView(rows, done, { plain: easy(), pick, last: ui.cut, chip, ...!me.team || may('look') ? { done: x => put(x, false), reopen: x => put(x, true) } : {}, approve: !me.staff && !me.view && approveCuts, edit: !me.team && (x => editRecord(x.r, c)), add: c && !easy() && (() => addRecord(c)), link: !joined() && (() => visit('keep')) }, { date: dateText(today()), year: YEAR, exportsRow, preview });
+  // The offices that look at everything see it by the groups.
+  const offices = me.view && me.team, byPlace = l => [...l].sort((a, b) => (a.at?.[0] ?? 999) - (b.at?.[0] ?? 999) || (a.at?.[1] ?? 0) - (b.at?.[1] ?? 0));
+  return lookView(offices ? byPlace(rows) : rows, offices ? byPlace(done) : done, { ...offices ? { byGroup: n => [dayOf(c, 'main', n) && dateText(dayOf(c, 'main', n)), PERIOD[periodOf(c, 'main', n)]].filter(Boolean).join(' · ') } : {}, plain: easy(), pick, last: ui.cut, chip, ...!me.team || may('look') ? { done: x => put(x, false), reopen: x => put(x, true) } : {}, approve: !me.staff && !me.view && approveCuts, edit: !me.team && (x => editRecord(x.r, c)), add: c && !easy() && (() => addRecord(c)), link: !joined() && (() => visit('keep')) }, { date: dateText(today()), year: YEAR, exportsRow, preview });
 }
 // The statistics, worked out again at every change.
 function statsPage() {
@@ -2007,10 +2010,13 @@ function easyPage() {
 function namesPage() {
   const now = workday(), days = [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).filter(d => d && d >= now))].sort(), day = days.includes(ui.namesDay) ? ui.namesDay : days[0], head = h('div', { class: 'head' }, h('h1', {}, 'كشوف الأسماء')); if (!day) return [head, h('section', { class: 'card empty' }, h('p', {}, 'ما بقت أيام في الجدول.'))];
   const list = onDay(day).filter(g => drawOf(g.c, g.s)), none1 = h('p', { class: 'muted center', hidden: true }, 'ما في مشارك بهذا البحث في هذا اليوم');
+  const offices = me.view && me.team, cutsOf = g => offices && g.c.kind === 'hadad' ? g.keys.filter(k => needsLook(byKey.get(g.c.name).get(k)?.v[g.c.cols.indexOf('الملاحظات')])).length : 0, withCuts = list.filter(cutsOf), cutAll = withCuts.reduce((n, g) => n + cutsOf(g), 0);
   const cards = list.map(g => { const map = byKey.get(g.c.name), nums = numbers(g.c, orderOf(g.c, g.s)[g.n - 1]), at = orderOf(g.c, g.s)[g.n - 1];
-    return h('section', { class: 'card ez-names' }, h('h2', {}, g.name, h('small', {}, [PERIOD[g.period], birdsText(g.keys.length)].filter(Boolean).join(' · '))), h('ol', {}, g.keys.map(k => { const r = map.get(k), id = g.c.kind === 'hadad' ? chipText(r) : r.r || r.b || chipText(r); return h('li', { 'data-find': fold(`${r.n} ${r.c} ${r.r || ''}`) }, h('i', {}, nums[at.indexOf(k)]), h('b', {}, shownName(r)), h('span', { class: 'ez-id' }, h('bdi', { dir: 'ltr' }, id), sureMark(r, g.c))); }))); });
+    return h('section', { class: 'card ez-names', ...(cutsOf(g) ? { 'data-cut': cutsOf(g) } : {}) }, h('h2', {}, h('span', {}, g.name, cutsOf(g) > 0 && h('span', { class: 'names-cut' }, cutIcon(16), ` قرض الطير: ${cutsOf(g)}`)), h('small', {}, [PERIOD[g.period], birdsText(g.keys.length)].filter(Boolean).join(' · '))), h('ol', {}, g.keys.map(k => { const r = map.get(k), id = g.c.kind === 'hadad' ? chipText(r) : r.r || r.b || chipText(r), cut = offices && g.c.kind === 'hadad' && needsLook(r.v[g.c.cols.indexOf('الملاحظات')]); return h('li', { ...(cut ? { class: 'to-cut' } : {}), 'data-find': fold(`${r.n} ${r.c} ${r.r || ''}`) }, h('i', {}, nums[at.indexOf(k)]), h('b', {}, shownName(r)), h('span', { class: 'ez-id' }, h('bdi', { dir: 'ltr' }, id), sureMark(r, g.c))); }))); });
   const seek = h('input', { type: 'search', placeholder: 'اسم أو شريحة', 'aria-label': 'بحث في كشوف اليوم', oninput: () => { const q = fold(seek.value.trim()); let n = 0; for (const c of cards) { let on = 0; for (const li of c.querySelectorAll('li')) { li.hidden = !!q && !li.dataset.find.includes(q); on += !li.hidden; } c.hidden = !on; n += on; } none1.hidden = n > 0; } });
-  return [head, dayStrip(days, day, d => { ui.namesDay = d; render(); }), h('section', { class: 'card' }, h('h2', {}, dateText(day)), seek), ...cards, none1, !cards.length && h('section', { class: 'card empty' }, h('p', {}, 'القرعة ما انعملت بعد.'))];
+  // One press leaves the groups that have birds to cut, and those birds alone.
+  const only = h('button', { type: 'button', class: 'names-only', 'aria-pressed': 'false', onclick: () => { const on = only.getAttribute('aria-pressed') !== 'true'; only.setAttribute('aria-pressed', String(on)); for (const c of cards) c.classList.toggle('cuts-only', on); } }, cutIcon(20), h('span', {}, `قرض الطير: ${birdsText(cutAll)} في ${groupsText(withCuts.length)}`), h('small', {}));
+  return [head, dayStrip(days, day, d => { ui.namesDay = d; render(); }), h('section', { class: 'card' }, h('h2', {}, dateText(day)), offices && cutAll > 0 && only, seek), ...cards, none1, !cards.length && h('section', { class: 'card empty' }, h('p', {}, 'القرعة ما انعملت بعد.'))];
 }
 // The countdown to the opening, on Qatar's clock whatever the device is set to. The schedule gives the day and the evening session; the hour is 11:00, when the evening session gathers, unless it says another in `open`.
 const opening = () => Date.parse(`${DATA.schedule.first}T${DATA.schedule.open || '11:00'}:00+03:00`);
@@ -2265,7 +2271,7 @@ const ABOUT = {
   stats: ['نظرة عامة', 'أعداد المشاركات في كل مسابقة، وجنسيات المشاركين في هدد التحدي.', () => [[DATA.comps.reduce((n, c) => n + c.rows.length, 0), 'مشاركة'], [DATA.comps.length, 'مسابقة'], [DATA.comps[0].rows.length, 'طير في هدد التحدي']]],
   person: ['نظرة عامة', 'كل طيور الشخص أو الفريق في جميع المسابقات، بالقرعة والموعد والحالة والنتيجة، في كشف واحد جاهز للطباعة.'],
   enter: ['عمليات اليوم', 'سجل حضور كل مجموعة ونتيجتها، وتابع ما تبقى من اليوم.'],
-  look: ['عمليات اليوم', 'طيور هدد التحدي الباقي لها قرض قبل موعد مشاركتها. ضغطة واحدة ويصير الطير مؤكد.', () => { if (easy()) return []; const x = lookLists(); return [[x.rows.length, 'باقي للقرض'], [x.done.length, 'مؤكدة'], [x.rows.filter(r => !r.c).length, 'بدون شريحة']]; }],
+  look: ['عمليات اليوم', () => me.view ? 'طيور هدد التحدي الباقي لها قرض، مرتبة بالمجموعات.' : 'طيور هدد التحدي الباقي لها قرض قبل موعد مشاركتها. ضغطة واحدة ويصير الطير مؤكد.', () => { if (easy()) return []; const x = lookLists(); return [[x.rows.length, 'باقي للقرض'], me.view && me.team && [new Set(x.rows.filter(r => r.at).map(r => r.at[0])).size, 'مجموعات فيها قرض'], [x.done.length, 'مؤكدة'], [x.rows.filter(r => !r.c).length, 'بدون شريحة']].filter(Boolean); }],
   day: ['عمليات اليوم', 'الحضور والغياب والمتأهلون في يوم واحد، جاهز للطباعة والإرسال.', () => { const r = dayRows(ui.day), a = f => r.reduce((n, x) => n + f(x), 0), all = a(x => x.t.all); return [[all, 'طيور اليوم'], [a(x => x.t.here), 'حضور'], [a(x => x.t.away), 'غياب'], [a(x => x.t.blank), 'لم يُسجل']]; }],
   kass: ['عمليات اليوم', 'كشوف اليوم التالي وجوالات المتأهلين، ملفات جاهزة لفريق البث.', () => { const r = onDay(ui.kass); return [[new Set(r.map(g => g.c.name)).size, 'مسابقة'], [r.length, 'مجموعة'], [r.reduce((n, g) => n + g.keys.length, 0), 'طير']]; }],
   plan: ['تنظيم المهرجان', 'موعد كل مسابقة وفترتها. الكشوف والتقارير تأخذ تاريخها من هنا.', () => { const { days } = agenda(), on = days.filter(([, x]) => x.am.length + x.pm.length + x[''].length), all = on.flatMap(([, x]) => [...x.am, ...x.pm, ...x['']]); return [[on.length, 'يوم منافسات'], [all.length, 'موعد'], [all.filter(x => x.done).length, 'مكتمل'], [all.filter(x => x.moved).length, 'تغير موعده']]; }],
@@ -2298,7 +2304,7 @@ function dress(k) {
   const mine = k === 'comp' ? [...own.children] : k === 'money' ? [...view.querySelectorAll(':scope>.tiles>div')] : ['enter', 'teams', 'review'].includes(k) ? [...view.querySelectorAll('.card>.tally>div')] : [];
   const nums = mine.length ? mine.map(d => [d.querySelector('b').textContent, d.querySelector('span').textContent]) : about[2]?.() || [];
   if (mine.length) mine[0].parentElement.remove();
-  const say = k === 'comp' ? 'القرعة والكشوف والنتائج وسجل المشاركين في مكان واحد.' : about[1], look = view.querySelector(':scope>.look-open'); if (look) { acts.push(...look.children); look.remove(); }
+  const say = k === 'comp' ? 'القرعة والكشوف والنتائج وسجل المشاركين في مكان واحد.'  : typeof about[1] === 'function' ? about[1]() : about[1], look = view.querySelector(':scope>.look-open'); if (look) { acts.push(...look.children); look.remove(); }
   if (inner) for (const x of [...inner.children]) if (x !== h1) acts.unshift(x);
   head.classList.add('pg-band'); inner?.remove();
   head.replaceChildren(h('i', { class: 'pg-art', 'aria-hidden': 'true' }), h('div', { class: 'pg-way' }, way, h('span', {}, about[0])),
@@ -2369,7 +2375,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270102b`).href, onload: ok, onerror: no })))));
+  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270102c`).href, onload: ok, onerror: no })))));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney(); if (me.team) guard(shutHere, me.view ? HINT : NOTMINE); else if (me.view) guard(); if (!inScope(comp)) comp = DATA.comps.find(inScope) || comp;
