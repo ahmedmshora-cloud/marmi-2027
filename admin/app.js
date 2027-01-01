@@ -6,7 +6,7 @@ import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNu
 import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20261231e';
 import { knownBox, calmEnter } from './known.js?v=20261231e';
 import { scan, listen, refIn, digits } from './scan.js?v=20261231e';
-import { check, versionLine } from './fresh.js?v=20261231e';
+import { check, renew, versionLine } from './fresh.js?v=20261231e';
 import { needsLook, wasLooked, setLook, lookView, askDone, EARLY, turned, setTurned } from './look.js?v=20261231e';
 import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261231e';
 import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261231e';
@@ -25,6 +25,7 @@ import { veilKeys, veilWork, lastCopy, leaveCopy } from './veil.js?v=20261231e';
 import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20261231e';
 import { teamKeys, bossKeys, keysOf, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, userOf, call, desk, Gone } from './crew.js?v=20261231e';
 import { usersView, teamTitles } from './users.js?v=20261231e';
+import { shell, turn, between, appCard } from './shell.js?v=20261231e';
 import { figures, statsView, statsSheets } from './stats.js?v=20261231e';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
@@ -36,8 +37,10 @@ const clean = s => s.trim().toLowerCase();
 const store = (kind, key, value) => { try { return value === undefined ? kind.getItem(key) : value === null ? kind.removeItem(key) : (kind.setItem(key, value), true); } catch { return null; } };
 export const activated = () => !!store(localStorage, DEVICE);
 export function activate(code) {
-  const m = code.trim().match(/(?:#admin=)?([A-Za-z0-9_-]{22})$/);
-  return !!m && !!store(localStorage, DEVICE, m[1]);
+  // The link for the icon on a phone carries the way to the other devices as well. It is read after the login, as when such a link is opened.
+  const m = /#(staff|sync)=/.test(code) ? null : code.trim().match(/#admin=([\w-]{22})(?:\.([\w-]+))?$/) || code.trim().match(/([\w-]{22})$/);
+  if (!m || !store(localStorage, DEVICE, m[1])) return false;
+  if (m[2]) history.replaceState(null, '', `${location.pathname}#sync=${m[2]}`); return true;
 }
 const raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), text64 = b => { let s = ''; for (const x of new Uint8Array(b)) s += String.fromCharCode(x); return btoa(s); };
 // Who is signed in. Staff do the day's work, but do not delete participants, change a draw, or put an old copy back.
@@ -406,7 +409,14 @@ async function toTwin() {
   if (!navigator.onLine) throw new Error('ما في إنترنت. جرب لما يرجع.');
   await syncNow(); for (let i = 0; i < 20 && (busy || pending().length); i++) { await new Promise(ok => setTimeout(ok, 500)); if (!busy && pending().length) await syncNow(); }
   if (cloud.bad) throw new Error(cloud.bad); if (busy || pending().length || !cloud.at) throw new Error('فيه شغل لسه ما انرسل. انتظر لين يكتب «متزامن» وجرب مرة ثانية.');
-  location.href = `${TWIN}#${me.staff ? 'staff' : 'admin'}=${store(localStorage, me.staff ? STAFF : DEVICE)}.${urlSafe(me.staff ? await sealShared(link) : await seal(link))}`;
+  location.href = await deviceLink(TWIN);
+}
+// The activation of this device, with the way to the shared space still sealed: for the other address, and for the icon on a phone, which has a memory of its own. An account that opens with a name and a password alone gets the address, with no key in it.
+const nameOnly = () => !!(me.team || me.view), deviceLink = async at => nameOnly() ? at : `${at}#${me.staff ? 'staff' : 'admin'}=${store(localStorage, me.staff ? STAFF : DEVICE)}${link ? `.${urlSafe(me.staff ? await sealShared(link) : await seal(link))}` : ''}`, iconLink = () => deviceLink(location.origin + location.pathname);
+// The pull of a finger: a newer site opens by itself, and otherwise the work of the other devices comes.
+async function pulled() {
+  if (!navigator.onLine) throw new Error('offline'); if (await renew()) return new Promise(() => {}); if (!joined()) return;
+  const was = cloud.at; for (let i = 0; i < 20 && busy; i++) await new Promise(ok => setTimeout(ok, 250)); if (cloud.at === was) await syncNow(); if (cloud.at === was) throw new Error('not synced');
 }
 const twinCard = () => !me.view && link && location.host !== new URL(TWIN).host && h('section', { class: 'card' }, h('h2', {}, 'الموقع على marmi.live'), h('p', {}, 'نفس الموقع ونفس الحسابات، وأي شغل هنا يظهر هناك والعكس. اضغط مرة واحدة على كل جهاز، وبعدها ادخل بنفس اسمك وكلمة مرورك.'), h('div', { class: 'row' }, button('فتح marmi.live/admin على هذا الجهاز', toTwin, 'btn gold big')));
 function linkCard() {
@@ -2068,7 +2078,7 @@ function trials() {
 }
 
 // ---------- frame
-const TABS = [['draw', 'القرعة', drawTab], ['sheets', 'الكشوف والطباعة', sheetsTab], ['results', 'النتائج', resultsTab], ['data', 'سجل المشاركين', dataTab], ['keep', 'الحفظ والمزامنة', () => [...[linkCard()].flat(), twinCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]]];
+const TABS = [['draw', 'القرعة', drawTab], ['sheets', 'الكشوف والطباعة', sheetsTab], ['results', 'النتائج', resultsTab], ['data', 'سجل المشاركين', dataTab], ['keep', 'الحفظ والمزامنة', () => [...[linkCard()].flat(), twinCard(), appCard(iconLink, shareText, !nameOnly()), staffCard(), crossCard(), freshNote(true), backup(), trials()]]];
 let page = 'home';
 function go(c) { if (!hasComps() || !inScope(c)) return toast(NOTSEEN, true); page = ''; comp = c; stage = 'main'; ui.search = ''; render(); scrollTo(0, 0); }
 // ---------- المالية: for the admin login only. Staff do not get the prizes, the page or the key.
@@ -2107,7 +2117,7 @@ function shutHere(e) {
 }
 const moneyPage = () => me.view || me.team ? prizesView(DATA.prizes || [], prizeWinners) : financeView({ prizes: DATA.finance, purse, site: prizeWinners, races: DATA.comps.map(c => [c.name, nice(c)]), names: () => new Map(DATA.comps.flatMap(c => c.rows.map(r => personOf(c, r.v))).filter(x => x.o || x.n).map(x => [x.o || x.n, x])), today, dateText, again: () => page === 'money' && render(), link: () => visit('keep') },
   { print, pdfFile, preview, download, lib, office, results: prizeResults, XLSX, year: YEAR });
-const PAGES = { home: ['اللوحة الرئيسية', () => easy() ? easyPage() : homePage()], names: ['كشوف الأسماء', () => namesPage()], approve: ['اعتماد النتائج', () => approvePage()], stats: ['إحصائيات المهرجان', () => statsPage()], look: ['معاينة الطيور', () => lookPage()], enter: ['رصد النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], shifts: ['سجل تحركات القرعة', () => shiftsPage()], review: ['تدقيق البيانات', () => reviewPage()], teams: ['الفرق المشاركة', () => teamsPage()], person: ['كشف شخص أو فريق', () => personPage()], boxes: ['ملصقات الصناديق', () => boxesView({ names: DATA.boxes, edits: sealed.boxes, linked: joined(), link: () => visit('keep'), keep: async (id, x) => { await saveSealed(s => { s.boxes = { ...s.boxes, [id]: { ...x, at: new Date().toISOString(), by: me.name } }; }); render(); } }, () => page === 'boxes' && render(), { picture, print, pdf, preview, waButton, download, lib, office, XLSX })], money: ['مالية الجوائز', () => moneyPage()], staff: ['سجل عمل الموظفين', () => staffPage()], users: ['المستخدمون', () => usersPage()], keep: ['الحفظ والمزامنة', () => [h('div', { class: 'head' }, h('h1', {}, 'الحفظ والمزامنة')), ...[linkCard()].flat(), twinCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]] };
+const PAGES = { home: ['اللوحة الرئيسية', () => easy() ? easyPage() : homePage()], names: ['كشوف الأسماء', () => namesPage()], approve: ['اعتماد النتائج', () => approvePage()], stats: ['إحصائيات المهرجان', () => statsPage()], look: ['معاينة الطيور', () => lookPage()], enter: ['رصد النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], shifts: ['سجل تحركات القرعة', () => shiftsPage()], review: ['تدقيق البيانات', () => reviewPage()], teams: ['الفرق المشاركة', () => teamsPage()], person: ['كشف شخص أو فريق', () => personPage()], boxes: ['ملصقات الصناديق', () => boxesView({ names: DATA.boxes, edits: sealed.boxes, linked: joined(), link: () => visit('keep'), keep: async (id, x) => { await saveSealed(s => { s.boxes = { ...s.boxes, [id]: { ...x, at: new Date().toISOString(), by: me.name } }; }); render(); } }, () => page === 'boxes' && render(), { picture, print, pdf, preview, waButton, download, lib, office, XLSX })], money: ['مالية الجوائز', () => moneyPage()], staff: ['سجل عمل الموظفين', () => staffPage()], users: ['المستخدمون', () => usersPage()], keep: ['الحفظ والمزامنة', () => [h('div', { class: 'head' }, h('h1', {}, 'الحفظ والمزامنة')), ...[linkCard()].flat(), twinCard(), appCard(iconLink, shareText, !nameOnly()), staffCard(), crossCard(), freshNote(true), backup(), trials()]] };
 const MENU = [['نظرة عامة', ['home', 'stats', 'person']], ['عمليات اليوم', ['enter', 'approve', 'names', 'look', 'day', 'kass']], ['تنظيم المهرجان', ['plan', 'shifts', 'moves', 'teams', 'boxes']], ['الإدارة والمتابعة', ['review', 'money', 'staff', 'users', 'keep']]];
 // What changing a page is called in an account of the team. The pages that stand here without a name are only looked at.
 const NEEDS = { enter: 'results', plan: 'plan', shifts: '', look: 'look', moves: '', teams: 'teams', boxes: 'boxes' };
@@ -2207,7 +2217,7 @@ function render() {
     back(''),
     h('div', { class: 'head' }, h('h1', {}, nice(comp)), h('div', { class: 'stats' }, [[comp.kind === 'saluki' ? 'سلوقي' : 'طير', comp.rows.length], fees && ['منها رسوم', fees], ['مالك وفريق', owners], ['القرعة', d ? d.approved ? 'معتمدة' : 'منفذة' : 'لم تُعمل']].filter(Boolean).map(([t, v]) => h('div', {}, h('b', {}, v), h('span', {}, t))))),
     comp.kind === 'hadad' && sees('look') && h('div', { class: 'row look-open' }, button(`طيور تحتاج معاينة (${lookLists().rows.length})`, () => visit('look'), 'btn gold')),
-    h('div', { class: 'tabs', role: 'tablist' }, tabsNow().map(([k, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tabName), onclick: () => { tabName = k; render(); } }, t))),
+    h('div', { class: 'tabs', role: 'tablist' }, tabsNow().map(([k, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tabName), onclick: () => turn(() => { tabName = k; render(); }, between(tabsNow().map(x => x[0]), tabName, k)) }, t))),
     ...drawChoice(comp.name) || [], ...TABS.find(([k]) => k === tabName)[2](),
   ].filter(Boolean));
   dress('comp');
@@ -2239,7 +2249,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261231e').href, onload: ok, onerror: no })));
+  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20261231e`).href, onload: ok, onerror: no })))));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney(); if (me.team) guard(shutHere, me.view ? HINT : NOTMINE); else if (me.view) guard(); if (!inScope(comp)) comp = DATA.comps.find(inScope) || comp;
@@ -2251,11 +2261,11 @@ async function open(data) {
     h('div', { class: 'phone' }, back('on-phone'), h('label', {}, h('span', { class: 'sr' }, 'المسابقة'), h('select', { onchange: e => PAGES[e.target.value] ? visit(e.target.value) : go(DATA.comps.find(c => c.name === e.target.value)) }, menu().map(([t, list]) => h('optgroup', { label: t }, list.map(k => h('option', { value: k }, PAGES[k][0])))), h('optgroup', { label: 'المسابقات' }, DATA.comps.filter(c => inScope(c) && hasComps()).map(c => h('option', { value: c.name }, `${nice(c)} (${c.rows.length})`)))))),
     h('nav', { 'aria-label': 'المسابقات' }, menu().map(([t, list]) => [h('h2', {}, t), list.map(k => h('button', { type: 'button', class: 'daily', 'data-c': k, onclick: () => visit(k) }, icon(k), h('span', {}, PAGES[k][0])))]), sections.filter(([, k]) => hasComps() && DATA.comps.some(c => c.kind === k && inScope(c))).map(([t, k]) => [h('h2', {}, t), DATA.comps.filter(c => c.kind === k).map(c => h('button', { type: 'button', 'data-c': c.name, onclick: () => go(c) }, h('span', {}, k === 'dawo' ? called(c.name).replace('دعو ', '') : k === 'saluki' ? c.name.replace('السلوقي ', '') : c.name), h('i', {}, c.rows.length)))])), view);
   document.documentElement.classList.toggle('easy', easy());
-  dock = h('div', { class: 'dock', role: 'navigation', 'aria-label': 'اختصارات' }, easy() ? [['home', 'اليوم'], ['names', 'الكشوف'], ['look', 'المعاينة'], ['keep', 'الحفظ']].filter(([k]) => sees(k)).map(([k, t]) => h('button', { type: 'button', 'data-p': k, ...(k === 'keep' ? { 'data-work': 'الحفظ والمزامنة' } : {}), onclick: () => visit(k) }, icon(k), h('span', {}, t), k === 'keep' && h('i', { hidden: true }))) : [['home', 'الرئيسية'], ['enter', 'النتائج'], ['find', 'بحث'], ['day', 'التقرير'], ['kass', 'الكأس'], ['keep', 'إرسال']].filter(([k]) => k === 'find' || sees(k)).map(([k, t]) => h('button', { type: 'button', ...(k === 'find' ? {} : { 'data-p': k }), ...(k === 'keep' ? { 'data-work': 'الحفظ والمزامنة' } : {}), onclick: () => k === 'find' ? finder() : visit(k) }, icon(k), h('span', {}, t), k === 'keep' && h('i', { hidden: true }))));
+  dock = h('div', { class: 'dock', role: 'navigation', 'aria-label': 'اختصارات' }, easy() ? [['home', 'اليوم'], ['names', 'الكشوف'], ['look', 'المعاينة'], ['keep', 'الحفظ']].filter(([k]) => sees(k)).map(([k, t]) => h('button', { type: 'button', 'data-p': k, ...(k === 'keep' ? { 'data-work': 'الحفظ والمزامنة' } : {}), onclick: () => turn(() => visit(k), between([...dock.querySelectorAll('[data-p]')].map(b => b.dataset.p), page, k)) }, icon(k), h('span', {}, t), k === 'keep' && h('i', { hidden: true }))) : [['home', 'الرئيسية'], ['enter', 'النتائج'], ['find', 'بحث'], ['day', 'التقرير'], ['kass', 'الكأس'], ['keep', 'إرسال']].filter(([k]) => k === 'find' || sees(k)).map(([k, t]) => h('button', { type: 'button', ...(k === 'find' ? {} : { 'data-p': k }), ...(k === 'keep' ? { 'data-work': 'الحفظ والمزامنة' } : {}), onclick: () => k === 'find' ? finder() : turn(() => visit(k), between([...dock.querySelectorAll('[data-p]')].map(b => b.dataset.p), page, k)) }, icon(k), h('span', {}, t), k === 'keep' && h('i', { hidden: true }))));
   const up = back('stay'); root.append(dock, up); document.body.replaceChildren(root); const far = () => { up.hidden = page === 'home' || scrollY < 170; }; addEventListener('scroll', far, { passive: true }); far();
   const signal = () => { root.querySelector('.top').classList.toggle('off', !navigator.onLine); root.querySelector('.top .up').textContent = me.view ? 'للعرض فقط' : navigator.onLine ? `آخر تحديث ${DATA.updated}` : 'بدون إنترنت، شغلك ينحفظ'; };
   hearReader(); addEventListener('online', signal); addEventListener('offline', signal); signal();
   navigator.storage?.persist?.().catch(() => {}); navigator.serviceWorker?.register(url('sw.js'), { updateViaCache: 'none' }).catch(e => console.warn(e));
   addEventListener('storage', async e => { if (e.key !== STORE && e.key !== SEALED) return; saved = latest(); if (e.key === SEALED && !lost.sealed) { await loadSealed(); setUp(); } if (!document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input'))) render(); });
-  addEventListener('popstate', onBack); root.append(h('footer', {}, versionLine())); comeBack(); render(); startSync(); check(true);
+  addEventListener('popstate', onBack); root.append(h('footer', {}, versionLine())); comeBack(); render(); shell(root, view, { refresh: pulled, makeLink: iconLink }); startSync(); check(true);
 }
