@@ -86,8 +86,8 @@ export function whole(given, some = false) {
 // Ready choices. Each is only a start: admin changes any of it, for any account, at any time.
 const see = (...l) => l.map(k => `p:${k}`), ALL = see(...MENUS.map(x => x[0]).filter(k => k !== 'money')), race = kind => [...see('stats', 'person', 'enter', 'day', 'plan', 'draw', 'sheets'), 'results', 'print', kind];
 export const KINDS = [['الإدارة العليا، عرض القوائم بدون المالية', [...ALL, 'print']], ['الإعلام، عرض فقط', see('stats', 'enter', 'day', 'kass', 'plan', 'draw')], ['المحاسب', [...see('money', 'enter', 'person'), 'print']], ['التجهيزات والطباعة', [...see('day', 'kass', 'plan', 'boxes', 'draw', 'sheets'), 'print']], ['رصد هدد التحدي، بمراجعة admin', [...see('enter', 'names', 'look'), 'results', 'look', 'hadad', 'wait', 'swap']], ['رصد الطلع', race('tala')], ['رصد الدعو', race('dawo')], ['معاينة الطيور', [...see('look', 'draw', 'sheets'), 'look', 'print', 'hadad']], ['بيانات المشاركين والفرق', [...see('stats', 'person', 'teams', 'draw', 'sheets', 'data'), 'teams', 'data', 'print']]];
-// The accounts asked for on 1 January 2027, made with one button while there are none.
-export const FIRST = [['هدد التحدي', 4], ['مدير المهرجان', 0], ['نائب مدير المهرجان', 0], ['رئيس اللجنة', 0], ['اللجنة الإعلامية', 1], ['المحاسب', 2], ['التجهيزات', 3], ['الطلع', 5]].map(([t, i]) => [t, KINDS[i][1]]);
+// The accounts asked for on 1 January 2027, made with one button while there are none. Each carries the name of its office. One that has a viewing account from before is not made twice (users.js).
+export const FIRST = [['هدد التحدي', 4], ['هدد التحدي 02', 4], ['رئيس الجمعية', 0], ['مدير المهرجان', 0], ['نائب مدير المهرجان', 0], ['رئيس اللجنة الإدارية والمالية', 0], ['اللجنة الإعلامية', 1], ['المحاسب', 2], ['التجهيزات', 3], ['الطلع', 5]].map(([t, i]) => [t, KINDS[i][1]]);
 export const USER = /^marmi\d{2,3}$/;
 const latin = s => String(s ?? '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 export const userOf = s => latin(s).toLowerCase().replace(/\s/g, '');
@@ -103,8 +103,8 @@ export async function keysOf(user, password) {
 // ---------- the server
 const HOST = 'https://marmi.live';
 export class Gone extends Error {}
-export async function call(path, { key, body, method = body ? 'POST' : 'GET' } = {}) {
-  let r; try { r = await fetch(HOST + path, { method, cache: 'no-store', signal: AbortSignal.timeout(20000), headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(key ? { authorization: `Bearer ${key}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }); } catch { throw new Error('تعذر الوصول للسيرفر. تأكد من الإنترنت وجرب مرة ثانية'); }
+export async function call(path, { key, body, method = body ? 'POST' : 'GET', headers = {} } = {}) {
+  let r; try { r = await fetch(HOST + path, { method, cache: 'no-store', signal: AbortSignal.timeout(20000), headers: { ...headers, ...(body ? { 'content-type': 'application/json' } : {}), ...(key ? { authorization: `Bearer ${key}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }); } catch { throw new Error('تعذر الوصول للسيرفر. تأكد من الإنترنت وجرب مرة ثانية'); }
   const x = await r.json().catch(() => ({})); if (r.ok) return x; if (r.status === 401 && x.gone) throw new Gone(x.error); throw Object.assign(new Error(x.error || 'السيرفر ما رد، جرب مرة ثانية'), { status: r.status });
 }
 // The shared copy of the work, read and written like the private repository (sync.js). An unchanged copy is not sent again.

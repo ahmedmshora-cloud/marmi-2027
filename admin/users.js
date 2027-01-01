@@ -1,6 +1,6 @@
 // «المستخدمون»: admin adds the people of the team, gives each his work, and resets or stops an account. Every password is made here, shown once, and kept nowhere.
-import { h, toast, ask, button, when, plural } from './ui.js?v=20270101b';
-import { MENUS, ONLY, KINDS, FIRST, writes, deep, narrow, call, newPassword, keysOf, shut, unshut } from './crew.js?v=20270101b';
+import { h, toast, ask, button, when, plural } from './ui.js?v=20270101d';
+import { MENUS, ONLY, KINDS, FIRST, writes, deep, narrow, call, newPassword, keysOf, shut, unshut } from './crew.js?v=20270101d';
 
 let users = null, bad = '', fresh = [], asking = false;
 const people = n => plural(n, 'مستخدم واحد', 'مستخدمين', 'مستخدمين', 'مستخدم');
@@ -47,7 +47,9 @@ export function usersView(o) {
     } }, h('h2', {}, 'تعديل ', h('bdi', {}, u.user)), h('label', { class: 'field' }, 'الاسم', title, h('small', {}, 'الاسم اللي يظهر في سجل عمل الموظفين.')), jobs.box, say, h('div', { class: 'row end' }, ok, h('button', { type: 'button', class: 'btn ghost', onclick: () => d.close() }, 'إلغاء'))));
     d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
   }
-  const first = async () => { const taken = new Set(), out = []; for (const [t, may] of FIRST) out.push(await made(nextUser(taken), t, may, true)); await put(out.map(x => x.send)); fresh = out.map(x => x.show); toast(`تم إنشاء ${people(out.length)}`); o.again(); };
+  // Who already opens with a viewing account of the published file has his own, and is told of instead of being made again.
+  const had = o.viewers || [], start = FIRST.filter(([t]) => !had.includes(t) && !(users || []).some(u => u.title === t));
+  const first = async () => { const taken = new Set(users.map(u => u.user)), out = []; for (const [t, may] of start) out.push(await made(nextUser(taken), t, may, true)); await put(out.map(x => x.send)); fresh = [...out.map(x => x.show), ...fresh]; toast(`تم إنشاء ${people(out.length)}`); o.again(); };
   async function reset(u) {
     if (!await ask({ title: `كلمة مرور جديدة لحساب ${u.title}`, body: ['كلمة المرور القديمة تتوقف، ويطلع الحساب من كل الأجهزة.', 'النتائج والتعديلات اللي سجلها تبقى مثل ما هي.'], yes: 'إعادة التعيين' })) return;
     const x = await made(u.user, u.title, u.may); await put([x.send]); fresh = [x.show, ...fresh.filter(y => y.user !== u.user)]; o.again(); scrollTo(0, 0);
@@ -63,7 +65,9 @@ export function usersView(o) {
     fresh.length > 0 && h('section', { class: 'card made' }, h('h2', {}, `بيانات الدخول الجديدة (${fresh.length})`), h('p', { class: 'note' }, 'كلمات المرور تظهر الآن فقط. أرسلها أو نزلها قبل ما تقفل الصفحة، ولو ضاعت اعمل كلمة مرور جديدة.'),
       h('div', { class: 'row' }, button('تنزيل إكسل', () => o.sheet(fresh.map(x => [x.title, workText(x.may), x.user, x.password])), 'btn gold'), button('تم، إخفاء كلمات المرور', () => { fresh = []; o.again(); }, 'btn ghost')),
       h('ul', { class: 'log crew' }, fresh.map(x => h('li', {}, h('div', {}, h('b', {}, x.title), h('p', { class: 'pass' }, h('bdi', { dir: 'ltr' }, x.user), h('bdi', { dir: 'ltr' }, x.password))), button('إرسال', () => o.share(message(x)), 'btn small'))))),
-    users && !users.length && h('section', { class: 'card empty' }, h('p', {}, 'ما في مستخدمين بعد. اضغط «إضافة مستخدمين» والصق أسماء الفريق، أو ابدأ بالحسابات اللي طلبتها. كل الصلاحيات تتغير بعدين من «تعديل».'), h('ul', { class: 'log crew' }, FIRST.map(([t, may]) => h('li', {}, h('b', {}, t), h('small', {}, workText(may))))), h('div', { class: 'row' }, button(`إنشاء هذه الحسابات (${FIRST.length})`, first, 'btn gold big'))),
+    users && !users.length && h('section', { class: 'card empty' }, h('p', {}, 'ما في مستخدمين بعد. اضغط «إضافة مستخدمين» والصق أسماء الفريق، أو ابدأ بالحسابات اللي طلبتها. كل الصلاحيات تتغير بعدين من «تعديل».'), h('ul', { class: 'log crew' }, start.map(([t, may]) => h('li', {}, h('b', {}, t), h('small', {}, workText(may))))), h('div', { class: 'row' }, button(`إنشاء هذه الحسابات (${start.length})`, first, 'btn gold big'))),
+    users?.length > 0 && start.length > 0 && h('details', { class: 'card' }, h('summary', {}, `حسابات جاهزة ما انعملت بعد (${start.length})`), h('ul', { class: 'log crew' }, start.map(([t, may]) => h('li', {}, h('b', {}, t), h('small', {}, workText(may))))), h('div', { class: 'row' }, button(`إنشاء هذه الحسابات (${start.length})`, first, 'btn gold'))),
+    users && had.length > 0 && h('section', { class: 'card' }, h('p', { class: 'note' }, `لهم حسابات عرض شغالة من قبل: ${had.join('، ')}. يدخلوا بنفس الاسم وكلمة المرور، فما تحتاج تنشئها.`)),
     users?.length > 0 && h('section', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, `${people(on.length)}، متصل الآن ${now.length}`), button('تحديث', load, 'btn ghost small')),
       h('ul', { class: 'log crew' }, users.map(u => h('li', { class: u.off ? 'off' : '' }, h('div', {}, h('b', {}, u.title), ' ', h('bdi', { dir: 'ltr', class: 'muted' }, u.user), h('p', {}, workText(u.may)), h('small', { class: seenText(u) === 'متصل الآن' ? 'on' : '' }, seenText(u), !u.off && u.devices > 1 ? `، على ${plural(u.devices, 'جهاز', 'جهازين', 'أجهزة', 'جهاز')}` : '')),
         h('div', { class: 'row' }, button('تعديل', () => edit(u), 'btn ghost small'), button('كلمة مرور جديدة', () => reset(u), 'btn ghost small'), button(u.off ? 'تشغيل' : 'إيقاف', () => stop(u), 'btn ghost small'))))))].filter(Boolean);
