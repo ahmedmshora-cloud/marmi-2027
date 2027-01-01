@@ -1,7 +1,7 @@
 // Keeps the admin devices equal: joins what each device changed, and stores the encrypted result in a private GitHub repository.
 export const SPACE = { owner: 'ahmedmshora-cloud', repo: 'marmi-sync', file: 'admin.json' };
 
-import { moveTurn, numberOf, saidOf } from './outcome.js?v=20270101e';
+import { moveTurn, numberOf, saidOf, regrouped, birdOf } from './outcome.js?v=20270101f';
 
 // ---------- the draw belongs to admin
 // A page left open on an older version can still send a bird moved by a staff account. A move made after the lock is undone wherever work is joined, the latest first; older ones stay, and so do trades where results are entered.
@@ -18,7 +18,7 @@ export function onlyAdmin(doc, since = LOCKED) {
 
 // ---------- what admin approved is closed
 // A change written without internet can arrive after the approval. The approved result stays as it is, and admin finds what came late in `acts`.
-export const LATE = 'بعد الاعتماد';
+export const LATE = 'بعد الاعتماد', AGAIN = 'إعادة';
 const note = (late, x) => { if (!late.some(z => z.slot === x.slot && z.k === x.k && z.at === x.at)) late.push({ ...x, col: LATE }); };
 // The trades one side made with a bird whose result the other side approved meanwhile go back, and every trade after that touched the same birds.
 export function inTime(base, one, other, late) {
@@ -38,6 +38,15 @@ export function inTime(base, one, other, late) {
     if (groups) out.draws[slot] = same(groups, base.draws[slot]?.groups) ? base.draws[slot] : { ...out.draws[slot], groups };
   }
   return drop.size ? { ...out, shifts: one.shifts.filter(x => !drop.has(x)) } : one;
+}
+
+// A repeat that ran in its group stays there, when another device had moved it to a later one without knowing.
+function ranThere(doc, sides, late) {
+  const ran = m => !!m && !!(m.s || m.t || m.w);
+  for (const [slot, r] of Object.entries(doc.results)) for (const [k, m] of Object.entries(r.marks || {})) {
+    if (!m.to || ran(r.marks[`${birdOf(k)}@${m.to}`])) continue; const was = sides.map(z => z.results[slot]?.marks?.[k]).find(x => x?.to && x.to !== m.to && x.s === m.s && ran(r.marks[`${birdOf(k)}@${x.to}`])); if (!was) continue;
+    r.marks[k] = { ...m, to: was.to, at: was.at }; const act = [...sides.flatMap(z => z.acts || [])].filter(x => x.slot === slot && x.k === k && x.col === AGAIN && x.at >= (m.at || '')).sort((a, b) => a.at < b.at ? -1 : 1)[0]; if (act) note(late, { at: act.at, by: act.by, slot, k, from: '', to: `نقل الإعادة للمجموعة ${m.to} ما انحفظ، لأن نتيجتها مسجلة في المجموعة ${was.to}` });
+  }
 }
 
 // ---------- joining two devices
@@ -68,6 +77,8 @@ function three(base, mine, theirs, path, clash) {
     if (Array.isArray(mine) && Array.isArray(theirs)) return lists(Array.isArray(base) ? base : [], mine, theirs, path, clash);
     if (isMap(mine) && isMap(theirs)) { const out = {}; for (const k of new Set([...Object.keys(mine), ...Object.keys(theirs)])) { const v = three(isMap(base) ? base[k] : undefined, mine[k], theirs[k], [...path, k], clash); if (v !== undefined) out[k] = v; } return out; }
   }
+  // The group of a repeat may be given after the approval, so it is joined apart from the result itself: the newest group, and the result waits only if it did on both sides or was opened again.
+  if (path[0] === 'results' && path[2] === 'marks' && path.length === 4 && regrouped(mine, theirs)) { const { q, ...m } = (theirs.at || '') > (mine.at || '') ? theirs : mine, held = base && !base.q ? mine.q || theirs.q : mine.q && theirs.q; return held ? { ...m, q: held } : m; }
   // A result that admin approved does not give way to a change, or a removal, that had not heard of it.
   if (path[0] === 'results' && path[2] === 'marks' && path.length === 4 && (!base || base.q)) { const won = [mine, theirs].find(m => m && !m.q), lost = won === mine ? theirs : mine; if (won && (!lost || lost.q)) { const q = lost?.q || base?.q; if (saidOf(won) !== saidOf(lost)) note(clash.late, { at: q.at, by: q.by, slot: path[1], k: path[3], from: saidOf(won), to: saidOf(lost) }); return won; } }
   // Changed on one device and removed on the other: the changed one stays.
@@ -102,6 +113,7 @@ export function join(base, mine, theirs) {
   // A device on an older version does not know a newer list, so what it leaves out is unchanged, not removed.
   const clash = [], late = clash.late = [], m = full(mine), b = full(base), t = full({ ...Object.fromEntries(Object.keys(EMPTY).filter(k => base?.[k] !== undefined && theirs?.[k] === undefined).map(k => [k, structuredClone(base[k])])), ...theirs }), w = {}; for (const k of ['results', 'data', 'fresh']) w[k] = [m.wiped[k], t.wiped[k]].filter(Boolean).sort().at(-1) || ''; const [B, M0, T0] = [b, m, t].map(x => forget(onlyAdmin(x), w, b)), M = inTime(B, M0, T0, late), T = inTime(B, T0, M0, late), out = {};
   for (const k of Object.keys(EMPTY)) out[k] = three(B[k], M[k], T[k], [k], clash) ?? structuredClone(EMPTY[k]);
+  ranThere(out, [M, T, B], late);
   for (const x of late) if (!out.acts.some(z => idOf(z) === idOf(x))) out.acts.push(x); if (late.length) out.acts.sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
   return { doc: out, clash };
 }
