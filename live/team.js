@@ -5,7 +5,7 @@ import { MAY, writes, narrow, mayRead, mayWrite } from '../admin/crew.js';
 const JSON_HEAD = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization', 'access-control-max-age': '86400' };
 const say = (x, status = 200) => new Response(JSON.stringify(x), { status, headers: JSON_HEAD });
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''), sha = async s => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
-const USER = /^marmi\d{2,3}$/, MARK = /^[0-9a-f]{64}$/, PART = /^(race|set|edits|acts|open):\w{1,12}$|^(edits|teams|boxes|acts|base)$/, QUARTER = 15 * 60e3, LASTS = 14 * 864e5, KEPT = 300;
+const USER = /^marmi\d{2,3}$/, MARK = /^[0-9a-f]{64}$/, PART = /^(race|set|edits|fixes|swaps|acts|open):\w{1,12}$|^(edits|teams|boxes|acts|base)$/, QUARTER = 15 * 60e3, LASTS = 14 * 864e5, KEPT = 300;
 const sealed = (x, most) => typeof x?.iv === 'string' && typeof x.box === 'string' && x.iv.length < 40 && x.box.length < most, bare = x => ({ iv: x.iv, box: x.box });
 const keyOf = r => (r.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
 class Bad extends Error {}
