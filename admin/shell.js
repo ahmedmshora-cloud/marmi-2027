@@ -94,8 +94,8 @@ async function steps(makeLink) {
   document.body.append(d); d.showModal();
 }
 // On the page of saving and syncing. A laptop gives the link for the phone; a phone gives the steps.
-export const appCard = (makeLink, share, key = true) => !alone && h('section', { class: 'card' }, h('h2', {}, 'التطبيق على الجوال'), h('p', {}, IOS || DROID ? 'الموقع يفتح من أيقونة على شاشة جوالك، بشاشة كاملة.' : key ? 'افتح التطبيق على جوالك والصق هذا الرابط في خانة التفعيل. الرابط لك وحدك، لا ترسله لأحد.' : 'افتح الرابط على جوالك وادخل بنفس اسمك وكلمة مرورك، ومن هنا أضفه للشاشة الرئيسية.'),
-  h('div', { class: 'row', 'data-free': '' }, IOS || DROID ? button('إضافة للشاشة الرئيسية', () => steps(makeLink), 'btn gold big') : button(key ? 'رابط تفعيل التطبيق' : 'رابط التطبيق', async () => share(await makeLink()), 'btn ghost')));
+export const appCard = (makeLink, share, key = true) => !alone && h('section', { class: 'card' }, h('h2', {}, 'التطبيق على الجوال'), h('p', {}, IOS || DROID ? 'الموقع يفتح من أيقونة على شاشة جوالك، بشاشة كاملة.' : key ? 'افتح التطبيق على جوالك والصق هذا الرابط في خانة التفعيل. الرابط لك وحدك، لا ترسله لأحد.' : 'افتح عنوان الموقع على جوالك وادخل بنفس اسمك وكلمة مرورك، ومن هنا أضفه للشاشة الرئيسية.'),
+  h('div', { class: 'row', 'data-free': '' }, IOS || DROID ? button('إضافة للشاشة الرئيسية', () => steps(makeLink), 'btn gold big') : button(key ? 'رابط تفعيل التطبيق' : 'إرسال عنوان الموقع', async () => share(await makeLink()), 'btn ghost')));
 function offer(root, makeLink) {
   let seen = '1'; try { seen = localStorage.getItem(OFFER); } catch { /* a private window */ } if (alone || seen || !IOS && !DROID) return;
   const leave = () => { x.remove(); try { localStorage.setItem(OFFER, '1'); } catch { /* asks again next time */ } };
