@@ -1,6 +1,6 @@
 // The repeats of هدد التحدي: every bird that runs again, the day and group it was given, and the groups that are left. A repeat is a result «يعاد» on the bird's turn; the group given to it stands in the same result (`to`, outcome.js).
-import { h, plural, groupsText, fold, button, pick } from './ui.js?v=20270101g';
-import { birdOf, runs, did, STATUS, tally } from './outcome.js?v=20270101g';
+import { h, plural, groupsText, fold, button, pick } from './ui.js?v=20270101h';
+import { birdOf, runs, did, STATUS, tally } from './outcome.js?v=20270101h';
 
 export const repeatsText = n => plural(n, 'إعادة', 'إعادتان', 'إعادات', 'إعادة');
 // One entry for each repeat. `none`: no group yet, `set`: it has one and did not run, `done`: it ran. A bird that was absent from its repeat is still owed one: it stands once, under the turn it missed.
@@ -18,10 +18,10 @@ export const countOf = l => { const n = s => l.filter(x => x.state === s).length
 // `site`: groups, marks, rows, numbers(g), dayOf(n), period(n), now, dateText, dayStrip, chip(r), name(r), can (may give a group), give(x, n), again(), head.
 export function againView(ui, site) {
   const { groups, marks } = site, list = repeatsOf(groups, marks), c = countOf(list), set = x => { Object.assign(ui, x); site.again(); };
-  const info = groups.map((g, i) => { const n = i + 1, day = site.dayOf(n), t = tally(g, marks); return { n, g, day, own: g.filter(k => !k.includes('@')).length, again: list.filter(x => x.to === n && x.state === 'set').length, over: !!day && (day < site.now || !t.blank) }; }), left = info.filter(x => x.day && !x.over), days = [...new Set(info.map(x => x.day).filter(Boolean))].sort(), openDays = new Set(left.map(x => x.day));
+  const info = groups.map((g, i) => { const n = i + 1, day = site.dayOf(n), t = tally(g, marks); return { n, g, day, again: list.filter(x => x.to === n && x.state === 'set').length, over: !!day && (day < site.now || !t.blank) }; }), left = info.filter(x => x.day && !x.over), days = [...new Set(info.map(x => x.day).filter(Boolean))].sort(), openDays = new Set(left.map(x => x.day));
   const numOf = (k, n) => String(site.numbers(groups[n - 1])[groups[n - 1].indexOf(k)]).split(' ')[0], place = (k, n) => `المجموعة ${n}، الترتيب ${numOf(k, n)}${site.dayOf(n) ? ` · ${site.dateText(site.dayOf(n)).replace(/ \d{4}$/, '')}` : ''}`;
   const strip = (day, turn) => site.dayStrip(days, day, turn, d => openDays.has(d) ? '' : 'off', d => openDays.has(d) ? (n => n ? repeatsText(n) : 'فاضي')(left.filter(x => x.day === d).reduce((a, x) => a + x.again, 0)) : 'انتهى');
-  const line = (x, more) => h(more.onclick ? 'button' : 'div', { ...(more.onclick ? { type: 'button', 'aria-pressed': String(!!more.on) } : {}), class: `rp-group${x.over ? ' over' : ''}`, 'data-n': x.n, ...(more.onclick ? { onclick: more.onclick } : {}) }, h('i', {}, x.n), h('span', {}, h('b', {}, `المجموعة ${x.n}`), h('small', {}, [site.period(x.n), plural(x.own, 'طير واحد', 'طيران', 'طيور', 'طير')].filter(Boolean).join(' · '))), h('em', {}, x.over ? 'انتهت' : x.again ? repeatsText(x.again) : 'بدون إعادات'));
+  const line = (x, more) => h(more.onclick ? 'button' : 'div', { ...(more.onclick ? { type: 'button', 'aria-pressed': String(!!more.on) } : {}), class: `rp-group${x.over ? ' over' : ''}`, 'data-n': x.n, ...(more.onclick ? { onclick: more.onclick } : {}) }, h('i', {}, x.n), h('span', {}, h('b', {}, `المجموعة ${x.n}`), h('small', {}, [site.period(x.n), plural(x.g.length, 'طير واحد', 'طيران', 'طيور', 'طير')].filter(Boolean).join(' · '))), h('em', {}, x.over ? 'انتهت' : x.again ? repeatsText(x.again) : 'بدون إعادات'));
   const head = (t, p) => h('div', { class: 'ez-head' }, h('small', {}, site.head), h('h1', {}, t), h('p', {}, p)), back = button('رجوع للإعادات', () => set({ pick: '', view: '', n: 0 }), 'btn ghost');
   const who = (x, tag) => { const r = site.rows.get(birdOf(x.k)); return [h('div', { class: 'row between' }, h('h3', {}, site.name(r)), tag), h('bdi', { dir: 'ltr', class: 'chip' }, site.chip(r))]; };
 

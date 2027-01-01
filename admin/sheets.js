@@ -336,16 +336,17 @@ export function tafTail(kind, o, low, side) {
     y += 36 + gap; section(p, right - W + EDGE, y, W - EDGE * 2, 25, 'ملاحظات اللجنة'); p.cell(right - W, y + 26, W, notes, '');
   } };
 }
-export const countText = (noun, g) => { const again = g.rows.filter(r => r.again).length; return `${noun}: ${g.rows.length - again}${again ? ` + إعادة ${again}` : ''}`; };
+// The total counts every turn on the sheet, the repeats too, and then says how many of them are repeats.
+export const countText = (noun, g, unit = '') => { const again = g.rows.filter(r => r.again).length; return `${noun}: ${g.rows.length}${unit}${again ? `، منها ${again} إعادة` : ''}`; };
 // The number of birds stands in the footer of a هدد التحدي تفريغ sheet.
-export const totalOf = (kind, type, g, o) => special(kind, o) && !o.cols && !g.cols ? countText('المجموع', g) + (g.rows.some(r => r.again) ? '' : ' طير') : '';
-// What stands under the title: the number of birds, the repeats and, on a names sheet, every nationality.
+export const totalOf = (kind, type, g, o) => special(kind, o) && !o.cols && !g.cols ? countText('المجموع', g, ' طير') : '';
+// What stands under the title: the number of birds with the repeats, then every nationality on a names sheet, or how many of them are repeats on another. The footer always says the repeats.
 function factsOf(kind, type, g, o) {
   if (g.facts) return g.facts;
   if (o.cols || g.cols) return [];
-  const own = g.rows.filter(r => !r.again), nats = type === 'names' ? [...own.reduce((m, r) => r.nat ? m.set(r.nat, (m.get(r.nat) || 0) + 1) : m, new Map())].sort((a, b) => b[1] - a[1]) : [];
+  const again = g.rows.filter(r => r.again).length, nats = type === 'names' ? [...g.rows.reduce((m, r) => r.nat ? m.set(r.nat, (m.get(r.nat) || 0) + 1) : m, new Map())].sort((a, b) => b[1] - a[1]) : [];
   if (!g.badge && !nats.length) return [];
-  return [[own.length, kind === 'saluki' ? 'سلوقي' : 'طير'], ...(own.length < g.rows.length ? [[g.rows.length - own.length, 'إعادة']] : []), ...nats.map(([t, n]) => [n, t])];
+  return [[g.rows.length, kind === 'saluki' ? 'سلوقي' : 'طير'], ...(again && !nats.length ? [[again, 'منها إعادة']] : []), ...nats.map(([t, n]) => [n, t])];
 }
 export function sheetPages(kind, type, groups, o) {
   return groups.flatMap((g, at) => {
