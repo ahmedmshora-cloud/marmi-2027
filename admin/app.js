@@ -21,9 +21,9 @@ import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './s
 import { moveBird } from './move.js?v=20270101a';
 import { openPurse } from './purse.js?v=20270101a';
 import { financeView, leaveFinance } from './finance.js?v=20270101a';
-import { veilKeys, veilWork, lastCopy, leaveCopy } from './veil.js?v=20270101a';
+import { veilKeys, veilWork, lastCopy, leaveCopy, approved, secret, unveil, openParts } from './veil.js?v=20270101a';
 import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270101a';
-import { teamKeys, bossKeys, keysOf, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, userOf, call, desk, Gone } from './crew.js?v=20270101a';
+import { teamKeys, bossKeys, keysOf, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, envelopeOf as sealFor, userOf, call, desk, Gone } from './crew.js?v=20270101a';
 import { usersView, teamTitles } from './users.js?v=20270101a';
 import { shell, turn, between, appCard } from './shell.js?v=20270101a';
 import { figures, statsView, statsSheets } from './stats.js?v=20270101a';
@@ -106,8 +106,10 @@ async function unlockView(secret) {
   for (const u of file.users) if (who = await opened(key, u)) break;
   if (!who) return null;
   shared = await aes(who.w); const data = await opened(shared, file); if (!data) return null;
-  if (!me.view) apart('-view'); me = { name: who.title, staff: false, view: true }; return data;
+  await openPrizes(data, who.m); if (!me.view) apart('-view'); me = { name: who.title, staff: false, view: true }; return data;
 }
+// The prizes are a file of their own, for who was given the menu of money.
+async function openPrizes(data, key) { if (!key) return; const r = await fetch(url('admin/prizes.json'), { cache: 'no-cache' }).catch(() => null), x = r?.ok && await opened(await aes(key), await r.json()); if (x?.length) data.prizes = x; }
 export async function viewLogin(user, password) {
   const secret = `${clean(user)}\n${clean(password)}`, data = await unlockView(secret);
   if (!data) return false;
@@ -125,11 +127,19 @@ const inScope = c => !me.team || covers(me.may, c.kind);
 const sees = k => !me.team || ['home', 'keep'].includes(k) || me.may.includes(`p:${k === 'results' ? 'enter' : k}`);
 const keepIn = x => store(sessionStorage, SESSION, 'team:' + JSON.stringify(x));
 async function unlockTeam(x) {
-  const own = await unshut(x.wrap, x.box); if (!own) return null; const sees = !writes(x.may), r = await fetch(url(sees ? 'admin/view.json' : 'admin/team.json'), { cache: 'no-cache' }); if (!r.ok) return null;
-  shared = await aes(own.w); const data = await opened(shared, await r.json()); if (!data) return null;
+  const own = await unshut(x.wrap, x.box); if (!own) return null; const sees = !writes(x.may), take = async (f, key) => { const r = await fetch(url(f), { cache: 'no-cache' }); return r.ok ? opened(await aes(key), await r.json()) : null; };
+  let data; if (own.s) data = together(await Promise.all(Object.entries(own.s).map(([k, key]) => take(`admin/team-${k}.json`, key)))); else data = await take(sees ? 'admin/view.json' : 'admin/team.json', own.w);
+  if (!data) return null; await openPrizes(data, own.m); shared = await aes(own.k || own.w);
   if (!me.team) apart(`${sees ? '-view' : '-team'}-${x.user}`); me = { name: x.title, staff: !sees, ...(sees ? { view: true } : {}), team: true, user: x.user, may: x.may };
-  veil = own.veil ? { view: own.veil.view, mask: raw(own.veil.mask), post: x.token } : null; crew = { key: x.token, team: own.w }; return data;
+  veil = own.veil ? { view: own.veil.view, mask: raw(own.veil.mask), post: x.token } : null; crew = { key: x.token, team: own.s ? '' : own.w, s: own.s, b: own.b }; return data;
 }
+// The sections an account was given, as one festival again. In the order of the whole.
+function together(list) {
+  if (!list.length || list.some(x => !x)) return null; const all = k => list.flatMap(x => x[k] || []), comps = list.flatMap(x => x.comps.map((c, i) => [x.order[i], c])).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  return { ...list[0], comps, draws: Object.assign({}, ...list.map(x => x.draws)), transfers: all('transfers'), struck: all('struck'), teams: [...new Map(all('teams').map(t => [t.t, t])).values()] };
+}
+// The key of a part, as far as this device holds it.
+const keyOfPart = part => { const [what, kind] = part.split(':'); return crew.team ? partKey(crew.team, part) : kind ? crew.s?.[kind] : what === 'boxes' ? crew.b : ''; };
 // Returns '' when the account opened, or what to tell.
 export async function teamLogin(name, password) {
   const user = userOf(name), k = await keysOf(user, password); let x; try { x = await call('/api/team/login', { body: { user, proof: k.proof, device: innerWidth < 760 ? 'phone' : 'computer' } }); } catch (e) { return e.message; }
@@ -140,8 +150,10 @@ async function resumeTeam(text) {
   let x = JSON.parse(text); try { x = { ...x, ...await call('/api/team/me', { key: x.token }) }; } catch (e) { if (e instanceof Gone) { store(sessionStorage, SESSION, null); return null; } }
   const data = await unlockTeam(x); if (data) keepIn(x); return data;
 }
-// Stopped, or given a new password: the page closes. What was not sent yet stays on the device, and goes out when the same account comes back.
-function signedOut() { store(sessionStorage, SESSION, null); store(sessionStorage, 'marmi-gone', '1'); location.reload(); }
+// Stopped, or given a new password: the page closes, and what the site kept on the device is removed. Only what was not sent yet stays, sealed, and goes out when the same account comes back.
+function signedOut() {
+  if (!lost.saved && !lost.sealed && !pending().length) for (const k of [STORE, SEALED, BASE, HUB, CLASH, TRASH, BEFORE, BIN]) store(localStorage, k, null); store(sessionStorage, SESSION, null); store(sessionStorage, 'marmi-gone', '1'); location.reload();
+}
 // Given other work by admin: the page opens again as the account now is.
 const given2 = x => JSON.stringify([x.title, [...x.may].sort()]);
 function changedWork(x) { if (!x.may || given2(x) === given2({ title: me.name, may: me.may }) || lost.saved || lost.sealed) return false; location.reload(); return true; }
@@ -326,19 +338,44 @@ async function follow() {
   if (!navigator.onLine || following) return paintWork(); if (document.querySelector('dialog[open]')) return; following = true;
   try {
     if (me.team) try { if (changedWork(await call('/api/team/me', { key: crew.key }))) return; } catch (e) { if (e instanceof Gone) return signedOut(); throw e; }
+    if (crew?.s) { await followParts(); return; }
     const x = await lastCopy(copy);
     if (x.box) { const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw(x.box.iv) }, shared, raw(x.box.box)), doc = full(await unzip(plain)), news = !same(doc, full(snapshot())); if (news) await adopt(doc, []); copy = x.sha; }
     copyAt = x.at || ''; cloud = { at: new Date().toISOString(), bad: '' };
   } catch (e) { console.warn(e); cloud = { ...cloud, bad: 'تعذر جلب آخر تحديث، ونجرب مرة ثانية تلقائيًا' }; }
   finally { following = false; paintWork(); const s = view.querySelector('.link-state'); if (s) s.textContent = linkState(); }
 }
+// One that looks at some of the sections takes their parts from the server. What admin did not approve yet is left out.
+async function followParts() {
+  const got = await desk(crew.key).read(hubSha); if (got.parts) { const x = full(whole(await openedParts(got.parts), true)); x.results = Object.fromEntries(Object.entries(x.results).map(([k, r]) => [k, approved(r)])); if (!same(x, full(snapshot()))) await adopt(x, []); hubSha = got.sha; }
+  copyAt = new Date().toISOString(); cloud = { at: copyAt, bad: '' };
+}
+async function openedParts(parts) { const out = {}; for (const [k, x] of Object.entries(parts)) { const key = await keyOfPart(k); if (!key) continue; const y = await unshut(key, x); if (!y) throw new Refused('المحفوظ على السيرفر بكلمة مرور admin ثانية'); out[k] = await unpacked(y); } return out; }
+// The section of a participant, by its key: the published ones and those added since.
+const rowsOf = doc => { const m = new Map(); for (const c of DATA.comps) for (const r of c.source || c.rows) m.set(r.k, c.kind); for (const [n, l] of Object.entries(doc.added || {})) for (const r of l) m.set(r.k, kindOf(n)); return k => m.get(k) || ''; };
+// What a section wrote comes without what it was not shown. Here, where everything is, a phone inside a note goes back in its place.
+function restored(parts) {
+  const rows = new Map(DATA.comps.flatMap(c => (c.source || c.rows).map(r => [r.k, [c, r.base || r.v]]))), raw = (k, col) => { const [c, v] = rows.get(k) || []; return [parts.edits?.edits?.[k]?.[col]?.to, c && v[c.cols.indexOf(col)]]; };
+  for (const [n, p] of Object.entries(parts)) { if (n.startsWith('edits:')) { const fix = (k, col, x) => { x.from = unveil(x.from, raw(k, col)[1]); x.to = unveil(x.to, ...raw(k, col)); }; for (const [k, e] of Object.entries(p.edits || {})) for (const [col, x] of Object.entries(e)) fix(k, col, x); for (const x of p.log || []) fix(x.k, x.col, x); } }
+  return parts;
+}
+// The work in parts, as this device may send it. What the sections get of the rest is made after it (`open`), because that takes a moment.
+function partsOf(doc, was) {
+  const row = rowsOf(doc), of = { kind: kindOf, row };
+  if (crew.team) return parted(doc, { ...of, secret });
+  const now = parted(doc, { ...of, secret: () => false });
+  // A correction that came with its number hidden is not this device's to send back.
+  for (const [n, p] of Object.entries(now)) if (n.startsWith('edits:')) for (const [k, e] of Object.entries(p.edits || {})) { for (const col of Object.keys(e)) if (same(e[col], was[`open:${n.slice(6)}`]?.edits?.[k]?.[col]) && !same(e[col], was[n]?.edits?.[k]?.[col])) delete e[col]; if (!Object.keys(e).length) delete p.edits[k]; }
+  return now;
+}
+let openAt = null, hubParts = {}; // the parts as the server last had them
 const kindOf = id => DATA.comps.find(c => c.name === String(id).split('|')[0])?.kind || 'other', packed = async doc => typeof CompressionStream === 'function' ? { z: text64(await zip(doc)) } : { doc }, unpacked = async x => x.z ? unzip(raw(x.z)) : x.doc;
 async function exchange({ at, base: BASE, far }) {
   const hubs = at === 'hub';
   // What is remembered of the other side is a copy of its own: the work on the page goes on changing, and must not change it too.
   for (let i = 0; i < 12; i++) {
     const got = await far.read(hubs && docs.hub ? hubSha : ''), { sha, box } = got; if (me.team && changedWork(got)) return; let theirs = null;
-    if (hubs) { if (got.parts) { const out = {}; for (const [k, x] of Object.entries(got.parts)) { const y = await unshut(crew.team, x); if (!y) throw new Refused('المحفوظ على السيرفر بكلمة مرور admin ثانية'); out[k] = await unpacked(y); } theirs = full(whole(out)); } else if (sha && sha === hubSha) theirs = docs.hub; }
+    if (hubs) { if (got.parts) { hubParts = await openedParts(got.parts); theirs = full(whole(crew.team ? restored(structuredClone(hubParts)) : hubParts, !crew.team)); } else if (sha && sha === hubSha) theirs = docs.hub; }
     else if (box) { const x = await unseal(box); if (!x) throw new Refused(me.staff ? 'افتح الموقع من جهاز admin مرة واحدة حتى تبدأ المزامنة' : 'المحفوظ في المزامنة بكلمة مرور ثانية'); theirs = full(await unpacked(x)); }
     // The first meeting at the server starts from what this device last shared in the other place, so old values do not come back as new ones.
     const base = await readSealed(BASE) || (hubs ? docs.git : null), undo = theirs && !base && hasWork() ? await seal({ saved, sealed }) : null;
@@ -346,17 +383,18 @@ async function exchange({ at, base: BASE, far }) {
     if (document.querySelector('dialog[open]')) { syncSoon(3000); return; }
     saved = latest(); const mine = full(snapshot()); let { doc, clash: cross } = theirs ? join(base, mine, theirs) : { doc: mine, clash: [] }, send = null;
     if (hubs) {
-      const now = parted(doc, kindOf), was = theirs ? parted(theirs, kindOf) : {}, moved = [...new Set([...Object.keys(now), ...Object.keys(was)])].filter(k => !same(now[k] || {}, was[k] || {}));
+      const was = theirs ? hubParts : {}, now = partsOf(doc, was), moved = [...new Set([...Object.keys(now), ...Object.keys(was)])].filter(k => !(crew.team && k.startsWith('open:')) && !same(now[k] || {}, was[k] || {}));
       // What is not this account's work stays as the server has it: it would be refused there.
-      const off = me.team ? moved.filter(k => !mayWrite(me.may, k)) : []; if (off.length) { for (const k of off) if (was[k]) now[k] = was[k]; else delete now[k]; doc = full(whole(now)); cross = cross.filter(x => !off.includes(partOf(x.path))); }
+      const off = me.team ? moved.filter(k => !mayWrite(me.may, k)) : []; if (off.length) { for (const k of off) if (was[k]) now[k] = was[k]; else delete now[k]; doc = full(whole(now, !crew.team)); cross = cross.filter(x => !off.includes(partOf(x.path))); }
       send = moved.filter(k => !off.includes(k)).map(k => [k, now[k] || {}]);
     }
     if (theirs && !same(doc, mine)) { if (undo) store(localStorage, TRASH, JSON.stringify(undo)); await adopt(doc, cross); }
     if (theirs && theirs !== docs[at]) { await keepSealed(BASE, theirs); docs[at] = structuredClone(theirs); if (hubs) hubSha = sha; }
     if (cross.length) await keepCrossed(cross);
+    if (hubs && crew.team && (send.length || openAt !== sha)) { const open = await openParts(doc, DATA.comps, rowsOf(doc), veil.mask); openAt = sha; for (const [k, x] of Object.entries(open)) if (!same(x, hubParts[k] || {})) send.push([k, x]); }
     if (hubs ? !send.length : theirs && box.w && same(doc, theirs)) { if (hubs) { docs.hub = structuredClone(doc); hubSha = sha; } if (hubs ? sha : !hub) reached = { sha, doc }; return; }
-    const wrote = await far.write(hubs ? Object.fromEntries(await Promise.all(send.map(async ([k, x]) => [k, await shutBox(crew.team, await packed(x))]))) : await sealShared(await packed(doc)), sha);
-    if (wrote) { await keepSealed(BASE, doc); docs[at] = structuredClone(doc); if (hubs) hubSha = wrote; if (hubs || !hub) reached = { sha: wrote, doc }; return; }
+    const wrote = await far.write(hubs ? Object.fromEntries(await Promise.all(send.map(async ([k, x]) => [k, await shutBox(await keyOfPart(k), await packed(x))]))) : await sealShared(await packed(doc)), sha);
+    if (wrote) { await keepSealed(BASE, doc); docs[at] = structuredClone(doc); if (hubs) { hubSha = wrote; hubParts = { ...hubParts, ...structuredClone(Object.fromEntries(send)) }; } if (hubs || !hub) reached = { sha: wrote, doc }; return; }
     // Many at once: each waits a different moment before it joins again.
     await new Promise(ok => setTimeout(ok, 60 + Math.random() * 200 * (i + 1)));
   }
@@ -2108,7 +2146,7 @@ function prizeResults(name) {
 // A viewing account gets the prizes and who won them. The bank details, the documents and the letters stay with admin.
 const NOTSEEN = 'هذه القائمة غير مفتوحة لحسابك', tabsNow = () => TABS.filter(([k]) => sees(k)), hasComps = () => tabsNow().some(([k]) => k !== 'keep');
 const usersPage = () => usersView({ key: crew.boss, safe: crew.safe, ready: () => { if (!hub) { hubAsked = 0; syncNow(); } }, again: () => page === 'users' && !document.querySelector('dialog[open]') && render(), share: shareText,
-  envelope: async list => writes(list) ? { w: crew.team, veil: { view: veil.view, mask: text64(veil.mask) } } : { w: veil.view },
+  envelope: (list, user) => sealFor(list, user, crew.team, { view: veil.view, mask: text64(veil.mask) }),
   sheet: async rows => { const title = `حسابات موقع الإدارة ${YEAR}`; download(`${title}.xlsx`, await (await office()).dataXlsx(await lib('exceljs.min.js', 'ExcelJS'), [{ name: 'الحسابات', title, heads: ['الاسم', 'العمل', 'اسم المستخدم', 'كلمة المرور'], rows }], { date: dateText(today()) }), XLSX); } });
 // Closed for an account of the team: printing it was not given, and the tools of a page that is not its work.
 function shutHere(e) {

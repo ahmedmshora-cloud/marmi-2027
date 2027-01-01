@@ -49,12 +49,33 @@ export async function veilData(data, mask) {
 }
 // The work of the devices since then.
 // A result that admin has not approved yet is not sent to them, except the group a bird runs again in, which its sheet needs.
-const approved = r => { const { undo, back, ...x } = r; return { ...x, marks: Object.fromEntries(Object.entries(r.marks || {}).filter(([, m]) => !m.q || m.s === 'ع')) }; };
+export const approved = r => { const { undo, back, ...x } = r; return { ...x, marks: Object.fromEntries(Object.entries(r.marks || {}).filter(([, m]) => !m.q || m.s === 'ع')) }; };
 export async function veilWork(all, cols, mask) {
   const doc = { ...all, results: each(all.results, approved) };
   const added = Object.entries(doc.added || {}), out = await veil([[only(doc, WORK), null], ...added.map(([c, l]) => [l, cols(c)])], mask);
   return { ...out[0], added: Object.fromEntries(added.map(([c], i) => [c, out[i + 1]])), draws: each(doc.draws, drawn), set: each(doc.set, settings), shifts: (doc.shifts || []).filter(x => x.k && x.from && x.to && !HOW.test(x.why || '')), kin: {} };
 }
+
+// ---------- what one section of the festival gets, for the accounts that work in it or look at it alone (crew.js)
+// The published data of a section: its competitions, their draws and nothing of the others. Of a team only its name. `seen` is what the viewing accounts get, so the phones are hidden already.
+export function sectionData(seen, kind) {
+  const comps = seen.comps.filter(c => c.kind === kind), has = new Set(comps.map(c => c.name)), of = x => has.has(String(x.comp || x.slot || '').split('|')[0]), teams = new Set(comps.flatMap(c => c.rows.map(r => r.t))), { prizes, boxes, viewers, staff, ...rest } = seen;
+  return { ...rest, comps, order: seen.comps.flatMap((c, i) => c.kind === kind ? [i] : []), draws: Object.fromEntries(Object.entries(seen.draws || {}).filter(([id]) => has.has(id.split('|')[0]))), ...(seen.transfers ? { transfers: seen.transfers.filter(of) } : {}), ...(seen.struck ? { struck: seen.struck.filter(of) } : {}), ...(seen.teams ? { teams: seen.teams.filter(x => teams.has(x.t)).map(x => only(x, ['t', 'last', 'was', 'sort'])) } : {}) };
+}
+// Whether a correction holds what a section does not get: a phone, a personal number, or text that hides one.
+export const secret = (col, ...values) => SECRET.test(col || '') || values.some(v => { const s = String(v ?? ''); return s.includes(HID) || walk(s, null, x => x, new Set(), kindOf(col || '')) !== s; });
+// Of the work of the devices, what each section needs beside its own: who was added, removed and moved, and corrections whose text hides a number.
+export async function openParts(doc, comps, row, mask) {
+  const x = await veilWork(doc, n => comps.find(c => c.name === n)?.cols || [], mask), out = {};
+  for (const kind of new Set(comps.map(c => c.kind))) {
+    const has = new Set(comps.filter(c => c.kind === kind).map(c => c.name)), mine = o => Object.fromEntries(Object.entries(o || {}).filter(([id]) => has.has(id.split('|')[0]))), edits = {};
+    for (const [k, e] of Object.entries(doc.edits || {})) if (row(k) === kind) for (const [col, y] of Object.entries(e)) if (!SECRET.test(col) && secret(col, y.from, y.to)) (edits[k] ||= {})[col] = x.edits[k][col];
+    out[`open:${kind}`] = { added: mine(x.added), gone: mine(x.gone), moves: (x.moves || []).filter(m => has.has(m.comp)), teams: Object.fromEntries(Object.entries(x.teams || {}).map(([k, t]) => [k, only(t, ['t', 'gone', 'last', 'was', 'sort', 'at'])])), wiped: x.wiped || {}, whys: Object.fromEntries(Object.entries(x.whys || {}).filter(([id]) => has.has((id.split('|')[1] || '')))), edits };
+  }
+  return out;
+}
+// A section writes on a text whose phone it does not see. The phone goes back in its place on the devices that hold it.
+export function unveil(text, ...had) { if (typeof text !== 'string' || !text.includes(HID)) return text; const l = had.map(v => String(v ?? '').match(INSIDE)).find(Boolean) || []; let i = 0; return text.replace(new RegExp(`${HID}[\u2060-\u2063]*`, 'g'), m => l[i++] ?? m); }
 
 // ---------- the copy on marmi.live: a working device leaves it there, and the viewers read it. It is sealed, and reading it gives no way to write.
 export const PLACE = 'https://marmi.live/api/view';

@@ -1,11 +1,11 @@
 // The accounts of the committee's working team, and the one copy of their work (admin/crew.js). It lives in a durable object of its own, so a crowd on the public pages never slows the desk.
-// Nothing here can be read by the server: the work and each account's key arrive sealed. The server decides only who gets in, and who may write.
-import { MAY, writes, mayWrite } from '../admin/crew.js';
+// Nothing here can be read by the server: the work and each account's key arrive sealed. The server decides who gets in, which parts of the work each one receives, and which it may write.
+import { MAY, writes, narrow, mayRead, mayWrite } from '../admin/crew.js';
 
 const JSON_HEAD = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization', 'access-control-max-age': '86400' };
 const say = (x, status = 200) => new Response(JSON.stringify(x), { status, headers: JSON_HEAD });
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''), sha = async s => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
-const USER = /^marmi\d{2,3}$/, MARK = /^[0-9a-f]{64}$/, PART = /^(race|set):\w{1,12}$|^(edits|teams|boxes|acts|base)$/, QUARTER = 15 * 60e3, LASTS = 14 * 864e5, KEPT = 300;
+const USER = /^marmi\d{2,3}$/, MARK = /^[0-9a-f]{64}$/, PART = /^(race|set|edits|acts|open):\w{1,12}$|^(edits|teams|boxes|acts|base)$/, QUARTER = 15 * 60e3, LASTS = 14 * 864e5, KEPT = 300;
 const sealed = (x, most) => typeof x?.iv === 'string' && typeof x.box === 'string' && x.iv.length < 40 && x.box.length < most, bare = x => ({ iv: x.iv, box: x.box });
 const keyOf = r => (r.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
 class Bad extends Error {}
@@ -73,11 +73,11 @@ export class Team {
   // The shared work: the newest copy, and the ones before it in case something has to be looked for. A device that did not see the newest one is told so, and joins before it writes.
   async work(request, url) {
     const u = await this.who(request), boss = !u && await this.holds('boss', request), dev = boss || !u && await this.holds('work', request); if (!u && !dev) return say({ error: 'انتهى الدخول', gone: true }, 401);
-    if (u && !writes(u.may)) return say({ error: 'هذا الحساب للعرض فقط' }, 403);
+    if (u && !writes(u.may) && (request.method !== 'GET' || !narrow(u.may))) return say({ error: 'هذا الحساب للعرض فقط' }, 403);
     if (request.method === 'GET') {
       if (url.searchParams.has('list')) return boss ? say({ copies: this.sql.exec('SELECT n, at, by FROM work ORDER BY n DESC').toArray() }) : say({ error: 'هذه الخطوة لحساب admin' }, 403);
-      const old = url.searchParams.get('n'), x = old ? this.one('SELECT * FROM work WHERE n = ?', +old) : this.one('SELECT * FROM work ORDER BY n DESC LIMIT 1');
-      return say({ ...(u ? { may: u.may, title: u.title } : {}), sha: x?.sha || '', ...(x && x.sha !== url.searchParams.get('have') ? { parts: JSON.parse(x.parts) } : {}) });
+      const old = !u && url.searchParams.get('n'), x = old ? this.one('SELECT * FROM work WHERE n = ?', +old) : this.one('SELECT * FROM work ORDER BY n DESC LIMIT 1');
+      return say({ ...(u ? { may: u.may, title: u.title } : {}), sha: x?.sha || '', ...(x && x.sha !== url.searchParams.get('have') ? { parts: Object.fromEntries(Object.entries(JSON.parse(x.parts)).filter(([k]) => !u || mayRead(u.may, k))) } : {}) });
     }
     const x = await body(request, 2e6), names = Object.keys(x.parts || {}); if (!names.length || names.some(k => !PART.test(k) || !sealed(x.parts[k], 1.9e6))) throw new Bad('النسخة غير صحيحة');
     // The lock that counts: a part that is not this account's work is refused here, whatever its page was made to send.
