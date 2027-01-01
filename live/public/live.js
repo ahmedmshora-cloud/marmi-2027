@@ -36,8 +36,9 @@ const again = {}; const sure = (path, room, take) => { const t = again[path] ||=
 const getPast = () => sure('/api/archive', past, x => { held.archive = x.mark; past.take(x); });
 const getCast = () => sure('/api/cast', air, x => air.take(x));
 const getDraw = () => sure('/api/draw', lots, x => { held.draw = x.mark; lots.take(x); air.plan(x); });
+// The server hands out copies up to a second old, so a changed draw is asked for a moment later.
 // Every day that arrives says which draw and which records are the present ones. A page that was asleep or without a connection when they changed asks for them again.
-const held = {}, waits = {}, later = k => { clearTimeout(waits[k]); waits[k] = setTimeout(k === 'draw' ? getDraw : getPast, Math.random() * 3000); };
+const held = {}, waits = {}, later = k => { clearTimeout(waits[k]); waits[k] = setTimeout(k === 'draw' ? getDraw : getPast, 1500 + Math.random() * 3000); };
 function level({ marks }) { if (marks) for (const [k, room] of [['draw', lots], ['archive', past]]) if (room.ready && marks[k] !== held[k]) later(k); }
 function route() {
   if (closed) return; const m = location.pathname.match(/^\/(champions|stats)(?:\/(\d{4}))?\/?$/) || location.pathname.match(/^\/(v)\/([0-9a-z]{9})\/?$/); const lot = location.pathname.match(/^\/(draw|schedule)?\/?$/); const tv = /^\/live\/?$/.test(location.pathname); rooms[0].hidden = !!m || !!lot || tv; rooms[3].hidden = !tv; if (!tv) air.hide(); if (!air.ready) getCast(); rooms[1].hidden = !m; rooms[2].hidden = !lot;
@@ -52,7 +53,7 @@ page.load = (date, year) => { want = { date, year }; load().catch(() => {}); };
 function connect() {
   clearTimeout(poll); clearInterval(beat); const asks = query(), s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws${asks}`);
   s.onopen = () => { wait = 1000; setTimeout(check, 5000 + Math.random() * 40000, 15000); if (asks || closed) getNews(); if (air.ready) getCast(); for (const x of [page, past, lots, air]) x.online(true); beat = setInterval(() => { s.send('ping'); clearTimeout(dead); dead = setTimeout(() => s.close(), 10000); }, 40000); };
-  s.onmessage = e => { if (e.data === 'pong') return clearTimeout(dead); const m = JSON.parse(e.data); if (m.type === 'cast') return air.take(m); if (m.type === 'archive') { if (past.ready) later('archive'); return; } if (m.type === 'race') { wire.race(m); newest([m.race]); moment.race(m.race); } if (m.type === 'draw') { setTimeout(getNews, Math.random() * 3000); if (lots.ready) later('draw'); return; } if (m.type === 'day') level(m); if (m.type === 'day' && !asks) { wire.take(m); newest(m.races); moment.day(m.races); } if (m.type === 'day' && want.date && m.date !== want.date) return; if (m.type === 'day') trial.hidden = m.open; page.take(m); };
+  s.onmessage = e => { if (e.data === 'pong') return clearTimeout(dead); const m = JSON.parse(e.data); if (m.type === 'cast') return air.take(m); if (m.type === 'archive') { if (past.ready) later('archive'); return; } if (m.type === 'race') { wire.race(m); newest([m.race]); moment.race(m.race); } if (m.type === 'draw') { setTimeout(getNews, 1500 + Math.random() * 3000); if (lots.ready) later('draw'); return; } if (m.type === 'day') level(m); if (m.type === 'day' && !asks) { wire.take(m); newest(m.races); moment.day(m.races); } if (m.type === 'day' && want.date && m.date !== want.date) return; if (m.type === 'day') trial.hidden = m.open; page.take(m); };
   s.onclose = () => { if (s !== ws) return; clearInterval(beat); clearTimeout(dead); for (const x of [page, past, lots, air]) x.online(false); setTimeout(() => { if (ws.readyState !== 1) { load().catch(() => {}); getNews(); } }, Math.random() * 4000); poll = setTimeout(connect, (closed ? 60000 : wait) * (0.5 + Math.random())); wait = Math.min(wait * 2, 30000); };
 }
 addEventListener('popstate', route);
