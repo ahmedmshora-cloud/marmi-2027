@@ -1,11 +1,11 @@
 // «المستخدمون»: admin adds the people of the team, gives each his work, and resets or stops an account. Every password is made here, shown once, and kept nowhere.
-import { h, toast, ask, button, when, plural } from './ui.js?v=20270101a';
-import { MENUS, ONLY, KINDS, FIRST, writes, deep, narrow, call, newPassword, keysOf, shut, unshut } from './crew.js?v=20270101a';
+import { h, toast, ask, button, when, plural } from './ui.js?v=20270101b';
+import { MENUS, ONLY, KINDS, FIRST, writes, deep, narrow, call, newPassword, keysOf, shut, unshut } from './crew.js?v=20270101b';
 
 let users = null, bad = '', fresh = [], asking = false;
 const people = n => plural(n, 'مستخدم واحد', 'مستخدمين', 'مستخدمين', 'مستخدم');
 export const teamTitles = () => (users || []).map(u => u.title);
-const workText = may => { const edits = MENUS.filter(x => x[2] && may.includes(x[2])).map(x => x[1]), n = MENUS.filter(x => may.includes(`p:${x[0]}`)).length, only = ONLY.filter(([k]) => may.includes(k)).map(x => x[1]); return [edits.length ? `يعدل: ${edits.join('، ')}` : 'عرض فقط', `${plural(n, 'قائمة واحدة', 'قائمتين', 'قوائم', 'قائمة')} مفتوحة`, may.includes('print') ? '' : 'بدون طباعة', may.includes('wait') ? 'نتائجه يعتمدها admin' : '', may.includes('swap') ? 'يبدل الشريحة' : '', only.length ? `${only.join(' و')} فقط` : ''].filter(Boolean).join(' · '); };
+const workText = may => { const edits = MENUS.filter(x => x[2] && may.includes(x[2])).map(x => x[1]), n = MENUS.filter(x => may.includes(`p:${x[0]}`)).length, only = ONLY.filter(([k]) => may.includes(k)).map(x => x[1]); return [edits.length ? `يعدل: ${edits.join('، ')}` : 'عرض فقط', `${plural(n, 'قائمة واحدة', 'قائمتين', 'قوائم', 'قائمة')} مفتوحة`, may.includes('print') ? '' : 'بدون طباعة', may.includes('wait') ? 'نتائجه يعتمدها admin' : '', may.includes('swap') ? 'يبدل بين الطيور المسجلة' : '', only.length ? `${only.join(' و')} فقط` : ''].filter(Boolean).join(' · '); };
 // A day's silence is not news: what matters is who is at work now.
 const seenText = u => u.off ? 'موقوف' : !u.seen ? 'ما دخل بعد' : Date.now() - Date.parse(u.seen) < 3 * 60e3 ? 'متصل الآن' : `آخر ظهور ${when(u.seen)}`;
 const SITE = 'https://marmi.live/admin';
@@ -18,7 +18,7 @@ export function usersView(o) {
   const made = async (user, title, may, isNew) => { const password = newPassword(), k = await keysOf(user, password); return { show: { user, title, may, password }, send: { user, title, may, ...(isNew ? { fresh: true } : {}), proof: k.proof, box: await shut(k.wrap, await o.envelope(may, user)), wrap: await shut(o.safe, k.wrap) } }; };
   const picks = may => {
     const menus = MENUS.map(([k, t, edit]) => { const pick = h('select', { 'aria-label': t, 'data-menu': k }, [['', 'مخفية'], ['see', 'عرض'], ...(edit ? [['edit', 'تعديل']] : [])].map(([v, x]) => h('option', { value: v }, x))); return { k, edit, pick, row: h('label', {}, h('span', {}, t), pick) }; });
-    const tick = (k, t) => h('label', { class: 'check' }, h('input', { type: 'checkbox', value: k }), t), print = tick('print', 'يطبع وينزل الكشوف'), wait = tick('wait', 'نتائجه تنتظر مراجعة admin واعتماده'), swap = tick('swap', 'يبدل شريحة المشارك في هدد التحدي'), only = ONLY.map(x => tick(...x)), ticks = [print, wait, swap, ...only].map(l => l.querySelector('input'));
+    const tick = (k, t) => h('label', { class: 'check' }, h('input', { type: 'checkbox', value: k }), t), print = tick('print', 'يطبع وينزل الكشوف'), wait = tick('wait', 'نتائجه تنتظر مراجعة admin واعتماده'), swap = tick('swap', 'يبدل بين طيور المشارك المسجلة في هدد التحدي'), only = ONLY.map(x => tick(...x)), ticks = [print, wait, swap, ...only].map(l => l.querySelector('input'));
     const get = () => [...menus.flatMap(m => m.pick.value ? [`p:${m.k}`, ...(m.pick.value === 'edit' ? [m.edit] : [])] : []), ...ticks.filter(i => i.checked).map(i => i.value)], key = l => [...l].sort().join();
     const note = h('p', { class: 'note' }), kind = h('select', { 'data-kind': '', onchange: () => { const x = KINDS[+kind.value]; if (kind.value !== '' && x) { set(x[1]); sync(); } } }, h('option', { value: '' }, 'تخصيص يدوي'), KINDS.map(([t], i) => h('option', { value: i }, t)));
     const set = l => { for (const m of menus) m.pick.value = m.edit && l.includes(m.edit) ? 'edit' : l.includes(`p:${m.k}`) ? 'see' : ''; for (const i of ticks) i.checked = l.includes(i.value); };

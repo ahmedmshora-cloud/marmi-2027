@@ -19,7 +19,7 @@ export const MENUS = [['stats', 'إحصائيات المهرجان'], ['person',
 export const ONLY = [['hadad', 'هدد التحدي'], ['tala', 'الطلع'], ['dawo', 'الدعو'], ['saluki', 'السلوقي']];
 const EDITS = MENUS.map(x => x[2]).filter(Boolean), SECTIONS = ONLY.map(x => x[0]);
 export const MAY = [...MENUS.map(([k]) => `p:${k}`), ...EDITS, 'print', 'wait', 'swap', ...SECTIONS];
-// `wait`: what it records is not final until admin approves it. `swap`: it may change the bird a participant of هدد التحدي brings.
+// `wait`: what it records is not final until admin approves it. `swap`: it may put another registered bird of the same participant in the turn. A bird that was never registered is added by admin, or by who corrects the data.
 export const writes = may => may.some(x => EDITS.includes(x));
 export const covers = (may, kind) => !may.some(x => SECTIONS.includes(x)) || may.includes(kind);
 // ---------- what reaches the device of an account. Phones, personal numbers and the whole work go only to one that corrects the participants' data or the teams (`deep`).
@@ -38,29 +38,42 @@ export async function envelopeOf(may, user, team, veil) {
   const s = {}; for (const x of sectionsOf(may)) s[x] = await partKey(team, `race:${x}`); return { s, k, ...m, ...(mayRead(may, 'boxes') ? { b: await partKey(team, 'boxes') } : {}) };
 }
 // The shared work travels in parts, each sealed by itself under its name, so the server can refuse a part an account was not given, and not hand it out either, without reading it.
-// `race`, `set`, `edits` and `acts` of a section are its work. `open` is what a section needs of the rest, with phones and personal numbers hidden; the devices that hold everything make it (veil.js). `edits`, `teams` and `base` hold the phones.
+// `race`, `set`, `edits` (the notes, where an inspection is written) and `acts` of a section are its work. `swaps` (new chips) and `fixes` (every other correction) it only reads. `open` is what a section needs of the rest, with phones and personal numbers hidden; the devices that hold everything make it (veil.js). `edits`, `teams` and `base` hold the phones.
 export function mayRead(may, part) { if (deep(may)) return true; if (!narrow(may)) return false; const [what, kind] = part.split(':'); return kind ? covers(may, kind) : what === 'boxes' && (may.includes('boxes') || may.includes('p:boxes')); }
 export function mayWrite(may, part) {
   const [what, kind] = part.split(':'), any = (...l) => l.some(x => may.includes(x));
   if (!kind) return what === 'edits' ? any('data') : what === 'teams' || what === 'boxes' ? any(what) : what === 'acts' && deep(may);
-  return what === 'open' ? deep(may) : covers(may, kind) && (what === 'race' ? any('results') : what === 'set' ? any('results', 'plan') : what === 'edits' ? any('data', 'look') : what === 'acts' && writes(may));
+  return what === 'open' ? deep(may) : covers(may, kind) && (what === 'race' ? any('results') : what === 'set' ? any('results', 'plan') : what === 'edits' ? any('data', 'look') : what === 'fixes' || what === 'swaps' ? any('data') : what === 'acts' && writes(may));
 }
 const BY_SLOT = ['draws', 'results', 'finalists'], REST = ['added', 'gone', 'moves', 'kin', 'wiped', 'whys', 'seen'], split = (x, f) => { const a = {}, b = {}; for (const [k, v] of Object.entries(x || {})) (f(k) ? a : b)[k] = v; return [a, b]; }, filled = x => Object.keys(x).length > 0;
 // How a draw was made is not the work of a section: it stays with the devices that hold everything.
+const NOTES = /^(ال)?ملاحظات$/;
 const OUTCOME = ['groups', 'label', 'seats', 'at', 'approved', 'edited', 'passed', 'run', 'official'], MADE = ['groups', 'spread'], REMADE = /قرعة/;
 // `of`: kind(slot) and row(key of a participant) give the section, secret(column, ...values) says what a section does not get.
 export function parted(doc, { kind, row, secret }) {
   const out = { edits: { edits: {}, log: [] }, teams: { teams: doc.teams }, boxes: { boxes: doc.boxes }, base: { ...Object.fromEntries(REST.map(k => [k, doc[k]])), how: {}, ways: {}, shifts: [] } }, at = (n, k, list) => (out[n] ||= {})[k] ||= list ? [] : {};
   for (const k of BY_SLOT) for (const [id, v] of Object.entries(doc[k] || {})) { const [x, how] = k === 'draws' ? split(v, y => OUTCOME.includes(y)) : [v, {}]; at(`race:${kind(id)}`, k)[id] = x; if (filled(how)) out.base.how[id] = how; }
   for (const [id, v] of Object.entries(doc.set || {})) { const [ways, x] = split(v, y => MADE.includes(y)); at(`set:${kind(id)}`, 'set')[id] = x; if (filled(ways)) out.base.ways[id] = ways; }
-  for (const [id, v] of Object.entries(doc.swaps || {})) at(`race:${kind(id)}`, 'swaps')[id] = v;
+  for (const [id, v] of Object.entries(doc.swaps || {})) at(`swaps:${kind(id)}`, 'swaps')[id] = v;
   for (const x of doc.shifts || []) (x.k && !REMADE.test(x.why || '') ? at(`race:${kind(x.slot)}`, 'shifts', 1) : out.base.shifts).push(x);
   for (const x of doc.acts || []) at(x.slot ? `acts:${kind(x.slot)}` : 'acts', 'acts', 1).push(x);
-  const home = (k, col, ...v) => { const s = row(k); return s && !secret(col, ...v) ? `edits:${s}` : 'edits'; };
+  const home = (k, col, ...v) => { const s = row(k); return s && !secret(col, ...v) ? `${NOTES.test(col) ? 'edits' : 'fixes'}:${s}` : 'edits'; }; for (const k of SECTIONS) { at(`swaps:${k}`, 'swaps'); at(`fixes:${k}`, 'edits'); }
   for (const [k, e] of Object.entries(doc.edits || {})) for (const [col, x] of Object.entries(e)) (at(home(k, col, x.from, x.to), 'edits')[k] ||= {})[col] = x; for (const x of doc.log || []) at(home(x.k, x.col, x.from, x.to), 'log', 1).push(x); return out;
 }
+// What a section may not write is not taken from the parts it writes either: a new chip or a corrected field put there by hand is left out. Parts from before that division (no `fixes` yet) are taken as they are.
+function allowed(parts) {
+  return Object.fromEntries(Object.entries(parts).map(([n, p]) => { const [what, kind] = n.split(':'); if (!kind || !parts[`fixes:${kind}`]) return [n, p]; if (what === 'race') { const { swaps, ...x } = p; return [n, x]; }
+    return [n, what === 'edits' ? { ...p, edits: Object.fromEntries(Object.entries(p.edits || {}).map(([k, e]) => [k, split(e, c => NOTES.test(c))[0]]).filter(([, e]) => filled(e))), log: (p.log || []).filter(x => NOTES.test(x.col)) } : p]; }));
+}
+// For an account of a section, while the server still has the older parts: they stay as they were, with its own work in them.
+export function folded(now, was) {
+  for (const [n, p] of Object.entries(was)) { const [what, kind] = n.split(':'); if (!kind || was[`fixes:${kind}`]) continue; if (what === 'race' && p.swaps) (now[n] ||= {}).swaps = p.swaps;
+    if (what === 'edits') { const x = now[n] ||= {}; x.edits ||= {}; x.log = [...x.log || [], ...(p.log || []).filter(y => !NOTES.test(y.col))].sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0); for (const [k, e] of Object.entries(p.edits || {})) { const [, y] = split(e, c => NOTES.test(c)); if (filled(y)) x.edits[k] = { ...y, ...x.edits[k] }; } } }
+  return now;
+}
 // Put together again. A device that holds everything has no use for the parts made for the sections.
-export function whole(parts, some = false) {
+export function whole(given, some = false) {
+  const parts = allowed(given);
   const LISTS = ['shifts', 'log', 'acts', 'moves'], out = { draws: {}, results: {}, finalists: {}, set: {}, swaps: {}, edits: {}, shifts: [], log: [], acts: [] }, names = Object.keys(parts).filter(n => some || !n.startsWith('open:')).sort((a, b) => b.startsWith('open:') - a.startsWith('open:')), { how = {}, ways = {} } = parts.base || {};
   for (const n of names) for (const [k, v] of Object.entries(parts[n])) {
     if (k === 'how' || k === 'ways' || v === undefined) continue; if (LISTS.includes(k)) { (out[k] ||= []).push(...v); continue; }
@@ -74,7 +87,7 @@ export function whole(parts, some = false) {
 const see = (...l) => l.map(k => `p:${k}`), ALL = see(...MENUS.map(x => x[0]).filter(k => k !== 'money')), race = kind => [...see('stats', 'person', 'enter', 'day', 'plan', 'draw', 'sheets'), 'results', 'print', kind];
 export const KINDS = [['الإدارة العليا، عرض القوائم بدون المالية', [...ALL, 'print']], ['الإعلام، عرض فقط', see('stats', 'enter', 'day', 'kass', 'plan', 'draw')], ['المحاسب', [...see('money', 'enter', 'person'), 'print']], ['التجهيزات والطباعة', [...see('day', 'kass', 'plan', 'boxes', 'draw', 'sheets'), 'print']], ['رصد هدد التحدي، بمراجعة admin', [...see('enter', 'names', 'look'), 'results', 'look', 'hadad', 'wait', 'swap']], ['رصد الطلع', race('tala')], ['رصد الدعو', race('dawo')], ['معاينة الطيور', [...see('look', 'draw', 'sheets'), 'look', 'print', 'hadad']], ['بيانات المشاركين والفرق', [...see('stats', 'person', 'teams', 'draw', 'sheets', 'data'), 'teams', 'data', 'print']]];
 // The accounts asked for on 1 January 2027, made with one button while there are none.
-export const FIRST = [['مدير المهرجان', 0], ['نائب مدير المهرجان', 0], ['رئيس اللجنة', 0], ['اللجنة الإعلامية', 1], ['المحاسب', 2], ['التجهيزات', 3], ['هدد التحدي', 4], ['الطلع', 5]].map(([t, i]) => [t, KINDS[i][1]]);
+export const FIRST = [['هدد التحدي', 4], ['مدير المهرجان', 0], ['نائب مدير المهرجان', 0], ['رئيس اللجنة', 0], ['اللجنة الإعلامية', 1], ['المحاسب', 2], ['التجهيزات', 3], ['الطلع', 5]].map(([t, i]) => [t, KINDS[i][1]]);
 export const USER = /^marmi\d{2,3}$/;
 const latin = s => String(s ?? '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 export const userOf = s => latin(s).toLowerCase().replace(/\s/g, '');

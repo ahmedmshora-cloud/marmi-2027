@@ -1,7 +1,7 @@
 // Keeps the admin devices equal: joins what each device changed, and stores the encrypted result in a private GitHub repository.
 export const SPACE = { owner: 'ahmedmshora-cloud', repo: 'marmi-sync', file: 'admin.json' };
 
-import { moveTurn, numberOf } from './outcome.js?v=20270101a';
+import { moveTurn, numberOf } from './outcome.js?v=20270101b';
 
 // ---------- the draw belongs to admin
 // A page left open on an older version can still send a bird moved by a staff account. A move made after the lock is undone wherever work is joined, the latest first; older ones stay, and so do trades where results are entered.
