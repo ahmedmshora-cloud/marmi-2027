@@ -53,6 +53,9 @@ export class Board extends DurableObject {
     // Answered without waking the object, so quiet hours cost nothing.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
+  crew() { return this.team ||= new Team(this.ctx.storage.sql, x => this.helper(x), home, { wake: at => this.ctx.storage.setAlarm(at) }); }
+  // Only the object of the team asks to be woken: for the notices of the committee's site (push.js).
+  async alarm() { await this.crew().ring(); }
   memo(k, make) { if (!this.kept.has(k)) { if (this.kept.size > 200) this.kept.clear(); this.kept.set(k, make()); } return this.kept.get(k); }
   // The same answer as text for a socket and as bytes for a request.
   ready(k, make) { return this.memo(k, () => { const text = JSON.stringify(make()); return { text, body: bytes(text) }; }); }
@@ -145,7 +148,7 @@ export class Board extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url), at = url.pathname, date = url.searchParams.get('d');
-    if (TEAM.test(at)) return (this.team ||= new Team(this.ctx.storage.sql, x => this.helper(x), home)).fetch(request);
+    if (TEAM.test(at)) return this.crew().fetch(request);
     if (at === '/api/view') return this.copy(request, url);
     const free = at === '/ws' || request.method === 'GET' && ['/api/day', '/api/archive', '/api/draw', '/api/cast', '/api/calendar'].includes(at);
     if (free && !this.open && !await this.role(request)) return json({ error: 'الموقع مغلق حاليًا', closed: true }, 403);

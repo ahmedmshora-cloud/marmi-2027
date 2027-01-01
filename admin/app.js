@@ -1,36 +1,37 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270102e';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270102e';
-import { people, pairKey } from './kin.js?v=20270102e';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270102e';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270102e';
-import { knownBox, calmEnter } from './known.js?v=20270102e';
-import { scan, listen, refIn, digits } from './scan.js?v=20270102e';
-import { check, renew, versionLine } from './fresh.js?v=20270102e';
-import { needsLook, wasLooked, setLook, lookView, CUT, cutIcon, EARLY, turned, setTurned } from './look.js?v=20270102e';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, overall, saidOf, runs, did, regrouped } from './outcome.js?v=20270102e';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270102e';
-import { againView, repeatsOf, countOf } from './again.js?v=20270102e';
-import { findings } from './review.js?v=20270102e';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270102e';
-import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270102e';
-import { personView } from './person.js?v=20270102e';
-import './edition.js?v=20270102e'; // <marmi-edition>, the same file as marmi.live
-import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270102e';
-import { boxesView } from './boxes.js?v=20270102e';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270102e';
-import { moveBird } from './move.js?v=20270102e';
-import { openPurse } from './purse.js?v=20270102e';
-import { financeView, leaveFinance } from './finance.js?v=20270102e';
-import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts, phoneBook, withPhones, heldCuts, sureEdits, cutId, wasSure } from './veil.js?v=20270102e';
-import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270102e';
-import { teamKeys, bossKeys, keysOf, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102e';
-import { usersView, teamTitles } from './users.js?v=20270102e';
-import { shell, turn, between, appCard, slider } from './shell.js?v=20270102e';
-import { countUp, rings, welcome, hourThere, soonCard, cheer, cheerPicture, endParty } from './touches.js?v=20270102e';
-import { story, capsule, longPress, holdMenu, shrink, skeleton } from './live.js?v=20270102e';
-import { nightButton } from './night.js?v=20270102e';
-import { figures, statsView, statsSheets } from './stats.js?v=20270102e';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270102f';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270102f';
+import { people, pairKey } from './kin.js?v=20270102f';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270102f';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270102f';
+import { knownBox, calmEnter } from './known.js?v=20270102f';
+import { scan, listen, refIn, digits } from './scan.js?v=20270102f';
+import { check, renew, versionLine } from './fresh.js?v=20270102f';
+import { needsLook, wasLooked, setLook, lookView, CUT, cutIcon, EARLY, turned, setTurned } from './look.js?v=20270102f';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, overall, saidOf, runs, did, regrouped } from './outcome.js?v=20270102f';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270102f';
+import { againView, repeatsOf, countOf } from './again.js?v=20270102f';
+import { findings } from './review.js?v=20270102f';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270102f';
+import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270102f';
+import { personView } from './person.js?v=20270102f';
+import './edition.js?v=20270102f'; // <marmi-edition>, the same file as marmi.live
+import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270102f';
+import { boxesView } from './boxes.js?v=20270102f';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270102f';
+import { moveBird } from './move.js?v=20270102f';
+import { openPurse } from './purse.js?v=20270102f';
+import { financeView, leaveFinance } from './finance.js?v=20270102f';
+import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts, phoneBook, withPhones, heldCuts, sureEdits, cutId, wasSure } from './veil.js?v=20270102f';
+import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270102f';
+import { teamKeys, bossKeys, keysOf, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102f';
+import { usersView, teamTitles } from './users.js?v=20270102f';
+import { shell, turn, between, appCard, slider } from './shell.js?v=20270102f';
+import { countUp, rings, welcome, hourThere, soonCard, cheer, cheerPicture, endParty } from './touches.js?v=20270102f';
+import { story, capsule, longPress, holdMenu, shrink, skeleton } from './live.js?v=20270102f';
+import { startBell, stopBell, bellCard, bellOffer, badge } from './push.js?v=20270102f';
+import { nightButton } from './night.js?v=20270102f';
+import { figures, statsView, statsSheets } from './stats.js?v=20270102f';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAY = 'marmi-stay', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -123,8 +124,8 @@ export async function viewLogin(user, password) {
 // Its results wait for admin: nothing it records is final, and what is final it does not change.
 // An account that only records one section gets a site of two pages: the day's groups, and the names of the days that are left.
 const easy = () => !!me.team && !me.view && me.may.every(x => ['p:enter', 'p:names', 'p:look', 'look', 'results', 'wait', 'swap', 'print', 'hadad', 'tala', 'saluki', 'dawo'].includes(x)) && me.may.includes('results') && ['hadad', 'tala', 'saluki', 'dawo'].filter(x => me.may.includes(x)).length === 1;
-// The committee of هدد التحدي works with the site as it knows it: the later touches are for every account but its two.
-const asBefore = () => ['marmi01', 'marmi02'].includes(me.user) || easy() && me.may.includes('hadad');
+// The two accounts of the committee of هدد التحدي work with the site as they know it: the later touches are for every account but these.
+const asBefore = () => ['marmi01', 'marmi02'].includes(me.user);
 const waits = () => !!me.team && me.may.includes('wait');
 const may = x => !me.team || me.may.includes(x);
 // An account can be given some of the sections only. It does not see the others, and nothing it does reaches them.
@@ -783,7 +784,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20270102e');
+const office = () => import('./office.js?v=20270102f');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -2054,6 +2055,11 @@ function nearPeriod(at) {
   for (const p of ['am', 'pm']) { const mine = list.filter(g => g.period === p), t = startOf(day, p); if (mine.length && t > at && !(at < open && t === open && !easy())) return { at: t, title: `${PERIOD[p]} تبدأ الساعة ${DATA.schedule?.hours?.[p] || HOURS[p].replace(/^0/, '')}`, say: [mine.length === 1 ? mine[0].name : groupsText(mine.length), birdsText(mine.reduce((n, g) => n + g.keys.length, 0))].join(' · '), g: mine[0] }; }
   return null;
 }
+// The reminders of the days that are left: half an hour before each period that has something in it.
+const reminders = () => [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).filter(d => d >= today()))].sort().flatMap(day => { const list = onDay(day); return ['am', 'pm'].map(p => { const mine = list.filter(g => g.period === p), at = startOf(day, p); return mine.length && at - 18e5 > Date.now() && { at: at - 18e5, title: `${PERIOD[p]} بعد 30 دقيقة`, body: [`الساعة ${DATA.schedule?.hours?.[p] || HOURS[p].replace(/^0/, '')}`, mine.length === 1 ? mine[0].name : groupsText(mine.length), birdsText(mine.reduce((n, g) => n + g.keys.length, 0))].join(' · ') }; }); }).filter(Boolean).slice(0, 80);
+const isBoss = () => !me.team && !me.staff && !me.view;
+// For every account but the two that keep the site as it was.
+const bell = () => { if (asBefore() || !crew?.key) return; navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.go && sees(e.data.go) && !document.querySelector('dialog[open]')) visit(e.data.go); }); startBell({ key: () => crew.key, list: reminders, admin: isBoss(), again: () => { if (['home', 'keep'].includes(page) && !document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input,select,textarea'))) { const y = scrollY; render(); scrollTo(0, y); } } }); };
 const soon1 = () => soonCard(nearPeriod, x => openGroup({ c: x.g.c, s: x.g.s, ns: [x.g.n] }));
 // The day in a line, beside the welcome.
 function daySay(day, now, list, states) {
@@ -2086,7 +2092,7 @@ function running() {
 }
 // What every drawing of a page brings with it, for the accounts that have the touches.
 let cap = null;
-const drawn = key => { if (asBefore()) return; countUp(view, key); cap?.(running()); };
+const drawn = key => { if (asBefore()) return; countUp(view, key); cap?.(running()); if (isBoss()) badge(waitingGroups().filter(x => !x.back).length); };
 // ---------- the long press: whose row it is, and his card
 function heldRow(e) {
   const c = e.dataset.c ? DATA.comps.find(x => x.name === e.dataset.c) : comp, r = byKey.get(c.name)?.get(e.dataset.k); if (!r) return null; const at = standing(c, r.again ? byKey.get(c.name).get(birdOf(r.k)) || r : r, new Map());
@@ -2150,7 +2156,7 @@ function homePage() {
   const big = (x, cls, ...more) => { const [k, t] = say(x); return h('article', { class: `hm-kind ${cls}` }, h('button', { type: 'button', class: 'hm-kind-top', onclick: () => open(x.c, x.done ? 'results' : 'draw') }, h('h3', {}, nice(x.c)), h('em', { class: k }, t), h('strong', {}, x.c.rows.length), h('span', {}, ['طير', groupsIn(x)].filter(Boolean).join(' في ')), h('span', {}, spanOf(x))), ...more); };
   const family = (k, t, unit) => h('article', { class: `hm-kind hm-list ${k}` }, h('header', {}, h('h3', {}, t), h('p', {}, h('strong', {}, sumOf(k)), ` ${unit}`)), h('div', { class: 'hm-races' }, kin(k).map(line)));
   const races = h('section', { class: 'hm-kinds' }, h('h2', {}, 'المسابقات'), H && big(H, 'hadad', h('div', { class: 'hm-nats' }, h('h4', {}, 'المشاركات حسب الجنسية'), nats.map(([t, n]) => h('div', { title: `${t}: ${n} من ${h1.rows.length}` }, h('span', {}, t), h('i', {}, h('u', { style: `width:${n / nats[0][1] * 100}%` })), h('b', {}, n))))), family('dawo', 'الدعو', 'طير في 9 مسابقات'.replace('9', kin('dawo').length)), T && big(T, 'tala'), family('saluki', 'السلوقي', `سلوقي في ${kin('saluki').length} سباقات`));
-  return [hero, search, ...drawChoice() || [], freshNote(), clearedNote(), h('div', { class: 'hm-desk' }, program, h('div', { class: 'hm-side' }, decide, ways)), track(), races];
+  return [hero, search, bellOffer(), ...drawChoice() || [], freshNote(), clearedNote(), h('div', { class: 'hm-desk' }, program, h('div', { class: 'hm-side' }, decide, ways)), track(), races];
 }
 
 // ---------- keep and move tab
@@ -2295,7 +2301,7 @@ function shutHere(e) {
 }
 const moneyPage = () => me.view || me.team ? prizesView(DATA.prizes || [], prizeWinners) : financeView({ prizes: DATA.finance, purse, site: prizeWinners, races: DATA.comps.map(c => [c.name, nice(c)]), names: () => new Map(DATA.comps.flatMap(c => c.rows.map(r => personOf(c, r.v))).filter(x => x.o || x.n).map(x => [x.o || x.n, x])), today, dateText, again: () => page === 'money' && render(), link: () => visit('keep') },
   { print, pdfFile, preview, download, lib, office, results: prizeResults, XLSX, year: YEAR });
-const PAGES = { home: ['اللوحة الرئيسية', () => easy() ? easyPage() : homePage()], names: ['كشوف الأسماء', () => namesPage()], approve: ['اعتماد النتائج', () => approvePage()], stats: ['إحصائيات المهرجان', () => statsPage()], look: ['قرض الطير', () => lookPage()], again: ['الإعادات', () => againPage()], enter: ['رصد النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], shifts: ['سجل تحركات القرعة', () => shiftsPage()], review: ['تدقيق البيانات', () => reviewPage()], teams: ['الفرق المشاركة', () => teamsPage()], person: ['كشف شخص أو فريق', () => personPage()], boxes: ['ملصقات الصناديق', () => boxesView({ names: DATA.boxes, edits: sealed.boxes, linked: joined(), link: () => visit('keep'), keep: async (id, x) => { await saveSealed(s => { s.boxes = { ...s.boxes, [id]: { ...x, at: new Date().toISOString(), by: me.name } }; }); render(); } }, () => page === 'boxes' && render(), { picture, print, pdf, preview, waButton, download, lib, office, XLSX })], money: ['مالية الجوائز', () => moneyPage()], staff: ['سجل عمل الموظفين', () => staffPage()], users: ['المستخدمون', () => usersPage()], keep: ['الحفظ والمزامنة', () => [h('div', { class: 'head' }, h('h1', {}, 'الحفظ والمزامنة')), ...[linkCard()].flat(), twinCard(), appCard(iconLink, shareText, !nameOnly()), staffCard(), crossCard(), freshNote(true), backup(), trials()]] };
+const PAGES = { home: ['اللوحة الرئيسية', () => easy() ? easyPage() : homePage()], names: ['كشوف الأسماء', () => namesPage()], approve: ['اعتماد النتائج', () => approvePage()], stats: ['إحصائيات المهرجان', () => statsPage()], look: ['قرض الطير', () => lookPage()], again: ['الإعادات', () => againPage()], enter: ['رصد النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], shifts: ['سجل تحركات القرعة', () => shiftsPage()], review: ['تدقيق البيانات', () => reviewPage()], teams: ['الفرق المشاركة', () => teamsPage()], person: ['كشف شخص أو فريق', () => personPage()], boxes: ['ملصقات الصناديق', () => boxesView({ names: DATA.boxes, edits: sealed.boxes, linked: joined(), link: () => visit('keep'), keep: async (id, x) => { await saveSealed(s => { s.boxes = { ...s.boxes, [id]: { ...x, at: new Date().toISOString(), by: me.name } }; }); render(); } }, () => page === 'boxes' && render(), { picture, print, pdf, preview, waButton, download, lib, office, XLSX })], money: ['مالية الجوائز', () => moneyPage()], staff: ['سجل عمل الموظفين', () => staffPage()], users: ['المستخدمون', () => usersPage()], keep: ['الحفظ والمزامنة', () => [h('div', { class: 'head' }, h('h1', {}, 'الحفظ والمزامنة')), ...[linkCard()].flat(), bellCard(), twinCard(), appCard(iconLink, shareText, !nameOnly()), staffCard(), crossCard(), freshNote(true), backup(), trials()]] };
 const MENU = [['نظرة عامة', ['home', 'stats', 'person']], ['عمليات اليوم', ['enter', 'approve', 'names', 'look', 'again', 'day', 'kass']], ['تنظيم المهرجان', ['plan', 'shifts', 'moves', 'teams', 'boxes']], ['الإدارة والمتابعة', ['review', 'money', 'staff', 'users', 'keep']]];
 // What changing a page is called in an account of the team. The pages that stand here without a name are only looked at.
 const NEEDS = { enter: 'results', plan: 'plan', shifts: '', look: 'look', again: 'results', moves: '', teams: 'teams', boxes: 'boxes' };
@@ -2443,12 +2449,12 @@ async function openSite(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270102e`).href, onload: ok, onerror: no })))));
+  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270102f`).href, onload: ok, onerror: no })))));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney(); if (me.team) guard(shutHere, me.view ? HINT : NOTMINE); else if (me.view) guard(); if (!inScope(comp)) comp = DATA.comps.find(inScope) || comp;
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
-  const out = async () => { if (me.team) await Promise.race([call('/api/team/out', { key: crew.key, body: {} }).catch(() => {}), new Promise(ok => setTimeout(ok, 1500))]); store(sessionStorage, SESSION, null); store(localStorage, STAY, null); store(sessionStorage, 'marmi', null); location.reload(); };
+  const out = async () => { await Promise.race([stopBell().catch(() => {}), new Promise(ok => setTimeout(ok, 1500))]); badge(0); if (me.team) await Promise.race([call('/api/team/out', { key: crew.key, body: {} }).catch(() => {}), new Promise(ok => setTimeout(ok, 1500))]); store(sessionStorage, SESSION, null); store(localStorage, STAY, null); store(sessionStorage, 'marmi', null); location.reload(); };
   view = h('main');
   root = h('div', { class: 'app' },
     h('header', { class: 'top pg-top' }, h('button', { type: 'button', class: 'pg-logo', 'aria-label': 'اللوحة الرئيسية', title: 'اللوحة الرئيسية', onclick: () => goHome() }, h('img', { src: url('admin/img/marmi.png').href, alt: 'مرمي' }), icon('home')), h('div', {}, h('b', { class: me.view ? 'office' : '' }, me.view ? me.name : me.staff ? [`${YEAR} · `, h('bdi', {}, me.name)] : `إدارة ${YEAR}`), h('span', { class: 'up' })), h('button', { type: 'button', class: 'btn light wide-only', onclick: finder }, 'بحث سريع'), h('button', { type: 'button', class: 'btn light wide-only', 'data-work': 'الحفظ والمزامنة', onclick: () => visit('keep') }, 'الحفظ والمزامنة ', h('i', { hidden: true })), !asBefore() && nightButton(), h('button', { type: 'button', class: 'btn light', onclick: out }, 'تسجيل الخروج')),
@@ -2461,5 +2467,5 @@ async function openSite(data) {
   hearReader(); addEventListener('online', signal); addEventListener('offline', signal); signal();
   navigator.storage?.persist?.().catch(() => {}); navigator.serviceWorker?.register(url('sw.js'), { updateViaCache: 'none' }).catch(e => console.warn(e));
   addEventListener('storage', async e => { if (e.key !== STORE && e.key !== SEALED) return; saved = latest(); if (e.key === SEALED && !lost.sealed) { await loadSealed(); setUp(); } if (!document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input'))) render(); });
-  addEventListener('popstate', onBack); root.append(h('footer', {}, versionLine())); comeBack(); if (!asBefore()) { cap = capsule(root, x => openGroup({ c: x.g.c, s: x.g.s, ns: [x.g.n] })); shrink(dock); longPress(document.body, heldRow, holdMenu); } render(); shell(root, view, { refresh: pulled, makeLink: iconLink }); startSync(); check(true);
+  addEventListener('popstate', onBack); root.append(h('footer', {}, versionLine())); comeBack(); if (!asBefore()) { cap = capsule(root, x => openGroup({ c: x.g.c, s: x.g.s, ns: [x.g.n] })); shrink(dock); longPress(document.body, heldRow, holdMenu); } render(); shell(root, view, { refresh: pulled, makeLink: iconLink }); startSync(); bell(); check(true);
 }
