@@ -86,8 +86,8 @@ export function whole(given, some = false) {
 // Ready choices. Each is only a start: admin changes any of it, for any account, at any time.
 const see = (...l) => l.map(k => `p:${k}`), ALL = see(...MENUS.map(x => x[0]).filter(k => k !== 'money')), race = kind => [...see('stats', 'person', 'enter', 'day', 'plan', 'draw', 'sheets'), 'results', 'print', kind];
 export const KINDS = [['الإدارة العليا، عرض القوائم بدون المالية', [...ALL, 'print']], ['الإعلام، عرض فقط', see('stats', 'enter', 'day', 'kass', 'plan', 'draw')], ['المحاسب', [...see('money', 'enter', 'person'), 'print']], ['التجهيزات والطباعة', [...see('day', 'kass', 'plan', 'boxes', 'draw', 'sheets'), 'print']], ['رصد هدد التحدي، بمراجعة admin', [...see('enter', 'names', 'look'), 'results', 'look', 'hadad', 'wait', 'swap']], ['رصد الطلع', race('tala')], ['رصد الدعو', race('dawo')], ['معاينة الطيور', [...see('look', 'draw', 'sheets'), 'look', 'print', 'hadad']], ['بيانات المشاركين والفرق', [...see('stats', 'person', 'teams', 'draw', 'sheets', 'data'), 'teams', 'data', 'print']]];
-// The accounts asked for on 1 January 2027, made with one button while there are none.
-export const FIRST = [['هدد التحدي', 4], ['مدير المهرجان', 0], ['نائب مدير المهرجان', 0], ['رئيس اللجنة', 0], ['اللجنة الإعلامية', 1], ['المحاسب', 2], ['التجهيزات', 3], ['الطلع', 5]].map(([t, i]) => [t, KINDS[i][1]]);
+// The accounts asked for on 1 January 2027, made with one button while there are none. Each carries the name of its office. One that has a viewing account from before is not made twice (users.js).
+export const FIRST = [['هدد التحدي', 4], ['رئيس الجمعية', 0], ['مدير المهرجان', 0], ['نائب مدير المهرجان', 0], ['رئيس اللجنة الإدارية والمالية', 0], ['اللجنة الإعلامية', 1], ['المحاسب', 2], ['التجهيزات', 3], ['الطلع', 5]].map(([t, i]) => [t, KINDS[i][1]]);
 export const USER = /^marmi\d{2,3}$/;
 const latin = s => String(s ?? '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 export const userOf = s => latin(s).toLowerCase().replace(/\s/g, '');
