@@ -1,6 +1,6 @@
 // What makes the committee's site feel like the public one on a phone: pages that slide, a swipe to the page beside, a pull that brings the newest, and the steps for putting it on the home screen.
 // It only presses the buttons the site already drew (the dock and the tabs of a competition), so an account that lacks a page lacks it here too.
-import { h, button } from './ui.js?v=20270102a';
+import { h, button } from './ui.js?v=20270102b';
 const phone = matchMedia('(max-width:860px)'), calm = matchMedia('(prefers-reduced-motion: reduce)'), page = document.documentElement;
 const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || /Mac/.test(UA) && navigator.maxTouchPoints > 1, DROID = /Android/.test(UA), OFFER = 'marmi-app-offer';
 export const alone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
@@ -69,17 +69,29 @@ export function slider(icons) {
   return [row, prev, next];
 }
 
-// A short pull downwards at the top of a page asks for the newest: the work of the other devices, and the site itself. The golden feathers gather round the falcon while the finger moves, and turn while the answer is on its way.
-const PULL = 74, FEATHERS = 14;
+// A short pull downwards at the top of a page asks for the newest: the work of the other devices, and the site itself. A falcon comes nearer while the finger moves, beats its wings while the answer is on its way, and flies off with it.
+// A small falcon that beats its wings: one picture, whose wings bend from the shoulder to the tip, column by column, the tip a little late.
+function falcon() {
+  const img = h('img', { src: new URL('img/falcon.webp', import.meta.url).href, alt: '' }), W = 480, H = 330, c = h('canvas', { width: W, height: H, 'aria-hidden': 'true' }), g = c.getContext('2d'); let on = 0, amp = 1;
+  const draw = f => {
+    if (!img.naturalWidth) return; const iw = img.naturalWidth, ih = img.naturalHeight, k = W * 0.86 / iw, left = iw * 0.437, right = iw * 0.563, x0 = W * 0.07, y0 = H * 0.36 + Math.sin(f + 2.6) * 8 * amp; g.clearRect(0, 0, W, H);
+    for (const [from, way, size] of [[left, -1, left], [right, 1, iw - right]]) { let x = x0 + from * k, y = y0; const n = Math.round(size * k); for (let i = 0; i < n; i += 2) { const u = i / n, a = amp * 0.5 * Math.sin(f - u * 1.5) * (0.35 + u * 0.9) - 0.05, sx = Math.max(0, Math.min(iw - 3, from + way * i / k - (way < 0 ? 2 / k : 0))); x += way * 2 * Math.cos(a * 1.35); y -= 2 * Math.sin(a); g.drawImage(img, sx, 0, 2.8 / k, ih, way < 0 ? x - 1 : x - 0.4, y, 3.4, ih * k); } }
+    g.drawImage(img, left - 5, 0, right - left + 10, ih, x0 + (left - 5) * k, y0, (right - left + 10) * k, ih * k);
+  };
+  const step = t => { draw(t * 0.0082); on = requestAnimationFrame(step); };
+  return { c, fly: () => { amp = 1; if (!on) calm.matches ? draw(0) : on = requestAnimationFrame(step); }, glide: () => { amp = 0.25; }, rest: () => { cancelAnimationFrame(on); on = 0; } };
+}
+const PULL = 104;
 function pull(root, view, refresh) {
-  let s = null, busy = false; const words = h('span', { role: 'status' }), badge = h('div', { class: 'pull' }, h('div', {}, h('i', {}, Array.from({ length: FEATHERS }, (_, i) => h('b', { style: `--a:${i * 360 / FEATHERS}deg;--i:${i / FEATHERS}` }))), h('img', { src: new URL('img/shield.png', import.meta.url).href, alt: '' })), words); root.append(badge);
+  const bird = falcon();
+  let s = null, busy = false; const words = h('span', { role: 'status' }), badge = h('div', { class: 'pull' }, h('div', {}, bird.c), words); root.append(badge);
   const put = (y, k) => { root.style.setProperty('--down', `${y.toFixed(1)}px`); badge.style.setProperty('--k', k.toFixed(3)); };
-  const close = () => { root.classList.add('settle'); put(0, 0); badge.className = 'pull'; setTimeout(() => { if (!s?.on && !busy) { root.classList.remove('pulled', 'settle'); root.style.removeProperty('--down'); words.textContent = ''; } }, 320); };
+  const close = () => { root.classList.add('settle'); put(0, 0); badge.className = 'pull'; setTimeout(() => { if (!s?.on && !busy) { bird.rest(); root.classList.remove('pulled', 'settle'); root.style.removeProperty('--down'); words.textContent = ''; } }, 320); };
   const touch = follow(e => {
     if (!s) return; const dx = e.touches[0].clientX - s.x, dy = e.touches[0].clientY - s.y;
-    if (!s.on) { if (e.touches.length > 1 || dy < 0 || Math.abs(dx) > Math.abs(dy) || scrollY > 0 || !e.cancelable) { s = null; return; } e.preventDefault(); if (dy < 12) return; s.on = true; s.y += 12; badge.style.top = `${view.getBoundingClientRect().top}px`; root.classList.remove('settle'); root.classList.add('pulled'); }
+    if (!s.on) { if (e.touches.length > 1 || dy < 0 || Math.abs(dx) > Math.abs(dy) || scrollY > 0 || !e.cancelable) { s = null; return; } e.preventDefault(); if (dy < 12) return; s.on = true; s.y += 12; badge.style.top = `${view.getBoundingClientRect().top}px`; root.classList.remove('settle'); root.classList.add('pulled'); bird.fly(); }
     if (e.cancelable) e.preventDefault(); if (e.touches.length > 1) { s = null; return close(); }
-    const y = Math.max(0, e.touches[0].clientY - s.y), down = 130 * (1 - Math.exp(-y / 150)); s.ready = down >= PULL; put(down, Math.min(1, down / PULL)); badge.classList.toggle('ready', s.ready); if (s.ready && !s.told) tick(); s.told = s.ready; words.textContent = s.ready ? 'اترك للتحديث' : 'اسحب للتحديث';
+    const y = Math.max(0, e.touches[0].clientY - s.y), down = (PULL + 56) * (1 - Math.exp(-y / 150)); s.ready = down >= PULL; put(down, Math.min(1, down / PULL)); badge.classList.toggle('ready', s.ready); if (s.ready && !s.told) tick(); s.told = s.ready; words.textContent = s.ready ? 'اترك للتحديث' : 'اسحب للتحديث';
   }, e => { touch.free(); if (!s) return; const { on, ready } = s; s = null; if (!on) return; if (!ready || e.type === 'touchcancel') return close(); ask(); });
   const inside = e => { for (; e && e !== document.body; e = e.parentElement) if (e.scrollTop > 0 || e.matches('dialog,input,textarea,select,.dock')) return true; return false; };
   root.addEventListener('touchstart', e => {
@@ -89,7 +101,7 @@ function pull(root, view, refresh) {
   async function ask() {
     busy = true; root.classList.add('settle'); put(PULL, 1); badge.className = 'pull ready turn'; words.textContent = 'جاري التحديث';
     const [ok] = await Promise.all([Promise.race([refresh().then(() => true, () => false), wait(12000).then(() => false)]), wait(750)]);
-    badge.className = `pull ready ${ok ? 'done' : 'fail'}`; words.textContent = ok ? 'عندك آخر تحديث' : navigator.onLine ? 'ما اكتمل التحديث، جرب مرة ثانية' : 'ما في إنترنت'; tick(); await wait(ok ? 750 : 1800); busy = false; close();
+    badge.className = `pull ready ${ok ? 'done' : 'fail'}`; bird.glide(); words.textContent = ok ? 'عندك آخر تحديث' : navigator.onLine ? 'ما اكتمل التحديث، جرب مرة ثانية' : 'ما في إنترنت'; tick(); await wait(ok ? 750 : 1800); busy = false; close();
   }
 }
 

@@ -41,7 +41,7 @@ let art; // Drawn once for the page, and used by every drawing after it.
 
 class Edition extends HTMLElement {
   connectedCallback() {
-    began ??= performance.now(); this.n = +this.getAttribute('n') || 18; this.tabIndex = 0; this.setAttribute('role', 'button'); this.setAttribute('aria-label', `النسخة ${this.n}، إعادة العرض`);
+    this.pace = +this.getAttribute('pace') || 1; if (this.pace > 1) this.began = performance.now() - START * 800; else began ??= performance.now(); this.n = +this.getAttribute('n') || 18; this.tabIndex = 0; this.setAttribute('role', 'button'); this.setAttribute('aria-label', `النسخة ${this.n}، إعادة العرض`);
     if (!this.shadowRoot) {
       this.attachShadow({ mode: 'open' }).innerHTML = `<style>${css}</style><canvas aria-hidden="true"></canvas>`; this.canvas = this.shadowRoot.querySelector('canvas');
       const again = () => { began = performance.now() - START * 700; this.play(); }; this.addEventListener('click', again); this.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); again(); } });
@@ -53,11 +53,13 @@ class Edition extends HTMLElement {
   disconnectedCallback() { cancelAnimationFrame(this.frame); this.seen?.disconnect(); }
   // The first ones come quickly and the last ones slowly, so the eye waits for the last.
   when(i) { return START + CLIMB * (i / this.n) ** 1.35; }
+  // A quick one reaches its last feather sooner, and then goes on like the others.
+  at() { const t = (performance.now() - (this.began ?? began)) / 1000, { pace } = this; return t * pace < END ? t * pace : END + t - END / pace; }
   play() {
     cancelAnimationFrame(this.frame); const size = this.clientWidth; if (!size) return;
     const px = Math.round(size * OUT * Math.min(3, Math.max(size < 200 ? 2 : 1, devicePixelRatio || 1))); if (this.canvas.width !== px) this.canvas.width = this.canvas.height = px;
-    this.small = size < 200; // On a phone the words are larger beside the rest, to be read.
-    const step = () => { const t = calmly.matches ? REST : Math.min(REST, (performance.now() - began) / 1000); this.draw(t); if (t < REST) this.frame = requestAnimationFrame(step); }; step();
+    this.small = size < 200 || this.pace > 1; // On a phone the words are larger beside the rest, to be read.
+    const step = () => { const t = calmly.matches ? REST : Math.min(REST, this.at()); this.draw(t); if (t < REST) this.frame = requestAnimationFrame(step); }; step();
   }
   draw(t) {
     const { n, small } = this, g = this.canvas.getContext('2d'), k = this.canvas.width / (S * OUT), edge = S * (OUT - 1) / 2, far = [-edge, -edge, S * OUT, S * OUT]; this.k = k;
