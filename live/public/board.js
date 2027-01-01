@@ -56,7 +56,7 @@ export function board(root, { go = () => {}, logo } = {}) {
   }
   // The code on a card names its group: the page opens at it, once.
   let sought = location.hash.match(/^#(\d{1,2})$/)?.[1];
-  function seek() { const at = root.querySelector(`[data-group="${sought}"]`); if (!at || root.hidden) return; sought = ''; requestAnimationFrame(() => at.scrollIntoView({ block: 'start', behavior: 'instant' })); }
+  function seek() { const at = root.querySelector(`[data-group="${sought}"]`); if (!at || root.hidden) return; sought = ''; at.scrollIntoView({ block: 'start', behavior: 'instant' }); }
   const pick = d => { year = false; go(`/${d.slice(0, 4)}/${d.slice(5)}`); api.load(d); };
   const api = {
     load: () => {},
