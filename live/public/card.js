@@ -43,10 +43,8 @@ export async function qualified(x, tall) {
   shade(14, 4); text(`إلى نهائي ${x.comp}`, 540, 842, 58, 900, CREAM, 900); shade();
   // The code opens the results of the very group on the site. It holds the day and the group and nothing about the person.
   g.fillStyle = '#3a0616'; qr(x.link).forEach((r, y) => r.forEach((v, k) => v && g.fillRect(59 + (k + 4) * 6, 1055 + (y + 4) * 6, 6, 6)));
-  // A short name is on one line. A long one is broken where its two lines are closest in length, so it stays large.
-  const fits = s => { g.font = '900 100px Tajawal'; return 88000 / g.measureText(s).width; }, parts = name.split(' '); let lines = [name];
-  if (fits(name) < 70 && parts.length > 2) { let best = 0; for (let i = 1; i < parts.length; i++) { if (['بن', 'ال', 'آل'].includes(parts[i - 1])) continue; const two = [parts.slice(0, i).join(' '), parts.slice(i).join(' ')], s = Math.min(...two.map(fits)); if (s > best) { best = s; lines = two; } } }
-  const size = Math.min(lines.length > 1 ? 61 : 98, ...lines.map(fits)); lines.forEach((s, i) => text(s, 540, 957 + (lines.length > 1 ? (i - .5) * size * 1.1 : 0) + size * .3, size, 900, WINE, 880));
+  // The name stays whole on one line, however long. The letters of a long one are drawn taller, so it still fills the ribbon.
+  g.font = '900 100px Tajawal'; const size = Math.min(98, 89500 / g.measureText(name).width), high = Math.min(1.4, Math.max(1, 62 / size)); g.save(); g.translate(540, 957 + size * high * .3); g.scale(1, high); text(name, 0, 0, size, 900, WINE, 895); g.restore();
   [x.group, x.n, x.day, x.last ? `${x.last[0]} ${x.last[1]}` : 'قريبًا'].forEach((v, i) => text(v, i % 2 ? 488 : 850, i < 2 ? 1160 : 1298, 68, 900, GOLD, 330));
   return c;
 }
