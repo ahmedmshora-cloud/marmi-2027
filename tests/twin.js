@@ -14,6 +14,8 @@ let failed = 0; const ok = (t, x) => { if (!x) failed++; console.log(x ? 'ok' : 
     const cx = await b.newContext({ ...(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1366, height: 800 } }), serviceWorkers: 'block', timezoneId: 'Asia/Qatar' });
     await cx.route('https://api.github.com/**', async r => { const q = r.request(); if (down) return r.fulfill({ status: 500, json: {} }); if (q.method() === 'GET') return cloud.box ? r.fulfill({ json: { sha: `s${cloud.sha}`, content: cloud.box } }) : r.fulfill({ status: /contents/.test(q.url()) ? 404 : 200, json: {} }); const x = q.postDataJSON(); if ((x.sha || 's0') !== `s${cloud.sha}`) return r.fulfill({ status: 409, json: {} }); cloud.box = x.content; cloud.sha++; return r.fulfill({ json: { content: { sha: `s${cloud.sha}` } } }); });
     await cx.route(`${T}**`, r => { const x = file(new URL(r.request().url()).pathname.slice('/admin'.length)); return r.fulfill(x || { status: 404, body: '' }); });
+    // The server of the team never answers here: the devices linked through the private repository must not wait for it.
+    await cx.route('https://marmi.live/api/work**', () => {});
     const p = await cx.newPage(); p.setDefaultTimeout(20000); p.on('pageerror', e => ok(`no error in the page: ${e.message}`, false)); return p;
   };
   const nav = (p, k) => phone ? p.selectOption('.phone select', k) : p.click(`nav [data-c="${k}"]`), app = p => p.waitForSelector('.app main > *', { state: 'attached', timeout: 40000 }), H = 'هدد التحدي', go = 'button:has-text("فتح marmi.live/admin")';

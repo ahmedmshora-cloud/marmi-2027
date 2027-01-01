@@ -57,7 +57,7 @@ export async function keysOf(user, password) {
 const HOST = 'https://marmi.live';
 export class Gone extends Error {}
 export async function call(path, { key, body, method = body ? 'POST' : 'GET' } = {}) {
-  let r; try { r = await fetch(HOST + path, { method, cache: 'no-store', headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(key ? { authorization: `Bearer ${key}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }); } catch { throw new Error('تعذر الوصول للسيرفر. تأكد من الإنترنت وجرب مرة ثانية'); }
+  let r; try { r = await fetch(HOST + path, { method, cache: 'no-store', signal: AbortSignal.timeout(20000), headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(key ? { authorization: `Bearer ${key}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }); } catch { throw new Error('تعذر الوصول للسيرفر. تأكد من الإنترنت وجرب مرة ثانية'); }
   const x = await r.json().catch(() => ({})); if (r.ok) return x; if (r.status === 401 && x.gone) throw new Gone(x.error); throw Object.assign(new Error(x.error || 'السيرفر ما رد، جرب مرة ثانية'), { status: r.status });
 }
 // The shared copy of the work, read and written like the private repository (sync.js). An unchanged copy is not sent again.

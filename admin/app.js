@@ -282,8 +282,9 @@ async function syncNow() {
   busy = true;
   const both = async () => {
     if (link && !me.team) await exchange({ at: 'git', base: BASE, far: space(link) });
-    // Until the accounts are put to use on the server, it knows none of these keys, and the devices go on as before. It is asked again every few minutes.
-    if (crew && (hub || Date.now() - hubAsked > 3e5)) { hubAsked = Date.now(); try { await exchange({ at: 'hub', base: HUB, far: desk(crew.key) }); if (!hub) { hub = true; if (!stale && !document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input,select,textarea'))) render(); } } catch (e) { if (!(e instanceof Gone)) { if (hub || me.team) throw e; } else if (me.team) return signedOut(); else hub = false; } }
+    if (crew && hub) try { await exchange({ at: 'hub', base: HUB, far: desk(crew.key) }); } catch (e) { if (!(e instanceof Gone)) throw e; if (me.team) return signedOut(); hub = false; }
+    // Until the accounts are put to use on the server, it knows none of these keys, and the devices go on as before. It is asked every few minutes, beside the work and never in its way.
+    else if (crew && Date.now() - hubAsked > 3e5) { hubAsked = Date.now(); desk(crew.key).read('').then(() => { hub = true; if (!stale && !document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input,select,textarea'))) render(); syncSoon(0); }, () => {}); }
     if (docs.git && docs.hub && !same(docs.git, docs.hub)) syncSoon();
   };
   try { await (navigator.locks ? navigator.locks.request('marmi-sync', both) : both()); if (joined()) cloud = { at: new Date().toISOString(), bad: '' }; showViewers(); }
