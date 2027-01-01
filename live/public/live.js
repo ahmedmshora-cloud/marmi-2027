@@ -10,7 +10,7 @@ import { metals } from './art.js';
 import { phone } from './install.js';
 import { moment } from './moment.js';
 import { through } from './stage.js';
-import { myTurn, pull, slide, swipe, tab, turn } from './app.js';
+import { myTurn, pull, reopen, slide, swipe, tab, turn } from './app.js';
 document.body.append(metals());
 const place = () => { const m = location.pathname.match(/^\/(\d{4})(?:\/(\d\d-\d\d))?\/?$/); return { date: m?.[2] ? `${m[1]}-${m[2]}` : null, year: m && !m[2] ? m[1] : null }; };
 const app = document.getElementById('app'), rooms = ['live', 'past', 'draw', 'cast'].map(() => app.appendChild(document.createElement('div')));
@@ -69,19 +69,19 @@ let date = qatarDay(); setInterval(() => { if (qatarDay() !== date && !closed) {
 let left = 0;
 document.addEventListener('visibilitychange', () => { if (document.hidden) { left = Date.now(); return; } if (left && Date.now() - left > 30000) { getNews(); if (!rooms[0].hidden) load().catch(() => {}); } if (ws.readyState > 1) { wait = 1000; connect(); } });
 // The pull of a finger. The results come by themselves anyway, so within ten seconds of the last one the server is not asked again. When the site itself was published anew, the page opens again with it.
-const edition = () => fetch('/version.txt', { cache: 'no-store' }).then(r => r.text()).then(x => /^[0-9a-f]{16}$/.test(x) ? x : '').catch(() => ''); let mark = '', last = -1e9;
+const edition = () => fetch('/version.txt', { cache: 'no-store' }).then(r => r.text()).then(x => /^[0-9a-f]{16}$/.test(x) ? x : '').catch(() => ''); const mark = document.querySelector('meta[name=edition]')?.content; let last = -1e9;
 async function refresh() {
-  if (performance.now() - last < 10000 && navigator.onLine) return; const [x, now] = await Promise.all([get('/api/day'), edition()]); last = performance.now(); if (mark && now && now !== mark) { location.reload(); return new Promise(() => {}); } mark ||= now;
+  if (performance.now() - last < 10000 && navigator.onLine) return; const [x, now] = await Promise.all([get('/api/day'), edition()]); last = performance.now(); if (mark && now && now !== mark && await reopen()) return new Promise(() => {});
   if (closed) return; wire.take(x); newest(x.races); if (ws.readyState > 1) { wait = 1000; connect(); }
   await (!rooms[0].hidden ? load() : !rooms[1].hidden ? getPast() : !rooms[2].hidden ? getDraw() : getCast());
 }
 // A new version of the site comes by itself to a page left open. It waits for a quiet moment, so nobody loses what he is typing, reading or watching, and comes at once to a page looked at again after being away.
 let still = performance.now(), due = 0; for (const x of ['touchstart', 'pointerdown', 'keydown', 'scroll']) addEventListener(x, () => { still = performance.now(); }, { passive: true, capture: true });
 const busy = () => /^\/live\b/.test(location.pathname) || document.querySelector('dialog[open]') || [...document.querySelectorAll('input')].some(x => x.value && x.type !== 'hidden' && x.offsetParent) || /^(INPUT|TEXTAREA|IFRAME)$/.test(document.activeElement?.tagName);
-const renew = quiet => { clearTimeout(due); if (busy() || !document.hidden && performance.now() - still < quiet) { due = setTimeout(renew, 5000, 15000); return; } try { if (Date.now() - (sessionStorage.getItem('renewed') || 0) < 120000) return; sessionStorage.setItem('renewed', Date.now()); } catch { return; } location.reload(); };
+const renew = quiet => { clearTimeout(due); if (busy() || !document.hidden && performance.now() - still < quiet) { due = setTimeout(renew, 5000, 15000); return; } try { if (Date.now() - (sessionStorage.getItem('renewed') || 0) < 120000) return; sessionStorage.setItem('renewed', Date.now()); } catch { return; } reopen(); };
 const check = async quiet => { if (!mark || !navigator.onLine) return; const now = await edition(); if (now && now !== mark) renew(quiet); };
 setInterval(() => check(15000), 240000 + Math.random() * 120000); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(0); });
 route(); getNews(); connect(); phone(); swipe(app, go); fresh = pull(app, refresh);
 // Once the first page stands, the others are brought in quietly, so that a touch of the menu opens them at once.
-const idle = window.requestIdleCallback || (f => setTimeout(f, 600)); setTimeout(() => idle(() => { edition().then(x => { mark ||= x; }); if (closed) return; if (!lots.ready) getDraw(); if (!past.ready) getPast(); }), 1500);
+const idle = window.requestIdleCallback || (f => setTimeout(f, 600)); setTimeout(() => idle(() => { if (closed) return; if (!lots.ready) getDraw(); if (!past.ready) getPast(); }), 1500);
 myTurn(app, () => { if (tab(location.pathname)) { history.pushState(null, '', '/'); route(); } lots.ask(); });

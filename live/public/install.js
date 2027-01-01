@@ -1,6 +1,6 @@
 // The site as an icon on the visitor's phone: an offer that shows once, a button at the foot of every page, and the steps for the phone in hand.
 import { h } from './ui.js';
-import { alone } from './app.js';
+import { alone, reopen } from './app.js';
 const UA = navigator.userAgent, IOS = /iPhone|iPod/.test(UA), DROID = /Android/.test(UA), KEY = 'phone-offer', LONG = 3 * 36e5;
 // Opened inside another application, which cannot add anything to the phone. On an iPhone such a page does not call itself Safari.
 const INSIDE = /Instagram|FBAN|FBAV|Snapchat|musical_ly|TikTok|Twitter|GSA\/|; wv\)/.test(UA) || IOS && !/Safari\//.test(UA);
@@ -33,7 +33,7 @@ export function phone() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   if (alone) {
     // An app that slept for hours opens on the newest version of the site.
-    let since = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) since = Date.now(); else if (since && Date.now() - since > LONG && navigator.onLine) location.reload(); }); return;
+    let since = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) since = Date.now(); else if (since && Date.now() - since > LONG && navigator.onLine) reopen(); }); return;
   }
   if (!IOS && !DROID) return;
   const root = document.documentElement, seen = () => { try { return localStorage.getItem(KEY); } catch { return '1'; } }, mark = () => { try { localStorage.setItem(KEY, '1'); } catch { /* a private window */ } };
