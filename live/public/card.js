@@ -33,21 +33,17 @@ export async function card(x) {
 // The card of a bird that qualified for the final. What never changes is in the picture, kept by the phone after the first time; the rest is written here.
 // `x`: { no, names, comp, group, n, day, last, year, link }. `no`: its number among all who qualified. `last`: the day of the final, [number, month, weekday], when it is known.
 export async function qualified(x) {
-  const name = x.names[0], c = h('canvas', { width: 1080, height: 1350, role: 'img', 'aria-label': `${name}، ${x.no ? `المتأهل رقم ${x.no}` : 'متأهل'} إلى نهائي ${x.comp}، المجموعة ${x.group}` }), g = c.getContext('2d'), WINE = '#5a0820', GOLD = ['#fffbe6', '#ffdf92', '#d9a040'];
-  const [back] = await Promise.all([picture('/card/qualified-1.webp'), ...[400, 700, 900].map(w => document.fonts.load(`${w} 40px Tajawal`, `متأهل marmi.live 0123456789 ${name}`))]);
+  const name = x.names[0], c = h('canvas', { width: 1080, height: 1350, role: 'img', 'aria-label': `${name}، ${x.no ? `المتأهل رقم ${x.no}` : 'متأهل'} إلى نهائي ${x.comp}، المجموعة ${x.group}` }), g = c.getContext('2d'), WINE = '#6d0a2b', PALE = '#ffe2a0', GOLD = ['#fffbe6', '#ffe49a', '#e0a040', '#ffe9ae'];
+  const [back] = await Promise.all([picture('/card/qualified-2.webp'), ...[400, 700, 900].map(w => document.fonts.load(`${w} 40px Tajawal`, `متأهل marmi.live 0123456789 ${name}`))]);
   g.drawImage(back, 0, 0, 1080, 1350); g.direction = 'rtl';
-  const text = (s, at, y, size, weight, fill, wide = 640, align = 'center') => { s = String(s); g.textAlign = align; g.font = `${weight} ${size}px Tajawal`; const m = g.measureText(s).width; if (m > wide) g.font = `${weight} ${size *= wide / m}px Tajawal`; if (Array.isArray(fill)) { const l = g.createLinearGradient(0, y - size * .75, 0, y + size * .1); fill.forEach((k, i) => l.addColorStop(i / (fill.length - 1), k)); fill = l; } g.fillStyle = fill; g.fillText(s, at, y); };
-  text(`إلى نهائي ${x.comp}`, 618, 852, 50, 700, GOLD, 620);
+  const text = (s, at, y, size, weight, fill, wide = 640, align = 'center') => { s = String(s); g.textAlign = align; g.font = `${weight} ${size}px Tajawal`; const m = g.measureText(s).width; if (m > wide) g.font = `${weight} ${size *= wide / m}px Tajawal`; if (Array.isArray(fill)) { const l = g.createLinearGradient(0, y - size * .75, 0, y + size * .15); fill.forEach((k, i) => l.addColorStop(i / (fill.length - 1), k)); fill = l; } g.fillStyle = fill; g.fillText(s, at, y); };
+  text(x.no ? 'المتأهل رقم' : 'مرمي', 537, 628, 44, 700, WINE, 300); text(x.no || x.year, 537, 786, 188, 900, ['#9a1440', WINE, '#4a0519'], 300); text(`إلى نهائي ${x.comp}`, 537, 848, 34, 900, WINE, 300);
   // A short name is on one line. A long one is broken where its two lines are closest in length, so it stays large.
-  const fits = s => { g.font = '900 100px Tajawal'; return 64000 / g.measureText(s).width; }, parts = name.split(' '); let lines = [name];
-  if (fits(name) < 60 && parts.length > 2) { let best = 0; for (let i = 1; i < parts.length; i++) { if (['بن', 'ال', 'آل'].includes(parts[i - 1])) continue; const two = [parts.slice(0, i).join(' '), parts.slice(i).join(' ')], s = Math.min(...two.map(fits)); if (s > best) { best = s; lines = two; } } }
-  const size = Math.min(lines.length > 1 ? 68 : 112, ...lines.map(fits)); lines.forEach((s, i) => text(s, 676, 1000 + (lines.length > 1 ? (i - .5) * size * 1.12 : 0) + size * .3, size, 900, WINE));
-  g.fillStyle = '#5a082033'; g.fillRect(376, 1096, 600, 2);
-  [['المجموعة', x.group, 890], ['رقم المشارك', x.n, 676], ['يوم التأهل', x.day, 462]].forEach(([k, v, at], i) => { text(k, at, 1142, 28, 700, '#94601c', 200); text(v, at, 1206, 60, 900, WINE, 176); if (i) { g.fillStyle = '#5a082033'; g.fillRect(at + 106, 1118, 2, 92); } });
-  text('موعد النهائي', 184, 958, 34, 700, '#ffe2a0', 220);
-  if (x.last) { text(x.last[0], 184, 1094, 142, 900, GOLD, 220); text(x.last[1], 184, 1150, 46, 900, CREAM, 220); text(x.last[2], 184, 1200, 32, 400, '#ffe2a0', 220); } else text('قريبًا', 184, 1096, 72, 900, GOLD, 220);
-  text(x.no ? 'المتأهل رقم' : 'مرمي', 936, 500, 27, 700, '#ffe2a0', 122); text(x.no || x.year, 936, 578, 98, 900, GOLD, 142);
-  text('marmi.live', 60, 1300, 38, 900, '#f7d894', 300, 'left'); text(`مهرجان مرمي ${x.year}`, 1020, 1300, 36, 700, CREAM, 400, 'right');
+  const fits = s => { g.font = '900 100px Tajawal'; return 96000 / g.measureText(s).width; }, parts = name.split(' '); let lines = [name];
+  if (fits(name) < 62 && parts.length > 2) { let best = 0; for (let i = 1; i < parts.length; i++) { if (['بن', 'ال', 'آل'].includes(parts[i - 1])) continue; const two = [parts.slice(0, i).join(' '), parts.slice(i).join(' ')], s = Math.min(...two.map(fits)); if (s > best) { best = s; lines = two; } } }
+  const size = Math.min(lines.length > 1 ? 58 : 90, ...lines.map(fits)); g.save(); g.shadowColor = '#1c000acc'; g.shadowBlur = 16; g.shadowOffsetY = 6; lines.forEach((s, i) => text(s, 540, 1146 + (lines.length > 1 ? (i - .5) * size * 1.1 : 0) + size * .3, size, 900, CREAM, 960)); g.restore();
+  [['المجموعة', x.group], ['رقم المشارك', x.n], ['يوم التأهل', x.day], ['موعد النهائي', x.last ? `${x.last[0]} ${x.last[1]}` : 'قريبًا']].forEach(([k, v], i) => { text(k, 918 - i * 252, 1250, 27, 700, PALE, 230); text(v, 918 - i * 252, 1297, 48, 900, GOLD, 230); });
+  text('marmi.live', 60, 1336, 24, 900, PALE, 300, 'left'); text(`مهرجان مرمي ${x.year}`, 1020, 1336, 24, 700, PALE, 400, 'right');
   return c;
 }
 // Drawn once for each bird, and only when it comes near the screen. A page drawn anew by a result gets the same picture back.
