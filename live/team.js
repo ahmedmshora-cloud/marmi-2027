@@ -1,6 +1,7 @@
 // The accounts of the committee's working team, and the one copy of their work (admin/crew.js). It lives in a durable object of its own, so a crowd on the public pages never slows the desk.
 // Nothing here can be read by the server: the work and each account's key arrive sealed. The server decides who gets in, which parts of the work each one receives, and which it may write.
 import { MAY, writes, narrow, sees, mayRead, mayWrite } from '../admin/crew.js';
+import { fits, newKeys, push } from './push.js';
 
 const JSON_HEAD = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization', 'access-control-max-age': '86400' };
 const say = (x, status = 200) => new Response(JSON.stringify(x), { status, headers: JSON_HEAD });
@@ -19,9 +20,10 @@ async function body(request, most) {
 
 export class Team {
   // `helper` answers '' when the request carries the site's data key.
-  constructor(sql, helper, home) {
-    this.sql = sql; this.helper = helper; this.home = home;
-    sql.exec('CREATE TABLE IF NOT EXISTS crew (user TEXT PRIMARY KEY, title TEXT UNIQUE, may TEXT, proof TEXT, box TEXT, wrap TEXT, off INTEGER DEFAULT 0, made TEXT, reset TEXT, seen TEXT); CREATE TABLE IF NOT EXISTS ins (mark TEXT PRIMARY KEY, user TEXT, until INTEGER, at TEXT, device TEXT); CREATE TABLE IF NOT EXISTS misses (who TEXT, at INTEGER); CREATE TABLE IF NOT EXISTS keys (k TEXT PRIMARY KEY, v TEXT); CREATE TABLE IF NOT EXISTS work (n INTEGER PRIMARY KEY AUTOINCREMENT, sha TEXT, at TEXT, by TEXT, parts TEXT)');
+  // `wake` asks to be woken at a time; `out` is the way to the push services.
+  constructor(sql, helper, home, { wake = () => {}, out } = {}) {
+    this.sql = sql; this.helper = helper; this.home = home; this.wake = wake; this.out = out;
+    sql.exec('CREATE TABLE IF NOT EXISTS crew (user TEXT PRIMARY KEY, title TEXT UNIQUE, may TEXT, proof TEXT, box TEXT, wrap TEXT, off INTEGER DEFAULT 0, made TEXT, reset TEXT, seen TEXT); CREATE TABLE IF NOT EXISTS ins (mark TEXT PRIMARY KEY, user TEXT, until INTEGER, at TEXT, device TEXT); CREATE TABLE IF NOT EXISTS misses (who TEXT, at INTEGER); CREATE TABLE IF NOT EXISTS keys (k TEXT PRIMARY KEY, v TEXT); CREATE TABLE IF NOT EXISTS work (n INTEGER PRIMARY KEY AUTOINCREMENT, sha TEXT, at TEXT, by TEXT, parts TEXT); CREATE TABLE IF NOT EXISTS bells (endpoint TEXT PRIMARY KEY, mark TEXT, who TEXT, sub TEXT, list TEXT, at TEXT)');
   }
   one(q, ...a) { return this.sql.exec(q, ...a).toArray()[0]; }
   // Marks are of long random keys, so comparing them gives nothing away.
@@ -86,6 +88,7 @@ export class Team {
     const now = this.one('SELECT sha, parts FROM work ORDER BY n DESC LIMIT 1'); if ((now?.sha || '') !== (x.was || '')) return say({ error: 'changed' }, 409);
     const text = JSON.stringify({ ...(now ? JSON.parse(now.parts) : {}), ...Object.fromEntries(names.map(k => [k, bare(x.parts[k])])) }); if (text.length > 1.9e6) throw new Bad('النسخة أكبر من المسموح');
     const id = crypto.randomUUID(); this.sql.exec('INSERT INTO work (sha, at, by, parts) VALUES (?, ?, ?, ?)', id, new Date().toISOString(), u ? u.title : boss ? 'admin' : 'device', text); this.sql.exec('DELETE FROM work WHERE n <= (SELECT max(n) FROM work) - ?', KEPT);
+    if (names.some(k => k.startsWith('race:'))) try { await this.noteWork(u, boss); } catch (e) { console.warn(e); }
     return say({ sha: id });
   }
 
@@ -98,6 +101,40 @@ export class Team {
     if (now().sha !== x.sha) this.sql.exec("INSERT OR REPLACE INTO keys VALUES ('phones', ?)", JSON.stringify({ sha: x.sha, ...bare(x) })); return say({ sha: x.sha });
   }
 
+  // ---------- notices. A device leaves its address here with the times it wants to be told of, and it is told only while its sign-in stands.
+  async bellKeys() { const x = this.one("SELECT v FROM keys WHERE k = 'bell'")?.v; if (x) return JSON.parse(x); const made = await newKeys(); this.sql.exec("INSERT OR IGNORE INTO keys VALUES ('bell', ?)", JSON.stringify(made)); return JSON.parse(this.one("SELECT v FROM keys WHERE k = 'bell'").v); }
+  async bells(request) {
+    const u = await this.who(request), boss = !u && await this.holds('boss', request); if (!u && !boss && !await this.holds('work', request)) return say({ error: 'انتهى الدخول', gone: true }, 401);
+    const keys = await this.bellKeys(); if (request.method === 'GET') return say({ key: keys.pub });
+    const x = await body(request, 3e4), who = u ? u.user : boss ? 'admin' : 'device';
+    if (typeof x.off === 'string') { this.sql.exec('DELETE FROM bells WHERE endpoint = ?', x.off); return say({ ok: true }); }
+    if (!fits(x.sub)) throw new Bad('عنوان الإشعارات غير صحيح'); const sub = { endpoint: x.sub.endpoint, keys: { p256dh: x.sub.keys.p256dh, auth: x.sub.keys.auth } };
+    if (x.test) { const sent = await push(keys, sub, { title: 'إدارة مرمي 2027', body: 'الإشعارات شغالة على هذا الجهاز.', tag: 'test' }, 120, this.out); if (!sent) throw new Bad('الإشعار ما وصل لخدمة الجوال، جرب مرة ثانية'); return say({ ok: true }); }
+    const now = Date.now(), list = (Array.isArray(x.list) ? x.list : []).slice(0, 80).filter(y => Number.isFinite(y?.at) && y.at > now && y.at < now + 90 * 864e5).map(y => ({ at: y.at, title: String(y.title || '').slice(0, 80), body: String(y.body || '').slice(0, 200) })).sort((a, b) => a.at - b.at);
+    this.sql.exec('INSERT OR REPLACE INTO bells VALUES (?, ?, ?, ?, ?, ?)', sub.endpoint, u ? await sha(keyOf(request)) : '', who, JSON.stringify(sub), JSON.stringify(list), new Date().toISOString());
+    this.sql.exec('DELETE FROM bells WHERE who = ? AND endpoint NOT IN (SELECT endpoint FROM bells WHERE who = ? ORDER BY at DESC LIMIT 12)', who, who); await this.plan(); return say({ ok: true, next: list[0]?.at || 0 });
+  }
+  note() { return JSON.parse(this.one("SELECT v FROM keys WHERE k = 'note'")?.v || 'null'); }
+  // Results that wait for admin are told once the committee pauses for three minutes, or after ten of steady work. What admin records answers them.
+  async noteWork(u, boss) {
+    if (boss) return void this.sql.exec("DELETE FROM keys WHERE k = 'note'"); if (!u?.may.includes('wait')) return;
+    const now = Date.now(), was = this.note(), first = was?.first || now; this.sql.exec("INSERT OR REPLACE INTO keys VALUES ('note', ?)", JSON.stringify({ first, at: Math.min(now + 180e3, first + 600e3), who: [...new Set([...was?.who || [], u.title])].slice(0, 6) })); await this.plan();
+  }
+  async plan() { const at = [this.note()?.at, ...this.sql.exec('SELECT list FROM bells').toArray().map(b => JSON.parse(b.list)[0]?.at)].filter(Boolean); if (at.length) await this.wake(Math.max(Date.now() + 1000, Math.min(...at))); }
+  async ring() {
+    const now = Date.now(), jobs = [], note = this.note(), all = this.sql.exec('SELECT * FROM bells').toArray(), live = b => !b.mark || !!this.one('SELECT 1 AS x FROM ins i JOIN crew c ON c.user = i.user WHERE i.mark = ? AND i.until > ? AND c.off = 0', b.mark, now);
+    for (const b of all) {
+      if (!live(b)) { this.sql.exec('DELETE FROM bells WHERE endpoint = ?', b.endpoint); continue; }
+      // Taken off the list first, so that nothing is told twice. What is late by ten minutes is no longer news.
+      const list = JSON.parse(b.list), due = list.filter(x => x.at <= now + 2000); if (due.length) this.sql.exec('UPDATE bells SET list = ? WHERE endpoint = ?', JSON.stringify(list.filter(x => !due.includes(x))), b.endpoint);
+      for (const x of due) if (now - x.at < 600e3) jobs.push([b, { title: x.title, body: x.body, tag: `soon-${x.at}`, go: 'enter' }]);
+      if (b.who === 'admin' && note && note.at <= now + 2000) jobs.push([b, { title: `نتائج بانتظار اعتمادك`, body: `سجل ${note.who.join(' و')} نتائج جديدة. راجعها من «الاعتماد».`, tag: 'wait', go: 'approve', badge: 1 }]);
+    }
+    if (note && note.at <= now + 2000) this.sql.exec("DELETE FROM keys WHERE k = 'note'");
+    if (jobs.length) { const keys = await this.bellKeys(); await Promise.all(jobs.map(async ([b, m]) => { let ok = await push(keys, JSON.parse(b.sub), m, 1500, this.out); if (ok === false) ok = await push(keys, JSON.parse(b.sub), m, 1500, this.out); if (ok === null) this.sql.exec('DELETE FROM bells WHERE endpoint = ?', b.endpoint); })); }
+    await this.plan();
+  }
+
   async fetch(request) {
     const url = new URL(request.url), at = url.pathname, get = request.method === 'GET';
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: JSON_HEAD });
@@ -105,6 +142,7 @@ export class Team {
     try {
       if (!get && !(request.headers.get('content-type') || '').startsWith('application/json')) return say({ error: 'json only' }, 415);
       if (at === '/api/work') return await this.work(request, url);
+      if (at === '/api/team/bell') return await this.bells(request);
       if (at === '/api/team/phones') return await this.phones(request, url);
       if (at === '/api/team/login' && !get) return await this.login(request);
       if (at === '/api/team/me' && get) { const u = await this.who(request); return u ? say(this.mine(u)) : say({ error: 'انتهى الدخول', gone: true }, 401); }
