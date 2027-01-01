@@ -1,5 +1,5 @@
 // The champions of every year. The statistics are in stats.js.
-import { again, h, bones, wonAs, birds as reached, count, foot, masthead, near, strip, stuck } from './ui.js';
+import { again, h, bones, wonAs, birds as reached, count, foot, masthead, near, strip, stuck, dayName, dayText, oneLine, nameBox } from './ui.js';
 import { share } from './card.js';
 import { cup, podium, sign, whole, lexus } from './art.js';
 import { hero, lit } from './stage.js';
@@ -11,7 +11,7 @@ import { HADAD, proven } from './proof.js';
 
 export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = {}) {
   let code = '', list = null, view = 'champions', year = '', group = '', q = '', live = false;
-  const season = () => list.find(s => s.year === year), won = () => list.filter(s => s.titles.length);
+  const season = () => list.find(s => s.year === year), won = () => list.filter(s => s.titles.length || s.through);
   const pick = y => turn(() => { year = y; group = ''; go(`/champions/${y}`); draw(); }, y < year ? 'next' : 'prev');
 
   const title = t => h('article', { class: 'title' + (t.rows.length > 1 ? '' : ' one') }, h('h3', {}, t.comp), podium(t.rows, t.unit, { comp: t.comp, year }));
@@ -30,18 +30,24 @@ export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = 
       all > 0 && group && h('div', { class: 'birds' }, h('h3', {}, 'المتأهلون للنهائي'), h('p', {}, h('b', { class: 'num' }, all), ' طيرًا مع ', h('b', { class: 'num' }, who.length), ` ${few}`),
         h('ol', {}, who.map(x => h('li', { class: x.n > 1 ? 'many' : '' }, h('b', { class: 'num' }, x.n), h('div', {}, whole(x.name), h('small', {}, reached(x.n).replace(/^\d+ /, ''), is(s.cars, x.name) ? h('em', {}, 'سيارة لكزس') : is(s.won, x.name) && h('em', {}, 'فائز في النهائي'))))))));
   }
+  // Before its final هدد التحدي shows who reached it. A tick and not a number, so that nobody reads a place in it.
+  function through(s) {
+    const names = [], box = h('section', { class: 'hadad' }, h('header', {}, h('h2', {}, HADAD), h('p', {}, 'المتأهلون إلى النهائي', s.last && h('small', {}, `النهائي ${dayName(s.last)} ${dayText(s.last)}`))),
+      s.through.map(g => h('div', { class: 'birds reach' }, h('h3', {}, `المجموعة ${g.group}`, h('small', {}, `${dayName(g.date)} ${dayText(g.date)}`)), h('ol', {}, g.rows.map(x => { const n = nameBox('div', x.name); names.push(n); return h('li', {}, h('b', { 'aria-hidden': 'true' }, '✓'), n); })))));
+    oneLine(...names); return box;
+  }
   // Who stood on the podium most often, each with the cups that were won.
   function most(s) {
     const top = crowned(s).filter(x => x.all > 1).slice(0, 6); if (top.length < 2) return null; const cups = n => s.titles.flatMap(t => t.rows.filter(r => fold(r.name) === fold(n)).map(r => r.w)).sort();
     return [h('h2', { class: 'sec' }, `الأكثر تتويجًا في ${year}`), h('ol', { class: 'most' }, top.map(x => h('li', {}, h('b', { class: 'num' }, x.all), h('div', {}, whole(x.name), h('small', {}, x.gold ? `منها الأول: ${x.gold}` : 'مراكز تتويج')), h('span', { class: 'cups' }, cups(x.name).map(w => cup(w, 'mini'))))))];
   }
   function champions() {
-    const s = season() || { year, titles: [] }, groups = [s.cars?.length && HADAD, ...GROUPS.filter(g => s.titles.some(t => t.group === g))].filter(Boolean), years = [...new Set([...list.map(x => x.year)])].sort().reverse(), any = s.titles.length || s.cars?.length;
+    const s = season() || { year, titles: [] }, groups = [(s.cars?.length || s.through) && HADAD, ...GROUPS.filter(g => s.titles.some(t => t.group === g))].filter(Boolean), years = [...new Set([...list.map(x => x.year)])].sort().reverse(), any = s.titles.length || s.cars?.length;
     return [hero('champs', [lit(['أبطال', 'مرمي'], year, false), any ? h('p', {}, h('b', {}, count(s.titles.length, `t${year}`)), ' بطولة، و', h('b', {}, count(s.titles.reduce((n, t) => n + t.rows.length, 0), `p${year}`)), ' مركز تتويج') : h('p', {}, 'تظهر أسماء الأبطال هنا مع إعلان النهائيات.'),
       h('div', { class: 'years', role: 'group', 'aria-label': 'السنة' }, years.map(y => h('button', { 'aria-pressed': String(y === year), onclick: () => pick(y) }, y)))], cup(1, 'plain')),
-    h('main', { class: 'wrap' }, h('div', { class: 'find over' }, field()), q.trim().length > 1 ? found() : !any ? h('div', { class: 'soon-cups' }, h('div', {}, [2, 1, 3].map(w => cup(w))), h('h2', {}, +year === Math.max(...years) ? 'قريبًا' : `أبطال ${year}`), h('p', {}, +year === Math.max(...years) ? 'الكؤوس في انتظار أصحابها. يظهر كل بطل هنا فور إعلان نتيجة النهائي.' : 'لم تُسجَّل نتائج هذه السنة بعد.')) : [
+    h('main', { class: 'wrap' }, h('div', { class: 'find over' }, field()), q.trim().length > 1 ? found() : !any ? [s.through && h('div', { class: 'found' }, through(s)), h('div', { class: 'soon-cups' }, h('div', {}, [2, 1, 3].map(w => cup(w))), h('h2', {}, +year === Math.max(...years) ? 'قريبًا' : `أبطال ${year}`), h('p', {}, +year === Math.max(...years) ? 'الكؤوس في انتظار أصحابها. يظهر كل بطل هنا فور إعلان نتيجة النهائي.' : 'لم تُسجَّل نتائج هذه السنة بعد.'))] : [
       groups.length > 1 && strip(groups, group, choose, 'نوع البطولة', 'كل البطولات'),
-      h('div', { class: 'found' }, (!group || group === HADAD) && hadad(s),
+      h('div', { class: 'found' }, (!group || group === HADAD) && (s.through ? through(s) : hadad(s)),
       groups.filter(g => g !== HADAD && (!group || g === group)).map(g => [h('h2', { class: 'sec' }, g), h('div', { class: 'titles' }, s.titles.filter(t => t.group === g).sort((a, b) => place(a.comp) - place(b.comp)).map(title))]),
       !group && most(s))])];
   }
