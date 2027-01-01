@@ -1,12 +1,15 @@
 // marmi.live: serves the pages, keeps the results in one durable object, and sends every published result to all open pages at once.
 import { DurableObject } from 'cloudflare:workers';
+import { near } from './near.js';
 import { putTitle, dropTitle, emptySeason, checkYear, groupOf } from './public/seasons.js';
 import { calendar } from './public/calendar.js';
+import { Team } from './team.js';
+import { writes } from '../admin/crew.js';
 import { castOf, enter, close, approve, publicRace, publicDraw, waiting, order, summary, qatarDay, startDay, Wrong } from './public/core.js';
 
 const JSON_HEAD = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }, given = x => new Response(x.body, { headers: JSON_HEAD });
 const json = (x, status = 200, headers = {}) => new Response(JSON.stringify(x), { status, headers: { ...JSON_HEAD, ...headers } });
-const DATA = new Set(['/api/title', '/api/season', '/api/file', '/api/program']);
+const DATA = new Set(['/api/title', '/api/season', '/api/file', '/api/program', '/api/view/key']);
 const DAY = /^\d{4}-\d\d-\d\d$/;
 
 // Reads no more than it was told to, whatever the sender claims, so that a stranger cannot fill the memory of the server.
@@ -17,15 +20,23 @@ async function short(request, most) {
 // One home is one visitor: an IPv6 network counts as a single address.
 const home = ip => ip.includes(':') ? ip.replace(/^::/, '0::').split('::')[0].split(':').slice(0, 4).join(':') : ip;
 
+// The working team has an object of its own, away from the crowd of the public pages (team.js).
+const TEAM = /^\/api\/(team\/|work$)/;
+const copies = near();
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === '/ws' || url.pathname.startsWith('/api/')) return env.BOARD.get(env.BOARD.idFromName('marmi')).fetch(request);
+    if (TEAM.test(url.pathname)) return env.BOARD.get(env.BOARD.idFromName('team')).fetch(request);
+    if (url.pathname === '/ws' || url.pathname.startsWith('/api/')) { const board = () => env.BOARD.get(env.BOARD.idFromName('marmi')).fetch(request); return url.pathname === '/ws' ? board() : copies(request, board); }
     return env.ASSETS.fetch(request);
   },
 };
 
 const bytes = s => new TextEncoder().encode(s), hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+// A short mark of a text, to tell whether a page holds the present one.
+const markOf = s => { let a = 5381, b = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a, 33) ^ c; b = Math.imul(b, 31) + c | 0; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
+const marked = x => { const mark = markOf(JSON.stringify(x)); return { mark, body: bytes(JSON.stringify({ ...x, mark })) }; };
 const sign = async (key, text) => hex(await crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', bytes(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), bytes(text)));
 const equal = async (key, a, b) => await sign(key, a) === await sign(key, b);
 
@@ -33,8 +44,8 @@ export class Board extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); const sql = ctx.storage.sql;
     // What every visitor asks for is made once and kept in memory. Any write empties it before the write is over, so nobody is ever handed an old result.
-    this.kept = new Map(); this.sql = { exec: (q, ...a) => { if (!/^\s*SELECT/i.test(q) && !q.includes('tries')) this.kept.clear(); return sql.exec(q, ...a); } };
-    this.sql.exec('CREATE TABLE IF NOT EXISTS races (id TEXT PRIMARY KEY, date TEXT, doc TEXT); CREATE INDEX IF NOT EXISTS by_date ON races (date); CREATE TABLE IF NOT EXISTS events (date TEXT, period TEXT, title TEXT); CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT); CREATE TABLE IF NOT EXISTS tries (ip TEXT, at INTEGER); CREATE TABLE IF NOT EXISTS seasons (year TEXT PRIMARY KEY, doc TEXT)');
+    this.kept = new Map(); this.sql = { exec: (q, ...a) => { if (!/^\s*SELECT/i.test(q) && !/ (tries|copies)\b/.test(q)) this.kept.clear(); return sql.exec(q, ...a); } };
+    this.sql.exec('CREATE TABLE IF NOT EXISTS races (id TEXT PRIMARY KEY, date TEXT, doc TEXT); CREATE INDEX IF NOT EXISTS by_date ON races (date); CREATE TABLE IF NOT EXISTS events (date TEXT, period TEXT, title TEXT); CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT); CREATE TABLE IF NOT EXISTS tries (ip TEXT, at INTEGER); CREATE TABLE IF NOT EXISTS copies (k TEXT PRIMARY KEY, sha TEXT, at TEXT, box TEXT); CREATE TABLE IF NOT EXISTS seasons (year TEXT PRIMARY KEY, doc TEXT)');
     // The key that signs the logins is made here once and never leaves.
     this.sql.exec("INSERT OR IGNORE INTO meta VALUES ('key', ?)", crypto.randomUUID() + crypto.randomUUID()); this.key = this.sql.exec("SELECT v FROM meta WHERE k = 'key'").one().v;
     // Answered without waking the object, so quiet hours cost nothing.
@@ -59,10 +70,13 @@ export class Board extends DurableObject {
   view(date) {
     const today = qatarDay(), years = this.years(), year = date?.slice(0, 4) || (years.includes(today.slice(0, 4)) ? today.slice(0, 4) : years[0] || today.slice(0, 4)), days = this.days(year);
     const day = DAY.test(date || '') ? date : startDay(days, today);
-    return { type: 'day', open: this.open, today, years, year, days, date: day, races: this.races(day).map(publicRace), events: this.events(day) };
+    return { type: 'day', marks: { draw: this.lots.mark, archive: this.past.mark }, open: this.open, today, years, year, days, date: day, races: this.races(day).map(publicRace), events: this.events(day) };
   }
   // The draw of the newest year. Kept in memory until a new one arrives, since every visitor asks for the same.
   draw() { const year = this.years()[0] || ''; return { year, events: this.sql.exec('SELECT date, period, title FROM events WHERE date LIKE ? ORDER BY date', `${year}-%`).toArray(), races: publicDraw(this.sql.exec('SELECT doc FROM races WHERE date LIKE ?', `${year}-%`).toArray().map(x => JSON.parse(x.doc))) }; }
+  // Both carry their mark. It also goes out with every day, so a page that slept through a change learns of it when it wakes.
+  get lots() { return this.drawn ||= marked(this.draw()); }
+  get past() { return this.memo('archive', () => marked(this.archive())); }
   checkSeason(s) { checkYear(s.year); if (!Array.isArray(s.titles) || !s.reg) throw new Wrong('ملف السنة غير صحيح'); }
   season(year) { const x = this.sql.exec('SELECT doc FROM seasons WHERE year = ?', year).toArray()[0]; return x ? JSON.parse(x.doc) : emptySeason(year); }
   keep(s) { this.sql.exec('INSERT OR REPLACE INTO seasons VALUES (?, ?)', s.year, JSON.stringify(s)); for (const ws of this.ctx.getWebSockets()) try { ws.send('{"type":"archive"}'); } catch { /* already gone */ } }
@@ -103,8 +117,26 @@ export class Board extends DurableObject {
     return json({ role }, 200, { 'set-cookie': `marmi=${await this.token(role, Date.now() + 40 * 864e5)}; Path=/; Max-Age=${40 * 86400}; HttpOnly; Secure; SameSite=Strict` });
   }
 
+  // The sealed copy the two viewing accounts of the admin site read (admin/veil.js). Anyone may fetch it and nobody here can open it. Only a device that holds the committee's own key may replace it, and the server keeps no more than the mark of that key.
+  async copy(request, url) {
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization', 'access-control-max-age': '86400' }, say = (x, status) => json(x, status, cors), now = this.sql.exec("SELECT sha, at, box FROM copies WHERE k = 'view'").toArray()[0];
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    if (request.method === 'GET') return say(!now ? { sha: '' } : now.sha === url.searchParams.get('have') ? { sha: now.sha, at: now.at } : { sha: now.sha, at: now.at, box: JSON.parse(now.box) });
+    if (request.method !== 'POST') return say({ error: 'post only' }, 405);
+    const mark = this.sql.exec("SELECT v FROM meta WHERE k = 'viewkey'").toArray()[0]?.v, given = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    // A member of the team who may write leaves the copy too. The object of the team says who that is.
+    const member = async () => { const r = await this.env.BOARD.get(this.env.BOARD.idFromName('team')).fetch('https://marmi.live/api/team/me', { headers: { authorization: `Bearer ${given}` } }); return r.ok && writes((await r.json()).may); };
+    if (!given || !(mark && await equal(this.key, hex(await crypto.subtle.digest('SHA-256', bytes(given))), mark)) && !await member()) return say({ error: 'not allowed' }, 401);
+    const x = await short(request, 1.9e6).catch(() => null), box = x?.box; if (!x || typeof x.sha !== 'string' || !/^\w{1,80}$/.test(x.sha) || typeof box?.iv !== 'string' || typeof box.box !== 'string') return say({ error: 'bad copy' }, 400);
+    // Two devices at once: the later one looks again.
+    if ((this.sql.exec("SELECT sha FROM copies WHERE k = 'view'").toArray()[0]?.sha || '') !== (x.was || '')) return say({ error: 'changed' }, 409);
+    this.sql.exec("INSERT OR REPLACE INTO copies VALUES ('view', ?, ?, ?)", x.sha, new Date().toISOString(), JSON.stringify({ iv: box.iv, box: box.box })); return say({ sha: x.sha });
+  }
+
   async fetch(request) {
     const url = new URL(request.url), at = url.pathname, date = url.searchParams.get('d');
+    if (TEAM.test(at)) return (this.team ||= new Team(this.ctx.storage.sql, x => this.helper(x), home)).fetch(request);
+    if (at === '/api/view') return this.copy(request, url);
     const free = at === '/ws' || request.method === 'GET' && ['/api/day', '/api/archive', '/api/draw', '/api/cast', '/api/calendar'].includes(at);
     if (free && !this.open && !await this.role(request)) return json({ error: 'الموقع مغلق حاليًا', closed: true }, 403);
     if (at === '/ws') {
@@ -113,8 +145,8 @@ export class Board extends DurableObject {
       return new Response(null, { status: 101, webSocket: client });
     }
     if (at === '/api/day' && request.method === 'GET') return given(this.day(date));
-    if (at === '/api/archive' && request.method === 'GET') return given(this.ready('archive', () => this.archive()));
-    if (at === '/api/draw' && request.method === 'GET') return given(this.drawn ||= { body: bytes(JSON.stringify(this.draw())) });
+    if (at === '/api/archive' && request.method === 'GET') return given(this.past);
+    if (at === '/api/draw' && request.method === 'GET') return given(this.lots);
     if (at === '/api/cast' && request.method === 'GET') return given(this.ready('cast', () => this.cast));
     if (at === '/api/calendar' && request.method === 'GET') { const text = calendar(this.memo('turns', () => this.draw().races), (url.searchParams.get('name') || '').slice(0, 120)); return text ? new Response(text, { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'inline; filename="marmi.ics"', 'cache-control': 'no-store' } }) : json({ error: 'لا يوجد موعد قادم بهذا الاسم' }, 404); }
     try {
@@ -158,6 +190,7 @@ export class Board extends DurableObject {
         this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('cast', ?)", JSON.stringify({ on, link })); for (const ws of this.ctx.getWebSockets()) try { ws.send(JSON.stringify({ type: 'cast', on, link })); } catch { /* already gone */ }
         return json({ cast: this.cast });
       }
+      if (at === '/api/view/key') { if (!/^[0-9a-f]{64}$/.test(body.hash)) throw new Wrong('العلامة غير صحيحة'); this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('viewkey', ?)", body.hash); return json({ said: 'ok' }); }
       if (at === '/api/program') return json(this.program(body));
       return json({ error: 'not found' }, 404);
     } catch (e) { if (e instanceof Wrong) return json({ error: e.message }, 400); if (e instanceof SyntaxError) return json({ error: 'bad json' }, 400); throw e; }

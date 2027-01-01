@@ -12,6 +12,8 @@
 .app>.dock button>i{top:6px;background:#f0cf7e;color:var(--deep)}
 .app>.phone{view-transition-name:bar}
 .app>footer{padding-bottom:calc(112px + env(safe-area-inset-bottom))}.toast{bottom:calc(96px + env(safe-area-inset-bottom))}dialog .toast{bottom:20px}
+/* The rows of results keep inside the screen, with the whole row for the buttons. */
+.pg .entry .marks{grid-template-columns:minmax(0,1fr)}.pg .entry .marks li{padding-inline:12px;min-width:0}.pg .entry .marks .set{padding-inline-start:0}.pg .entry .marks .set .seg{display:flex;width:100%}.pg .entry .marks .set .seg button{flex:1 1 auto;min-height:48px;padding-inline:4px;white-space:nowrap}.sift{margin-inline:-16px;padding-inline:16px}.sift .check{white-space:nowrap}.sift>:first-child{flex:1 1 0;min-width:0;width:auto}
 main.drag{transform:translateX(var(--pull,0))}main.let{transition:transform .25s cubic-bezier(.2,.8,.3,1)}
 .peek{position:fixed;z-index:4;top:46%;display:grid;justify-items:center;gap:3px;width:92px;padding:14px 6px 11px;border-radius:22px;background:var(--mar);color:#fff;font-size:15px;line-height:1.25;text-align:center;box-shadow:0 10px 30px #2f041155;opacity:0;pointer-events:none;transition:opacity .2s,background-color .2s,color .2s}.peek .ic svg{width:26px;height:26px;display:block}.peek.left{left:0;opacity:var(--on);transform:translateX(calc(-100% + 104%*var(--on)))}.peek.right{right:0;opacity:var(--on);transform:translateX(calc(100% - 104%*var(--on)))}.peek.far{background:#d9ac55;color:var(--deep)}
 .pulled>main{transform:translateY(var(--down,0))}.pulled.settle>main{transition:transform .3s cubic-bezier(.2,.8,.3,1)}

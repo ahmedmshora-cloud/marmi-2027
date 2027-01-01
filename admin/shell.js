@@ -85,17 +85,17 @@ const SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 // An iPhone gives the icon a memory of its own, so it needs the activation once. The link is made before the window opens, because the phone lets a page copy only at the touch itself.
 async function steps(makeLink) {
   if (!IOS && window1) { const w = window1; window1 = null; await w.prompt(); return; }
-  const text = IOS ? await makeLink() : '', sign = h('i', { class: 'app-sign', 'aria-hidden': 'true' }); sign.innerHTML = SHARE;
+  const text = IOS ? await makeLink() : '', key = /#/.test(text), sign = h('i', { class: 'app-sign', 'aria-hidden': 'true' }); sign.innerHTML = SHARE;
   const copy = h('button', { type: 'button', class: 'btn gold big', onclick: async () => { try { await navigator.clipboard.writeText(text); copy.textContent = 'انتسخ الرابط ✓'; } catch { field.hidden = false; field.select(); } } }, 'نسخ رابط التفعيل'), field = h('input', { type: 'text', readOnly: true, hidden: true, value: text, dir: 'ltr', 'aria-label': 'رابط التفعيل' });
   const d = h('dialog', { class: 'ask app-steps', onclose: () => d.remove() }, h('form', { method: 'dialog' }, h('h2', {}, 'إدارة مرمي على شاشة جوالك'),
-    h('ol', {}, ...(IOS ? [h('li', {}, h('p', {}, 'انسخ رابط التفعيل. التطبيق يحتاجه مرة واحدة.'), copy, field), h('li', {}, h('p', {}, 'في سفاري اضغط ', sign, ' مشاركة. لو ما ظهرت، اضغط ', h('b', {}, '•••'), ' وبعدها «مشاركة».')), h('li', {}, h('p', {}, 'اختر «إضافة إلى الشاشة الرئيسية»، وبعدها «إضافة».')), h('li', {}, h('p', {}, 'افتح التطبيق، اكتب اسمك وكلمة مرورك، والصق الرابط في خانة التفعيل.'))]
+    h('ol', {}, ...(IOS ? [key && h('li', {}, h('p', {}, 'انسخ رابط التفعيل. التطبيق يحتاجه مرة واحدة.'), copy, field), h('li', {}, h('p', {}, 'في سفاري اضغط ', sign, ' مشاركة. لو ما ظهرت، اضغط ', h('b', {}, '•••'), ' وبعدها «مشاركة».')), h('li', {}, h('p', {}, 'اختر «إضافة إلى الشاشة الرئيسية»، وبعدها «إضافة».')), h('li', {}, h('p', {}, key ? 'افتح التطبيق، اكتب اسمك وكلمة مرورك، والصق الرابط في خانة التفعيل.' : 'افتح التطبيق وادخل بنفس اسمك وكلمة مرورك. ما يحتاج تفعيل.'))]
       : [h('li', {}, h('p', {}, 'افتح قائمة كروم ', h('b', {}, '⋮'), ' أعلى الشاشة.')), h('li', {}, h('p', {}, 'اختر «إضافة إلى الشاشة الرئيسية»، وبعدها «تثبيت».'))])),
     h('div', { class: 'row end' }, h('button', { class: 'btn ghost', value: 'no' }, 'إغلاق'))));
   document.body.append(d); d.showModal();
 }
 // On the page of saving and syncing. A laptop gives the link for the phone; a phone gives the steps.
-export const appCard = (makeLink, share) => !alone && h('section', { class: 'card' }, h('h2', {}, 'التطبيق على الجوال'), h('p', {}, IOS || DROID ? 'الموقع يفتح من أيقونة على شاشة جوالك، بشاشة كاملة.' : 'افتح التطبيق على جوالك والصق هذا الرابط في خانة التفعيل. الرابط لك وحدك، لا ترسله لأحد.'),
-  h('div', { class: 'row', 'data-free': '' }, IOS || DROID ? button('إضافة للشاشة الرئيسية', () => steps(makeLink), 'btn gold big') : button('رابط تفعيل التطبيق', async () => share(await makeLink()), 'btn ghost')));
+export const appCard = (makeLink, share, key = true) => !alone && h('section', { class: 'card' }, h('h2', {}, 'التطبيق على الجوال'), h('p', {}, IOS || DROID ? 'الموقع يفتح من أيقونة على شاشة جوالك، بشاشة كاملة.' : key ? 'افتح التطبيق على جوالك والصق هذا الرابط في خانة التفعيل. الرابط لك وحدك، لا ترسله لأحد.' : 'افتح الرابط على جوالك وادخل بنفس اسمك وكلمة مرورك، ومن هنا أضفه للشاشة الرئيسية.'),
+  h('div', { class: 'row', 'data-free': '' }, IOS || DROID ? button('إضافة للشاشة الرئيسية', () => steps(makeLink), 'btn gold big') : button(key ? 'رابط تفعيل التطبيق' : 'رابط التطبيق', async () => share(await makeLink()), 'btn ghost')));
 function offer(root, makeLink) {
   let seen = '1'; try { seen = localStorage.getItem(OFFER); } catch { /* a private window */ } if (alone || seen || !IOS && !DROID) return;
   const leave = () => { x.remove(); try { localStorage.setItem(OFFER, '1'); } catch { /* asks again next time */ } };

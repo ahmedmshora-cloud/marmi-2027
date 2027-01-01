@@ -25,7 +25,7 @@ const page = board(rooms[0], { go }), past = archive(rooms[1], { go }), lots = d
 // Closed to the public: nothing but a notice, and a slow look whether it has opened.
 const shut = app.appendChild(h('div', { class: 'shut', hidden: true }, h('img', { src: '/marmi.png', alt: 'مرمي، مهرجان قطر الدولي للصقور والصيد' }), h('h1', {}, 'قريبًا'), h('p', {}, 'قرعة مرمي 2027 ونتائجه لحظة إعلانها.'), h('a', { href: '/entry' }, 'دخول اللجنة')));
 const trial = app.insertBefore(h('p', { class: 'trial', hidden: true }, 'تجربة خاصة: الموقع مغلق ولا يراه الجمهور. ', h('a', { href: '/entry' }, 'شاشة الإدخال')), app.firstChild);
-const wire = ticker(app.appendChild(document.createElement('aside'))), getNews = () => get('/api/day').then(x => { wire.take(x); newest(x.races); moment.day(x.races); }).catch(() => {});
+const wire = ticker(app.appendChild(document.createElement('aside'))), getNews = () => get('/api/day').then(x => { level(x); wire.take(x); newest(x.races); moment.day(x.races); }).catch(() => {});
 let closed = false, latest = '';
 function newest(races) { const x = races.flatMap(r => r.rows.map(x => ({ at: x.at, name: x.name, t: x.t, where: raceTitle(r) }))).sort((a, b) => a.at < b.at ? 1 : -1)[0]; if (x && x.at >= latest) { latest = x.at; lots.last(x); } }
 function gate(x) { closed = x; shut.hidden = !x; if (x) { wire.clear(); moment.clear(); trial.hidden = true; for (const r of rooms) r.hidden = true; } }
@@ -33,9 +33,13 @@ function gate(x) { closed = x; shut.hidden = !x; if (x) { wire.clear(); moment.c
 async function get(path) { const r = await fetch(path, { signal: AbortSignal.timeout?.(20000) }), x = await r.json(); if (x.closed) gate(true); if (!r.ok) throw new Error(r.status); if (closed) { gate(false); route(); getNews(); } return x; }
 // A page that has nothing to show yet asks again by itself, more slowly each time, until the server answers.
 const again = {}; const sure = (path, room, take) => { const t = again[path] ||= { n: 0, timer: 0 }; clearTimeout(t.timer); return get(path).then(x => { t.n = 0; clearTimeout(t.timer); take(x); }, () => { clearTimeout(t.timer); if (!closed && !room.ready) t.timer = setTimeout(() => { if (!closed && !room.ready) sure(path, room, take); }, Math.min(1500 * 2 ** t.n++, 20000) * (0.5 + Math.random())); }).catch(() => {}); };
-const getPast = () => sure('/api/archive', past, x => past.take(x));
+const getPast = () => sure('/api/archive', past, x => { held.archive = x.mark; past.take(x); });
 const getCast = () => sure('/api/cast', air, x => air.take(x));
-const getDraw = () => sure('/api/draw', lots, x => { lots.take(x); air.plan(x); });
+const getDraw = () => sure('/api/draw', lots, x => { held.draw = x.mark; lots.take(x); air.plan(x); });
+// The server hands out copies up to a second old, so a changed draw is asked for a moment later.
+// Every day that arrives says which draw and which records are the present ones. A page that was asleep or without a connection when they changed asks for them again.
+const held = {}, waits = {}, later = k => { clearTimeout(waits[k]); waits[k] = setTimeout(k === 'draw' ? getDraw : getPast, 1500 + Math.random() * 3000); };
+function level({ marks }) { if (marks) for (const [k, room] of [['draw', lots], ['archive', past]]) if (room.ready && marks[k] !== held[k]) later(k); }
 function route() {
   if (closed) return; const m = location.pathname.match(/^\/(champions|stats)(?:\/(\d{4}))?\/?$/) || location.pathname.match(/^\/(v)\/([0-9a-z]{9})\/?$/); const lot = location.pathname.match(/^\/(draw|schedule)?\/?$/); const tv = /^\/live\/?$/.test(location.pathname); rooms[0].hidden = !!m || !!lot || tv; rooms[3].hidden = !tv; if (!tv) air.hide(); if (!air.ready) getCast(); rooms[1].hidden = !m; rooms[2].hidden = !lot;
   if (tv) { if (!lots.ready) getDraw(); return air.show(); }
@@ -49,14 +53,15 @@ page.load = (date, year) => { want = { date, year }; load().catch(() => {}); };
 function connect() {
   clearTimeout(poll); clearInterval(beat); const asks = query(), s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws${asks}`);
   s.onopen = () => { wait = 1000; setTimeout(check, 5000 + Math.random() * 40000, 15000); if (asks || closed) getNews(); if (air.ready) getCast(); for (const x of [page, past, lots, air]) x.online(true); beat = setInterval(() => { s.send('ping'); clearTimeout(dead); dead = setTimeout(() => s.close(), 10000); }, 40000); };
-  s.onmessage = e => { if (e.data === 'pong') return clearTimeout(dead); const m = JSON.parse(e.data); if (m.type === 'cast') return air.take(m); if (m.type === 'archive') { if (past.ready) setTimeout(getPast, Math.random() * 3000); return; } if (m.type === 'race') { wire.race(m); newest([m.race]); moment.race(m.race); } if (m.type === 'draw') { setTimeout(getNews, Math.random() * 3000); if (lots.ready) setTimeout(getDraw, Math.random() * 3000); return; } if (m.type === 'day' && !asks) { wire.take(m); newest(m.races); moment.day(m.races); } if (m.type === 'day' && want.date && m.date !== want.date) return; if (m.type === 'day') trial.hidden = m.open; page.take(m); };
+  s.onmessage = e => { if (e.data === 'pong') return clearTimeout(dead); const m = JSON.parse(e.data); if (m.type === 'cast') return air.take(m); if (m.type === 'archive') { if (past.ready) later('archive'); return; } if (m.type === 'race') { wire.race(m); newest([m.race]); moment.race(m.race); } if (m.type === 'draw') { setTimeout(getNews, 1500 + Math.random() * 3000); if (lots.ready) later('draw'); return; } if (m.type === 'day') level(m); if (m.type === 'day' && !asks) { wire.take(m); newest(m.races); moment.day(m.races); } if (m.type === 'day' && want.date && m.date !== want.date) return; if (m.type === 'day') trial.hidden = m.open; page.take(m); };
   s.onclose = () => { if (s !== ws) return; clearInterval(beat); clearTimeout(dead); for (const x of [page, past, lots, air]) x.online(false); setTimeout(() => { if (ws.readyState !== 1) { load().catch(() => {}); getNews(); } }, Math.random() * 4000); poll = setTimeout(connect, (closed ? 60000 : wait) * (0.5 + Math.random())); wait = Math.min(wait * 2, 30000); };
 }
 addEventListener('popstate', route);
 // A new day in Doha: the line turns over by itself.
 let date = qatarDay(); setInterval(() => { if (qatarDay() !== date && !closed) { date = qatarDay(); setTimeout(getNews, 1000 + Math.random() * 5000); } }, 15000);
-// A phone that was asleep may hold a dead socket.
-document.addEventListener('visibilitychange', () => { if (!document.hidden && ws.readyState > 1) { wait = 1000; connect(); } });
+// A phone that was asleep may hold a dead socket, even one that still looks open: after half a minute away the present state is asked for at once.
+let left = 0;
+document.addEventListener('visibilitychange', () => { if (document.hidden) { left = Date.now(); return; } if (left && Date.now() - left > 30000) { getNews(); if (!rooms[0].hidden) load().catch(() => {}); } if (ws.readyState > 1) { wait = 1000; connect(); } });
 // The pull of a finger. The results come by themselves anyway, so within ten seconds of the last one the server is not asked again. When the site itself was published anew, the page opens again with it.
 const edition = () => fetch('/version.txt', { cache: 'no-store' }).then(r => r.text()).then(x => /^[0-9a-f]{16}$/.test(x) ? x : '').catch(() => ''); let mark = '', last = -1e9;
 async function refresh() {
