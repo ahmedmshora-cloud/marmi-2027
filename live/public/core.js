@@ -42,10 +42,18 @@ function show(race, k, at) { if (empty(race.marks[k])) delete race.pub[k]; else 
 export function close(race, done, { direct, at }) { race.done = !!done; if (direct) { race.pubDone = race.done; race.at = at; } return race; }
 export function approve(race, at) { for (const k of pending(race)) show(race, k, at); race.pubDone = !!race.done; race.at = at; return race; }
 
+// Every bird that qualifies for the final of هدد التحدي has one number, counted from the first group to the last. It is given when its group is over, in the order of the draw, and stays with the bird for good:
+// a correction later takes the next number, and the number of a cancelled one is left empty, so that no card already sent becomes wrong. `last`: the highest number given in the other groups. Says whether a number was given.
+export function number(race, last) {
+  if (race.kind !== 'hadad' || isFinal(race) || !race.pubDone) return false; const no = race.no ||= {}; let top = Math.max(last, ...Object.values(no)), any = false;
+  for (const e of race.entries.filter(e => race.pub[e.k]?.q && !no[e.k]).sort((a, b) => parseInt(a.n) - parseInt(b.n))) { no[e.k] = ++top; any = true; }
+  return any;
+}
+
 // Only published results leave the server: no chips, and nothing about who was absent or is still waiting.
 export function publicRace(race) {
   const kind = KINDS[race.kind], final = isFinal(race);
-  let rows = race.entries.filter(e => race.pub[e.k]).map(e => { const m = race.pub[e.k]; return { n: e.n, name: e.name, ring: e.ring || '', t: m.t, q: m.q, w: m.w, at: m.at }; });
+  let rows = race.entries.filter(e => race.pub[e.k]).map(e => { const m = race.pub[e.k]; return { n: e.n, name: e.name, ring: e.ring || '', t: m.t, q: m.q, w: m.w, at: m.at, ...(m.q && race.pubDone && race.no?.[e.k] && { no: race.no[e.k] }) }; });
   if (kind.timed) {
     rows = rows.filter(r => r.t).sort((a, b) => value(a.t) - value(b.t) || a.n - b.n);
     rows.forEach((r, i) => { r.place = i && value(rows[i - 1].t) === value(r.t) ? rows[i - 1].place : i + 1; });

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readTime, enter, approve, close, publicRace, waiting, startDay } from '../public/core.js';
+import { readTime, enter, approve, close, publicRace, waiting, startDay, number } from '../public/core.js';
 const race = (kind, n, stage = 'first') => ({ id: 'x', date: '2027-01-02', period: 'am', comp: 'تجربة', kind, group: 1, groups: 1, stage, entries: Array.from({ length: n }, (_, i) => ({ k: 'k' + i, n: i + 1, name: 'متسابق ' + i, ring: 'R' + i })), marks: {}, pub: {} });
 assert.equal(readTime('19525', 's'), '19.525'); assert.equal(readTime('٣٤١٠', 'm'), '00:34:10'); assert.equal(readTime('19.5', 's'), '19.500'); assert.equal(readTime('007500', 'm'), null); assert.equal(readTime('abc', 's'), null); assert.equal(readTime('', 's'), '');
 const now = { direct: true, at: '1' }, later = { direct: false, at: '2' };
@@ -10,4 +10,8 @@ r = race('hadad', 3); enter(r, { k: 'k1', q: true }, later); assert.equal(public
 enter(r, { k: 'k1', q: false }, later); assert.equal(publicRace(r).rows.length, 1, 'a correction waits as well'); approve(r, '4'); assert.equal(publicRace(r).rows.length, 0);
 r = race('saluki', 3, 'final'); enter(r, { k: 'k0', w: 1 }, now); assert.throws(() => enter(r, { k: 'k1', w: 1 }, now)); assert.throws(() => enter(r, { k: 'zz', q: true }, now));
 assert.equal(startDay([{ date: '2027-01-01' }, { date: '2027-01-03' }], '2027-01-02'), '2027-01-03');
+// Who qualifies in هدد التحدي is numbered when the group is over, in the order of the draw, and keeps the number.
+r = race('hadad', 5); for (const k of ['k3', 'k1']) enter(r, { k, q: true }, now); assert.equal(number(r, 4), false); assert.ok(!publicRace(r).rows.some(x => x.no)); close(r, true, now); assert.equal(number(r, 4), true); assert.equal(number(r, 4), false);
+const nos = () => Object.fromEntries(publicRace(r).rows.map(x => [x.n, x.no])); assert.deepEqual(nos(), { 2: 5, 4: 6 }); enter(r, { k: 'k1', q: false }, now); enter(r, { k: 'k0', q: true }, now); number(r, 9); assert.deepEqual(nos(), { 1: 10, 4: 6 }); enter(r, { k: 'k1', q: true }, now); number(r, 9); assert.deepEqual(nos(), { 1: 10, 2: 5, 4: 6 });
+r = race('hadad', 2, 'final'); enter(r, { k: 'k0', w: 1 }, now); close(r, true, now); assert.equal(number(r, 0), false);
 console.log('core ok');
