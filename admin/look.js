@@ -1,6 +1,6 @@
 // The birds of هدد التحدي that still need an inspection. The status is kept in the notes column, as the registration file has it, so a change is logged, synced and taken back like any other correction.
-import { h, fold, ask, button, toast } from './ui.js?v=20270101f';
-import { sheetPages } from './sheets.js?v=20270101f';
+import { h, fold, ask, button, toast } from './ui.js?v=20270101g';
+import { sheetPages } from './sheets.js?v=20270101g';
 
 const NEEDS = /[يت]حتاج\s+(?:[إا]لى\s+|ل)?معاينة/, DONE = /تمت المعاينة(?:\s+\d{1,2}-\d{1,2}-\d{4})?/, NEED = 'يحتاج معاينة';
 export const EARLY = 'تسجيل مبكر';
@@ -28,7 +28,7 @@ export function lookView(rows, done, act, { date, year, exportsRow, preview }) {
   const { groups, o, pages, name } = lookSheet(rows, date, year), list = h('div', { class: 'looks' });
   const card = r => h('article', { class: 'card look' }, h('div', { class: 'who' }, h('h2', {}, r.n), h('bdi', { dir: 'ltr', class: r.c ? 'chip' : 'chip none' }, r.c || 'بدون شريحة'), h('p', {}, [`طلب ${r.no}`, r.nat].filter(Boolean).join(' · '), r.p && !r.p.startsWith('مخفي') && [' · ', h('a', { href: `tel:${r.p}`, dir: 'ltr' }, r.p)]), r.place && h('p', { class: 'muted' }, r.place), r.more && h('p', { class: 'muted' }, r.more)),
     r.no1 && h('p', { class: 'note bad' }, `مرفوضة: ${r.no1.why}`, r.no1.read && [' · المقروءة ', h('bdi', { dir: 'ltr' }, r.no1.read)]),
-    h('div', { class: 'row' }, act.match ? button(r.no1 ? 'إعادة المعاينة' : 'معاينة الطير', () => matchBird(r, act), 'btn') : [button('تمت المعاينة', () => act.finish(r), 'btn'), button('تعديل', () => act.edit(r), 'btn ghost')]));
+    h('div', { class: 'row' }, act.match ? [button(r.no1 ? 'إعادة المعاينة' : 'معاينة الطير', () => matchBird(r, act), 'btn'), act.chip && act.chip.can(r) && button(r.c ? 'تعديل الشريحة' : 'إضافة الشريحة', () => giveChip(r, act), 'btn ghost')] : [button('تمت المعاينة', () => act.finish(r), 'btn'), button('تعديل', () => act.edit(r), 'btn ghost')]));
   const look = q => { const t = fold(q).trim(), hits = rows.filter(r => !t || fold(`${r.n} ${r.c} ${r.no} ${r.p}`).includes(t)); list.replaceChildren(...hits.map(card)); if (!hits.length) list.append(h('p', { class: 'muted center' }, 'لا توجد نتائج')); };
   if (rows.length) look('');
   return [h('div', { class: 'head' }, h('h1', {}, 'معاينة الطيور'), act.add && button('تسجيل طير جديد', act.add, 'btn ghost')),
@@ -55,7 +55,14 @@ function matchBird(r, act) {
     const why = h('textarea', { rows: 2, required: true, maxLength: 200, 'aria-label': 'سبب الرفض', placeholder: 'اكتب سبب الرفض' }), miss = h('p', { class: 'note bad', role: 'alert', hidden: true }, 'اكتب سبب الرفض أولًا'); why.value = why1().join('، ');
     body.replaceChildren(h('h2', {}, 'رفض الطير'), h('p', {}, r.n), h('div', { class: 'chips' }, WHY.map(t => h('button', { type: 'button', onclick: () => { why.value = t; why.focus(); } }, t))), why, miss, h('p', { class: 'muted' }, 'السبب يوصل لـ admin في إشعار.'), h('div', { class: 'row end' }, button('تأكيد الرفض', async () => { const t = why.value.trim(); if (!t) { miss.hidden = false; why.focus(); return; } await end(() => act.refuse(r, t), 'انرفض الطير ووصل السبب لـ admin')(); }, 'btn danger'), h('button', { type: 'button', class: 'btn ghost', onclick: close }, 'إلغاء')));
   }
-  const body = h('div', {}, h('h2', {}, r.n), h('p', { class: 'muted' }, 'رقم الشريحة'), h('bdi', { dir: 'ltr', class: r.c ? 'chip' : 'chip none' }, r.c || 'بدون شريحة'), !r.c && h('p', { class: 'note' }, 'إضافة الشريحة من admin فقط.'), rows.map(x => x.row), say, h('div', { class: 'row end' }, h('button', { type: 'button', class: 'btn ghost', onclick: close }, 'إغلاق')));
+  const body = h('div', {}, h('h2', {}, r.n), h('p', { class: 'muted' }, 'رقم الشريحة'), h('bdi', { dir: 'ltr', class: r.c ? 'chip' : 'chip none' }, r.c || 'بدون شريحة'), !r.c && (act.chip && act.chip.can(r) ? button('إضافة الشريحة', () => { close(); giveChip(r, act); }, 'btn ghost') : h('p', { class: 'note' }, 'إضافة الشريحة من admin فقط.')), rows.map(x => x.row), say, h('div', { class: 'row end' }, h('button', { type: 'button', class: 'btn ghost', onclick: close }, 'إغلاق')));
   const d = h('dialog', { class: 'ask match-box' }, body);
   d.addEventListener('close', () => d.remove()); document.body.append(d); paint(); d.showModal();
+}
+// The chip of a bird that was registered without one. `act.chip`: can(r), read() of the camera, valid(text) → the number or '', add(r, number) → whether it was kept.
+function giveChip(r, act) {
+  const input = h('input', { type: 'text', inputMode: 'numeric', dir: 'ltr', autocomplete: 'off', maxLength: 24, value: r.c || '', placeholder: 'رقم الشريحة كامل', 'aria-label': 'رقم الشريحة', oninput: () => { miss.hidden = true; } }), miss = h('p', { class: 'note bad', role: 'alert', hidden: true }, 'اكتب رقم الشريحة كامل، من 8 أرقام إلى 20.');
+  const d = h('dialog', { class: 'ask match-box' }, h('form', { onsubmit: async e => { e.preventDefault(); const v = act.chip.valid(input.value); if (!v) { miss.hidden = false; input.focus(); return; } if (v === r.c) return d.close(); if (await act.chip.add(r, v)) { d.close(); toast(`انضافت الشريحة ${v}`); } } },
+    h('h2', {}, r.c ? 'تعديل الشريحة' : 'إضافة الشريحة'), h('p', {}, r.n), r.place && h('p', { class: 'muted' }, r.place), input, miss, h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn ghost', onclick: async () => { const t = await act.chip.read(); if (t) { input.value = act.chip.valid(t) || t; miss.hidden = true; } } }, 'مسح بالكاميرا')), h('div', { class: 'row end' }, h('button', { type: 'submit', class: 'btn' }, 'حفظ الشريحة'), h('button', { type: 'button', class: 'btn ghost', onclick: () => d.close() }, 'إلغاء'))));
+  d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal(); input.focus();
 }

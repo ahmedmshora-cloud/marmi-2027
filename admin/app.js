@@ -1,33 +1,33 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270101f';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270101f';
-import { people, pairKey } from './kin.js?v=20270101f';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270101f';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270101f';
-import { knownBox, calmEnter } from './known.js?v=20270101f';
-import { scan, listen, refIn, digits } from './scan.js?v=20270101f';
-import { check, renew, versionLine } from './fresh.js?v=20270101f';
-import { needsLook, wasLooked, setLook, lookView, askDone, EARLY, turned, setTurned } from './look.js?v=20270101f';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once, saidOf, runs, did, regrouped } from './outcome.js?v=20270101f';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270101f';
-import { againView, repeatsOf, countOf } from './again.js?v=20270101f';
-import { findings } from './review.js?v=20270101f';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270101f';
-import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270101f';
-import { personView } from './person.js?v=20270101f';
-import './edition.js?v=20270101f'; // <marmi-edition>, the same file as marmi.live
-import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270101f';
-import { boxesView } from './boxes.js?v=20270101f';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270101f';
-import { moveBird } from './move.js?v=20270101f';
-import { openPurse } from './purse.js?v=20270101f';
-import { financeView, leaveFinance } from './finance.js?v=20270101f';
-import { veilKeys, veilWork, lastCopy, leaveCopy, approved, secret, unveil, openParts } from './veil.js?v=20270101f';
-import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270101f';
-import { teamKeys, bossKeys, keysOf, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, userOf, call, desk, Gone } from './crew.js?v=20270101f';
-import { usersView, teamTitles } from './users.js?v=20270101f';
-import { shell, turn, between, appCard } from './shell.js?v=20270101f';
-import { figures, statsView, statsSheets } from './stats.js?v=20270101f';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270101g';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270101g';
+import { people, pairKey } from './kin.js?v=20270101g';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270101g';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270101g';
+import { knownBox, calmEnter } from './known.js?v=20270101g';
+import { scan, listen, refIn, digits } from './scan.js?v=20270101g';
+import { check, renew, versionLine } from './fresh.js?v=20270101g';
+import { needsLook, wasLooked, setLook, lookView, askDone, EARLY, turned, setTurned } from './look.js?v=20270101g';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once, saidOf, runs, did, regrouped } from './outcome.js?v=20270101g';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270101g';
+import { againView, repeatsOf, countOf } from './again.js?v=20270101g';
+import { findings } from './review.js?v=20270101g';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270101g';
+import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270101g';
+import { personView } from './person.js?v=20270101g';
+import './edition.js?v=20270101g'; // <marmi-edition>, the same file as marmi.live
+import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270101g';
+import { boxesView } from './boxes.js?v=20270101g';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270101g';
+import { moveBird } from './move.js?v=20270101g';
+import { openPurse } from './purse.js?v=20270101g';
+import { financeView, leaveFinance } from './finance.js?v=20270101g';
+import { veilKeys, veilWork, lastCopy, leaveCopy, approved, secret, unveil, openParts } from './veil.js?v=20270101g';
+import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270101g';
+import { teamKeys, bossKeys, keysOf, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, userOf, call, desk, Gone } from './crew.js?v=20270101g';
+import { usersView, teamTitles } from './users.js?v=20270101g';
+import { shell, turn, between, appCard } from './shell.js?v=20270101g';
+import { figures, statsView, statsSheets } from './stats.js?v=20270101g';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -233,7 +233,7 @@ const final1 = m => !!m && !m.q, closedFor = (keys, M) => waits() && keys.length
 const SETTLED = 'هذه النتيجة اعتمدها admin. لو فيها خطأ كلمه يصححها';
 function notMine(was, now) {
   const notes = x => Object.fromEntries(Object.entries(x).map(([k, e]) => [k, Object.fromEntries(Object.entries(e).filter(([col]) => col !== 'الملاحظات'))]).filter(([, e]) => Object.keys(e).length));
-  return HIDDEN.some(k => !same(was[k], now[k]) && !(k === 'log' ? may('data') || may('look') : k === 'edits' ? may('data') || may('look') && same(notes(was.edits), notes(now.edits)) : k === 'swaps' ? may('data') : ['teams', 'boxes'].includes(k) && may(k)));
+  return HIDDEN.some(k => !same(was[k], now[k]) && !(k === 'log' ? may('data') || may('look') : k === 'edits' ? may('data') || may('look') && same(notes(was.edits), notes(now.edits)) : k === 'swaps' ? may('data') || mayFirst() && Object.keys({ ...was.swaps, ...now.swaps }).every(id => same(was.swaps[id], now.swaps[id]) || canFirst(id, was.swaps[id]) && now.swaps[id]?.f && !now.swaps[id].was) : ['teams', 'boxes'].includes(k) && may(k)));
 }
 function record(before) {
   const at = new Date().toISOString(), out = [], add = x => out.push({ at, by: me.name, ...x }), ids = (a, b) => new Set([...Object.keys(a || {}), ...Object.keys(b || {})]);
@@ -251,6 +251,11 @@ function record(before) {
   }
   if (out.length) (saved.acts ||= []).push(...out);
 }
+// A bird of هدد التحدي that is marked for inspection and was registered without a chip gets one from the committee that inspects it. Every other chip stays with admin.
+const noteOf = (c, v) => String(v[c.cols.indexOf('الملاحظات')] || ''), firstChip = (c, base, v, chip) => c.kind === 'hadad' && [base, v].some(x => needsLook(noteOf(c, x)) || wasLooked(noteOf(c, x))) && !!chipOf1(chip);
+const mayFirst = () => !!me.team && !me.view && may('look') && may('results') && covers(me.may, 'hadad');
+// Until admin approves it, a wrong number can be put right.
+const canFirst = (id, z) => { const [name, k] = id.split('|'), c = DATA.comps.find(x => x.name === name), r = c?.kind === 'hadad' && c.rows.find(x => x.k === k); return !!r && needsLook(noteOf(c, r.v)) && (z ? !!z.f && (!!z.off || !!z.q) : !chips(r).length); };
 // The draw is changed by admin alone: who takes part, and what its sheets show of them. A staff account fills in phones, personal numbers and notes, and trades a participant's birds where results are entered.
 const OPEN = /الجوال|الشخصي|الهوية|ملاحظات|الجنسية|الميلاد/, ONLY = 'القرعة وبيانات المشاركين يغيرها admin فقط', locked = col => !!me.staff && !OPEN.test(col);
 const heldOf = x => ({ added: x.added, moves: x.moves, kin: x.kin, shown: Object.fromEntries(Object.entries(x.edits).map(([k, e]) => [k, Object.fromEntries(Object.entries(e).filter(([col]) => locked(col)))]).filter(([, e]) => Object.keys(e).length)) });
@@ -522,7 +527,7 @@ function setUp() {
   compose(DATA.comps, sealed.added, sealed.gone);
   for (const c of DATA.comps) byKey.set(c.name, new Map(c.rows.map(r => [r.k, r])));
   for (const c of DATA.comps) c.full.forEach(teamFirst);
-  clash = applyEdits(DATA.comps, sealed.edits, sealed.swaps); crowd.clear(); learnOwners(DATA.comps);
+  clash = applyEdits(DATA.comps, sealed.edits, sealed.swaps, firstChip); crowd.clear(); learnOwners(DATA.comps);
   for (const c of DATA.comps) { const at = c.cols.indexOf('الجنسية'); for (const r of c.rows) { if (at >= 0) r.nat = r.v[at]; if (c.kind === 'hadad') r.b = r.v[0]; } }
 }
 // Participants of a competition and who is related to whom.
@@ -747,7 +752,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20270101f');
+const office = () => import('./office.js?v=20270101g');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -1201,7 +1206,7 @@ function resultsTab() {
       // The group a bird runs again in. It takes its own number there, after the bird that has that number.
       const again = now === 'ع' && h('label', { class: 'again' }, 'يعاد في', h('select', { 'aria-label': `مجموعة إعادة ${r.n}`, disabled: fixed, onchange: e => { put(k, { to: +e.target.value || '', at: e.target.value ? new Date().toISOString() : '' }); draw(); paint(); if (e.target.value) toast(`انضاف إلى ${label} ${e.target.value} بترتيب ${r.turn || nums[i]} مكرر`); } },
         h('option', { value: '' }, 'الموعد بعدين، من «الإعادات»'), groups.map((x, j) => j + 1).filter(n => n === m.to || n !== at + 1 && !groups[n - 1].includes(`${birdOf(k)}@${n}`)).map(n => h('option', { value: n, selected: n === m.to }, `${label} ${n}${dayOf(comp, stage, n) ? ` (${short(dayOf(comp, stage, n))})` : ''}`))));
-      li.replaceChildren(h('i', {}, nums[i]), h('div', { class: 'who' }, h('b', {}, r.n), h('small', {}, r.again ? `إعادة من المجموعة ${r.from} · ` : '', h('bdi', {}, comp.kind === 'saluki' ? r.b : r.r || ''), comp.kind !== 'saluki' && comp.kind !== 'hadad' && r.c ? [r.r ? ' · ' : '', h('bdi', {}, chips(r).length > 1 ? chips(r).join(' / ') : chips(r)[0].slice(-5))] : ''), comp.kind === 'hadad' && h('span', { class: 'chip-line' }, h('bdi', { dir: 'ltr' }, chipText(r)), sureMark(r, comp), !fixed && !r.again && now !== 'ع' && may('swap') && stage === 'main' && d && h('button', { type: 'button', class: 'btn ghost small', 'aria-label': `تبديل شريحة ${r.n}`, onclick: () => chooseBird(k, async z => { const y = scrollY; if (z.chip) { const was = chipText(r); if (!await newChip(k, z.chip)) return; render(); scrollTo(0, y); return toast(`انحفظت الشريحة ${z.chip} بدل ${was}`); } trade(k, z, TRADE); render(); scrollTo(0, y); toast(`دخل الطير ${chipText(map.get(z))} مكان ${chipText(r)}`); }) }, 'تبديل'), !fixed && now !== 'ع' && old && may('swap') && h('button', { type: 'button', class: 'btn ghost small', onclick: () => { const y = scrollY; trade(k, old, UNTRADE); render(); scrollTo(0, y); toast('رجعت الشريحة السابقة'); } }, 'تراجع')), r.swap && h('span', { class: 'swapped' }, 'شريحة جديدة بدل ', h('bdi', { dir: 'ltr' }, r.swap.was || 'بدون شريحة'), !fixed && mayNew() && h('button', { type: 'button', class: 'btn ghost small', onclick: async () => { const y = scrollY; await oldChip(comp, k); render(); scrollTo(0, y); toast('رجعت الشريحة السابقة'); } }, 'تراجع عن الشريحة')), m.q ? h('span', { class: 'mark-state' }, 'بانتظار اعتماد admin') : waits() && now && h('span', { class: 'mark-state ok' }, 'معتمدة')), h('div', { class: 'set' }, input || '', place || '', h('div', { class: 'state', role: 'group', 'aria-label': `حالة ${r.n}` }, tap('ح', 'حضر'), !final && !rule.timed && tap('ت', 'متأهل'), comp.kind === 'hadad' && !final && G > 1 && tap('ع', 'يعاد'), tap('غ', 'غائب'), tap('م', 'مستبعد')), again || ''));
+      li.replaceChildren(h('i', {}, nums[i]), h('div', { class: 'who' }, h('b', {}, r.n), h('small', {}, r.again ? `إعادة من المجموعة ${r.from} · ` : '', h('bdi', {}, comp.kind === 'saluki' ? r.b : r.r || ''), comp.kind !== 'saluki' && comp.kind !== 'hadad' && r.c ? [r.r ? ' · ' : '', h('bdi', {}, chips(r).length > 1 ? chips(r).join(' / ') : chips(r)[0].slice(-5))] : ''), comp.kind === 'hadad' && h('span', { class: 'chip-line' }, h('bdi', { dir: 'ltr' }, chipText(r)), sureMark(r, comp), !fixed && !r.again && now !== 'ع' && may('swap') && stage === 'main' && d && h('button', { type: 'button', class: 'btn ghost small', 'aria-label': `تبديل شريحة ${r.n}`, onclick: () => chooseBird(k, async z => { const y = scrollY; if (z.chip) { const was = chipText(r); if (!await newChip(k, z.chip)) return; render(); scrollTo(0, y); return toast(`انحفظت الشريحة ${z.chip} بدل ${was}`); } trade(k, z, TRADE); render(); scrollTo(0, y); toast(`دخل الطير ${chipText(map.get(z))} مكان ${chipText(r)}`); }) }, 'تبديل'), !fixed && now !== 'ع' && old && may('swap') && h('button', { type: 'button', class: 'btn ghost small', onclick: () => { const y = scrollY; trade(k, old, UNTRADE); render(); scrollTo(0, y); toast('رجعت الشريحة السابقة'); } }, 'تراجع')), r.swap && h('span', { class: 'swapped' }, r.swap.was ? ['شريحة جديدة بدل ', h('bdi', { dir: 'ltr' }, r.swap.was)] : 'شريحة مضافة', !fixed && mayNew() && h('button', { type: 'button', class: 'btn ghost small', onclick: async () => { const y = scrollY; await oldChip(comp, k); render(); scrollTo(0, y); toast('رجعت الشريحة السابقة'); } }, 'تراجع عن الشريحة')), m.q ? h('span', { class: 'mark-state' }, 'بانتظار اعتماد admin') : waits() && now && h('span', { class: 'mark-state ok' }, 'معتمدة')), h('div', { class: 'set' }, input || '', place || '', h('div', { class: 'state', role: 'group', 'aria-label': `حالة ${r.n}` }, tap('ح', 'حضر'), !final && !rule.timed && tap('ت', 'متأهل'), comp.kind === 'hadad' && !final && G > 1 && tap('ع', 'يعاد'), tap('غ', 'غائب'), tap('م', 'مستبعد')), again || ''));
       li.classList.toggle('repeat', !!r.again);
     };
     draw(); return li;
@@ -1273,15 +1278,20 @@ const mayNew = () => !me.team || may('data');
 // The whole number of a chip, as typed or read by the scanner.
 const chipOf1 = w => { const v = digits(w).replace(/\s/g, '').toUpperCase(); return /^[\dA-Z]{8,20}$/.test(v) && /\d{6}/.test(v) ? v : ''; };
 // A bird that was never registered takes the turn: the same participant, group and number, and another chip. What it stood for is kept beside it. Nothing of anybody else changes, so a chip that stands elsewhere is said before it is kept.
+// Where else this chip is registered, in words.
+function twinsOf(k, v, c) {
+  const P = crowdOf(c), G = drawOf(c, 'main')?.groups;
+  return DATA.comps.flatMap(x => x.rows.map(y => [x, y])).filter(([x, y]) => (x !== c || y.k !== k) && chips(y).some(z => z.toUpperCase() === v.toUpperCase())).map(([x, y]) => { const p = x === c && G && placeIn(G, y.k); return `${x === c && P.of.get(y.k) === P.of.get(k) ? 'مسجلة لنفس المشارك' : `مسجلة باسم ${shownName(y)}`} في ${nice(x)}${p ? `، المجموعة ${p[0]} الترتيب ${p[1]}` : ''}.`; });
+}
 async function newChip(k, v, c = comp) {
-  const r = byKey.get(c.name).get(k), P = crowdOf(c), G = drawOf(c, 'main')?.groups, now = chipText(r), twins = DATA.comps.flatMap(x => x.rows.map(y => [x, y])).filter(([x, y]) => (x !== c || y.k !== k) && chips(y).some(z => z.toUpperCase() === v));
-  const at = G && placeIn(G, k), say = twins.map(([x, y]) => { const p = x === c && G && placeIn(G, y.k); return `${x === c && P.of.get(y.k) === P.of.get(k) ? 'مسجلة لنفس المشارك' : `مسجلة باسم ${shownName(y)}`} في ${nice(x)}${p ? `، المجموعة ${p[0]} الترتيب ${p[1]}` : ''}.`; }), other = chips(r)[0];
-  if (!await ask({ title: twins.length ? 'الشريحة مسجلة من قبل' : 'شريحة جديدة', body: [`${shownName(r)}${at ? `، المجموعة ${at[0]} الترتيب ${at[1]}` : ''}.`, `من ${now} إلى ${v}.`, ...say, other && /^\d+$/.test(other) && other.length !== v.length && `عدد أرقامها ${v.length}، والشريحة الحالية ${other.length}. راجع الرقم.`, waits() && 'التبديل يشتغل على طول ويظهر عند admin للمراجعة.'].filter(Boolean), yes: 'اعتماد الشريحة', danger: twins.length > 0 })) return false;
-  const old = sealed.swaps[`${c.name}|${k}`]; await keepChip(c, k, { c: v, was: r.swap ? r.swap.was : r.v[c.cols.indexOf('رقم الشريحة')] || '', ...(twins.length ? { twin: say.join(' ') } : {}), ...(old ? { hist: [...old.hist || [], { c: old.c, at: old.at, by: old.by }] } : {}) }, now, v); return true;
+  const r = byKey.get(c.name).get(k), G = drawOf(c, 'main')?.groups, now = chipText(r), at = G && placeIn(G, k), say = twinsOf(k, v, c), twins = say, other = chips(r)[0], id = `${c.name}|${k}`, f = !mayNew();
+  if (f && !(mayFirst() && canFirst(id, sealed.swaps[id]))) { toast(NOTMINE, true); return false; }
+  if (!await ask({ title: twins.length ? 'الشريحة مسجلة من قبل' : other ? 'شريحة جديدة' : 'إضافة شريحة', body: [`${shownName(r)}${at ? `، المجموعة ${at[0]} الترتيب ${at[1]}` : ''}.`, other ? `من ${now} إلى ${v}.` : `الشريحة ${v}.`, ...say, !other && !/^\d{15}$/.test(v) && `عدد أرقامها ${v.length}، والمعتاد 15. راجع الرقم.`, other && /^\d+$/.test(other) && other.length !== v.length && `عدد أرقامها ${v.length}، والشريحة الحالية ${other.length}. راجع الرقم.`, waits() && (f ? 'الشريحة تنضاف للطير على طول، وتظهر عند admin للمراجعة.' : 'التبديل يشتغل على طول ويظهر عند admin للمراجعة.')].filter(Boolean), yes: 'اعتماد الشريحة', danger: twins.length > 0 })) return false;
+  const old = sealed.swaps[id]; await keepChip(c, k, { ...(f ? { f: 1 } : {}), c: v, was: r.swap ? r.swap.was : r.v[c.cols.indexOf('رقم الشريحة')] || '', ...(twins.length ? { twin: say.join(' ') } : {}), ...(old ? { hist: [...old.hist || [], { c: old.c, at: old.at, by: old.by }] } : {}) }, now, v); return true;
 }
 const oldChip = (c, k) => { const z = sealed.swaps[`${c.name}|${k}`]; return keepChip(c, k, { ...z, off: true }, z.c, z.was); };
 async function keepChip(c, k, x, from, to) {
-  if (!mayNew()) return toast(NOTMINE, true); const at = new Date().toISOString(), { q, ...z } = x, p = placeIn(drawOf(c, 'main')?.groups || [], k);
+  if (!mayNew() && !x.f) return toast(NOTMINE, true); const at = new Date().toISOString(), { q, ...z } = x, p = placeIn(drawOf(c, 'main')?.groups || [], k);
   await saveSealed(s => { s.swaps = { ...s.swaps, [`${c.name}|${k}`]: { ...z, at, by: me.name, ...(waits() && !z.off ? { q: 1 } : {}) } }; });
   if (me.staff) save(s => { (s.acts ||= []).push({ at, by: me.name, slot: c.name, g: p?.[0], k, col: 'شريحة', from, to }); });
 }
@@ -1294,7 +1304,7 @@ const changedBirds = () => {
     if (S.some(z => z.at > y.at && z.slot === x.slot && z.why === UNTRADE && (z.k === x.k || z.k === y.k))) return;
     const c = DATA.comps.find(z => z.name === x.slot.split('|')[0]), map = c && byKey.get(c.name); if (map?.has(x.k) && map.has(y.k)) out.push({ at: x.at, by: x.by, c, k: x.k, other: y.k, id: `${x.slot}|${x.at}`, r: map.get(x.k), from: chipText(map.get(y.k)), to: chipText(map.get(x.k)), place: x.to, gone: y.to });
   });
-  for (const [id, z] of Object.entries(sealed.swaps)) { if (!z.q || z.off) continue; const [name, k] = id.split('|'), c = DATA.comps.find(x => x.name === name), r = c && byKey.get(name).get(k); if (r) out.push({ at: z.at, by: z.by, c, k, r, from: z.was || 'بدون شريحة', to: z.c, place: placeIn(drawOf(c, 'main')?.groups || [], k), fresh: true, twin: z.twin, swap: id }); }
+  for (const [id, z] of Object.entries(sealed.swaps)) { if (!z.q || z.off) continue; const [name, k] = id.split('|'), c = DATA.comps.find(x => x.name === name), r = c && byKey.get(name).get(k); if (r) out.push({ at: z.at, by: z.by, c, k, r, from: z.was || 'بدون شريحة', to: z.c, place: placeIn(drawOf(c, 'main')?.groups || [], k), fresh: true, first: !!z.f, twin: z.f ? twinsOf(k, z.c, c).join(' ') : z.twin, swap: id }); }
   return out.sort((a, b) => a.at < b.at ? 1 : -1);
 };
 const lookNews = () => (saved.acts || []).filter(x => x.col === 'معاينة').map(x => { const c = DATA.comps.find(z => z.name === x.slot), r = c && byKey.get(c.name).get(x.k); return { ...x, r, id: `look|${x.at}|${x.k}`, place: r && placeIn(drawOf(c, 'main')?.groups || [], x.k) }; }).filter(x => x.r && !sealed.seen[x.id]).sort((a, b) => a.at < b.at ? 1 : -1);
@@ -1331,11 +1341,11 @@ function approvePage() {
       h('p', { class: 'muted' }, [`${marksText(x.wait.length)} للمراجعة`, `حضور ${t.here}`, `غياب ${t.away}`, t.again && `يعاد ${t.again}`, t.out && `مستبعد ${t.out}`, left && `باقي ${left} ما تسجلوا`].filter(Boolean).join(' · ')),
       h('details', { open: list.length + sent.length < 4 }, h('summary', {}, 'النتائج المسجلة'), h('ol', { class: 'look-over' }, x.wait.map(k => { const r = map.get(k), m = x.M[k]; return h('li', { 'data-s': m.s || 'ح' }, h('i', {}, nums[g.indexOf(k)]), h('span', {}, h('b', {}, r.n), h('bdi', { dir: 'ltr' }, x.c.kind === 'hadad' ? chipText(r) : r.r || chipText(r))), h('em', {}, marked1(m))); }))),
       h('div', { class: 'row' }, button('اعتماد', () => approveGroup(x), 'btn gold'), button('تعديل', () => see(x), 'btn ghost'), !x.back && button('إرجاع للتصحيح', () => sendBack(x), 'btn ghost'))); };
-  const bird = x => h('li', {}, h('div', { class: 'row between' }, h('b', {}, x.r.n), h('small', {}, `${x.by} · ${when(x.at)}`)), h('p', { class: 'chip-move' }, h('bdi', { dir: 'ltr' }, x.from), h('span', {}, 'صار'), h('bdi', { dir: 'ltr' }, x.to)), h('p', { class: 'muted' }, [nice(x.c), x.place && `المجموعة ${x.place[0]} الترتيب ${x.place[1]}`, x.fresh ? 'شريحة غير مسجلة من قبل' : x.gone && `الطير السابق أخذ مكانه في المجموعة ${x.gone[0]} الترتيب ${x.gone[1]}`].filter(Boolean).join(' · ')), x.twin && h('p', { class: 'note bad' }, `انتبه: ${x.twin}`),
-    h('div', { class: 'row' }, button('موافق', async () => { const at = new Date().toISOString(); await saveSealed(s => { if (x.swap) { const { q, ...z } = s.swaps[x.swap]; s.swaps = { ...s.swaps, [x.swap]: { ...z, at, ok: at } }; } else s.seen = { ...s.seen, [x.id]: { at } }; }); render(); toast('تمت المراجعة'); }, 'btn gold small'),
-      button('إرجاع الشريحة السابقة', async () => {
-        if (!await ask({ title: 'إرجاع الشريحة السابقة', body: [`${x.r.n}: ترجع ${x.from} بدل ${x.to}.`], yes: 'إرجاع' })) return;
-        if (x.swap) await oldChip(x.c, x.k); else { const ok = during(x.c, 'main', () => { const o = tradedWith(x.k); if (!o) return false; trade(x.k, o, UNTRADE); return true; }); if (!ok) return toast('الطيرين تحركوا أو تسجلت لهم نتيجة بعد التبديل. راجع المجموعة بنفسك.', true); } render(); toast('رجعت الشريحة السابقة'); }, 'btn ghost small')));
+  const bird = x => h('li', {}, h('div', { class: 'row between' }, h('b', {}, x.r.n), h('small', {}, `${x.by} · ${when(x.at)}`)), h('p', { class: 'chip-move' }, h('bdi', { dir: 'ltr' }, x.from), h('span', {}, 'صار'), h('bdi', { dir: 'ltr' }, x.to)), h('p', { class: 'muted' }, [nice(x.c), x.place && `المجموعة ${x.place[0]} الترتيب ${x.place[1]}`, x.first ? 'أضافتها اللجنة لطير بدون شريحة' : x.fresh ? 'شريحة غير مسجلة من قبل' : x.gone && `الطير السابق أخذ مكانه في المجموعة ${x.gone[0]} الترتيب ${x.gone[1]}`].filter(Boolean).join(' · ')), x.twin && h('p', { class: 'note bad' }, `انتبه: ${x.twin}`),
+    h('div', { class: 'row' }, button('موافق', async () => { const at = new Date().toISOString(); await saveSealed(s => { if (x.swap) { const { q, f, ...z } = s.swaps[x.swap]; s.swaps = { ...s.swaps, [x.swap]: { ...z, at, ok: at } }; } else s.seen = { ...s.seen, [x.id]: { at } }; }); render(); toast('تمت المراجعة'); }, 'btn gold small'),
+      button(x.first ? 'إلغاء الشريحة' : 'إرجاع الشريحة السابقة', async () => {
+        if (!await ask({ title: x.first ? 'إلغاء الشريحة' : 'إرجاع الشريحة السابقة', body: [x.first ? `${x.r.n}: يرجع بدون شريحة، واللجنة تقدر تضيف الصحيحة.` : `${x.r.n}: ترجع ${x.from} بدل ${x.to}.`], yes: x.first ? 'إلغاء الشريحة' : 'إرجاع' })) return;
+        if (x.swap) await oldChip(x.c, x.k); else { const ok = during(x.c, 'main', () => { const o = tradedWith(x.k); if (!o) return false; trade(x.k, o, UNTRADE); return true; }); if (!ok) return toast('الطيرين تحركوا أو تسجلت لهم نتيجة بعد التبديل. راجع المجموعة بنفسك.', true); } render(); toast(x.first ? 'انلغت الشريحة' : 'رجعت الشريحة السابقة'); }, 'btn ghost small')));
   return [h('div', { class: 'head' }, h('h1', {}, 'اعتماد النتائج')), !n && !birds.length && !sent.length && !news.length && !late.length && !turns1.length && h('section', { class: 'card empty' }, h('p', {}, 'ما في شيء بانتظار اعتمادك.')),
     late.length > 0 && h('section', { class: 'card late-news' }, h('h2', {}, `وصلت بعد الاعتماد (${late.length})`), h('p', { class: 'muted' }, 'النتيجة المعتمدة ما تغيرت. لو التعديل صحيح، افتح المجموعة وصححها.'), h('ul', { class: 'log' }, late.map(x => h('li', {}, h('div', { class: 'row between' }, h('b', {}, x.r.n), h('small', {}, `${x.by} · ${when(x.at)}`)), h('p', {}, x.from ? `المعتمد: ${x.from}. اللي وصل: ${x.to || 'مسح النتيجة'}.` : x.to), h('p', { class: 'muted' }, h('bdi', { dir: 'ltr' }, chipText(x.r)), x.place && ` · المجموعة ${x.place[0]} الترتيب ${x.place[1]}`), x.place && button('فتح المجموعة', () => openGroup({ c: x.c, s: x.slot.split('|')[1] || 'main', ns: [x.place[0]] }), 'btn ghost small')))), button('تمام، شفتها', async () => { const at = new Date().toISOString(); await saveSealed(s => { s.seen = { ...s.seen, ...Object.fromEntries(late.map(x => [x.id, { at }])) }; }); render(); }, 'btn small')),
     turns1.length > 0 && h('section', { class: 'card again-news' }, h('h2', {}, `مواعيد الإعادات (${turns1.length})`), h('ul', { class: 'log' }, turns1.map(x => h('li', {}, h('div', { class: 'row between' }, h('b', {}, x.r.n), h('small', {}, `${x.by} · ${when(x.at)}`)), h('p', {}, `يعاد في المجموعة ${x.n}${dayOf(x.c, 'main', x.n) ? ` · ${dateText(dayOf(x.c, 'main', x.n))}` : ''}`), h('p', { class: 'muted' }, h('bdi', { dir: 'ltr' }, chipText(x.r)))))), h('div', { class: 'row' }, button('تمام، شفتها', async () => { const at = new Date().toISOString(); await saveSealed(s => { s.seen = { ...s.seen, ...Object.fromEntries(turns1.map(x => [x.id, { at }])) }; }); render(); }, 'btn small'), button('فتح الإعادات', () => visit('again'), 'btn ghost small'))),
@@ -1449,7 +1459,7 @@ function lookPage() {
   const all = lookLists(), { c, at } = all, { rows, done, pick } = easy() && c ? lookGroups(all) : all, turn = async (x, need) => { const y = scrollY; await saveSealed(s => change(s, x.r, 'الملاحظات', at, setLook(x.r.v[at], need, dayDigits()), new Date().toISOString())); render(); scrollTo(0, y); };
   // Each decision goes to admin as a notice of its own: the bird, what was decided, why, by whom and when.
   const decide = async (x, text, to) => { const y = scrollY, now = new Date().toISOString(); await saveSealed(s => change(s, x.r, 'الملاحظات', at, text(x.r.v[at]), now)); save(s => { (s.acts ||= []).push({ at: now, by: me.name, slot: c.name, k: x.k, col: 'معاينة', from: '', to }); }); render(); scrollTo(0, y); };
-  const match = me.team && may('look') && { plain: easy(), match: true, done: x => decide(x, t => setLook(t, false, dayDigits()), 'اعتماد'), refuse: (x, why) => decide(x, t => setTurned(t, why), `رفض: ${why}`) };
+  const match = me.team && may('look') && { plain: easy(), match: true, done: x => decide(x, t => setLook(t, false, dayDigits()), 'اعتماد'), refuse: (x, why) => decide(x, t => setTurned(t, why), `رفض: ${why}`), chip: mayFirst() && { can: x => canFirst(`${c.name}|${x.k}`, sealed.swaps[`${c.name}|${x.k}`]), read: scan, valid: chipOf1, add: async (x, v) => { const y = scrollY; if (!await newChip(x.k, v, c)) return false; render(); scrollTo(0, y); return true; } } };
   return lookView(rows, done, { ...match, pick, finish: async x => { if (await askDone(x)) { await turn(x, false); toast('تمت المعاينة'); } }, reopen: async x => { await turn(x, true); toast('رجع إلى قائمة المعاينة'); }, edit: x => editRecord(x.r, c), add: c && !easy() && (() => addRecord(c)), link: !joined() && (() => visit('keep')) }, { date: dateText(today()), year: YEAR, exportsRow, preview });
 }
 // The statistics, worked out again at every change.
@@ -2315,7 +2325,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270101f`).href, onload: ok, onerror: no })))));
+  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270101g`).href, onload: ok, onerror: no })))));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney(); if (me.team) guard(shutHere, me.view ? HINT : NOTMINE); else if (me.view) guard(); if (!inScope(comp)) comp = DATA.comps.find(inScope) || comp;

@@ -38,7 +38,7 @@ export async function envelopeOf(may, user, team, veil) {
   const s = {}; for (const x of sectionsOf(may)) s[x] = await partKey(team, `race:${x}`); return { s, k, ...m, ...(mayRead(may, 'boxes') ? { b: await partKey(team, 'boxes') } : {}) };
 }
 // The shared work travels in parts, each sealed by itself under its name, so the server can refuse a part an account was not given, and not hand it out either, without reading it.
-// `race`, `set`, `edits` (the notes, where an inspection is written) and `acts` of a section are its work. `swaps` (new chips) and `fixes` (every other correction) it only reads. `open` is what a section needs of the rest, with phones and personal numbers hidden; the devices that hold everything make it (veil.js). `edits`, `teams` and `base` hold the phones.
+// `race`, `set`, `edits` (the notes, where an inspection is written) and `acts` of a section are its work. A first chip for a bird that had none (`f`, records.js) goes with `race` until admin approves it. `swaps` (new chips) and `fixes` (every other correction) it only reads. `open` is what a section needs of the rest, with phones and personal numbers hidden; the devices that hold everything make it (veil.js). `edits`, `teams` and `base` hold the phones.
 export function mayRead(may, part) { if (deep(may)) return true; if (!narrow(may)) return false; const [what, kind] = part.split(':'); return kind ? covers(may, kind) : what === 'boxes' && (may.includes('boxes') || may.includes('p:boxes')); }
 export function mayWrite(may, part) {
   const [what, kind] = part.split(':'), any = (...l) => l.some(x => may.includes(x));
@@ -54,7 +54,7 @@ export function parted(doc, { kind, row, secret }) {
   const out = { edits: { edits: {}, log: [] }, teams: { teams: doc.teams }, boxes: { boxes: doc.boxes }, base: { ...Object.fromEntries(REST.map(k => [k, doc[k]])), how: {}, ways: {}, shifts: [] } }, at = (n, k, list) => (out[n] ||= {})[k] ||= list ? [] : {};
   for (const k of BY_SLOT) for (const [id, v] of Object.entries(doc[k] || {})) { const [x, how] = k === 'draws' ? split(v, y => OUTCOME.includes(y)) : [v, {}]; at(`race:${kind(id)}`, k)[id] = x; if (filled(how)) out.base.how[id] = how; }
   for (const [id, v] of Object.entries(doc.set || {})) { const [ways, x] = split(v, y => MADE.includes(y)); at(`set:${kind(id)}`, 'set')[id] = x; if (filled(ways)) out.base.ways[id] = ways; }
-  for (const [id, v] of Object.entries(doc.swaps || {})) at(`swaps:${kind(id)}`, 'swaps')[id] = v;
+  for (const [id, v] of Object.entries(doc.swaps || {})) at(`${v.f ? 'race' : 'swaps'}:${kind(id)}`, 'swaps')[id] = v;
   for (const x of doc.shifts || []) (x.k && !REMADE.test(x.why || '') ? at(`race:${kind(x.slot)}`, 'shifts', 1) : out.base.shifts).push(x);
   for (const x of doc.acts || []) at(x.slot ? `acts:${kind(x.slot)}` : 'acts', 'acts', 1).push(x);
   const home = (k, col, ...v) => { const s = row(k); return s && !secret(col, ...v) ? `${NOTES.test(col) ? 'edits' : 'fixes'}:${s}` : 'edits'; }; for (const k of SECTIONS) { at(`swaps:${k}`, 'swaps'); at(`fixes:${k}`, 'edits'); }
@@ -62,12 +62,12 @@ export function parted(doc, { kind, row, secret }) {
 }
 // What a section may not write is not taken from the parts it writes either: a new chip or a corrected field put there by hand is left out. Parts from before that division (no `fixes` yet) are taken as they are.
 function allowed(parts) {
-  return Object.fromEntries(Object.entries(parts).map(([n, p]) => { const [what, kind] = n.split(':'); if (!kind || !parts[`fixes:${kind}`]) return [n, p]; if (what === 'race') { const { swaps, ...x } = p; return [n, x]; }
+  return Object.fromEntries(Object.entries(parts).map(([n, p]) => { const [what, kind] = n.split(':'); if (!kind || !parts[`fixes:${kind}`]) return [n, p]; if (what === 'race') { const { swaps, ...x } = p, first = Object.fromEntries(Object.entries(swaps || {}).filter(([, z]) => z?.f)); return [n, filled(first) ? { ...x, swaps: first } : x]; }
     return [n, what === 'edits' ? { ...p, edits: Object.fromEntries(Object.entries(p.edits || {}).map(([k, e]) => [k, split(e, c => NOTES.test(c))[0]]).filter(([, e]) => filled(e))), log: (p.log || []).filter(x => NOTES.test(x.col)) } : p]; }));
 }
 // For an account of a section, while the server still has the older parts: they stay as they were, with its own work in them.
 export function folded(now, was) {
-  for (const [n, p] of Object.entries(was)) { const [what, kind] = n.split(':'); if (!kind || was[`fixes:${kind}`]) continue; if (what === 'race' && p.swaps) (now[n] ||= {}).swaps = p.swaps;
+  for (const [n, p] of Object.entries(was)) { const [what, kind] = n.split(':'); if (!kind || was[`fixes:${kind}`]) continue; if (what === 'race' && p.swaps) (now[n] ||= {}).swaps = { ...p.swaps, ...now[n]?.swaps };
     if (what === 'edits') { const x = now[n] ||= {}; x.edits ||= {}; x.log = [...x.log || [], ...(p.log || []).filter(y => !NOTES.test(y.col))].sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0); for (const [k, e] of Object.entries(p.edits || {})) { const [, y] = split(e, c => NOTES.test(c)); if (filled(y)) x.edits[k] = { ...y, ...x.edits[k] }; } } }
   return now;
 }
@@ -78,7 +78,7 @@ export function whole(given, some = false) {
   for (const n of names) for (const [k, v] of Object.entries(parts[n])) {
     if (k === 'how' || k === 'ways' || v === undefined) continue; if (LISTS.includes(k)) { (out[k] ||= []).push(...v); continue; }
     // The same field corrected in two places: the newest stays.
-    if (k === 'edits') for (const [r, e] of Object.entries(v)) for (const [col, x] of Object.entries(e)) { const o = out.edits[r] ||= {}; if (!o[col] || (x.at || '') >= (o[col].at || '')) o[col] = x; } else out[k] = { ...out[k], ...v };
+    if (k === 'edits') for (const [r, e] of Object.entries(v)) for (const [col, x] of Object.entries(e)) { const o = out.edits[r] ||= {}; if (!o[col] || (x.at || '') >= (o[col].at || '')) o[col] = x; } else if (k === 'swaps') for (const [id, z] of Object.entries(v)) { if (!out.swaps[id] || !z.f) out.swaps[id] = z; } else out[k] = { ...out[k], ...v };
   }
   for (const [id, x] of Object.entries(how)) if (out.draws[id]) out.draws[id] = { ...x, ...out.draws[id] }; for (const [id, x] of Object.entries(ways)) out.set[id] = { ...out.set[id], ...x };
   for (const [k, n] of [['shifts', 1], ['acts', 1], ['log', -1], ['moves', -1]]) out[k]?.sort((a, b) => a.at < b.at ? -n : a.at > b.at ? n : 0); return out;

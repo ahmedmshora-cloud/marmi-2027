@@ -1,5 +1,5 @@
 // Moving a bird of هدد التحدي to another group, for admin and staff: the bird, its new place, what to look out for, and the reason, in one window.
-import { h, fold, toast, button } from './ui.js?v=20270101f';
+import { h, fold, toast, button } from './ui.js?v=20270101g';
 
 // `birds` are { k, name, chip, no, group, n, lock }, `groups` { n, title, when, birds: [{ k, n, name, chip }] }, and `check` tells what to look out for in a new place.
 export function moveBird({ birds, groups, first, reasons, linked, link, check, done }) {
