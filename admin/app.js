@@ -1,33 +1,33 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270101h';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270101h';
-import { people, pairKey } from './kin.js?v=20270101h';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270101h';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270101h';
-import { knownBox, calmEnter } from './known.js?v=20270101h';
-import { scan, listen, refIn, digits } from './scan.js?v=20270101h';
-import { check, renew, versionLine } from './fresh.js?v=20270101h';
-import { needsLook, wasLooked, setLook, lookView, askDone, EARLY, turned, setTurned } from './look.js?v=20270101h';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once, saidOf, runs, did, regrouped } from './outcome.js?v=20270101h';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270101h';
-import { againView, repeatsOf, countOf } from './again.js?v=20270101h';
-import { findings } from './review.js?v=20270101h';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270101h';
-import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270101h';
-import { personView } from './person.js?v=20270101h';
-import './edition.js?v=20270101h'; // <marmi-edition>, the same file as marmi.live
-import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270101h';
-import { boxesView } from './boxes.js?v=20270101h';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270101h';
-import { moveBird } from './move.js?v=20270101h';
-import { openPurse } from './purse.js?v=20270101h';
-import { financeView, leaveFinance } from './finance.js?v=20270101h';
-import { veilKeys, veilWork, lastCopy, leaveCopy, approved, secret, unveil, openParts } from './veil.js?v=20270101h';
-import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270101h';
-import { teamKeys, bossKeys, keysOf, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, userOf, call, desk, Gone } from './crew.js?v=20270101h';
-import { usersView, teamTitles } from './users.js?v=20270101h';
-import { shell, turn, between, appCard } from './shell.js?v=20270101h';
-import { figures, statsView, statsSheets } from './stats.js?v=20270101h';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270101i';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270101i';
+import { people, pairKey } from './kin.js?v=20270101i';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270101i';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270101i';
+import { knownBox, calmEnter } from './known.js?v=20270101i';
+import { scan, listen, refIn, digits } from './scan.js?v=20270101i';
+import { check, renew, versionLine } from './fresh.js?v=20270101i';
+import { needsLook, wasLooked, setLook, lookView, askDone, EARLY, turned, setTurned } from './look.js?v=20270101i';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, overall, saidOf, runs, did, regrouped } from './outcome.js?v=20270101i';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270101i';
+import { againView, repeatsOf, countOf } from './again.js?v=20270101i';
+import { findings } from './review.js?v=20270101i';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270101i';
+import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270101i';
+import { personView } from './person.js?v=20270101i';
+import './edition.js?v=20270101i'; // <marmi-edition>, the same file as marmi.live
+import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270101i';
+import { boxesView } from './boxes.js?v=20270101i';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270101i';
+import { moveBird } from './move.js?v=20270101i';
+import { openPurse } from './purse.js?v=20270101i';
+import { financeView, leaveFinance } from './finance.js?v=20270101i';
+import { veilKeys, veilWork, lastCopy, leaveCopy, approved, secret, unveil, openParts } from './veil.js?v=20270101i';
+import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270101i';
+import { teamKeys, bossKeys, keysOf, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, userOf, call, desk, Gone } from './crew.js?v=20270101i';
+import { usersView, teamTitles } from './users.js?v=20270101i';
+import { shell, turn, between, appCard } from './shell.js?v=20270101i';
+import { figures, statsView, statsSheets } from './stats.js?v=20270101i';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -578,6 +578,8 @@ const passedAll = d => d && !d.approved && DATA.approved && (d.edited || d.at ||
 const drawOf = (c = comp, s = stage) => (s === 'main' ? passedAll(saved.draws[c.name] || DATA.draws[c.name]) : saved.draws[slot(c, s)]) || null;
 // Only what is final: what waits for admin is left out of the winners, those who go through, the reports and the files. A bird that runs again stays, because the sheet of its other group needs it.
 const official = (c = comp, s = stage) => { const M = marksOf(c, s); return Object.values(M).some(m => m.q) ? Object.fromEntries(Object.entries(M).filter(([k, m]) => !m.q || runs(k, m))) : M; };
+// The numbers of a summary come from what is approved and nothing else.
+const sureOf = (c = comp, s = stage) => Object.fromEntries(Object.entries(marksOf(c, s)).filter(([, m]) => !m.q));
 const marksOf = (c = comp, s = stage) => saved.results[slot(c, s)]?.marks || {};
 const known = (c, keys) => { const m = byKey.get(c.name); return keys.map(k => m.get(k)).filter(Boolean); };
 const seated = new WeakMap(); // the groups that number their places in their own way
@@ -752,7 +754,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20270101h');
+const office = () => import('./office.js?v=20270101i');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -1085,7 +1087,7 @@ const nextStage = () => stagesOf()[stagesOf().indexOf(stage) + 1];
 function resultTable(type) {
   const rule = RULES[comp.kind], groups = orderOf(), marks = official(), map = byKey.get(comp.name), place = new Map(), many = groups.length > 1, label = drawOf()?.label || 'المجموعة';
   groups.forEach((g, i) => numbers(comp, g).forEach((n, j) => place.set(g[j], [i + 1, n])));
-  const rows = keys => keys.map((k, i) => k && map.get(k) && { ...map.get(k), key: k, at: i }).filter(Boolean), t = tally(once(groups.flat(), marks), marks);
+  const rows = keys => keys.map((k, i) => k && map.get(k) && { ...map.get(k), key: k, at: i }).filter(Boolean), fixed = sureOf(), t = overall(groups.flat(), fixed);
   const num = { head: 'م', w: 6, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, name = w => ({ head: 'الاسم', w, size: 12, align: 'r', pad: 5, whole: true, get: shownName });
   const who = comp.kind === 'saluki' ? [name(36), { head: 'اسم السلق', w: 15, size: 12, get: r => r.b }, { head: 'اللون', w: 10, size: 11, get: r => r.l }, { head: 'رقم الشريحة', w: 21, size: 10.5, ltr: true, get: r => r.c }]
     : comp.kind === 'hadad' ? [name(44), { head: 'الشريحة', w: 22, size: 10.5, ltr: true, get: r => chips(r).join('\n') }]
@@ -1094,7 +1096,7 @@ function resultTable(type) {
   const foot = `إجمالي المشاركين: ${t.all}     الحضور: ${t.here}     الغياب: ${t.away}     المستبعد: ${t.out}${t.blank ? `     لم يُسجل: ${t.blank}` : ''}`;
   if (type === 'win') return { title: `الفائزون في مسابقة ${nice(comp)}`, rows: rows(winners(comp.kind, groups, marks).keys), foot: '', cols: [{ head: 'المركز', w: 12, size: 12, get: r => ['الأول', 'الثاني', 'الثالث'][r.at] }, ...who, ...time, turn] };
   if (type === 'main') { const next = nextStage(); return { title: `المتأهلون إلى ${next === 'semi' ? 'تصفيات' : next === 'final' ? 'نهائي' : ''} ${nice(comp)}`, rows: rows(passed(comp, stage).keys), foot, cols: [num, ...who, ...time, ...many ? [from] : [], turn] }; }
-  if (type === 'groups') return { title: `ملخص نتائج ${stageWord()}${nice(comp)}`, foot, rows: groups.map((g, i) => ({ i, t: tally(g, marks), win: g.filter(k => marks[k]?.s === 'ت') })), cols: [{ head: label, w: 12, size: 12, get: r => r.i + 1 }, ...groups.some((_, i) => dayOf(comp, stage, i + 1)) ? [{ head: 'التاريخ', w: 13, size: 11, get: r => { const d = dayOf(comp, stage, r.i + 1); return d ? short(d) : '--'; } }] : [], ...[['المشاركون', 'all'], ['الحضور', 'here'], ['الغياب', 'away'], ['المستبعد', 'out']].map(([head, k]) => ({ head, w: 11, size: 12, get: r => r.t[k] })), ...comp.kind === 'hadad' ? [{ head: 'المتأهلون', w: 14, size: 12, get: r => r.win.length }] : [{ head: 'النتيجة / اسم المتأهل', w: 44, size: 12, get: r => r.win.map(k => map.get(k)).filter(Boolean).map(shownName).join('\n') || 'لم يتأهل' }]] };
+  if (type === 'groups') return { title: `ملخص نتائج ${stageWord()}${nice(comp)}`, foot, rows: groups.map((g, i) => ({ i, t: tally(g, fixed), win: g.filter(k => fixed[k]?.s === 'ت') })), cols: [{ head: label, w: 12, size: 12, get: r => r.i + 1 }, ...groups.some((_, i) => dayOf(comp, stage, i + 1)) ? [{ head: 'التاريخ', w: 13, size: 11, get: r => { const d = dayOf(comp, stage, r.i + 1); return d ? short(d) : '--'; } }] : [], ...[['المشاركون', 'all'], ['الحضور', 'here'], ['الغياب', 'away'], ['المستبعد', 'out']].map(([head, k]) => ({ head, w: 11, size: 12, get: r => r.t[k] })), ...comp.kind === 'hadad' ? [{ head: 'المتأهلون', w: 14, size: 12, get: r => r.win.length }] : [{ head: 'النتيجة / اسم المتأهل', w: 44, size: 12, get: r => r.win.map(k => map.get(k)).filter(Boolean).map(shownName).join('\n') || 'لم يتأهل' }]] };
   const say = k => { const m = marks[k] || {}; return m.s === 'غ' ? 'غائب' : m.s === 'م' ? 'مستبعد' : m.s === 'ع' ? m.to ? `يعاد في ${label} ${m.to}` : 'يعاد' : passes.has(k) ? 'متأهل' : m.s || m.t || m.w ? 'حضر' : ''; }, passes = new Set(isFinal() ? [] : passed(comp, stage).keys);
   const sorted = rule.timed ? byTime(groups.flat(), marks) : [], rest = groups.flat().filter(k => !sorted.includes(k));
   return { title: `نتائج ${stageWord()}${nice(comp)}`, rows: rows([...sorted, ...rest]), foot, cols: [...rule.timed ? [num] : [], ...many ? [{ head: label, w: 11, size: 11, get: r => place.get(r.key)[0] }] : [], turn, ...who, ...time, { head: 'الحالة', w: comp.kind === 'hadad' ? 17 : 11, size: 11.5, get: r => say(r.key) }] };
@@ -1145,7 +1147,7 @@ function resultsTab() {
   const put = (k, x) => save(s => { const r = s.results[slot()] ||= { marks: {} }, m = { ...r.marks[k], ...x }; delete m.q; for (const z of Object.keys(m)) if (m[z] === '' || m[z] == null) delete m[z]; if (Object.keys(m).length) r.marks[k] = m; else delete r.marks[k]; r.at = new Date().toISOString(); (r.on ||= {})[at + 1] ??= workday(); });
   const sealed1 = waits() && (shut || closedFor(g, marksOf())), some1 = waits() && g.some(k => final1(marksOf()[k])), waiting = g.filter(k => marksOf()[k]?.q), back = saved.results[slot()]?.back?.[at + 1];
   const total = h('div', { class: 'tally' }), here = h('div', { class: 'tally small' }), outcome = h('div'), lines = h('ol', { class: 'marks' });
-  const counts = t => [['المشاركون', t.all], ['الحضور', t.here], ...rule.timed || final ? [] : [['المتأهلون', t.through]], ...comp.kind === 'hadad' && !final ? [['يعاد', t.again]] : [], ['الغياب', t.away], ['المستبعد', t.out], ['لم يُسجل', t.blank]].map(([x, n]) => h('div', {}, h('b', {}, n), h('span', {}, x)));
+  const counts = t => [['المشاركون', t.all], ['الحضور', t.here], ...rule.timed || final ? [] : [['المتأهلون', t.through]], ...comp.kind === 'hadad' && !final ? [['يعاد', t.again]] : [], ['الغياب', t.away], ['المستبعد', t.out], ...t.wait ? [['بانتظار الاعتماد', t.wait]] : [], ['لم يُسجل', t.blank]].map(([x, n]) => h('div', {}, h('b', {}, n), h('span', {}, x)));
   const word = G > 1 ? `نتيجة ${d?.label || 'المجموعة'} ${at + 1}` : 'النتيجة', undo = clearedOf(comp, stage, at + 1, g);
   const later = () => { const next = nextStage(); return next && (drawOf(comp, next) || Object.keys(marksOf(comp, next)).length) ? `${STAGE[next]} له قرعة أو نتائج مسجلة. راجعه بعد التعديل لأن المتأهلين ممكن يتغيرون.` : ''; };
   // It stays in sight above the list, also while the group is still empty.
@@ -1180,7 +1182,7 @@ function resultsTab() {
     follow.hidden = !!left[at] || next == null; follow.replaceChildren(follow.hidden ? '' : button(`التالي: ${label} ${next + 1}`, () => move(next)));
   };
   const asText = () => {
-    const M = official(), whole = G < 2 || rule.timed || final, keys = whole ? final ? winners(comp.kind, groups, M).keys : passed(comp, stage).keys : g.filter(k => M[k]?.s === 'ت'), t = tally(whole ? once(groups.flat(), M) : g, M), day = whole ? (new Set(groups.map((_, i) => dayOf(comp, stage, i + 1))).size === 1 ? dayOf(comp, stage, 1) : '') : dayOf(comp, stage, at + 1);
+    const M = official(), whole = G < 2 || rule.timed || final, keys = whole ? final ? winners(comp.kind, groups, M).keys : passed(comp, stage).keys : g.filter(k => M[k]?.s === 'ت'), t = whole ? overall(groups.flat(), sureOf()) : tally(g, sureOf()), day = whole ? (new Set(groups.map((_, i) => dayOf(comp, stage, i + 1))).size === 1 ? dayOf(comp, stage, 1) : '') : dayOf(comp, stage, at + 1);
     if (!keys.some(Boolean)) throw new Error(waiting.length ? 'النتيجة بانتظار اعتماد admin' : 'ما تسجل متأهل أو فائز بعد');
     const row = (k, i) => k && map.has(k) ? `${final ? ['الأول', 'الثاني', 'الثالث'][i] + ':' : `${i + 1}.`} ${shownName(map.get(k))}${M[k]?.t ? ` (${M[k].t})` : comp.kind === 'saluki' && map.get(k).b ? ` (${map.get(k).b})` : ''}` : '';
     return [`*${stageWord()}${nice(comp)}${whole ? '' : ` · ${label} ${at + 1}`}*`, dateText(day), '', final ? 'الفائزون:' : keys.length === 1 ? 'المتأهل:' : `المتأهلون (${keys.length}):`, ...keys.map(row), '', `الحضور ${t.here} · الغياب ${t.away}${t.out ? ` · المستبعد ${t.out}` : ''}`, `مهرجان ${YEAR}`].filter((x, i, a) => x || a[i - 1]).join('\n');
@@ -1188,7 +1190,7 @@ function resultsTab() {
   const paint = () => {
     paintMap();
     const marks = marksOf(), all = groups.flat().filter(k => map.has(k));
-    total.replaceChildren(...counts({ ...tally(once(all, marks), marks), again: all.filter(k => marks[k]?.s === 'ع').length })); here.replaceChildren(...G > 1 ? counts(tally(g, marks)) : []);
+    total.replaceChildren(...counts((t => ({ ...t, wait: t.blank - overall(all, marks).blank, blank: overall(all, marks).blank }))(overall(all, sureOf())))); here.replaceChildren(...G > 1 ? counts(tally(g, marks)) : []);
     const w = final ? winners(comp.kind, groups, official()) : passed(comp, stage), names = w.keys.map((k, i) => k && map.has(k) && h('li', { value: i + 1 }, h('span', {}, map.get(k).n), h('bdi', {}, marks[k]?.t || (comp.kind === 'saluki' ? map.get(k).b : map.get(k).r || chips(map.get(k)).join(' / '))))).filter(Boolean);
     outcome.replaceChildren(h('h3', {}, final ? 'الفائزون' : `المتأهلون إلى ${STAGE[nextStage()]}${names.length ? ` (${names.length})` : ''}`), names.length ? h('ol', { class: 'top3' }, names) : h('p', { class: 'muted' }, 'ما تسجل أحد بعد'), w.tie ? h('p', { class: 'note bad' }, final ? 'فيه تعادل في التوقيت بين أصحاب المراكز، راجع اللجنة.' : 'فيه تعادل على آخر مركز متأهل، دخلوا كلهم في القائمة. راجع اللجنة.') : '');
   };
@@ -1465,7 +1467,7 @@ function lookPage() {
 // The statistics, worked out again at every change.
 function statsPage() {
   const F = figures(DATA.comps, { title: nice, groups: c => drawOf(c, 'main') ? orderOf(c, 'main').map((g, i) => [g.length, dayOf(c, 'main', i + 1), periodOf(c, 'main', i + 1)]) : [] }), x = statsSheets(F, dateText(today()), YEAR), pages = sheetPages('tala', 'names', x.groups, x.o);
-  const results = DATA.comps.filter(c => drawOf(c, 'main')).map(c => { const m = official(c, 'main'), t = tally(once(orderOf(c, 'main').flat(), m), m); return { c, t }; }).filter(r => r.t.all > r.t.blank);
+  const results = DATA.comps.filter(c => drawOf(c, 'main')).map(c => { const m = sureOf(c, 'main'), t = overall(orderOf(c, 'main').flat(), m); return { c, t }; }).filter(r => r.t.all > r.t.blank);
   return [h('div', { class: 'head' }, h('h1', {}, 'إحصائيات المهرجان')), statsView(F, { note: `محدثة من بيانات الموقع، ${dateText(today())}`, results: results.map(({ c, t }) => [nice(c), t.all, t.all - t.blank, t.blank]),
     extra: h('section', {}, exportsRow('tala', 'names', x.groups, x.o, pages, x.name), h('details', {}, h('summary', {}, 'معاينة الكشف قبل الطباعة'), preview(pages)), !link && h('p', { class: 'hint', style: 'margin:12px 0 0' }, 'الأرقام تتغير مباشرة مع أي تعديل على هذا الجهاز. باقي الأجهزة تشوفه بعد ربط الأجهزة أو الإرسال من «الحفظ والمزامنة».')) })];
 }
@@ -1476,7 +1478,7 @@ const extras = day => (DATA.schedule?.events || []).filter(e => e[0] === day);
 const inFestival = day => !DATA.schedule?.first || inFest(day) ? day : day < DATA.schedule.first ? DATA.schedule.first : DATA.schedule.last;
 function dayRows(day) {
   return onDay(day).map(x => {
-    const marks = official(x.c, x.s), t = tally(x.keys, marks), last = isFinal(x.c, x.s), mine = new Set(x.keys);
+    const marks = official(x.c, x.s), t = tally(x.keys, sureOf(x.c, x.s)), last = isFinal(x.c, x.s), mine = new Set(x.keys);
     const list = last ? [] : passed(x.c, x.s).keys.filter(k => mine.has(k)), places = last ? winners(x.c.kind, [x.keys], marks).keys : [];
     return { ...x, t, list, places, went: list.length, won: places.filter(Boolean).length };
   });
@@ -1539,7 +1541,7 @@ function agenda() {
     for (let n = 1; n <= count; n++) { const day = dayOf(c, s, n), period = periodOf(c, s, n), last = runs.at(-1); if (last && last.day === day && last.period === period) last.ns.push(n); else runs.push({ day, period, ns: [n] }); }
     for (const r of runs) {
       const { ns, day, period } = r, was = ns.map(n => planned(c, s, n)), text = stageWord(s) + nice(c) + (count < 2 || ns.length === count ? '' : ns.length === 1 ? ` ${label} ${ns[0]}` : ` المجموعات ${ns[0]} إلى ${ns.at(-1)}`);
-      const marks = official(c, s), t = tally(every.filter(g => g.c === c && g.s === s && ns.includes(g.n)).flatMap(g => g.keys), marks);
+      const marks = sureOf(c, s), t = tally(every.filter(g => g.c === c && g.s === s && ns.includes(g.n)).flatMap(g => g.keys), marks);
       const x = { c, s, ns, day, period, text, was, moved: was.some(w => w[0] && (w[0] !== day || w[1] !== period)), done: t.all > 0 && !t.blank, some: t.all > t.blank };
       if (day) add(day, period, x); else none.push(x);
     }
@@ -1999,7 +2001,7 @@ const countdown = (zero, left) => {
 function homePage() {
   const all = allRows(), open = (c, tab) => { go(c); tabName = tab; render(); };
   const lateOf = c => { const d = drawOf(c, 'main'); if (!d) return 0; const a = new Set(d.groups.flat()), rows = pool(c, 'main'), b = new Set(rows.map(r => r.k)); return rows.filter(r => !a.has(r.k)).length + [...a].filter(k => !b.has(k)).length; };
-  const info = DATA.comps.map(c => { const d = drawOf(c, 'main'), m = marksOf(c, 'main'), t = tally(once(orderOf(c, 'main').flat(), m), m); return { c, d, t, done: t.all - t.blank, late: lateOf(c), warn: checks(c).filter(x => !x[0].startsWith('تنبيه')).length }; });
+  const info = DATA.comps.map(c => { const d = drawOf(c, 'main'), m = sureOf(c, 'main'), t = overall(orderOf(c, 'main').flat(), m); return { c, d, t, done: t.all - t.blank, late: lateOf(c), warn: checks(c).filter(x => !x[0].startsWith('تنبيه')).length }; });
   const owners = new Set(all.map(([, r]) => r.n)).size, fees = new Set(all.filter(([, r]) => r.fee).map(([, r]) => r.k)).size;
   const wait = info.filter(x => x.d && !x.d.approved), late = info.filter(x => x.late), warn = info.reduce((n, x) => n + x.warn, 0);
   const toOk = me.staff || me.view ? [0, 0, 0] : [waitingGroups().filter(x => !x.back).reduce((n, x) => n + x.wait.length, 0), changedBirds().length, lookNews().length + lateNews().length + againNews().length], returned = waits() ? waitingGroups().filter(x => x.back) : [];
@@ -2325,7 +2327,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270101h`).href, onload: ok, onerror: no })))));
+  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270101i`).href, onload: ok, onerror: no })))));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney(); if (me.team) guard(shutHere, me.view ? HINT : NOTMINE); else if (me.view) guard(); if (!inScope(comp)) comp = DATA.comps.find(inScope) || comp;
