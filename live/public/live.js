@@ -9,6 +9,7 @@ import { h, raceTitle } from './ui.js';
 import { metals } from './art.js';
 import { phone } from './install.js';
 import { moment } from './moment.js';
+import { through } from './stage.js';
 import { myTurn, pull, slide, swipe, tab, turn } from './app.js';
 document.body.append(metals());
 const place = () => { const m = location.pathname.match(/^\/(\d{4})(?:\/(\d\d-\d\d))?\/?$/); return { date: m?.[2] ? `${m[1]}-${m[2]}` : null, year: m && !m[2] ? m[1] : null }; };
@@ -25,8 +26,13 @@ const page = board(rooms[0], { go }), past = archive(rooms[1], { go }), lots = d
 // Closed to the public: nothing but a notice, and a slow look whether it has opened.
 const shut = app.appendChild(h('div', { class: 'shut', hidden: true }, h('img', { src: '/marmi.png', alt: 'مرمي، مهرجان قطر الدولي للصقور والصيد' }), h('h1', {}, 'قريبًا'), h('p', {}, 'قرعة مرمي 2027 ونتائجه لحظة إعلانها.'), h('a', { href: '/entry' }, 'دخول اللجنة')));
 const trial = app.insertBefore(h('p', { class: 'trial', hidden: true }, 'تجربة خاصة: الموقع مغلق ولا يراه الجمهور. ', h('a', { href: '/entry' }, 'شاشة الإدخال')), app.firstChild);
-const wire = ticker(app.appendChild(document.createElement('aside'))), getNews = () => get('/api/day').then(x => { level(x); lots.told(x.days); wire.take(x); newest(x.races); moment.day(x.races); }).catch(() => {});
-let closed = false, latest = '';
+const wire = ticker(app.appendChild(document.createElement('aside'))), getNews = () => get('/api/day').then(x => { level(x); hall(x); lots.told(x.days); wire.take(x); newest(x.races); moment.day(x.races); }).catch(() => {});
+let closed = false, latest = '', now = null, before = null;
+// The heading of the draw lists who went through today, and until today has somebody, those of the last day that had.
+async function hall(x) {
+  if (x) now = x; if (!now) return; if (through(now).length) return lots.hall(now); const d = now.days.filter(y => y.shown && y.date < now.date).at(-1)?.date; if (!d) return lots.hall(null);
+  if (before?.date !== d) try { before = await get(`/api/day?d=${d}`); } catch { return; } lots.hall(through(now).length ? now : before);
+}
 function newest(races) { const x = races.flatMap(r => r.rows.map(x => ({ at: x.at, name: x.name, t: x.t, where: raceTitle(r) }))).sort((a, b) => a.at < b.at ? 1 : -1)[0]; if (x && x.at >= latest) { latest = x.at; lots.last(x); } }
 function gate(x) { closed = x; shut.hidden = !x; if (x) { wire.clear(); moment.clear(); trial.hidden = true; for (const r of rooms) r.hidden = true; } }
 // A request that hangs on a weak line is given up after a while, so that it can be asked again.
@@ -53,7 +59,7 @@ page.load = (date, year) => { want = { date, year }; load().catch(() => {}); };
 function connect() {
   clearTimeout(poll); clearInterval(beat); const asks = query(), s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws${asks}`);
   s.onopen = () => { wait = 1000; setTimeout(check, 5000 + Math.random() * 40000, 15000); if (asks || closed) getNews(); if (air.ready) getCast(); for (const x of [page, past, lots, air]) x.online(true); beat = setInterval(() => { s.send('ping'); clearTimeout(dead); dead = setTimeout(() => s.close(), 10000); }, 40000); };
-  s.onmessage = e => { if (e.data === 'pong') return clearTimeout(dead); const m = JSON.parse(e.data); if (m.type === 'cast') return air.take(m); if (m.type === 'archive') { if (past.ready) later('archive'); return; } if (m.type === 'race') { wire.race(m); lots.told([m.day]); newest([m.race]); moment.race(m.race); } if (m.type === 'draw') { setTimeout(getNews, 1500 + Math.random() * 3000); if (lots.ready) later('draw'); return; } if (m.type === 'day') { level(m); lots.told(m.days); } if (m.type === 'day' && !asks) { wire.take(m); newest(m.races); moment.day(m.races); } if (m.type === 'day' && want.date && m.date !== want.date) return; if (m.type === 'day') trial.hidden = m.open; page.take(m); };
+  s.onmessage = e => { if (e.data === 'pong') return clearTimeout(dead); const m = JSON.parse(e.data); if (m.type === 'cast') return air.take(m); if (m.type === 'archive') { if (past.ready) later('archive'); return; } if (m.type === 'race') { wire.race(m); if (now?.date === m.race.date) { now.races = [...now.races.filter(r => r.id !== m.race.id), m.race]; hall(); } lots.told([m.day]); newest([m.race]); moment.race(m.race); } if (m.type === 'draw') { setTimeout(getNews, 1500 + Math.random() * 3000); if (lots.ready) later('draw'); return; } if (m.type === 'day') { level(m); lots.told(m.days); } if (m.type === 'day' && !asks) { hall(m); wire.take(m); newest(m.races); moment.day(m.races); } if (m.type === 'day' && want.date && m.date !== want.date) return; if (m.type === 'day') trial.hidden = m.open; page.take(m); };
   s.onclose = () => { if (s !== ws) return; clearInterval(beat); clearTimeout(dead); for (const x of [page, past, lots, air]) x.online(false); setTimeout(() => { if (ws.readyState !== 1) { load().catch(() => {}); getNews(); } }, Math.random() * 4000); poll = setTimeout(connect, (closed ? 60000 : wait) * (0.5 + Math.random())); wait = Math.min(wait * 2, 30000); };
 }
 addEventListener('popstate', route);

@@ -24,7 +24,7 @@ export function find(rows, q) {
 }
 
 export function drawing(root, { go = () => {}, logo, past = null } = {}) {
-  let years = null, v = null, rows = [], q = '', comp = '', live = false, early = null, all = false, view = 'draw', today = qatarDay(), last = null, day = '', still = false; const open = new Set();
+  let years = null, v = null, rows = [], q = '', comp = '', live = false, early = null, all = false, view = 'draw', today = qatarDay(), last = null, best = null, day = '', still = false; const open = new Set();
   const facts = x => [x.ring && ['الحجل', h('span', { class: 'num' }, x.ring)], x.chip && ['الشريحة', h('span', { class: 'num' }, x.chip)], x.bird && ['اسم الطير', x.bird]].filter(Boolean).map(([t, y]) => h('small', {}, t + ': ', y));
   const line = x => h('li', {}, h('b', {}, x.n), h('span', { class: 'who' }, x.name, h('span', { class: 'facts' }, facts(x))));
   const when = r => h('span', { class: 'when' }, h('b', {}, `${dayName(r.date)} ${dayText(r.date)}`), h('small', {}, sign(r.period), PERIOD[r.period] + (r.come ? `، التواجد ${r.come}` : '')));
@@ -63,7 +63,7 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
   // Until the first group is called: the clock. After that: what the festival is doing now.
   const begun = () => { const t = opening(v); return !t || Date.now() >= t; };
   const first = () => opening(v) && [...v.races, ...v.events].map(x => x.date).sort()[0];
-  const lead = small => { const d = first(); if (!d) return null; return begun() ? small ? null : now(v, today, last, go) : [h('p', { class: 'opens' }, 'الانطلاق ', h('b', {}, `${dayName(d)} ${dayText(d)} ${d.slice(0, 4)}`)), countdown(opening(v), small)]; };
+  const lead = small => { const d = first(); if (!d) return null; return begun() ? small ? null : now(v, today, last, go, best) : [h('p', { class: 'opens' }, 'الانطلاق ', h('b', {}, `${dayName(d)} ${dayText(d)} ${d.slice(0, 4)}`)), countdown(opening(v), small)]; };
   function turn() {
     const races = v.races.filter(r => r.date === today).sort(order); if (!races.length || !begun()) return null;
     return h('section', { class: 'today' }, h('h2', { class: 'sec' }, 'مجموعات اليوم'), h('div', { class: 'races many' }, races.map(group)));
@@ -119,6 +119,8 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
     // The newest published result, for the heading once the festival has begun.
     last(x) { if (JSON.stringify(x) !== JSON.stringify(last)) { last = x; if (v && begun() && document.activeElement !== root.querySelector('#lot')) draw(); } },
     take(x) { const f = root.querySelector('#lot'), typing = f && document.activeElement === f; v = { events: [], ...x }; rows = index(v.races); draw(); if (typing) { const n = root.querySelector('#lot'); n.focus(); n.setSelectionRange(q.length, q.length); } if (early) { if (view === 'draw' && !root.hidden && document.activeElement === early) ask(); else { early.remove(); early = null; } } },
+    // The day whose names stand in the heading.
+    hall(x) { const t = JSON.stringify(x?.races); if (t === JSON.stringify(best?.races)) return; best = x; if (v && begun() && document.activeElement !== root.querySelector('#lot')) draw(); },
     ask,
     told(days) { for (const d of days) { told.set(d.date, d.shown); const b = root.querySelector(`[data-told="${d.date}"]`); if (b) b.hidden = !d.shown; } },
     show(x) { view = x; today = qatarDay(); day = ''; still = false; draw(); },

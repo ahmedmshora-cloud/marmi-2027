@@ -1,5 +1,5 @@
 // The public page: one day at a time, and every published result as it arrives.
-import { h, bones, dayName, dayText, PERIOD, raceTitle, clock, people, foot, masthead } from './ui.js';
+import { h, bones, dayName, dayText, PERIOD, raceTitle, clock, people, foot, masthead, oneLine, nameBox } from './ui.js';
 import { order } from './core.js';
 import { podium, sign } from './art.js';
 import { share, shown } from './card.js';
@@ -15,7 +15,7 @@ export function board(root, { go = () => {}, logo } = {}) {
     const n = newest(); if (!n) return null; const all = [...v.races].sort(order).flatMap(r => r.rows.filter(x => x.q || won(r, x)).map(x => ({ r, x }))), k = keyOf(n), list = all.length && n.r.done || all.some(y => keyOf(y) === k) ? all : [n, ...all];
     if (news && news !== k + n.x.at && v.date === v.today) at = k; news = k + n.x.at; if (!list.some(y => keyOf(y) === at)) at = keyOf(list[0]);
     return h('div', { class: 'latest turns', 'aria-live': list.length > 1 ? 'off' : 'polite' }, list.map((y, i) => { const { r, x } = y, w = won(r, x), last = list.length === 1 || keyOf(y) === k && Date.now() - Date.parse(x.at) < 180000 || !x.q && !w;
-      return h('div', { class: 'turn' + (keyOf(y) === at ? ' on' : ''), 'data-k': keyOf(y) }, h('small', {}, last ? `آخر نتيجة أُعلنت، ${clock(x.at)}` : `${w ? `المركز ${PLACE[w]}` : 'متأهل'}، ${i + 1} من ${list.length}`), h('strong', {}, x.name), h('div', {}, h('span', {}, raceTitle(r)), x.t && h('span', { class: 'num' }, x.t))); }));
+      return h('div', { class: 'turn' + (keyOf(y) === at ? ' on' : ''), 'data-k': keyOf(y) }, h('small', {}, last ? `آخر نتيجة أُعلنت، ${clock(x.at)}` : `${w ? `المركز ${PLACE[w]}` : 'متأهل'}، ${i + 1} من ${list.length}`), oneLine(nameBox('strong', x.name))[0], h('div', {}, h('span', {}, raceTitle(r)), x.t && h('span', { class: 'num' }, x.t))); }));
   }
   setInterval(() => { if (document.hidden || root.hidden) return; const all = [...root.querySelectorAll('.turns .turn')]; if (all.length < 2) return; const i = all.findIndex(x => x.classList.contains('on')), to = all[(i + 1) % all.length]; all[i]?.classList.remove('on'); to.classList.add('on'); at = to.dataset.k; }, 4000);
   function row(r, x) {

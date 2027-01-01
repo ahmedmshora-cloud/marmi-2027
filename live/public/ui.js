@@ -52,3 +52,10 @@ export const wonAs = x => x.car ? 'سيارة لكزس' : x.won ? 'فائز في
 export const stuck = root => { const b = root.querySelector('.comps'); return b.getBoundingClientRect().top <= parseFloat(getComputedStyle(b).top) + 1; };
 export const up = root => { if (stuck(root)) root.querySelector('.comps').nextElementSibling.scrollIntoView(); };
 export const near = root => { const r = root.querySelector('.comps .chips'), b = r?.querySelector('[aria-pressed=true]'); if (b) { const x = b.getBoundingClientRect(), y = r.getBoundingClientRect(); r.scrollBy({ left: x.left + x.width / 2 - y.left - y.width / 2, behavior: 'smooth' }); } };
+
+// A name stays whole on one line: when it is wider than its place the letters grow smaller, never the name. Names of one list keep one size.
+export function oneLine(...boxes) {
+  const fit = () => { const all = boxes.map(b => [b, b.firstChild]).filter(([b]) => b.clientWidth); for (const [, s] of all) s.style.fontSize = ''; const most = Math.min(1, ...all.map(([b, s]) => { const c = getComputedStyle(b); return (b.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)) / s.offsetWidth; })); if (most < 1) for (const [, s] of all) s.style.fontSize = `${Math.floor(most * 985) / 10}%`; };
+  const eye = new ResizeObserver(fit); for (const b of boxes) eye.observe(b); document.fonts?.ready.then(fit); return boxes;
+}
+export const nameBox = (tag, name) => h(tag, { class: 'one-line' }, h('span', {}, name));
