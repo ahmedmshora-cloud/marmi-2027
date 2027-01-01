@@ -1,33 +1,33 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270102a';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270102a';
-import { people, pairKey } from './kin.js?v=20270102a';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270102a';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270102a';
-import { knownBox, calmEnter } from './known.js?v=20270102a';
-import { scan, listen, refIn, digits } from './scan.js?v=20270102a';
-import { check, renew, versionLine } from './fresh.js?v=20270102a';
-import { needsLook, wasLooked, setLook, lookView, CUT, cutIcon, EARLY, turned, setTurned } from './look.js?v=20270102a';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, overall, saidOf, runs, did, regrouped } from './outcome.js?v=20270102a';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270102a';
-import { againView, repeatsOf, countOf } from './again.js?v=20270102a';
-import { findings } from './review.js?v=20270102a';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270102a';
-import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270102a';
-import { personView } from './person.js?v=20270102a';
-import './edition.js?v=20270102a'; // <marmi-edition>, the same file as marmi.live
-import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270102a';
-import { boxesView } from './boxes.js?v=20270102a';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270102a';
-import { moveBird } from './move.js?v=20270102a';
-import { openPurse } from './purse.js?v=20270102a';
-import { financeView, leaveFinance } from './finance.js?v=20270102a';
-import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts, phoneBook, withPhones } from './veil.js?v=20270102a';
-import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270102a';
-import { teamKeys, bossKeys, keysOf, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102a';
-import { usersView, teamTitles } from './users.js?v=20270102a';
-import { shell, turn, between, appCard, slider } from './shell.js?v=20270102a';
-import { figures, statsView, statsSheets } from './stats.js?v=20270102a';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270102b';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270102b';
+import { people, pairKey } from './kin.js?v=20270102b';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270102b';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270102b';
+import { knownBox, calmEnter } from './known.js?v=20270102b';
+import { scan, listen, refIn, digits } from './scan.js?v=20270102b';
+import { check, renew, versionLine } from './fresh.js?v=20270102b';
+import { needsLook, wasLooked, setLook, lookView, CUT, cutIcon, EARLY, turned, setTurned } from './look.js?v=20270102b';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, overall, saidOf, runs, did, regrouped } from './outcome.js?v=20270102b';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270102b';
+import { againView, repeatsOf, countOf } from './again.js?v=20270102b';
+import { findings } from './review.js?v=20270102b';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270102b';
+import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270102b';
+import { personView } from './person.js?v=20270102b';
+import './edition.js?v=20270102b'; // <marmi-edition>, the same file as marmi.live
+import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270102b';
+import { boxesView } from './boxes.js?v=20270102b';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270102b';
+import { moveBird } from './move.js?v=20270102b';
+import { openPurse } from './purse.js?v=20270102b';
+import { financeView, leaveFinance } from './finance.js?v=20270102b';
+import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts, phoneBook, withPhones, heldCuts, sureEdits, cutId, wasSure } from './veil.js?v=20270102b';
+import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270102b';
+import { teamKeys, bossKeys, keysOf, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102b';
+import { usersView, teamTitles } from './users.js?v=20270102b';
+import { shell, turn, between, appCard, slider } from './shell.js?v=20270102b';
+import { figures, statsView, statsSheets } from './stats.js?v=20270102b';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAY = 'marmi-stay', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -313,7 +313,7 @@ function paintWork() {
 }
 // ---------- the same work on every device
 let LINK = 'marmi-admin-link', BASE = 'marmi-admin-base', HUB = 'marmi-admin-hub', CLASH = 'marmi-admin-clash';
-const EVERY = 15000, HIDDEN = ['edits', 'log', 'kin', 'added', 'gone', 'moves', 'teams', 'boxes', 'whys', 'swaps', 'seen'];
+const EVERY = 15000, LOOKS = 10000, HIDDEN = ['edits', 'log', 'kin', 'added', 'gone', 'moves', 'teams', 'boxes', 'whys', 'swaps', 'seen'];
 // The work meets in two places: the private repository, for devices that were linked to it, and the server of marmi.live, which every device of admin, the staff and the team reaches by its own login. A device that reaches both carries each one's news to the other.
 let link = '', hub = false, hubSha = '', hubAsked = 0; const docs = { git: null, hub: null }, spots = () => [link && !me.team && 'git', hub && 'hub'].filter(Boolean), joined = () => !!link || hub;
 let cloud = { at: '', bad: '' }, crossed = [], busy = false, quiet = false, timer = 0, stale = false;
@@ -354,13 +354,15 @@ async function showPhones() {
   catch (e) { console.warn(e); } finally { telling = false; }
 }
 // A viewing account takes the newest copy as it is. There is nothing of its own to join.
-let copy = '', copyAt = '', following = false;
+let copy = '', copyAt = '', following = false, askedAt = 0;
 async function follow() {
   if (!navigator.onLine || following) return paintWork(); if (document.querySelector('dialog[open]')) return; following = true;
   try {
-    if (me.team) try { if (changedWork(await call('/api/team/me', { key: crew.key }))) return; } catch (e) { if (e instanceof Gone) return signedOut(); throw e; }
+    // Whether the account itself changed, and its phones, are asked about less often than the work.
+    const all = Date.now() - askedAt > 35e3; if (all) askedAt = Date.now();
+    if (me.team && all) try { if (changedWork(await call('/api/team/me', { key: crew.key }))) return; } catch (e) { if (e instanceof Gone) return signedOut(); throw e; }
     if (crew?.s) { await followParts(); return; }
-    if (book.key) { const first = !book.sha; if (await newPhones().catch(e => { if (e instanceof Gone) throw e; console.warn(e); return false; })) { if (first && !store(sessionStorage, 'marmi-tel')) { store(sessionStorage, 'marmi-tel', '1'); return location.reload(); } copy = ''; } }
+    if (book.key && all) { const first = !book.sha; if (await newPhones().catch(e => { if (e instanceof Gone) throw e; console.warn(e); return false; })) { if (first && !store(sessionStorage, 'marmi-tel')) { store(sessionStorage, 'marmi-tel', '1'); return location.reload(); } copy = ''; } }
     const x = await lastCopy(copy);
     if (x.box) { const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw(x.box.iv) }, shared, raw(x.box.box)), doc = full(withPhones(nameless(await unzip(plain)), book.map)), news = !same(doc, full(snapshot())); if (news) await adopt(doc, []); copy = x.sha; }
     copyAt = x.at || ''; cloud = { at: new Date().toISOString(), bad: '' };
@@ -430,10 +432,10 @@ async function adopt(doc, cross) {
   try {
     const done = quietly(() => saveSealed(() => { sealed = Object.fromEntries(HIDDEN.map(k => [k, doc[k]])); }));
     quietly(() => save(s => { for (const k of ['draws', 'finalists', 'results', 'set', 'shifts', 'wiped', 'acts']) s[k] = structuredClone(doc[k]); for (const x of cross) if (x.draw) s.archive.unshift({ ...x.lose, slot: x.path[1], closed: new Date().toISOString() }); }));
-    await done; followDraws();
+    await done; if (waitsCut()) setUp(); followDraws();
   } finally { quiet = false; }
   if (view.contains(document.activeElement?.closest('input,select'))) stale = true; else { const y = scrollY; render(); scrollTo(0, y); }
-  if (me.view) return; const last = !me.staff && lookNews()[0]; if (last && last.at > told) { told = last.at; return toast(`قرض ${last.r.n}: ${last.to === 'اعتماد' ? 'مؤكد' : last.to}`, last.to !== 'اعتماد'); }
+  if (me.view) return; const last = !me.staff && lookNews()[0]; if (last && last.at > told) { told = last.at; return toast(last.held ? `قرض ${last.r.n}: بانتظار اعتمادك` : `قرض ${last.r.n}: ${last.to}`, !last.held); }
   toast(me.team ? 'وصل جديد من الفريق' : 'وصل جديد من جهازك الثاني');
 }
 // The same thing changed on both devices in different ways: this device's value stands until the user says otherwise.
@@ -518,7 +520,7 @@ async function joinBy(text) {
   await connect(token); visit('keep');
 }
 async function startSync() {
-  if (me.view) { link = 'view'; render(); syncNow(); setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, EVERY); document.addEventListener('visibilitychange', () => syncNow()); addEventListener('online', () => syncNow()); return; }
+  if (me.view) { link = 'view'; render(); syncNow(); setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, LOOKS); document.addEventListener('visibilitychange', () => syncNow()); addEventListener('online', () => syncNow()); return; }
   link = await readSealed(LINK) || ''; docs.git = link ? await readSealed(BASE) : null; if (me.team) hub = true; crossed = await readSealed(CLASH) || [];
   if (crossed.length) render(); if (!me.team) { await acceptLink(); await acceptInvite(); } syncNow();
   setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, EVERY);
@@ -538,11 +540,13 @@ async function shareText(text) {
   if (handheld && navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   await navigator.clipboard.writeText(text).catch(() => { throw new Error('المتصفح منع النسخ'); }); toast('انتسخ النص، الصقه في الواتساب');
 }
+// A cut counts after admin approves it. The account of a section sees its own work as it did it, and what reaches a viewing account is only what was approved.
+const waitsCut = () => !me.view && !crew?.s, allWork = () => ({ acts: saved.acts, seen: sealed.seen, edits: sealed.edits }), heldNow = () => waitsCut() ? heldCuts(allWork()) : [];
 function setUp() {
   compose(DATA.comps, sealed.added, sealed.gone);
   for (const c of DATA.comps) byKey.set(c.name, new Map(c.rows.map(r => [r.k, r])));
   for (const c of DATA.comps) c.full.forEach(teamFirst);
-  clash = applyEdits(DATA.comps, sealed.edits, sealed.swaps, firstChip); crowd.clear(); learnOwners(DATA.comps);
+  clash = applyEdits(DATA.comps, waitsCut() ? sureEdits(allWork()) : sealed.edits, sealed.swaps, firstChip); crowd.clear(); learnOwners(DATA.comps);
   for (const c of DATA.comps) { const at = c.cols.indexOf('الجنسية'); for (const r of c.rows) { if (at >= 0) r.nat = r.v[at]; if (c.kind === 'hadad') r.b = r.v[0]; } }
 }
 // Participants of a competition and who is related to whom.
@@ -769,7 +773,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20270102a');
+const office = () => import('./office.js?v=20270102b');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -818,7 +822,7 @@ function editRecord(row, c = comp, kept) {
   const plain = (col, i) => /ملاحظات/.test(col) ? visible(row, col, row.v[i]) : read(col, i, row.v), isOwner = ([col, i]) => OWNER.includes(col) && (WHO[col] === 'person' || holdsOwner(row, col, row.v[i])), before = (col, i) => read(col, i, row.v) !== read(col, i, row.base) && h('small', {}, `قبل: ${isOwner([col, i]) || WHO[col] ? read(col, i, row.base) || 'فاضي' : inLog(row, col, row.base[i])}`);
   // Whether the bird still needs an inspection: two words in the notes, chosen from a list. A bird that needs one is an early registration.
   const NOTE = 'الملاحظات', note = c.kind === 'hadad' && fields.find(([col]) => col === NOTE), was = note ? plain(...note) || '' : '', lookTo = (text, need) => need === needsLook(was) ? text : setLook(text, need, fresh ? '' : dayDigits());
-  const state = note && h('select', { onchange: () => { inputs[NOTE].value = lookTo(was, !!state.value); early(); touched(); } }, [['', 'تم القرض'], ['1', 'يحتاج قرض']].map(([v, t]) => h('option', { value: v, selected: !!v === needsLook(was) }, t)));
+  const state = note && h('select', { disabled: me.staff && needsLook(was), onchange: () => { inputs[NOTE].value = lookTo(was, !!state.value); early(); touched(); } }, [['', 'تم القرض'], ['1', 'يحتاج قرض']].map(([v, t]) => h('option', { value: v, selected: !!v === needsLook(was) }, t)));
   const early = () => { const x = fresh && inputs['الكشف']; if (!x) return; if (state.value) x.value = EARLY; x.disabled = !!state.value; };
   const box = (col, i) => col === 'الكشف' ? h('select', { onchange: touched }, [...new Set([...c.source.map(r => r.v[i]), ...note ? [EARLY] : []])].map(x => h('option', { selected: x === row.v[i] }, x)))
     : h('input', { value: plain(col, i), inputMode: isNumber(col) ? 'numeric' : 'text', dir: isNumber(col) ? 'ltr' : 'auto', autocomplete: 'off', ...(fresh && col === first ? { list: 'people', onchange: e => fill(e.target.value) } : {}), oninput: () => { if (note && col === NOTE) { state.value = needsLook(inputs[NOTE].value) ? '1' : ''; early(); } touched(); } });
@@ -1324,7 +1328,10 @@ const changedBirds = () => {
   for (const [id, z] of Object.entries(sealed.swaps)) { if (!z.q || z.off) continue; const [name, k] = id.split('|'), c = DATA.comps.find(x => x.name === name), r = c && byKey.get(name).get(k); if (r) out.push({ at: z.at, by: z.by, c, k, r, from: z.was || 'بدون شريحة', to: z.c, place: placeIn(drawOf(c, 'main')?.groups || [], k), fresh: true, first: !!z.f, twin: z.f ? twinsOf(k, z.c, c).join(' ') : z.twin, swap: id }); }
   return out.sort((a, b) => a.at < b.at ? 1 : -1);
 };
-const lookNews = () => (saved.acts || []).filter(x => x.col === 'معاينة').map(x => { const c = DATA.comps.find(z => z.name === x.slot), r = c && byKey.get(c.name).get(x.k); return { ...x, r, id: `look|${x.at}|${x.k}`, place: r && placeIn(drawOf(c, 'main')?.groups || [], x.k) }; }).filter(x => x.r && !sealed.seen[x.id]).sort((a, b) => a.at < b.at ? 1 : -1);
+// A cut that waits for admin (`held`), and one that was taken back after admin had approved it.
+const lookNews = () => { const held = new Set(heldNow()), past = x => saved.acts.some(y => y.col === x.col && y.k === x.k && y.to === 'اعتماد' && y.at < x.at && wasSure(y, sealed.seen)); return (saved.acts || []).filter(x => x.col === 'معاينة' && (held.has(x) || x.to !== 'اعتماد' && past(x))).map(x => ({ ...x, held: held.has(x) })).map(x => { const c = DATA.comps.find(z => z.name === x.slot), r = c && byKey.get(c.name).get(x.k); return { ...x, r, id: cutId(x), place: r && placeIn(drawOf(c, 'main')?.groups || [], x.k) }; }).filter(x => x.r && !sealed.seen[x.id]).sort((a, b) => a.at < b.at ? 1 : -1); };
+// Approved, it is sent at once, and the open pages of the other accounts show it by themselves.
+async function approveCuts(list) { const at = new Date().toISOString(), y = scrollY; await saveSealed(s => { s.seen = { ...s.seen, ...Object.fromEntries(list.map(x => [cutId(x), { at }])) }; }); syncSoon(200); render(); scrollTo(0, y); toast(list.length > 1 ? `انعتمد قرض ${birdsText(list.length)}` : 'انعتمد القرض، والطير مؤكد عند الكل'); }
 // What reached the work after admin had approved: nothing of it was applied (sync.js), and admin is told.
 const lateNews = () => (saved.acts || []).filter(x => x.col === LATE).map(x => { const c = DATA.comps.find(z => z.name === x.slot.split('|')[0]), r = c && byKey.get(c.name).get(birdOf(x.k)), st = x.slot.split('|')[1] || 'main'; return { ...x, c, r, id: `late|${x.at}|${x.k}`, place: r && placeIn(drawOf(c, st)?.groups || [], birdOf(x.k)) }; }).filter(x => x.r && !sealed.seen[x.id]).sort((a, b) => a.at < b.at ? 1 : -1);
 // The groups given to repeats, the newest word on each bird.
@@ -1352,7 +1359,7 @@ function waitNote(x, wait, back) {
 const label1 = x => `${stageWord(x.s)}${nice(x.c)} المجموعة ${x.n}`;
 const marked1 = m => [m.s ? STATUS[m.s] + (m.s === 'ع' ? m.to ? ` في المجموعة ${m.to}` : '، بدون موعد' : '') : 'حضر', m.t, m.w ? `المركز ${['', 'الأول', 'الثاني', 'الثالث'][m.w]}` : ''].filter(Boolean).join('، ');
 function approvePage() {
-  const all = waitingGroups(), list = all.filter(x => !x.back), sent = all.filter(x => x.back), birds = changedBirds(), news = lookNews(), late = lateNews(), turns1 = againNews(), n = list.reduce((a, x) => a + x.wait.length, 0), see = x => openGroup({ c: x.c, s: x.s, ns: [x.n] });
+  const all = waitingGroups(), list = all.filter(x => !x.back), sent = all.filter(x => x.back), birds = changedBirds(), looks = lookNews(), cuts = looks.filter(x => x.held), news = looks.filter(x => !x.held), late = lateNews(), turns1 = againNews(), n = list.reduce((a, x) => a + x.wait.length, 0), see = x => openGroup({ c: x.c, s: x.s, ns: [x.n] });
   const card = x => { const map = byKey.get(x.c.name), nums = numbers(x.c, orderOf(x.c, x.s)[x.n - 1]), g = orderOf(x.c, x.s)[x.n - 1], t = tally(x.wait, x.M), left = x.keys.filter(k => !x.M[k]).length, last = x.wait.map(k => x.M[k].q).sort((a, b) => a.at < b.at ? 1 : -1)[0];
     return h('section', { class: 'card approve' }, h('div', { class: 'row between' }, h('h2', {}, x.name), h('small', {}, `${last.by} · ${when(last.at)}`)), x.back && h('p', { class: 'note bad' }, `رجعت للتصحيح: ${x.back.why}`),
       h('p', { class: 'muted' }, [`${marksText(x.wait.length)} للمراجعة`, `حضور ${t.here}`, `غياب ${t.away}`, t.again && `يعاد ${t.again}`, t.out && `مستبعد ${t.out}`, left && `باقي ${left} ما تسجلوا`].filter(Boolean).join(' · ')),
@@ -1363,10 +1370,11 @@ function approvePage() {
       button(x.first ? 'إلغاء الشريحة' : 'إرجاع الشريحة السابقة', async () => {
         if (!await ask({ title: x.first ? 'إلغاء الشريحة' : 'إرجاع الشريحة السابقة', body: [x.first ? `${x.r.n}: يرجع بدون شريحة، واللجنة تقدر تضيف الصحيحة.` : `${x.r.n}: ترجع ${x.from} بدل ${x.to}.`], yes: x.first ? 'إلغاء الشريحة' : 'إرجاع' })) return;
         if (x.swap) await oldChip(x.c, x.k); else { const ok = during(x.c, 'main', () => { const o = tradedWith(x.k); if (!o) return false; trade(x.k, o, UNTRADE); return true; }); if (!ok) return toast('الطيرين تحركوا أو تسجلت لهم نتيجة بعد التبديل. راجع المجموعة بنفسك.', true); } render(); toast(x.first ? 'انلغت الشريحة' : 'رجعت الشريحة السابقة'); }, 'btn ghost small')));
-  return [h('div', { class: 'head' }, h('h1', {}, 'اعتماد النتائج')), !n && !birds.length && !sent.length && !news.length && !late.length && !turns1.length && h('section', { class: 'card empty' }, h('p', {}, 'ما في شيء بانتظار اعتمادك.')),
+  return [h('div', { class: 'head' }, h('h1', {}, 'اعتماد النتائج')), !n && !birds.length && !sent.length && !looks.length && !late.length && !turns1.length && h('section', { class: 'card empty' }, h('p', {}, 'ما في شيء بانتظار اعتمادك.')),
     late.length > 0 && h('section', { class: 'card late-news' }, h('h2', {}, `وصلت بعد الاعتماد (${late.length})`), h('p', { class: 'muted' }, 'النتيجة المعتمدة ما تغيرت. لو التعديل صحيح، افتح المجموعة وصححها.'), h('ul', { class: 'log' }, late.map(x => h('li', {}, h('div', { class: 'row between' }, h('b', {}, x.r.n), h('small', {}, `${x.by} · ${when(x.at)}`)), h('p', {}, x.from ? `المعتمد: ${x.from}. اللي وصل: ${x.to || 'مسح النتيجة'}.` : x.to), h('p', { class: 'muted' }, h('bdi', { dir: 'ltr' }, chipText(x.r)), x.place && ` · المجموعة ${x.place[0]} الترتيب ${x.place[1]}`), x.place && button('فتح المجموعة', () => openGroup({ c: x.c, s: x.slot.split('|')[1] || 'main', ns: [x.place[0]] }), 'btn ghost small')))), button('تمام، شفتها', async () => { const at = new Date().toISOString(); await saveSealed(s => { s.seen = { ...s.seen, ...Object.fromEntries(late.map(x => [x.id, { at }])) }; }); render(); }, 'btn small')),
     turns1.length > 0 && h('section', { class: 'card again-news' }, h('h2', {}, `مواعيد الإعادات (${turns1.length})`), h('ul', { class: 'log' }, turns1.map(x => h('li', {}, h('div', { class: 'row between' }, h('b', {}, x.r.n), h('small', {}, `${x.by} · ${when(x.at)}`)), h('p', {}, `يعاد في المجموعة ${x.n}${dayOf(x.c, 'main', x.n) ? ` · ${dateText(dayOf(x.c, 'main', x.n))}` : ''}`), h('p', { class: 'muted' }, h('bdi', { dir: 'ltr' }, chipText(x.r)))))), h('div', { class: 'row' }, button('تمام، شفتها', async () => { const at = new Date().toISOString(); await saveSealed(s => { s.seen = { ...s.seen, ...Object.fromEntries(turns1.map(x => [x.id, { at }])) }; }); render(); }, 'btn small'), button('فتح الإعادات', () => visit('again'), 'btn ghost small'))),
-    news.length > 0 && h('section', { class: 'card' }, h('h2', {}, `إشعارات قرض الطير (${news.length})`), h('ul', { class: 'log birds-changed look-news' }, news.map(x => h('li', {}, h('div', { class: 'row between' }, h('b', {}, x.r.n), h('small', {}, `${x.by} · ${when(x.at)}`)), h('p', { class: `verdict${x.to === 'اعتماد' ? ' ok' : ''}` }, x.to === 'اعتماد' ? 'تم القرض، والطير مؤكد' : x.to.replace('رفض:', 'مرفوض:')), h('p', { class: 'muted' }, h('bdi', { dir: 'ltr' }, chipText(x.r)), x.place && ` · المجموعة ${x.place[0]} الترتيب ${x.place[1]}`)))), h('div', { class: 'row' }, button('تمام، شفتها', async () => { const at = new Date().toISOString(); await saveSealed(s => { s.seen = { ...s.seen, ...Object.fromEntries(news.map(x => [x.id, { at }])) }; }); render(); }, 'btn small'), button('فتح المعاينة', () => visit('look'), 'btn ghost small'))),
+    cuts.length > 0 && h('section', { class: 'card cut-wait' }, h('h2', {}, `قرض الطير بانتظار اعتمادك (${cuts.length})`), h('p', { class: 'muted' }, 'بعد اعتمادك يصير الطير مؤكد وينحسب عند كل الحسابات.'), h('ul', { class: 'log birds-changed' }, cuts.map(x => h('li', { 'data-k': x.k }, h('div', { class: 'row between' }, h('b', {}, x.r.n), h('small', {}, `${x.by} · ${when(x.at)}`)), h('p', { class: 'muted' }, h('bdi', { dir: 'ltr' }, chipText(x.r)), x.place && ` · المجموعة ${x.place[0]} الترتيب ${x.place[1]}`), h('div', { class: 'row' }, button('اعتماد القرض', () => approveCuts([x]), 'btn gold small'))))), cuts.length > 1 && button(`اعتماد الكل (${cuts.length})`, () => approveCuts(cuts), 'btn gold')),
+    news.length > 0 && h('section', { class: 'card' }, h('h2', {}, `إشعارات قرض الطير (${news.length})`), h('ul', { class: 'log birds-changed look-news' }, news.map(x => h('li', {}, h('div', { class: 'row between' }, h('b', {}, x.r.n), h('small', {}, `${x.by} · ${when(x.at)}`)), h('p', { class: 'verdict' }, x.to.replace('رفض:', 'مرفوض:')), h('p', { class: 'muted' }, h('bdi', { dir: 'ltr' }, chipText(x.r)), x.place && ` · المجموعة ${x.place[0]} الترتيب ${x.place[1]}`)))), h('div', { class: 'row' }, button('تمام، شفتها', async () => { const at = new Date().toISOString(); await saveSealed(s => { s.seen = { ...s.seen, ...Object.fromEntries(news.map(x => [x.id, { at }])) }; }); render(); }, 'btn small'), button('فتح المعاينة', () => visit('look'), 'btn ghost small'))),
     birds.length > 0 && h('section', { class: 'card' }, h('h2', {}, `شرائح تبدلت (${birds.length})`), h('ul', { class: 'log birds-changed' }, birds.map(bird))),
     list.length > 1 && h('div', { class: 'row' }, button(`اعتماد الكل (${n})`, async () => { if (!await ask({ title: 'اعتماد كل النتائج', body: [`${marksText(n)} في ${groupsText(list.length)}.`], yes: 'اعتماد الكل' })) return; for (const x of list) approveGroup(x); }, 'btn gold')), ...list.map(card), sent.length > 0 && h('h2', {}, 'رجعت للتصحيح'), ...sent.map(card)];
 }
@@ -1453,7 +1461,8 @@ const sureMark = (r, c) => { const n = c.kind === 'hadad' ? r.v[c.cols.indexOf('
 function lookLists() {
   const c = DATA.comps.find(x => x.kind === 'hadad'), at = c ? c.cols.indexOf('الملاحظات') : -1; if (at < 0) return { c, at, rows: [], done: [] };
   const one = r => { const p = placeIn(drawOf(c, 'main')?.groups || [], r.k, drawOf(c, 'main')), day = p && dayOf(c, 'main', p[0]), x = personOf(c, r.v), more = visible(r, 'الملاحظات', r.v[at]); return { r, k: r.k, at: p, n: r.n, no: r.no, nat: x.nat, p: r.p, c: chips(r).join(' / '), when: more.match(/تمت المعاينة ([\d-]+)/)?.[1] || '', more: setTurned(setLook(more, false), ''), no1: turned(more), place: p ? [`المجموعة ${p[0]}، الترتيب ${p[1]}`, day && dateText(day), PERIOD[periodOf(c, 'main', p[0])]].filter(Boolean).join('، ') : '' }; };
-  return { c, at, rows: c.rows.filter(r => needsLook(r.v[at])).map(one), done: c.rows.filter(r => wasLooked(r.v[at])).map(one) };
+  const held = new Map(heldNow().map(x => [x.k, { ...x, time: when(x.at) }]));
+  return { c, at, rows: c.rows.filter(r => needsLook(r.v[at])).map(r => ({ ...one(r), held: held.get(r.k) })), done: c.rows.filter(r => wasLooked(r.v[at])).map(one) };
 }
 // Who cuts sees the birds of one day alone: today's, or the day he picks. A bird without a group is always there.
 function lookGroups({ c, rows, done }) {
@@ -1475,9 +1484,9 @@ function againPage() {
 function lookPage() {
   const all = lookLists(), { c, at } = all, { rows, done, pick } = easy() && c ? lookGroups(all) : all;
   // One press: the bird is confirmed. Done by an account of the team, admin is told of it: the bird, by whom and when. Taking it back is told too.
-  const put = async (x, need) => { const y = scrollY, now = new Date().toISOString(); await saveSealed(s => change(s, x.r, 'الملاحظات', at, setLook(x.r.v[at], need, dayDigits()), now)); if (me.team) save(s => { (s.acts ||= []).push({ at: now, by: me.name, slot: c.name, k: x.k, col: 'معاينة', from: '', to: need ? 'تراجع عن القرض' : 'اعتماد' }); }); ui.cut = need ? '' : x.k; render(); scrollTo(0, y); toast(need ? 'رجع الطير إلى القرض' : 'تم القرض، والطير مؤكد'); };
+  const put = async (x, need) => { const y = scrollY, now = new Date().toISOString(), told1 = me.team || me.staff, wait = me.staff && waitsCut() && !need; if (told1) save(s => { (s.acts ||= []).push({ at: now, by: me.name, slot: c.name, k: x.k, col: 'معاينة', from: '', to: need ? 'تراجع عن القرض' : 'اعتماد' }); }); await saveSealed(s => change(s, x.r, 'الملاحظات', at, setLook(x.r.v[at], need, dayDigits()), now)); ui.cut = need || wait ? '' : x.k; render(); scrollTo(0, y); toast(need ? 'رجع الطير إلى القرض' : wait ? 'تم القرض، بانتظار اعتماد admin' : 'تم القرض، والطير مؤكد'); };
   const chip = me.team && mayFirst() && { can: x => canFirst(`${c.name}|${x.k}`, sealed.swaps[`${c.name}|${x.k}`]), read: scan, valid: chipOf1, add: async (x, v) => { const y = scrollY; if (!await newChip(x.k, v, c)) return false; render(); scrollTo(0, y); return true; } };
-  return lookView(rows, done, { plain: easy(), pick, last: ui.cut, chip, ...!me.team || may('look') ? { done: x => put(x, false), reopen: x => put(x, true) } : {}, edit: !me.team && (x => editRecord(x.r, c)), add: c && !easy() && (() => addRecord(c)), link: !joined() && (() => visit('keep')) }, { date: dateText(today()), year: YEAR, exportsRow, preview });
+  return lookView(rows, done, { plain: easy(), pick, last: ui.cut, chip, ...!me.team || may('look') ? { done: x => put(x, false), reopen: x => put(x, true) } : {}, approve: !me.staff && !me.view && approveCuts, edit: !me.team && (x => editRecord(x.r, c)), add: c && !easy() && (() => addRecord(c)), link: !joined() && (() => visit('keep')) }, { date: dateText(today()), year: YEAR, exportsRow, preview });
 }
 // The statistics, worked out again at every change.
 function statsPage() {
@@ -2023,8 +2032,8 @@ function homePage() {
   const info = DATA.comps.map(c => { const d = drawOf(c, 'main'), m = sureOf(c, 'main'), t = overall(orderOf(c, 'main').flat(), m); return { c, d, t, done: t.all - t.blank, late: lateOf(c), warn: checks(c).filter(x => !x[0].startsWith('تنبيه')).length }; });
   const owners = new Set(all.map(([, r]) => r.n)).size, fees = new Set(all.filter(([, r]) => r.fee).map(([, r]) => r.k)).size;
   const wait = info.filter(x => x.d && !x.d.approved), late = info.filter(x => x.late), warn = info.reduce((n, x) => n + x.warn, 0);
-  const toOk = me.staff || me.view ? [0, 0, 0] : [waitingGroups().filter(x => !x.back).reduce((n, x) => n + x.wait.length, 0), changedBirds().length, lookNews().length + lateNews().length + againNews().length], returned = waits() ? waitingGroups().filter(x => x.back) : [];
-  const todo = [toOk[0] && [`${marksText(toOk[0])} بانتظار اعتمادك`, 'مراجعة واعتماد', () => visit('approve')], toOk[1] && [`${plural(toOk[1], 'شريحة واحدة تبدلت', 'شريحتان تبدلتا', 'شرائح تبدلت', 'شريحة تبدلت')}`, 'مراجعة', () => visit('approve')], toOk[2] && [`${plural(toOk[2], 'إشعار واحد', 'إشعاران', 'إشعارات', 'إشعار')} من قرض الطيور`, 'عرض', () => visit('approve')], ...returned.map(x => [`${x.name}: رجعت للتصحيح`, 'فتح المجموعة', () => openGroup({ c: x.c, s: x.s, ns: [x.n] })]), ...overdue().map(([d, n]) => [`يوم ${short(d)}: نتائج ${groupsText(n)} لم تكتمل`, 'استكمال النتائج', () => { visit('enter'); ui.enter = d; render(); }]), ...(me.staff || me.view ? [] : late).map(x => [`${nice(x.c)}: ${plural(x.late, 'تغيير واحد ما دخل', 'تغييرين ما دخلوا', 'تغييرات ما دخلت', 'تغيير ما دخل')} القرعة`, 'تحديث القرعة', () => open(x.c, 'draw')]),
+  const toOk = me.staff || me.view ? [0, 0, 0] : [waitingGroups().filter(x => !x.back).reduce((n, x) => n + x.wait.length, 0), changedBirds().length, lookNews().filter(x => !x.held).length + lateNews().length + againNews().length], cutWait = me.staff || me.view ? 0 : lookNews().filter(x => x.held).length, returned = waits() ? waitingGroups().filter(x => x.back) : [];
+  const todo = [cutWait && [`قرض ${birdsText(cutWait)} بانتظار اعتمادك`, 'مراجعة واعتماد', () => visit('approve')], toOk[0] && [`${marksText(toOk[0])} بانتظار اعتمادك`, 'مراجعة واعتماد', () => visit('approve')], toOk[1] && [`${plural(toOk[1], 'شريحة واحدة تبدلت', 'شريحتان تبدلتا', 'شرائح تبدلت', 'شريحة تبدلت')}`, 'مراجعة', () => visit('approve')], toOk[2] && [`${plural(toOk[2], 'إشعار واحد', 'إشعاران', 'إشعارات', 'إشعار')} من قرض الطيور`, 'عرض', () => visit('approve')], ...returned.map(x => [`${x.name}: رجعت للتصحيح`, 'فتح المجموعة', () => openGroup({ c: x.c, s: x.s, ns: [x.n] })]), ...overdue().map(([d, n]) => [`يوم ${short(d)}: نتائج ${groupsText(n)} لم تكتمل`, 'استكمال النتائج', () => { visit('enter'); ui.enter = d; render(); }]), ...(me.staff || me.view ? [] : late).map(x => [`${nice(x.c)}: ${plural(x.late, 'تغيير واحد ما دخل', 'تغييرين ما دخلوا', 'تغييرات ما دخلت', 'تغيير ما دخل')} القرعة`, 'تحديث القرعة', () => open(x.c, 'draw')]),
     wait.length && !me.staff && !me.view && [`${plural(wait.length, 'قرعة واحدة جاهزة', 'قرعتان جاهزتان', 'قرعات جاهزة', 'قرعة جاهزة')} للاعتماد`, 'راجع واعتمد', () => open(wait[0].c, 'draw')],
     warn && !me.view && [`${plural(warn, 'ملاحظة واحدة', 'ملاحظتان', 'ملاحظات', 'ملاحظة')} على الشرائح والحجول`, 'عرض الملاحظات', () => open(info.reduce((a, b) => b.warn > a.warn ? b : a).c, 'data')],
     crossed.length && [`${plural(crossed.length, 'تغيير واحد مختلف', 'تغييرين مختلفين', 'تغييرات مختلفة', 'تغيير مختلف')} بين جهازيك`, 'اختيار', () => visit('keep')], cloud.bad && [`المزامنة واقفة: ${cloud.bad}`, 'حل المشكلة', () => visit('keep')],
@@ -2360,7 +2369,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270102a`).href, onload: ok, onerror: no })))));
+  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270102b`).href, onload: ok, onerror: no })))));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney(); if (me.team) guard(shutHere, me.view ? HINT : NOTMINE); else if (me.view) guard(); if (!inScope(comp)) comp = DATA.comps.find(inScope) || comp;
