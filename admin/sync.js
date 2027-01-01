@@ -1,7 +1,7 @@
 // Keeps the admin devices equal: joins what each device changed, and stores the encrypted result in a private GitHub repository.
 export const SPACE = { owner: 'ahmedmshora-cloud', repo: 'marmi-sync', file: 'admin.json' };
 
-import { moveTurn, numberOf } from './outcome.js?v=20261231e';
+import { moveTurn, numberOf } from './outcome.js?v=20270101a';
 
 // ---------- the draw belongs to admin
 // A page left open on an older version can still send a bird moved by a staff account. A move made after the lock is undone wherever work is joined, the latest first; older ones stay, and so do trades where results are entered.
@@ -36,7 +36,7 @@ function lists(base = [], mine = [], theirs = [], path, clash) {
   return out;
 }
 // Values that only make sense whole: a draw, the marks of one bird, one corrected field.
-const whole = p => p[0] === 'draws' && p.length === 2 || p[0] === 'results' && (p[2] === 'marks' && p.length === 4 || p[2] === 'undo' && p.length === 4) || p[0] === 'edits' && p.length === 3 || ['gone', 'boxes', 'whys'].includes(p[0]) && p.length === 2;
+const whole = p => p[0] === 'draws' && p.length === 2 || p[0] === 'results' && (p[2] === 'marks' && p.length === 4 || p[2] === 'undo' && p.length === 4) || p[0] === 'edits' && p.length === 3 || ['gone', 'boxes', 'whys', 'swaps', 'seen'].includes(p[0]) && p.length === 2;
 function three(base, mine, theirs, path, clash) {
   if (same(mine, theirs) || same(base, theirs)) return mine;
   if (same(base, mine)) return theirs;
@@ -49,10 +49,12 @@ function three(base, mine, theirs, path, clash) {
   // An approved draw is never replaced by one that is still a trial.
   if (path[0] === 'draws') { const take = !mine.approved === !theirs.approved ? stampOf(theirs) > stampOf(mine) : !!theirs.approved, [win, lose] = take ? [theirs, mine] : [mine, theirs]; if (!same(win.groups, lose.groups)) clash.push({ path, draw: true, lose }); return win; }
   // The name of a box or the reason of a move is a small thing: the newest one stays, without asking.
-  if (path[0] === 'boxes' || path[0] === 'whys') return stampOf(theirs) > stampOf(mine) ? theirs : mine;
+  if (['boxes', 'whys', 'swaps', 'seen'].includes(path[0])) return stampOf(theirs) > stampOf(mine) ? theirs : mine;
   if (path[0] === 'wiped' || path[0] === 'results' && path[2] === 'at') return mine > theirs ? mine : theirs;
   if (path[0] === 'results' && path[2] === 'done') return false;
   if (path[0] === 'results' && path[2] !== 'marks') return mine;
+  // A result that waits for admin gives way to one that admin approved or corrected.
+  if (path[0] === 'results' && path[2] === 'marks' && !mine.q !== !theirs.q) return mine.q ? theirs : mine;
   clash.push({ path, mine, theirs }); return mine;
 }
 // Trials that were cleared on one device do not come back from another one that had not heard of it yet.
@@ -62,13 +64,13 @@ export function forget(doc, w, base) {
   if ((w.data || '') > (had.data || '')) {
     const late = v => (v.at || '') > w.data; x.log = x.log.filter(late); x.moves = x.moves.filter(late); x.shifts = x.shifts.filter(late); x.kin = {};
     for (const [k, e] of Object.entries(x.edits)) { for (const col of Object.keys(e)) if (!late(e[col])) delete e[col]; if (!Object.keys(e).length) delete x.edits[k]; }
-    for (const [c, l] of Object.entries(x.added)) { x.added[c] = l.filter(late); if (!x.added[c].length) delete x.added[c]; } for (const [k, g] of Object.entries(x.gone)) if (!late(g)) delete x.gone[k];
+    for (const [c, l] of Object.entries(x.added)) { x.added[c] = l.filter(late); if (!x.added[c].length) delete x.added[c]; } for (const [k, g] of Object.entries(x.gone)) if (!late(g)) delete x.gone[k]; for (const [k, z] of Object.entries(x.swaps)) if (!late(z)) delete x.swaps[k];
   }
   // A fresh start of the whole site: also draws that were never approved, and days moved off the schedule.
   if ((w.fresh || '') > (had.fresh || '')) { for (const [id, d] of Object.entries(x.draws)) if (!d.approved && stampOf(d) <= w.fresh) delete x.draws[id]; for (const z of Object.values(x.set)) { delete z.days; delete z.periods; } }
   return x;
 }
-const EMPTY = { draws: {}, finalists: {}, results: {}, set: {}, shifts: [], wiped: {}, edits: {}, log: [], kin: {}, added: {}, gone: {}, moves: [], acts: [], teams: {}, boxes: {}, whys: {} };
+const EMPTY = { draws: {}, finalists: {}, results: {}, set: {}, shifts: [], wiped: {}, edits: {}, log: [], kin: {}, added: {}, gone: {}, moves: [], acts: [], teams: {}, boxes: {}, whys: {}, swaps: {}, seen: {} };
 export const full = x => ({ ...structuredClone(EMPTY), ...x });
 export function join(base, mine, theirs) {
   // A device on an older version does not know a newer list, so what it leaves out is unchanged, not removed.
