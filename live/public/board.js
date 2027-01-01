@@ -19,13 +19,13 @@ export function board(root, { go = () => {}, logo } = {}) {
   function cards(r) {
     const all = r.kind === 'hadad' && r.stage !== 'final' && r.done ? r.rows.filter(x => x.q).sort((a, b) => a.no - b.no) : []; if (!all.length) return null;
     const last = v.days.find(d => d.comps.some(c => /نهائي هدد/.test(c)))?.date, year = r.date.slice(0, 4);
-    return h('ul', { class: 'passed' + (all.length > 1 ? ' many' : ''), 'aria-label': 'بطاقات المتأهلين', 'data-id': r.id }, all.map(x => shown({ no: x.no || 0, names: [x.name], comp: r.comp, group: r.group, n: x.n, day: dayText(r.date), last: last && [...dayText(last).split(' '), dayName(last)], year, link: `https://marmi.live/${year}/${r.date.slice(5)}` })));
+    return h('ul', { class: 'passed' + (all.length > 1 ? ' many' : ''), 'aria-label': 'بطاقات المتأهلين', 'data-id': r.id }, all.map(x => shown({ no: x.no || 0, names: [x.name], comp: r.comp, group: r.group, n: x.n, day: dayText(r.date), last: last && [...dayText(last).split(' '), dayName(last)], year, link: `https://marmi.live/${year}/${r.date.slice(5)}#${r.group}` })));
   }
   function card(r) {
     // A final that is over opens with its cups.
     const top = r.done && r.stage === 'final' ? r.rows.filter(x => (x.w || x.place) <= 3 && (x.w || x.place)).slice(0, 3) : [], list = r.rows.filter(x => !top.includes(x));
     const all = open.has(r.id) || list.length <= SHORT + 2, rows = all ? list : list.slice(0, SHORT);
-    return h('section', { class: 'race' }, h('header', {}, h('h3', {}, raceTitle(r)), h('span', { class: 'tag ' + (r.done ? 'end' : r.rows.length ? 'go' : '') }, r.done ? 'انتهت' : r.rows.length ? 'جارية الآن' : people(r.count))),
+    return h('section', { class: 'race', 'data-group': r.kind === 'hadad' && r.stage !== 'final' && r.group }, h('header', {}, h('h3', {}, raceTitle(r)), h('span', { class: 'tag ' + (r.done ? 'end' : r.rows.length ? 'go' : '') }, r.done ? 'انتهت' : r.rows.length ? 'جارية الآن' : people(r.count))),
       top.length > 0 && podium(top.map(x => ({ w: x.w || x.place, name: x.name, ring: x.ring, v: x.t })), r.kind === 'dawo' && 's', { cars: r.kind === 'hadad', comp: r.comp, year: r.date.slice(0, 4), live: true }),
       r.rows.length ? rows.length > 0 && h('ol', {}, rows.map(x => row(r, x))) : h('p', { class: 'none' }, r.done ? 'لا يوجد متأهلون في هذه المجموعة' : 'لم تُعلن نتائج بعد'), cards(r),
       !all && h('button', { class: 'more', onclick: () => { open.add(r.id); draw(); } }, `عرض كل النتائج (${r.rows.length})`));
@@ -54,6 +54,9 @@ export function board(root, { go = () => {}, logo } = {}) {
     for (const e of root.querySelectorAll('.passed')) e.scrollLeft = was.get(e.dataset.id) || 0;
     fresh = new Set();
   }
+  // The code on a card names its group: the page opens at it, once.
+  let sought = location.hash.match(/^#(\d{1,2})$/)?.[1];
+  function seek() { const at = root.querySelector(`[data-group="${sought}"]`); if (!at || root.hidden) return; sought = ''; requestAnimationFrame(() => at.scrollIntoView({ block: 'start', behavior: 'instant' })); }
   const pick = d => { year = false; go(`/${d.slice(0, 4)}/${d.slice(5)}`); api.load(d); };
   const api = {
     load: () => {},
@@ -70,7 +73,7 @@ export function board(root, { go = () => {}, logo } = {}) {
         const old = new Map((v.races.find(r => r.id === m.race.id)?.rows || []).map(x => [x.n, x.at])); for (const x of m.race.rows) if (old.get(x.n) !== x.at) fresh.add(m.race.id + x.n);
         v.races = [...v.races.filter(r => r.id !== m.race.id), m.race];
       } else return;
-      draw();
+      draw(); if (v && sought) seek();
     },
   };
   draw(); return api;

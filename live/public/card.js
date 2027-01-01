@@ -33,17 +33,20 @@ export async function card(x) {
 // The card of a bird that qualified for the final. What never changes is in the picture, kept by the phone after the first time; the rest is written here.
 // `x`: { no, names, comp, group, n, day, last, year, link }. `no`: its number among all who qualified. `last`: the day of the final, [number, month, weekday], when it is known.
 export async function qualified(x) {
-  const name = x.names[0], c = h('canvas', { width: 1080, height: 1350, role: 'img', 'aria-label': `${name}، ${x.no ? `المتأهل رقم ${x.no}` : 'متأهل'} إلى نهائي ${x.comp}، المجموعة ${x.group}` }), g = c.getContext('2d'), WINE = '#6d0a2b', PALE = '#ffe2a0', GOLD = ['#fffbe6', '#ffe49a', '#e0a040', '#ffe9ae'];
-  const [back] = await Promise.all([picture('/card/qualified-2.webp'), ...[400, 700, 900].map(w => document.fonts.load(`${w} 40px Tajawal`, `متأهل marmi.live 0123456789 ${name}`))]);
+  const name = x.names[0], c = h('canvas', { width: 1080, height: 1350, role: 'img', 'aria-label': `${name}، ${x.no ? `المتأهل رقم ${x.no}` : 'متأهل'} إلى نهائي ${x.comp}، المجموعة ${x.group}` }), g = c.getContext('2d'), WINE = '#6d0a2b', GOLD = ['#fffdf0', '#ffe9a6', '#f3c862', '#c98a2c', '#ffe39a', '#fff4cc'];
+  const [back] = await Promise.all([picture('/card/qualified-3.webp'), ...[400, 700, 900].map(w => document.fonts.load(`${w} 40px Tajawal`, `متأهل marmi.live 0123456789 ${name}`))]);
   g.drawImage(back, 0, 0, 1080, 1350); g.direction = 'rtl';
   const text = (s, at, y, size, weight, fill, wide = 640, align = 'center') => { s = String(s); g.textAlign = align; g.font = `${weight} ${size}px Tajawal`; const m = g.measureText(s).width; if (m > wide) g.font = `${weight} ${size *= wide / m}px Tajawal`; if (Array.isArray(fill)) { const l = g.createLinearGradient(0, y - size * .75, 0, y + size * .15); fill.forEach((k, i) => l.addColorStop(i / (fill.length - 1), k)); fill = l; } g.fillStyle = fill; g.fillText(s, at, y); };
-  text(x.no ? 'المتأهل رقم' : 'مرمي', 537, 628, 44, 700, WINE, 300); text(x.no || x.year, 537, 786, 188, 900, ['#9a1440', WINE, '#4a0519'], 300); text(`إلى نهائي ${x.comp}`, 537, 848, 34, 900, WINE, 300);
+  const shade = (blur, y) => { if (!blur) return g.restore(); g.save(); g.shadowColor = '#1c000acc'; g.shadowBlur = blur; g.shadowOffsetY = y; };
+  text(x.comp, 187, 82, 50, 900, WINE, 260); text(`مرمي ${x.year}`, 187, 128, 32, 700, '#8a5a1c', 260); if (x.no) { shade(8, 5); text(x.no, 540, 203, 123, 900, GOLD, 170); shade(); }
+  shade(14, 4); text(`إلى نهائي ${x.comp}`, 540, 826, 56, 900, CREAM, 900); shade();
+  // The code opens the results of the very group on the site. It holds the day and the group and nothing about the person.
+  g.fillStyle = '#3a0616'; qr(x.link).forEach((r, y) => r.forEach((v, k) => v && g.fillRect(54 + (k + 4) * 6, 1106 + (y + 4) * 6, 6, 6)));
   // A short name is on one line. A long one is broken where its two lines are closest in length, so it stays large.
-  const fits = s => { g.font = '900 100px Tajawal'; return 96000 / g.measureText(s).width; }, parts = name.split(' '); let lines = [name];
-  if (fits(name) < 62 && parts.length > 2) { let best = 0; for (let i = 1; i < parts.length; i++) { if (['بن', 'ال', 'آل'].includes(parts[i - 1])) continue; const two = [parts.slice(0, i).join(' '), parts.slice(i).join(' ')], s = Math.min(...two.map(fits)); if (s > best) { best = s; lines = two; } } }
-  const size = Math.min(lines.length > 1 ? 58 : 90, ...lines.map(fits)); g.save(); g.shadowColor = '#1c000acc'; g.shadowBlur = 16; g.shadowOffsetY = 6; lines.forEach((s, i) => text(s, 540, 1146 + (lines.length > 1 ? (i - .5) * size * 1.1 : 0) + size * .3, size, 900, CREAM, 960)); g.restore();
-  [['المجموعة', x.group], ['رقم المشارك', x.n], ['يوم التأهل', x.day], ['موعد النهائي', x.last ? `${x.last[0]} ${x.last[1]}` : 'قريبًا']].forEach(([k, v], i) => { text(k, 918 - i * 252, 1250, 27, 700, PALE, 230); text(v, 918 - i * 252, 1297, 48, 900, GOLD, 230); });
-  text('marmi.live', 60, 1336, 24, 900, PALE, 300, 'left'); text(`مهرجان مرمي ${x.year}`, 1020, 1336, 24, 700, PALE, 400, 'right');
+  const fits = s => { g.font = '900 100px Tajawal'; return 88000 / g.measureText(s).width; }, parts = name.split(' '); let lines = [name];
+  if (fits(name) < 70 && parts.length > 2) { let best = 0; for (let i = 1; i < parts.length; i++) { if (['بن', 'ال', 'آل'].includes(parts[i - 1])) continue; const two = [parts.slice(0, i).join(' '), parts.slice(i).join(' ')], s = Math.min(...two.map(fits)); if (s > best) { best = s; lines = two; } } }
+  const size = Math.min(lines.length > 1 ? 62 : 104, ...lines.map(fits)); lines.forEach((s, i) => text(s, 540, 971 + (lines.length > 1 ? (i - .5) * size * 1.1 : 0) + size * .3, size, 900, WINE, 880));
+  [x.group, x.n, x.day, x.last ? `${x.last[0]} ${x.last[1]}` : 'قريبًا'].forEach((v, i) => text(v, 944 - i * 180, 1214, i < 2 ? 60 : 44, 900, GOLD, 168));
   return c;
 }
 // Drawn once for each bird, and only when it comes near the screen. A page drawn anew by a result gets the same picture back.
