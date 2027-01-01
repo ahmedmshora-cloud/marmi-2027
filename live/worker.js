@@ -131,7 +131,7 @@ export class Board extends DurableObject {
     // A member of the team who may write leaves the copy too. The object of the team says who that is.
     const member = async () => { const r = await this.env.BOARD.get(this.env.BOARD.idFromName('team')).fetch('https://marmi.live/api/team/me', { headers: { authorization: `Bearer ${given}` } }); return r.ok && writes((await r.json()).may); };
     if (!given || !(mark && await equal(this.key, hex(await crypto.subtle.digest('SHA-256', bytes(given))), mark)) && !await member()) return say({ error: 'not allowed' }, 401);
-    const x = await short(request, 1.9e6).catch(() => null), box = x?.box; if (!x || typeof x.sha !== 'string' || !/^\w{1,80}$/.test(x.sha) || typeof box?.iv !== 'string' || typeof box.box !== 'string') return say({ error: 'bad copy' }, 400);
+    const x = await short(request, 1.9e6).catch(() => null), box = x?.box; if (!x || typeof x.sha !== 'string' || !/^[\w-]{1,80}$/.test(x.sha) || typeof box?.iv !== 'string' || typeof box.box !== 'string') return say({ error: 'bad copy' }, 400);
     // Two devices at once: the later one looks again.
     if ((this.sql.exec("SELECT sha FROM copies WHERE k = 'view'").toArray()[0]?.sha || '') !== (x.was || '')) return say({ error: 'changed' }, 409);
     this.sql.exec("INSERT OR REPLACE INTO copies VALUES ('view', ?, ?, ?)", x.sha, new Date().toISOString(), JSON.stringify({ iv: box.iv, box: box.box })); return say({ sha: x.sha });

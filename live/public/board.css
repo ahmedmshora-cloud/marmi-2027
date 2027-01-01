@@ -363,3 +363,6 @@ html,body{overscroll-behavior-y:contain}
 .passed .pic{display:block;width:100%;aspect-ratio:4/5;padding:0;border:0;border-radius:16px;overflow:hidden;background:#4d0a1f;color:#ffdf9c;font:inherit;font-weight:900;cursor:pointer;box-shadow:0 10px 26px #4d0a1f40}.passed canvas{display:block;width:100%;height:100%}.passed .pic:focus-visible{outline:3px solid #d9ac55;outline-offset:3px}
 [data-group]{scroll-margin-top:84px}
 .send-card .go.tall{margin-top:0;background:none;border:1px solid #d9ac55;color:#ffdf9c;padding:13px 16px 10px;font-size:17px}.send-card .sheet:has(~.tall){width:min(100%,430px,calc((100dvh - 268px)*.8))}
+
+/* From a day of the schedule to its announced results. */
+.plan .told{grid-column:1/-1;justify-self:start;display:inline-flex;align-items:center;gap:9px;min-height:46px;margin-top:4px;padding:8px 20px 6px;border:0;border-radius:99px;background:linear-gradient(120deg,#8a1538,#5c0e27);color:#ffdf9c;font:inherit;font-weight:900;font-size:17px;cursor:pointer}.plan .told[hidden]{display:none}.plan .told .sign{color:inherit}@media(max-width:700px){.plan .told{justify-self:stretch;justify-content:center}}

@@ -83,6 +83,8 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
   for (const e of ['touchmove', 'wheel']) addEventListener(e, x => { if (!x.target.closest?.('.jump')) still = false; }, { passive: true });
   addEventListener('scroll', () => { const row = !still && !paged.matches && view === 'schedule' && !root.hidden && root.querySelector('.jump'); if (!row?.offsetWidth) return; const line = row.getBoundingClientRect().bottom + 40, at = [...root.querySelectorAll('.plan>li')].filter(x => x.getBoundingClientRect().top < line).at(-1)?.dataset.day; if (at && at !== day) mark(at, true); }, { passive: true });
   // Every day of the festival: the month at a glance, and under it each day with its two periods.
+  // Days whose results have been announced lead to them from the schedule.
+  const told = new Map();
   function schedule() {
     const days = [...new Set([...v.races, ...v.events].map(x => x.date))].sort(), come = p => v.races.find(r => r.period === p && r.come)?.come; if (!days.length) return h('main', { class: 'wrap' }, h('p', { class: 'none' }, 'يظهر الجدول هنا بعد إعلانه.'));
     const both = d => ['am', 'pm'].map(p => [p, lines(v, d, p)]).filter(x => x[1].length), big = d => both(d).some(x => x[1].some(y => y.final)), months = [...new Set(days.map(d => d.slice(0, 7)))];
@@ -90,7 +92,7 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
     const month = m => { const n = new Date(+m.slice(0, 4), +m.slice(5), 0).getDate(), skip = new Date(m + '-01T12:00:00Z').getUTCDay(); return h('section', { class: 'month' }, h('h2', {}, `${dayText(m + '-01').slice(2)} ${m.slice(0, 4)}`), h('div', { class: 'grid' }, ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'].map(x => h('small', {}, x)), Array.from({ length: skip }, () => h('span')), Array.from({ length: n }, (_, i) => cell(`${m}-${String(i + 1).padStart(2, '0')}`))), h('p', { class: 'tell' }, h('span', {}, h('i', { class: 'am' }), 'صباحية'), h('span', {}, h('i', { class: 'pm' }), 'مسائية'), h('span', {}, h('i', { class: 'star' }), 'نهائي'))); };
     return h('main', { class: 'wrap when-all' }, h('aside', {}, months.map(month), h('p', { class: 'come' }, ['am', 'pm'].filter(come).map(p => h('span', {}, sign(p), `تواجد ${PERIOD[p]}: `, h('b', {}, come(p)))))),
       h('div', { class: 'days-of' }, h('div', { class: 'jump', role: 'group', 'aria-label': 'أيام المهرجان' }, days.map(d => h('button', { 'data-day': d, class: d === today && 'now-day', onclick: () => pick(d) }, dayName(d), h('b', {}, dayText(d))))), h('ol', { class: 'plan', onscroll: e => { const plan = e.currentTarget; if (still || !paged.matches || !plan.clientWidth) return; const d = plan.children[near(plan)].dataset.day; if (d !== day) mark(d, true); } }, days.map(d => h('li', { 'data-day': d, class: [d === today ? 'on' : d < today && 'past', big(d) && 'final'].filter(Boolean).join(' ') }, h('div', { class: 'date' }, h('b', {}, +d.slice(8)), h('span', {}, dayName(d)), d === today && h('em', {}, 'اليوم')),
-        h('div', { class: 'parts' }, both(d).map(([p, xs]) => h('div', { class: 'part ' + p }, h('h3', {}, sign(p), PERIOD[p]), h('ul', {}, xs.map(x => h('li', { class: x.final && 'final' }, x.final && sign('champions'), h('b', {}, x.t), ' ', x.g && h('small', {}, x.g)))))))))),
+        h('div', { class: 'parts' }, both(d).map(([p, xs]) => h('div', { class: 'part ' + p }, h('h3', {}, sign(p), PERIOD[p]), h('ul', {}, xs.map(x => h('li', { class: x.final && 'final' }, x.final && sign('champions'), h('b', {}, x.t), ' ', x.g && h('small', {}, x.g)))))), h('button', { class: 'told', 'data-told': d, hidden: !told.get(d), onclick: () => go(`/${d.slice(0, 4)}/${d.slice(5)}`, true) }, sign('live'), 'شاهد النتائج المعلنة'))))),
       h('p', { class: 'key' }, 'يُعلن عن موعدي نصف نهائي الطلع ونهائي الطلع بعد انتهاء التصفيات.')));
   }
   // Only the list is redrawn while typing, so the keyboard stays open.
@@ -118,6 +120,7 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
     last(x) { if (JSON.stringify(x) !== JSON.stringify(last)) { last = x; if (v && begun() && document.activeElement !== root.querySelector('#lot')) draw(); } },
     take(x) { const f = root.querySelector('#lot'), typing = f && document.activeElement === f; v = { events: [], ...x }; rows = index(v.races); draw(); if (typing) { const n = root.querySelector('#lot'); n.focus(); n.setSelectionRange(q.length, q.length); } if (early) { if (view === 'draw' && !root.hidden && document.activeElement === early) ask(); else { early.remove(); early = null; } } },
     ask,
+    told(days) { for (const d of days) { told.set(d.date, d.shown); const b = root.querySelector(`[data-told="${d.date}"]`); if (b) b.hidden = !d.shown; } },
     show(x) { view = x; today = qatarDay(); day = ''; still = false; draw(); },
     online(x) { live = x; const s = root.querySelector('.state'); if (s) { s.className = 'state' + (x ? ' on' : ''); s.lastChild.textContent = x ? 'مباشر' : 'جارٍ الاتصال'; } },
     get ready() { return !!v; },
