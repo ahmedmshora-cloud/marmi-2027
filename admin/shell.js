@@ -55,6 +55,20 @@ function swipe(root, view) {
   }, { passive: true });
 }
 
+// The bar of icons, which slides under the finger by itself and never turns the page. An icon cut at the edge and an arrow over it tell that there are more; the arrow also brings them at a touch.
+export function slider(icons) {
+  const row = h('div', { class: 'slide' }, icons), side = way => h('button', { type: 'button', class: `more ${way < 0 ? 'on' : 'back'}`, tabIndex: -1, 'aria-hidden': 'true', onclick: () => row.scrollBy({ left: way * row.clientWidth * 0.72, behavior: calm.matches ? 'auto' : 'smooth' }) }), next = side(-1), prev = side(1);
+  // In Arabic the row begins at the right, and its place counts down from zero.
+  const look = () => { const at = Math.abs(row.scrollLeft), all = row.scrollWidth - row.clientWidth, on = all > 8 && at < all - 8, was = all > 8 && at > 8; next.hidden = !on; prev.hidden = !was; row.classList.toggle('more-on', on); row.classList.toggle('more-back', was); };
+  row.addEventListener('scroll', look, { passive: true }); new ResizeObserver(look).observe(row);
+  // The icon of the open page is always in sight.
+  let shown = null; row.addEventListener('place', () => requestAnimationFrame(() => { const b = row.querySelector('[aria-current=true]'); if (!b || b === shown || !row.clientWidth) return; const first = !shown; shown = b; const r = row.getBoundingClientRect(), x = b.getBoundingClientRect(); if (x.left < r.left + 34 || x.right > r.right - 34) row.scrollBy({ left: x.left + x.width / 2 - r.left - r.width / 2, behavior: first || calm.matches ? 'auto' : 'smooth' }); look(); }));
+  // Once on each phone, the row moves a little and comes back.
+  let seen = '1'; try { seen = localStorage.getItem('marmi-bar-seen'); } catch { /* a private window */ }
+  if (!seen && !calm.matches) setTimeout(() => { if (!row.clientWidth || row.scrollWidth < row.clientWidth + 40 || row.scrollLeft) return; try { localStorage.setItem('marmi-bar-seen', '1'); } catch { /* shown again next time */ } row.scrollTo({ left: -120, behavior: 'smooth' }); setTimeout(() => row.scrollTo({ left: 0, behavior: 'smooth' }), 750); }, 1800);
+  return [row, prev, next];
+}
+
 // A short pull downwards at the top of a page asks for the newest: the work of the other devices, and the site itself. The golden feathers gather round the falcon while the finger moves, and turn while the answer is on its way.
 const PULL = 74, FEATHERS = 14;
 function pull(root, view, refresh) {
