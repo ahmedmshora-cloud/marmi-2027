@@ -1,5 +1,5 @@
 // The night look. It is worked out from the site's own styles when it is asked for, rule by rule, so a page that is added or changed needs nothing here: light surfaces turn dark, dark words turn light, and the maroon and the gold stay. The sheets themselves stay white, as they are printed.
-import { h } from './ui.js?v=20270102d';
+import { h } from './ui.js?v=20270102e';
 const KEY = 'marmi-night', root = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)');
 const read = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
 
@@ -31,7 +31,7 @@ const edge = text => { const c = rgba(text), a = c[3], [H, S, L] = hsl(c); retur
 const COLOUR = /#[\da-f]{3,8}\b|rgba?\([^()]*\)|hsla?\([^()]*\)|\b(?:white|black)\b/gi, VARS = /var\((--(?:bg|card|ink|mute|line|sand|mar|deep|gold))\)/g;
 const which = name => name === 'color' || name === '-webkit-text-fill-color' ? ink : /^background/.test(name) ? ground : /^(border|outline)/.test(name) ? edge : null;
 // The sheets, the top of the site and its bar keep their own colours.
-const LEFT = /\.cheer|\.soon|\.hi\b|dd\.runs|\.night-b|\.tala|\.pg-nums div:first-child|\.preview|\.sheet|\.pg-paper|\.dock|\.pull|\.pg-top|\.top\b|\.slide|\.peek|\.toast|marmi-edition|::view-transition/;
+const LEFT = /\.hit-ring|\.story|\.st-|\.cap\b|\.cap-|\.cheer|\.soon|\.hi\b|dd\.runs|\.night-b|\.tala|\.pg-nums div:first-child|\.preview|\.sheet|\.pg-paper|\.dock|\.pull|\.pg-top|\.top\b|\.slide|\.peek|\.toast|marmi-edition|::view-transition/;
 // Every colour is said again, also one that stays, so that the order of the rules among themselves does not change.
 function translate(rules, values) {
   let out = '';
@@ -53,7 +53,7 @@ function make() {
   for (const s of own) for (const r of s.cssRules) if (r.selectorText === ':root') for (const k of r.style) if (k.startsWith('--')) values[k] = r.style.getPropertyValue(k).trim();
   sheet = h('style', { id: 'night' }, `html.night{color-scheme:dark}${own.map(s => translate(s.cssRules, values)).join('')}
 html.night{--bg:#120a0d;--card:#24161b;--ink:#f4e9e2;--mute:#c9b6b4;--line:#4b333b;--sand:#33222a}html.night body{background:#120a0d;color:#f4e9e2}
-html.night .version,html.night .version *{color:#c9b6b4!important}html.night .pg .gmap .some{color:#3a2408}html.night .hm-kind.tala{color:#2a1a1f}
+html.night .version,html.night .version *{color:#c9b6b4!important}html.night .pg .gmap .some{color:#3a2408}html.night .hm-kind.tala,html.night .pg .work .some .pg-no{color:#2a1a1f}
 html.night .pg-logo{filter:brightness(.9)}html.night :is(.hm-hero,.pg-band){filter:brightness(.82)}html.night :is(.preview,.pg-paper) svg{filter:brightness(.92)}`);
   document.head.append(sheet);
 }
