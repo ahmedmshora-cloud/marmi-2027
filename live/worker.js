@@ -83,16 +83,22 @@ export class Board extends DurableObject {
   get past() { return this.memo('archive', () => marked(this.archive())); }
   checkSeason(s) { checkYear(s.year); if (!Array.isArray(s.titles) || !s.reg) throw new Wrong('ملف السنة غير صحيح'); }
   season(year) { const x = this.sql.exec('SELECT doc FROM seasons WHERE year = ?', year).toArray()[0]; return x ? JSON.parse(x.doc) : emptySeason(year); }
-  keep(s) { this.sql.exec('INSERT OR REPLACE INTO seasons VALUES (?, ?)', s.year, JSON.stringify(s)); for (const ws of this.ctx.getWebSockets()) try { ws.send('{"type":"archive"}'); } catch { /* already gone */ } }
+  keep(s) { this.sql.exec('INSERT OR REPLACE INTO seasons VALUES (?, ?)', s.year, JSON.stringify(s)); this.stale(); }
   // The recorded years, with every final that closed on the live board. What was recorded by hand wins.
   archive() {
     const years = new Set([...this.sql.exec('SELECT year FROM seasons').toArray().map(x => x.year), ...this.years()]);
     return { seasons: [...years].sort().reverse().map(y => {
       const s = this.season(y), has = new Set(s.titles.map(t => t.comp)), ends = this.sql.exec("SELECT doc FROM races WHERE date LIKE ? AND json_extract(doc, '$.stage') = 'final'", `${y}-%`).toArray().map(x => publicRace(JSON.parse(x.doc))).filter(r => r.done && !has.has(r.comp));
       for (const r of ends) { const rows = r.rows.filter(x => x.w || x.place <= 3).map(x => ({ w: x.w || x.place, name: x.name, v: r.kind === 'dawo' ? x.t : '', ring: x.ring })).slice(0, 3); if (rows.length) s.titles.push({ comp: r.comp, group: groupOf(r.comp), unit: rows[0].v ? 's' : '', rows }); }
+      // Until the final has its winners, everyone who reached it, group by group as each one closes.
+      if (!s.cars?.length && !s.qualifiers?.length) {
+        const all = this.hadad(y).map(publicRace).filter(r => r.stage !== 'final' && r.done && r.rows.some(x => x.q)).sort((a, b) => a.group - b.group);
+        if (all.length) { s.through = all.map(r => ({ group: r.group, date: r.date, rows: r.rows.filter(x => x.q).sort((a, b) => a.n - b.n).map(x => ({ n: x.n, name: x.name })) })); s.last = this.draw().events.find(e => e.date.startsWith(y) && /نهائي هدد/.test(e.title))?.date || ''; }
+      }
       return s;
     }) };
   }
+  stale() { for (const ws of this.ctx.getWebSockets()) try { ws.send('{"type":"archive"}'); } catch { /* already gone */ } }
   tell(race) {
     const text = JSON.stringify({ type: 'race', race: publicRace(race), day: summary(race.date, this.races(race.date), this.events(race.date).map(e => e.title)) });
     for (const ws of this.ctx.getWebSockets()) try { ws.send(text); } catch { /* already gone */ }
@@ -163,9 +169,9 @@ export class Board extends DurableObject {
       const head = role === 'head', now = new Date().toISOString(), how = { direct: this.direct, at: now }, full = r => ({ role, direct: this.direct, race: r });
       if (at === '/api/desk') { const v = this.view(date); return json({ role, open: this.open, direct: this.direct, cast: this.cast, today: v.today, date: v.date, days: v.days, races: this.races(v.date) }); }
       if (at === '/api/enter') { const r = enter(this.race(body.id), body, how); this.save(r); if (how.direct) this.tell(r); return json(full(r)); }
-      if (at === '/api/close') { const r = close(this.race(body.id), body.done, how); this.save(r); if (how.direct) this.tell(r); return json(full(r)); }
+      if (at === '/api/close') { const r = close(this.race(body.id), body.done, how); this.save(r); if (how.direct) { this.tell(r); this.stale(); } return json(full(r)); }
       if (!head && !(role === 'data' && DATA.has(at))) return json({ error: 'هذه الخطوة لرئيس اللجنة' }, 403);
-      if (at === '/api/approve') { const r = this.race(body.id); if (waiting(r)) { approve(r, now); this.save(r); this.tell(r); } return json(full(r)); }
+      if (at === '/api/approve') { const r = this.race(body.id); if (waiting(r)) { approve(r, now); this.save(r); this.tell(r); this.stale(); } return json(full(r)); }
       if (at === '/api/mode') { this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('mode', ?)", body.direct ? 'direct' : 'approve'); return json({ role, direct: this.direct }); }
       if (at === '/api/title') { const s = this.season(checkYear(body.year)); this.keep(body.drop ? dropTitle(s, body.drop) : putTitle(s, body.title || {}, body.was)); return json(this.archive()); }
       // A prepared file: the draw of a year, or the recorded years.

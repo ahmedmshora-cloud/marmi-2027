@@ -1,11 +1,15 @@
+# The pages carry their programs inside, and a rule of their own with the mark of each one: nothing else runs in them (tools/pages.mjs).
+# no-cache: a phone keeps a file but always asks whether it is still the present one.
 /*
-  Content-Security-Policy: default-src 'self'; connect-src 'self' wss://marmi.live; style-src 'self' 'unsafe-inline'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'
+  Cache-Control: no-cache
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' wss://marmi.live; style-src 'self' 'unsafe-inline'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=15552000
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Referrer-Policy: no-referrer
 
 /*.woff2
+  ! Cache-Control
   Cache-Control: public, max-age=2592000
 
 /admin/*
@@ -17,4 +21,5 @@
 
 # A new picture gets a new name.
 /card/qualified-*
+  ! Cache-Control
   Cache-Control: public, max-age=2592000, immutable

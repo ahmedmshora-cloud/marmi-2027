@@ -4,6 +4,8 @@ import { sign } from './art.js';
 const phone = matchMedia('(max-width: 700px)'), calm = matchMedia('(prefers-reduced-motion: reduce)'), root = document.documentElement;
 export const alone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const tick = () => { try { navigator.vibrate?.(8); } catch { /* not allowed */ } };
+// Opens the page again on the newest version. That version is fetched whole first, and until it is here the page in hand stays as it is.
+export const reopen = () => fetch(location.href, { cache: 'reload', signal: AbortSignal.timeout?.(20000) }).then(r => r.ok && r.text()).then(x => { if (!x) return false; location.reload(); return true; }).catch(() => false);
 export const tab = path => path === '/' || path === '/draw' ? 0 : /^\/(champions|v\/)/.test(path) ? 3 : /^\/stats/.test(path) ? 4 : /^\/schedule/.test(path) ? 2 : /^\/live/.test(path) ? 5 : 1;
 
 // Changes the page inside a transition where the browser has one, and plainly where it does not. `from` and `to`: a title that travels from the card to the list.
