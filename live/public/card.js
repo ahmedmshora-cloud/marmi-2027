@@ -32,21 +32,22 @@ export async function card(x) {
 }
 // The card of a bird that qualified for the final. What never changes is in the picture, kept by the phone after the first time; the rest is written here.
 // `x`: { no, names, comp, group, n, day, last, year, link }. `no`: its number among all who qualified. `last`: the day of the final, [number, month, weekday], when it is known.
-export async function qualified(x) {
-  const name = x.names[0], c = h('canvas', { width: 1080, height: 1350, role: 'img', 'aria-label': `${name}، ${x.no ? `المتأهل رقم ${x.no}` : 'متأهل'} إلى نهائي ${x.comp}، المجموعة ${x.group}` }), g = c.getContext('2d'), WINE = '#6d0a2b', GOLD = ['#fffdf0', '#ffe9a6', '#f3c862', '#c98a2c', '#ffe39a', '#fff4cc'];
-  const [back] = await Promise.all([picture('/card/qualified-3.webp'), ...[400, 700, 900].map(w => document.fonts.load(`${w} 40px Tajawal`, `متأهل marmi.live 0123456789 ${name}`))]);
-  g.drawImage(back, 0, 0, 1080, 1350); g.direction = 'rtl';
+// The picture is as tall as a story or a status (1080 by 1920), and the card (1080 by 1350) is its middle, clear of what the apps lay over the top and the foot. `tall`: all of it.
+export async function qualified(x, tall) {
+  const name = x.names[0], c = h('canvas', { width: 1080, height: tall ? 1920 : 1350, role: 'img', 'aria-label': `${name}، ${x.no ? `المتأهل رقم ${x.no}` : 'متأهل'} إلى نهائي ${x.comp}، المجموعة ${x.group}` }), g = c.getContext('2d'), WINE = '#6d0a2b', GOLD = ['#fffdf0', '#ffe9a6', '#f3c862', '#c98a2c', '#ffe39a', '#fff4cc'];
+  const [back] = await Promise.all([picture('/card/qualified-4.webp'), ...[400, 700, 900].map(w => document.fonts.load(`${w} 40px Tajawal`, `متأهل marmi.live 0123456789 ${name}`))]);
+  if (tall) g.translate(0, 240); g.drawImage(back, 0, -240); g.direction = 'rtl';
   const text = (s, at, y, size, weight, fill, wide = 640, align = 'center') => { s = String(s); g.textAlign = align; g.font = `${weight} ${size}px Tajawal`; const m = g.measureText(s).width; if (m > wide) g.font = `${weight} ${size *= wide / m}px Tajawal`; if (Array.isArray(fill)) { const l = g.createLinearGradient(0, y - size * .75, 0, y + size * .15); fill.forEach((k, i) => l.addColorStop(i / (fill.length - 1), k)); fill = l; } g.fillStyle = fill; g.fillText(s, at, y); };
   const shade = (blur, y) => { if (!blur) return g.restore(); g.save(); g.shadowColor = '#1c000acc'; g.shadowBlur = blur; g.shadowOffsetY = y; };
-  text(x.comp, 187, 82, 50, 900, WINE, 260); text(`مرمي ${x.year}`, 187, 128, 32, 700, '#8a5a1c', 260); if (x.no) { shade(8, 5); text(x.no, 540, 203, 123, 900, GOLD, 170); shade(); }
-  shade(14, 4); text(`إلى نهائي ${x.comp}`, 540, 826, 56, 900, CREAM, 900); shade();
+  text(x.comp, 196, 92, 58, 900, WINE, 300); text(`مرمي ${x.year}`, 196, 146, 40, 700, '#8a5a1c', 300); if (x.no) { shade(8, 5); text(x.no, 540, 193, 116, 900, GOLD, 160); shade(); }
+  shade(14, 4); text(`إلى نهائي ${x.comp}`, 540, 842, 58, 900, CREAM, 900); shade();
   // The code opens the results of the very group on the site. It holds the day and the group and nothing about the person.
-  g.fillStyle = '#3a0616'; qr(x.link).forEach((r, y) => r.forEach((v, k) => v && g.fillRect(54 + (k + 4) * 6, 1106 + (y + 4) * 6, 6, 6)));
+  g.fillStyle = '#3a0616'; qr(x.link).forEach((r, y) => r.forEach((v, k) => v && g.fillRect(59 + (k + 4) * 6, 1055 + (y + 4) * 6, 6, 6)));
   // A short name is on one line. A long one is broken where its two lines are closest in length, so it stays large.
   const fits = s => { g.font = '900 100px Tajawal'; return 88000 / g.measureText(s).width; }, parts = name.split(' '); let lines = [name];
   if (fits(name) < 70 && parts.length > 2) { let best = 0; for (let i = 1; i < parts.length; i++) { if (['بن', 'ال', 'آل'].includes(parts[i - 1])) continue; const two = [parts.slice(0, i).join(' '), parts.slice(i).join(' ')], s = Math.min(...two.map(fits)); if (s > best) { best = s; lines = two; } } }
-  const size = Math.min(lines.length > 1 ? 62 : 104, ...lines.map(fits)); lines.forEach((s, i) => text(s, 540, 971 + (lines.length > 1 ? (i - .5) * size * 1.1 : 0) + size * .3, size, 900, WINE, 880));
-  [x.group, x.n, x.day, x.last ? `${x.last[0]} ${x.last[1]}` : 'قريبًا'].forEach((v, i) => text(v, 944 - i * 180, 1214, i < 2 ? 60 : 44, 900, GOLD, 168));
+  const size = Math.min(lines.length > 1 ? 61 : 98, ...lines.map(fits)); lines.forEach((s, i) => text(s, 540, 957 + (lines.length > 1 ? (i - .5) * size * 1.1 : 0) + size * .3, size, 900, WINE, 880));
+  [x.group, x.n, x.day, x.last ? `${x.last[0]} ${x.last[1]}` : 'قريبًا'].forEach((v, i) => text(v, i % 2 ? 488 : 850, i < 2 ? 1160 : 1298, 68, 900, GOLD, 330));
   return c;
 }
 // Drawn once for each bird, and only when it comes near the screen. A page drawn anew by a result gets the same picture back.
@@ -65,10 +66,12 @@ export async function send(x) {
   if (!box) { box = h('dialog', { class: 'send-card', 'aria-label': 'البطاقة', onclose: () => { turn++; box.replaceChildren(); }, onclick: e => { if (e.target === box) box.close(); } }); document.body.append(box); }
   const mine = ++turn, go = h('button', { class: 'go', disabled: true }, 'جارٍ تجهيز البطاقة'), place = h('div', { class: 'sheet', tabindex: '-1', autofocus: true }), note = h('p', {}), link = 'https://wa.me/?text=' + encodeURIComponent(words(x));
   box.replaceChildren(place, go, note, h('button', { class: 'shut-it', onclick: () => box.close() }, 'إغلاق')); if (!box.open) box.showModal();
-  let file; try { const c = await (x.no !== undefined ? qualified(x) : card(x)); if (mine !== turn) return; place.append(c); const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .93)); if (mine !== turn) return; file = new File([blob], `marmi-${x.year}.jpg`, { type: 'image/jpeg' }); } catch { if (mine !== turn) return; }
-  go.disabled = false;
-  if (file && navigator.canShare?.({ files: [file] })) { go.textContent = 'أرسل البطاقة'; note.textContent = 'اختر واتساب من القائمة التي تظهر.'; go.onclick = () => navigator.share({ files: [file] }).catch(e => { if (e.name !== 'AbortError') save(file); }); return; }
-  if (file) { go.textContent = 'احفظ الصورة'; go.onclick = () => save(file); note.replaceChildren(h('a', { href: link, target: '_blank', rel: 'noopener' }, 'أو أرسل النتيجة نصًا على واتساب')); return; }
+  const passed = x.no !== undefined, pack = async (c, name) => new File([await new Promise(ok => c.toBlob(ok, 'image/jpeg', .93))], `marmi-${x.year}${name}.jpg`, { type: 'image/jpeg' });
+  let file, story; try { const c = await (passed ? qualified(x) : card(x)); if (mine !== turn) return; place.append(c); file = await pack(c, ''); if (passed) story = await pack(await qualified(x, true), '-story'); } catch { /* without a picture, the words are sent */ } if (mine !== turn) return;
+  go.disabled = false; const can = file && navigator.canShare?.({ files: [file] }), give = f => can ? navigator.share({ files: [f] }).catch(e => { if (e.name !== 'AbortError') save(f); }) : save(f);
+  // The second shape fills the screen of a phone.
+  if (story) go.after(h('button', { class: 'go tall', onclick: () => give(story) }, can ? 'أرسلها للحالة والستوري' : 'احفظ مقاس الحالة والستوري'));
+  if (file) { go.textContent = can ? 'أرسل البطاقة' : 'احفظ الصورة'; go.onclick = () => give(file); if (can) note.textContent = 'اختر واتساب من القائمة التي تظهر.'; else note.replaceChildren(h('a', { href: link, target: '_blank', rel: 'noopener' }, 'أو أرسل النتيجة نصًا على واتساب')); return; }
   place.remove(); go.replaceWith(h('a', { class: 'go', href: link, target: '_blank', rel: 'noopener' }, 'أرسل النتيجة على واتساب'));
 }
 function save(file) { const u = URL.createObjectURL(file), a = h('a', { href: u, download: file.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 6e4); }
