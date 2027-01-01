@@ -5,12 +5,16 @@ const PLACE = ['', 'الأول', 'الثاني', 'الثالث'], SPEED = 58, TU
 const name = r => r.comp + (r.stage === 'final' ? ' (النهائي)' : r.stage === 'semi' ? ' (نصف النهائي)' : '');
 const span = rs => { const g = rs.map(r => r.group).sort((a, b) => a - b); return rs[0].groups > 1 ? g.length === 1 ? `، المجموعة ${g[0]}` : `، المجموعات ${g[0]} إلى ${g.at(-1)}` : ''; };
 
+// A headline written for one day, over the count of those who went through by then. It is shown once the results of that day are public, and leaves with the day.
+const HEAD = { '2027-01-01': n => `مفاجآت من العيار الثقيل: ${n} متأهلين في هدد التحدي في اليوم الأول` };
+
 // What the line says for one day: [tag, text, kind].
 export function news(v) {
   const now = v.date === v.today, out = [], days = Math.round((new Date(v.date) - new Date(v.today)) / 864e5); if (days < 0) return out;
   const first = v.days[0]?.date;
   if (days > 0 && v.date === first) out.push(['قريبًا', `${days === 1 ? 'غدًا انطلاق' : days === 2 ? 'باقي يومان على انطلاق' : `باقي ${days} ${days <= 10 ? 'أيام' : 'يومًا'} على انطلاق`} مرمي ${v.year}، ${dayName(first)} ${dayText(first)}`, 'soon']);
   const races = [...v.races].sort(order);
+  const through = races.filter(r => r.kind === 'hadad').flatMap(r => r.rows).filter(x => x.q).length; if (HEAD[v.date] && through > 2 && through < 11) out.push(['حصاد اليوم', HEAD[v.date](through), 'win']);
   for (const r of races) for (const x of r.rows) {
     const w = x.w || isFinal(r) && x.place <= 3 && (r.done && x.place);
     if (w) out.push([`المركز ${PLACE[w]}`, `${x.name}، ${name(r)}${x.t ? `، ${x.t}` : ''}`, 'win']); else if (x.q) out.push(['متأهل', `${x.name}، ${name(r)}${span([r])}`, 'win']);
