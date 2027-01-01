@@ -3,9 +3,10 @@
 // The password is made here and printed once. It goes to admin alone: never to the repository, a log that is kept, or a page.
 import { createHmac } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { FIRST, USER, call, newPassword, keysOf, shut, envelopeOf, teamKeys, bossKeys } from '../admin/crew.js';
+import { FIRST, USER, call as plain, newPassword, keysOf, shut, envelopeOf, teamKeys, bossKeys } from '../admin/crew.js';
 import { veilKeys } from '../admin/veil.js';
 
+const call = (path, o) => plain(path, { ...o, ...(o.key ? { headers: { 'x-marmi-key': o.key } } : {}) });
 export async function account({ pass, key, title, user }) {
   const may = FIRST.find(([t]) => t === title)?.[1]; if (!may) throw new Error(`no ready account called ${title}`); if (!USER.test(user)) throw new Error('the login is marmi and a number');
   const admin = `admin\n${pass.trim().toLowerCase()}\n${key}`, shared = createHmac('sha256', admin).update('marmi-work-v1').digest('hex'), { team } = await teamKeys(shared), { boss, safe } = await bossKeys(admin), v = await veilKeys(shared);
