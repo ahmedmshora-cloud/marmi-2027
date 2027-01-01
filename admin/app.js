@@ -7,7 +7,7 @@ import { findBirds, directory, findPeople, samePerson, boughtBy } from './transf
 import { knownBox, calmEnter } from './known.js?v=20261231e';
 import { scan, listen, refIn, digits } from './scan.js?v=20261231e';
 import { check, versionLine } from './fresh.js?v=20261231e';
-import { needsLook, wasLooked, setLook, lookView, askDone, EARLY } from './look.js?v=20261231e';
+import { needsLook, wasLooked, setLook, lookView, askDone, EARLY, turned, setTurned } from './look.js?v=20261231e';
 import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, once } from './outcome.js?v=20261231e';
 import { SPACE, join, forget, same, full, zip, unzip, space, Refused } from './sync.js?v=20261231e';
 import { findings } from './review.js?v=20261231e';
@@ -111,6 +111,10 @@ export async function viewLogin(user, password) {
   store(sessionStorage, SESSION, 'view:' + secret); await open(data); return true;
 }
 // ---------- the accounts admin makes on the page of users (crew.js): a name and a password, from any device. Who only looks gets what the viewing accounts get. Who works gets the team's data, and its work goes to the server as it is entered.
+// Its results wait for admin: nothing it records is final, and what is final it does not change.
+// An account that only records one section gets a site of two pages: the day's groups, and the names of the days that are left.
+const easy = () => !!me.team && !me.view && me.may.every(x => ['p:enter', 'p:names', 'p:look', 'look', 'results', 'wait', 'swap', 'print', 'hadad', 'tala', 'saluki', 'dawo'].includes(x)) && me.may.includes('results') && ['hadad', 'tala', 'saluki', 'dawo'].filter(x => me.may.includes(x)).length === 1;
+const waits = () => !!me.team && me.may.includes('wait');
 const may = x => !me.team || me.may.includes(x);
 // An account can be given some of the sections only. It does not see the others, and nothing it does reaches them.
 const inScope = c => !me.team || covers(me.may, c.kind);
@@ -161,7 +165,7 @@ const today = () => new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
 const DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const dateText = s => { if (!s) return ''; const [y, m, d] = s.split('-').map(Number); return `${DAYS[new Date(y, m - 1, d).getDay()]} ${d} ${MONTHS[m - 1]} ${y}`; };
 const blank = () => ({ v: 1, draws: {}, finalists: {}, archive: [], results: {}, set: {} });
-const none = () => ({ edits: {}, log: [], kin: {}, added: {}, gone: {}, moves: [], teams: {}, boxes: {}, whys: {} });
+const none = () => ({ edits: {}, log: [], kin: {}, added: {}, gone: {}, moves: [], teams: {}, boxes: {}, whys: {}, swaps: {}, seen: {} });
 const teamsNow = () => teamList(DATA.comps, DATA.teams, sealed.teams);
 let sealed = none(), clash = [];
 function load() { try { const s = JSON.parse(localStorage.getItem(STORE)); if (s?.v === 1) return { ...blank(), ...s }; } catch {} return blank(); }
@@ -185,7 +189,7 @@ function save(change) {
   if (me.view && !system) return toast(HINT, true);
   // Read again first, so that two open tabs do not overwrite each other's draws.
   saved = latest(); const before = me.staff && !system ? structuredClone({ draws: saved.draws, results: saved.results, set: saved.set, finalists: saved.finalists, shifts: (saved.shifts || []).length }) : null;
-  change(saved); if (before) { if (me.team) onlyMine(before); record(before); }
+  change(saved); if (before) { if (me.team) onlyMine(before); if (waits()) hold(before); record(before); }
   kept('saved', !!store(localStorage, STORE, JSON.stringify(saved)));
   paintWork(); syncSoon();
 }
@@ -199,9 +203,20 @@ function onlyMine(before) {
   const list = saved.shifts || [], kept = list.filter((x, i) => i < before.shifts || mine(x.slot)); if (kept.length !== list.length) { back = true; saved.shifts = kept; }
   if (back) toast(NOTMINE, true);
 }
+// Every result of such an account is marked as waiting, whichever button it came from. What admin approved goes back as it was.
+function hold(before) {
+  const q = { by: me.name, at: new Date().toISOString() }, traded = (saved.shifts || []).length > before.shifts; let back = false;
+  for (const id of Object.keys({ ...before.results, ...saved.results })) {
+    const a = before.results[id], b = saved.results[id]; if (same(a, b)) continue;
+    if (a?.done) { saved.results[id] = a; back = true; continue; } if (!b) { saved.results[id] = a; continue; } if (b.done) { b.done = false; back = true; }
+    if (!traded) for (const k of Object.keys({ ...a?.marks, ...b.marks })) { const was = a?.marks?.[k], now = b.marks[k]; if (same(was, now)) continue; if (was && !was.q) { b.marks[k] = was; back = true; } else if (now) b.marks[k] = { ...now, q }; }
+  }
+  if (back) toast(SETTLED, true);
+}
+const SETTLED = 'هذه النتيجة اعتمدها admin. لو فيها خطأ كلمه يصححها';
 function notMine(was, now) {
   const notes = x => Object.fromEntries(Object.entries(x).map(([k, e]) => [k, Object.fromEntries(Object.entries(e).filter(([col]) => col !== 'الملاحظات'))]).filter(([, e]) => Object.keys(e).length));
-  return HIDDEN.some(k => !same(was[k], now[k]) && !(k === 'log' ? may('data') || may('look') : k === 'edits' ? may('data') || may('look') && same(notes(was.edits), notes(now.edits)) : ['teams', 'boxes'].includes(k) && may(k)));
+  return HIDDEN.some(k => !same(was[k], now[k]) && !(k === 'log' ? may('data') || may('look') : k === 'edits' ? may('data') || may('look') && same(notes(was.edits), notes(now.edits)) : k === 'swaps' ? may('results') && may('swap') : ['teams', 'boxes'].includes(k) && may(k)));
 }
 function record(before) {
   const at = new Date().toISOString(), out = [], add = x => out.push({ at, by: me.name, ...x }), ids = (a, b) => new Set([...Object.keys(a || {}), ...Object.keys(b || {})]);
@@ -242,7 +257,7 @@ async function loadSealed() {
 }
 const crowd = new Map();
 // ---------- work on this device that was not sent yet
-const hasWork = () => !!(Object.keys(saved.draws).length || Object.keys(saved.results).length || sealed.log.length || Object.keys(sealed.kin).length || Object.values(sealed.added).flat().length || Object.keys(sealed.gone).length || Object.keys(sealed.teams).length || Object.keys(sealed.boxes).length || Object.keys(sealed.whys).length);
+const hasWork = () => !!(Object.keys(saved.draws).length || Object.keys(saved.results).length || sealed.log.length || Object.keys(sealed.kin).length || Object.values(sealed.added).flat().length || Object.keys(sealed.gone).length || Object.keys(sealed.teams).length || Object.keys(sealed.boxes).length || Object.keys(sealed.whys).length || Object.keys(sealed.swaps).length);
 const work = () => ({ draws: saved.draws, finalists: saved.finalists, results: saved.results, set: saved.set, shifts: saved.shifts || [], acts: saved.acts || [], ...sealed });
 const print32 = () => { const t = JSON.stringify(work()); let n = 5381; for (let i = 0; i < t.length; i++) n = (n * 33 ^ t.charCodeAt(i)) | 0; return `${t.length}.${n}`; };
 function pending() {
@@ -255,6 +270,7 @@ function pending() {
   if (teams) out.push(`بيانات الفرق: ${teams}`);
   const boxes = after(Object.values(sealed.boxes)); if (boxes) out.push(`أسماء الصناديق: ${boxes}`);
   const whys = after(Object.values(sealed.whys)); if (whys) out.push(`أسباب التحويل: ${whys}`);
+  const swaps = after(Object.values(sealed.swaps)); if (swaps) out.push(`شرائح جديدة: ${swaps}`);
   if (edits) out.push(`تعديل البيانات: ${plural(edits, 'تعديل واحد', 'تعديلين', 'تعديلات', 'تعديل')}`);
   if (added) out.push(`مشاركين جدد: ${added}`);
   if (gone) out.push(`سجلات محذوفة: ${gone}`);
@@ -268,7 +284,7 @@ function paintWork() {
 }
 // ---------- the same work on every device
 let LINK = 'marmi-admin-link', BASE = 'marmi-admin-base', HUB = 'marmi-admin-hub', CLASH = 'marmi-admin-clash';
-const EVERY = 15000, HIDDEN = ['edits', 'log', 'kin', 'added', 'gone', 'moves', 'teams', 'boxes', 'whys'];
+const EVERY = 15000, HIDDEN = ['edits', 'log', 'kin', 'added', 'gone', 'moves', 'teams', 'boxes', 'whys', 'swaps', 'seen'];
 // The work meets in two places: the private repository, for devices that were linked to it, and the server of marmi.live, which every device of admin, the staff and the team reaches by its own login. A device that reaches both carries each one's news to the other.
 let link = '', hub = false, hubSha = '', hubAsked = 0; const docs = { git: null, hub: null }, spots = () => [link && !me.team && 'git', hub && 'hub'].filter(Boolean), joined = () => !!link || hub;
 let cloud = { at: '', bad: '' }, crossed = [], busy = false, quiet = false, timer = 0, stale = false;
@@ -344,7 +360,8 @@ async function exchange({ at, base: BASE, far }) {
   throw new Error('busy');
 }
 // The part of the work a path belongs to.
-const partOf = ([k, id]) => ['draws', 'results', 'finalists'].includes(k) ? `race:${kindOf(id)}` : k === 'shifts' ? 'race' : k === 'set' ? `set:${kindOf(id)}` : ['edits', 'log'].includes(k) ? 'edits' : ['teams', 'boxes', 'acts'].includes(k) ? k : 'base';
+const partOf = ([k, id]) => ['draws', 'results', 'finalists', 'swaps'].includes(k) ? `race:${kindOf(id)}` : k === 'shifts' ? 'race' : k === 'set' ? `set:${kindOf(id)}` : ['edits', 'log'].includes(k) ? 'edits' : ['teams', 'boxes', 'acts'].includes(k) ? k : 'base';
+let told = new Date().toISOString();
 async function adopt(doc, cross) {
   quiet = true;
   try {
@@ -353,7 +370,8 @@ async function adopt(doc, cross) {
     await done; followDraws();
   } finally { quiet = false; }
   if (view.contains(document.activeElement?.closest('input,select'))) stale = true; else { const y = scrollY; render(); scrollTo(0, y); }
-  if (!me.view) toast(me.team ? 'وصل جديد من الفريق' : 'وصل جديد من جهازك الثاني');
+  if (me.view) return; const last = !me.staff && lookNews()[0]; if (last && last.at > told) { told = last.at; return toast(`معاينة ${last.r.n}: ${last.to}`, last.to !== 'اعتماد'); }
+  toast(me.team ? 'وصل جديد من الفريق' : 'وصل جديد من جهازك الثاني');
 }
 // The same thing changed on both devices in different ways: this device's value stands until the user says otherwise.
 async function keepCrossed(list) {
@@ -454,7 +472,7 @@ function setUp() {
   compose(DATA.comps, sealed.added, sealed.gone);
   for (const c of DATA.comps) byKey.set(c.name, new Map(c.rows.map(r => [r.k, r])));
   for (const c of DATA.comps) c.full.forEach(teamFirst);
-  clash = applyEdits(DATA.comps, sealed.edits); crowd.clear(); learnOwners(DATA.comps);
+  clash = applyEdits(DATA.comps, sealed.edits, sealed.swaps); crowd.clear(); learnOwners(DATA.comps);
   for (const c of DATA.comps) { const at = c.cols.indexOf('الجنسية'); for (const r of c.rows) { if (at >= 0) r.nat = r.v[at]; if (c.kind === 'hadad') r.b = r.v[0]; } }
 }
 // Participants of a competition and who is related to whom.
@@ -503,6 +521,8 @@ function drawChoice(only) {
 // `DATA.approved` is the moment the user approved every main draw at once: a draw kept on a device since before it counts as approved there too, and one changed later needs approval again. Nothing kept is rewritten.
 const passedAll = d => d && !d.approved && DATA.approved && (d.edited || d.at || '') <= DATA.approved ? { ...d, approved: true } : d;
 const drawOf = (c = comp, s = stage) => (s === 'main' ? passedAll(saved.draws[c.name] || DATA.draws[c.name]) : saved.draws[slot(c, s)]) || null;
+// Only what is final: what waits for admin is left out of the winners, those who go through, the reports and the files. A bird that runs again stays, because the sheet of its other group needs it.
+const official = (c = comp, s = stage) => { const M = marksOf(c, s); return Object.values(M).some(m => m.q) ? Object.fromEntries(Object.entries(M).filter(([, m]) => !m.q || m.s === 'ع')) : M; };
 const marksOf = (c = comp, s = stage) => saved.results[slot(c, s)]?.marks || {};
 const known = (c, keys) => { const m = byKey.get(c.name); return keys.map(k => m.get(k)).filter(Boolean); };
 const seated = new WeakMap(); // the groups that number their places in their own way
@@ -519,7 +539,7 @@ function orderOf(c = comp, s = stage) {
 const turnIn = (c, s, g, k) => drawOf(c, s) ? numbers(c, g)[g.indexOf(k)] : '--';
 const numbers = (c, g) => { let n = 0; const [seats, at] = seated.get(g) || []; return g.map(k => k.includes('@') ? `${byKey.get(c.name).get(k).turn} مكرر` : numberOf(seats, at, n++)); };
 const passCount = (c = comp, s = stage) => setting(slot(c, s)).through ?? (s === 'semi' ? 1 : RULES[c.kind].through);
-const passed = (c, s) => through(c.kind, orderOf(c, s), marksOf(c, s), passCount(c, s));
+const passed = (c, s) => through(c.kind, orderOf(c, s), official(c, s), passCount(c, s));
 function pool(c = comp, s = stage) {
   if (s === 'main') return setting(c.name).fees === false ? c.rows.filter(r => !r.fee) : c.rows;
   const before = stagesOf(c)[stagesOf(c).indexOf(s) - 1]; if (!before) return [];
@@ -1008,7 +1028,7 @@ function sheetsTab() {
 const REPORTS = { main: 'المتأهلون', win: 'الفائزون', groups: 'ملخص المجموعات', full: 'النتائج كاملة' };
 const nextStage = () => stagesOf()[stagesOf().indexOf(stage) + 1];
 function resultTable(type) {
-  const rule = RULES[comp.kind], groups = orderOf(), marks = marksOf(), map = byKey.get(comp.name), place = new Map(), many = groups.length > 1, label = drawOf()?.label || 'المجموعة';
+  const rule = RULES[comp.kind], groups = orderOf(), marks = official(), map = byKey.get(comp.name), place = new Map(), many = groups.length > 1, label = drawOf()?.label || 'المجموعة';
   groups.forEach((g, i) => numbers(comp, g).forEach((n, j) => place.set(g[j], [i + 1, n])));
   const rows = keys => keys.map((k, i) => k && map.get(k) && { ...map.get(k), key: k, at: i }).filter(Boolean), t = tally(once(groups.flat(), marks), marks);
   const num = { head: 'م', w: 6, pad: 2, size: 11, bold: false, get: (r, i) => i + 1 }, name = w => ({ head: 'الاسم', w, size: 12, align: 'r', pad: 5, whole: true, get: shownName });
@@ -1067,14 +1087,15 @@ function resultsTab() {
   if (!groups.flat().length) return [...out, noPool()];
   if (comp.kind === 'dawo' && stage === 'main' && !direct()) out[0] ||= null;
   const shut = !!saved.results[slot()]?.done, G = groups.length, at = Math.min(ui.group[slot()] ?? 0, G - 1), g = groups[at];
-  const put = (k, x) => save(s => { const r = s.results[slot()] ||= { marks: {} }, m = { ...r.marks[k], ...x }; for (const z of Object.keys(m)) if (m[z] === '' || m[z] == null) delete m[z]; if (Object.keys(m).length) r.marks[k] = m; else delete r.marks[k]; r.at = new Date().toISOString(); (r.on ||= {})[at + 1] ??= workday(); });
+  const put = (k, x) => save(s => { const r = s.results[slot()] ||= { marks: {} }, m = { ...r.marks[k], ...x }; delete m.q; for (const z of Object.keys(m)) if (m[z] === '' || m[z] == null) delete m[z]; if (Object.keys(m).length) r.marks[k] = m; else delete r.marks[k]; r.at = new Date().toISOString(); (r.on ||= {})[at + 1] ??= workday(); });
+  const waiting = g.filter(k => marksOf()[k]?.q), back = saved.results[slot()]?.back?.[at + 1];
   const total = h('div', { class: 'tally' }), here = h('div', { class: 'tally small' }), outcome = h('div'), lines = h('ol', { class: 'marks' });
   const counts = t => [['المشاركون', t.all], ['الحضور', t.here], ...rule.timed || final ? [] : [['المتأهلون', t.through]], ...comp.kind === 'hadad' && !final ? [['يعاد', t.again]] : [], ['الغياب', t.away], ['المستبعد', t.out], ['لم يُسجل', t.blank]].map(([x, n]) => h('div', {}, h('b', {}, n), h('span', {}, x)));
   const word = G > 1 ? `نتيجة ${d?.label || 'المجموعة'} ${at + 1}` : 'النتيجة', undo = clearedOf(comp, stage, at + 1, g);
   const later = () => { const next = nextStage(); return next && (drawOf(comp, next) || Object.keys(marksOf(comp, next)).length) ? `${STAGE[next]} له قرعة أو نتائج مسجلة. راجعه بعد التعديل لأن المتأهلين ممكن يتغيرون.` : ''; };
   // It stays in sight above the list, also while the group is still empty.
   const redo = button(`مسح ${word} وإعادة الإدخال`, async () => {
-    if (!g.some(k => marksOf()[k])) return toast(NOTHING.redo, true);
+    if (!g.some(k => marksOf()[k])) return toast(NOTHING.redo, true); if (waits() && (shut || g.some(k => marksOf()[k] && !marksOf()[k].q))) return toast(SETTLED, true);
     const M = marksOf(), keys = clearedKeys(g, M), away = keys.filter(k => !g.includes(k)).length;
     if (await ask({ title: `إعادة إدخال ${word}`, body: [`ينمسح تسجيل ${birdsText(keys.length - away)}${G > 1 ? '، وباقي المجموعات ما تتغير' : ''}. تقدر ترجعه بعدها بزر «${RESTORE}».`, away && `تنمسح معها نتيجة ${birdsText(away)} أعاد في مجموعة ثانية.`, shut && 'النتيجة معتمدة، وبتنفتح للتعديل وتحتاج اعتماد من جديد.', later()].filter(Boolean), yes: CLEAR, danger: true })) { swapGroup(at + 1, g); toast(`انمسحت ${word}، سجلها من جديد`); }
   }, 'btn ghost redo');
@@ -1104,8 +1125,8 @@ function resultsTab() {
     follow.hidden = !!left[at] || next == null; follow.replaceChildren(follow.hidden ? '' : button(`التالي: ${label} ${next + 1}`, () => move(next)));
   };
   const asText = () => {
-    const M = marksOf(), whole = G < 2 || rule.timed || final, keys = whole ? final ? winners(comp.kind, groups, M).keys : passed(comp, stage).keys : g.filter(k => M[k]?.s === 'ت'), t = tally(whole ? once(groups.flat(), M) : g, M), day = whole ? (new Set(groups.map((_, i) => dayOf(comp, stage, i + 1))).size === 1 ? dayOf(comp, stage, 1) : '') : dayOf(comp, stage, at + 1);
-    if (!keys.some(Boolean)) throw new Error('ما تسجل متأهل أو فائز بعد');
+    const M = official(), whole = G < 2 || rule.timed || final, keys = whole ? final ? winners(comp.kind, groups, M).keys : passed(comp, stage).keys : g.filter(k => M[k]?.s === 'ت'), t = tally(whole ? once(groups.flat(), M) : g, M), day = whole ? (new Set(groups.map((_, i) => dayOf(comp, stage, i + 1))).size === 1 ? dayOf(comp, stage, 1) : '') : dayOf(comp, stage, at + 1);
+    if (!keys.some(Boolean)) throw new Error(waiting.length ? 'النتيجة بانتظار اعتماد admin' : 'ما تسجل متأهل أو فائز بعد');
     const row = (k, i) => k && map.has(k) ? `${final ? ['الأول', 'الثاني', 'الثالث'][i] + ':' : `${i + 1}.`} ${shownName(map.get(k))}${M[k]?.t ? ` (${M[k].t})` : comp.kind === 'saluki' && map.get(k).b ? ` (${map.get(k).b})` : ''}` : '';
     return [`*${stageWord()}${nice(comp)}${whole ? '' : ` · ${label} ${at + 1}`}*`, dateText(day), '', final ? 'الفائزون:' : keys.length === 1 ? 'المتأهل:' : `المتأهلون (${keys.length}):`, ...keys.map(row), '', `الحضور ${t.here} · الغياب ${t.away}${t.out ? ` · المستبعد ${t.out}` : ''}`, `مهرجان ${YEAR}`].filter((x, i, a) => x || a[i - 1]).join('\n');
   };
@@ -1113,24 +1134,24 @@ function resultsTab() {
     paintMap();
     const marks = marksOf(), all = groups.flat().filter(k => map.has(k));
     total.replaceChildren(...counts({ ...tally(once(all, marks), marks), again: all.filter(k => marks[k]?.s === 'ع').length })); here.replaceChildren(...G > 1 ? counts(tally(g, marks)) : []);
-    const w = final ? winners(comp.kind, groups, marks) : passed(comp, stage), names = w.keys.map((k, i) => k && map.has(k) && h('li', { value: i + 1 }, h('span', {}, map.get(k).n), h('bdi', {}, marks[k]?.t || (comp.kind === 'saluki' ? map.get(k).b : map.get(k).r || chips(map.get(k)).join(' / '))))).filter(Boolean);
+    const w = final ? winners(comp.kind, groups, official()) : passed(comp, stage), names = w.keys.map((k, i) => k && map.has(k) && h('li', { value: i + 1 }, h('span', {}, map.get(k).n), h('bdi', {}, marks[k]?.t || (comp.kind === 'saluki' ? map.get(k).b : map.get(k).r || chips(map.get(k)).join(' / '))))).filter(Boolean);
     outcome.replaceChildren(h('h3', {}, final ? 'الفائزون' : `المتأهلون إلى ${STAGE[nextStage()]}${names.length ? ` (${names.length})` : ''}`), names.length ? h('ol', { class: 'top3' }, names) : h('p', { class: 'muted' }, 'ما تسجل أحد بعد'), w.tie ? h('p', { class: 'note bad' }, final ? 'فيه تعادل في التوقيت بين أصحاب المراكز، راجع اللجنة.' : 'فيه تعادل على آخر مركز متأهل، دخلوا كلهم في القائمة. راجع اللجنة.') : '');
   };
   // The three places are given by hand where the clock does not decide.
   const row = (k, i) => {
     const r = map.get(k), li = h('li', { 'data-k': k }), draw = () => {
-      const m = marksOf()[k] || {}, now = m.s || (m.t || m.w ? 'ح' : ''), old = !r.again && tradedWith(k);
-      const tap = (v, t) => h('button', { type: 'button', 'data-s': v, 'aria-pressed': String(now === v), disabled: shut, onclick: () => {
+      const m = marksOf()[k] || {}, now = m.s || (m.t || m.w ? 'ح' : ''), fixed = shut || waits() && !!now && !m.q, old = !r.again && tradedWith(k);
+      const tap = (v, t) => h('button', { type: 'button', 'data-s': v, 'aria-pressed': String(now === v), disabled: fixed, onclick: () => {
         const on = now !== v; if (on && v === 'ت' && rule.each) { const has = g.filter(x => x !== k && marksOf()[x]?.s === 'ت'), max = passCount(); if (max === 1 && has.length) { for (const x of has) put(x, { s: 'ح' }); put(k, { s: v }); lines.replaceChildren(...g.map(row)); paint(); return; } if (max > 1 && has.length >= max) return toast(`عدد المتأهلين في المجموعة ${max}، شيل واحد أولًا`, true); }
         put(k, { s: on ? v : '', to: '', at: '', ...(on && (v === 'غ' || v === 'م') ? { w: '' } : {}) }); draw(); paint(); } }, t);
-      const input = rule.clock && h('input', { type: 'text', inputMode: 'decimal', dir: 'ltr', value: m.t || '', disabled: shut || now === 'غ', placeholder: rule.clock === 's' ? '19.525' : '00:34:10', 'aria-label': `توقيت ${r.n}`, enterKeyHint: 'next',
+      const input = rule.clock && h('input', { type: 'text', inputMode: 'decimal', dir: 'ltr', value: m.t || '', disabled: fixed || now === 'غ', placeholder: rule.clock === 's' ? '19.525' : '00:34:10', 'aria-label': `توقيت ${r.n}`, enterKeyHint: 'next',
         onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); const f = [...lines.querySelectorAll('input:not(:disabled)')]; (f[f.indexOf(e.target) + 1] || e.target).focus(); if (document.activeElement === e.target) e.target.blur(); } }, onfocus: e => e.target.select(),
         onchange: e => { const t = readTime(e.target.value, rule.clock); e.target.classList.toggle('wrong', t === null); if (t === null) return toast(rule.clock === 's' ? 'اكتب التوقيت مثل 19.525' : 'اكتب التوقيت مثل 00:34:10', true); put(k, { t }); e.target.value = t; const b = li.querySelector('[data-s="ح"]'), x = marksOf()[k] || {}; if (!x.s) b.setAttribute('aria-pressed', String(!!t)); paint(); } });
-      const place = final && !rule.timed && h('select', { 'aria-label': `مركز ${r.n}`, disabled: shut || now === 'غ' || now === 'م', onchange: e => { const w = +e.target.value; if (w) for (const x of g) if (x !== k && marksOf()[x]?.w === w) put(x, { w: '' }); put(k, { w: w || '' }); lines.replaceChildren(...g.map(row)); paint(); } }, [['', 'المركز'], [1, 'الأول'], [2, 'الثاني'], [3, 'الثالث']].map(([v, t]) => h('option', { value: v, selected: (m.w || '') === v }, t)));
+      const place = final && !rule.timed && h('select', { 'aria-label': `مركز ${r.n}`, disabled: fixed || now === 'غ' || now === 'م', onchange: e => { const w = +e.target.value; if (w) for (const x of g) if (x !== k && marksOf()[x]?.w === w) put(x, { w: '' }); put(k, { w: w || '' }); lines.replaceChildren(...g.map(row)); paint(); } }, [['', 'المركز'], [1, 'الأول'], [2, 'الثاني'], [3, 'الثالث']].map(([v, t]) => h('option', { value: v, selected: (m.w || '') === v }, t)));
       // The group a bird runs again in. It takes its own number there, after the bird that has that number.
-      const again = now === 'ع' && h('label', { class: 'again' }, 'يعاد في', h('select', { 'aria-label': `مجموعة إعادة ${r.n}`, class: m.to ? '' : 'wrong', disabled: shut, onchange: e => { put(k, { to: +e.target.value || '', at: e.target.value ? new Date().toISOString() : '' }); draw(); paint(); if (e.target.value) toast(`انضاف إلى ${label} ${e.target.value} بترتيب ${r.turn || nums[i]} مكرر`); } },
+      const again = now === 'ع' && h('label', { class: 'again' }, 'يعاد في', h('select', { 'aria-label': `مجموعة إعادة ${r.n}`, class: m.to ? '' : 'wrong', disabled: fixed, onchange: e => { put(k, { to: +e.target.value || '', at: e.target.value ? new Date().toISOString() : '' }); draw(); paint(); if (e.target.value) toast(`انضاف إلى ${label} ${e.target.value} بترتيب ${r.turn || nums[i]} مكرر`); } },
         h('option', { value: '' }, `اختر ${label}`), groups.map((x, j) => j + 1).filter(n => n === m.to || n !== at + 1 && !groups[n - 1].includes(`${birdOf(k)}@${n}`)).map(n => h('option', { value: n, selected: n === m.to }, `${label} ${n}${dayOf(comp, stage, n) ? ` (${short(dayOf(comp, stage, n))})` : ''}`))));
-      li.replaceChildren(h('i', {}, nums[i]), h('div', { class: 'who' }, h('b', {}, r.n), h('small', {}, r.again ? `إعادة من المجموعة ${r.from} · ` : '', h('bdi', {}, comp.kind === 'saluki' ? r.b : r.r || ''), comp.kind !== 'saluki' && comp.kind !== 'hadad' && r.c ? [r.r ? ' · ' : '', h('bdi', {}, chips(r).length > 1 ? chips(r).join(' / ') : chips(r)[0].slice(-5))] : ''), comp.kind === 'hadad' && h('span', { class: 'chip-line' }, h('bdi', { dir: 'ltr' }, chipText(r)), !shut && !r.again && now !== 'ع' && otherBirds(k).length > 0 && h('button', { type: 'button', class: 'btn ghost small', 'aria-label': `تبديل شريحة ${r.n}`, onclick: () => chooseBird(k, z => { const y = scrollY; trade(k, z, TRADE); render(); scrollTo(0, y); toast(`دخل الطير ${chipText(map.get(z))} مكان ${chipText(r)}`); }) }, 'تبديل'), !shut && now !== 'ع' && old && h('button', { type: 'button', class: 'btn ghost small', onclick: () => { const y = scrollY; trade(k, old, UNTRADE); render(); scrollTo(0, y); toast('رجعت الشريحة السابقة'); } }, 'تراجع'))), h('div', { class: 'set' }, input || '', place || '', h('div', { class: 'state', role: 'group', 'aria-label': `حالة ${r.n}` }, tap('ح', 'حضر'), !final && !rule.timed && tap('ت', 'متأهل'), comp.kind === 'hadad' && !final && G > 1 && tap('ع', 'يعاد'), tap('غ', 'غائب'), tap('م', 'مستبعد')), again || ''));
+      li.replaceChildren(h('i', {}, nums[i]), h('div', { class: 'who' }, h('b', {}, r.n), h('small', {}, r.again ? `إعادة من المجموعة ${r.from} · ` : '', h('bdi', {}, comp.kind === 'saluki' ? r.b : r.r || ''), comp.kind !== 'saluki' && comp.kind !== 'hadad' && r.c ? [r.r ? ' · ' : '', h('bdi', {}, chips(r).length > 1 ? chips(r).join(' / ') : chips(r)[0].slice(-5))] : ''), comp.kind === 'hadad' && h('span', { class: 'chip-line' }, h('bdi', { dir: 'ltr' }, chipText(r)), !fixed && !r.again && now !== 'ع' && may('swap') && stage === 'main' && d && h('button', { type: 'button', class: 'btn ghost small', 'aria-label': `تبديل شريحة ${r.n}`, onclick: () => chooseBird(k, async z => { const y = scrollY; if (z.chip) { const was = chipText(r); if (!await newChip(k, z.chip)) return; render(); scrollTo(0, y); return toast(`انحفظت الشريحة ${z.chip} بدل ${was}`); } trade(k, z, TRADE); render(); scrollTo(0, y); toast(`دخل الطير ${chipText(map.get(z))} مكان ${chipText(r)}`); }) }, 'تبديل'), !fixed && now !== 'ع' && old && may('swap') && h('button', { type: 'button', class: 'btn ghost small', onclick: () => { const y = scrollY; trade(k, old, UNTRADE); render(); scrollTo(0, y); toast('رجعت الشريحة السابقة'); } }, 'تراجع')), r.swap && h('span', { class: 'swapped' }, 'شريحة جديدة بدل ', h('bdi', { dir: 'ltr' }, r.swap.was || 'بدون شريحة'), !fixed && may('swap') && h('button', { type: 'button', class: 'btn ghost small', onclick: async () => { const y = scrollY; await oldChip(comp, k); render(); scrollTo(0, y); toast('رجعت الشريحة السابقة'); } }, 'تراجع عن الشريحة')), m.q ? h('span', { class: 'mark-state' }, 'بانتظار اعتماد admin') : waits() && now && h('span', { class: 'mark-state ok' }, 'معتمدة')), h('div', { class: 'set' }, input || '', place || '', h('div', { class: 'state', role: 'group', 'aria-label': `حالة ${r.n}` }, tap('ح', 'حضر'), !final && !rule.timed && tap('ت', 'متأهل'), comp.kind === 'hadad' && !final && G > 1 && tap('ع', 'يعاد'), tap('غ', 'غائب'), tap('م', 'مستبعد')), again || ''));
       li.classList.toggle('repeat', !!r.again);
     };
     draw(); return li;
@@ -1140,13 +1161,14 @@ function resultsTab() {
   const move = n => { ui.group[slot()] = n; render(); view.querySelector('.entry')?.scrollIntoView({ block: 'start' }); };
   if (!d) out.push(h('p', { class: 'note' }, 'هذه المرحلة ما لها قرعة بعد، والأسماء بترتيب التسجيل. الأفضل تعمل القرعة قبل النتائج.'));
   else if (!d.approved) out.push(h('p', { class: 'note' }, 'القرعة غير معتمدة. لو عدتها بعد إدخال النتائج، النتائج تبقى مع الطيور لكن المجموعات تتغير.'));
-  out.push(h('section', { class: 'card entry' }, day && h('div', { class: 'row between' }, h('b', {}, `مجموعات ${short(day)}`), button('كل اليوم', () => { visit('enter'); ui.enter = day; render(); }, 'btn ghost small')), mates.length > 1 && strip, h('p', { class: 'when' }, dayOf(comp, stage, at + 1) ? groupDate(at + 1) : 'بدون موعد في الجدول', ' ', button('تغيير الموعد', () => reschedule(comp, stage, [at + 1]), 'btn ghost small')), G > 1 && h('div', { class: 'row between pager' }, h('button', { type: 'button', class: 'btn ghost', disabled: !at, onclick: () => move(at - 1) }, 'السابقة'), h('select', { 'aria-label': 'المجموعة', onchange: e => move(+e.target.value) }, groups.map((_, i) => h('option', { value: i, selected: i === at }, `${label} ${i + 1}`))), h('button', { type: 'button', class: 'btn ghost', disabled: at === G - 1, onclick: () => move(at + 1) }, 'التالية')), G > 1 && here,
-      shut && h('p', { class: 'note' }, 'النتيجة معتمدة ومقفلة. اضغط «فتح للتعديل» لو تحتاج تصحيح.'), h('div', { class: 'row fix' }, redo, putBack, ...deleteButtons(comp)), undo && h('p', { class: 'note' }, `انمسحت ${word} ${when(undo.at)}، وتقدر ترجعها.`), g.length > 8 && h('div', { class: 'sift' }, seek, h('label', { class: 'check' }, only, 'الباقي فقط')), lines, none1,
+  out.push(h('section', { class: 'card entry' }, day && h('div', { class: 'row between' }, h('b', {}, `مجموعات ${short(day)}`), button('كل اليوم', () => { visit(easy() ? 'home' : 'enter'); ui.enter = day; render(); }, 'btn ghost small')), mates.length > 1 && strip, h('p', { class: 'when' }, dayOf(comp, stage, at + 1) ? groupDate(at + 1) : 'بدون موعد في الجدول', ' ', button('تغيير الموعد', () => reschedule(comp, stage, [at + 1]), 'btn ghost small')), G > 1 && h('div', { class: 'row between pager' }, h('button', { type: 'button', class: 'btn ghost', disabled: !at, onclick: () => move(at - 1) }, 'السابقة'), h('select', { 'aria-label': 'المجموعة', onchange: e => move(+e.target.value) }, groups.map((_, i) => h('option', { value: i, selected: i === at }, `${label} ${i + 1}`))), h('button', { type: 'button', class: 'btn ghost', disabled: at === G - 1, onclick: () => move(at + 1) }, 'التالية')), G > 1 && here,
+      shut && h('p', { class: 'note' }, waits() ? 'النتيجة معتمدة ومقفلة. لو فيها خطأ كلم admin.' : 'النتيجة معتمدة ومقفلة. اضغط «فتح للتعديل» لو تحتاج تصحيح.'), ...waitNote({ c: comp, s: stage, n: at + 1, keys: g }, waiting, back), h('div', { class: 'row fix' }, redo, putBack, ...deleteButtons(comp)), undo && h('p', { class: 'note' }, `انمسحت ${word} ${when(undo.at)}، وتقدر ترجعها.`), g.length > 8 && h('div', { class: 'sift' }, seek, h('label', { class: 'check' }, only, 'الباقي فقط')), lines, none1,
       h('div', { class: 'row' }, !shut && button('الباقي حضر', () => { for (const k of g) { const m = marksOf()[k] || {}; if (!m.s && !m.t && !m.w) put(k, { s: 'ح' }); } render(); }, 'btn ghost'),
-        shut ? button('فتح للتعديل', () => { save(s => { s.results[slot()].done = false; }); render(); }, 'btn ghost') : button('اعتماد النتيجة', async () => { const M = marksOf(), t = tally(groups.flat(), M), lost = groups.flat().filter(k => M[k]?.s === 'ع' && !M[k].to).length; if (lost) return toast(`باقي ${birdsText(lost)} «يعاد» بدون مجموعة، اختر المجموعة أولًا`, true); if (await ask({ title: 'اعتماد النتيجة', body: t.blank ? `باقي ${birdsText(t.blank)} بدون تسجيل. تعتمد النتيجة بدونهم؟` : 'تنقفل النتيجة ولا تتغير إلا لو فتحتها للتعديل.', yes: 'اعتماد' })) { save(s => { (s.results[slot()] ||= { marks: {} }).done = true; }); render(); toast('اعتمدت النتيجة'); } }, 'btn gold'), follow, button('مشاركة النتيجة نصًا', () => shareText(asText()), 'btn ghost')),
+        waits() ? '' : shut ? button('فتح للتعديل', () => { save(s => { s.results[slot()].done = false; }); render(); }, 'btn ghost') : button('اعتماد النتيجة', async () => { const M = marksOf(), t = tally(groups.flat(), M), lost = groups.flat().filter(k => M[k]?.s === 'ع' && !M[k].to).length; if (lost) return toast(`باقي ${birdsText(lost)} «يعاد» بدون مجموعة، اختر المجموعة أولًا`, true); if (await ask({ title: 'اعتماد النتيجة', body: t.blank ? `باقي ${birdsText(t.blank)} بدون تسجيل. تعتمد النتيجة بدونهم؟` : 'تنقفل النتيجة ولا تتغير إلا لو فتحتها للتعديل.', yes: 'اعتماد' })) { save(s => { const R = s.results[slot()] ||= { marks: {} }; for (const m of Object.values(R.marks)) delete m.q; delete R.back; R.done = true; }); render(); toast('اعتمدت النتيجة'); } }, 'btn gold'), follow, button('مشاركة النتيجة نصًا', () => shareText(asText()), 'btn ghost share')),
       G > 1 && h('div', { class: 'row between' }, h('b', {}, `كل مجموعات ${nice(comp)}`), done1), G > 1 && map1,
       rule.timed && !final && h('details', {}, h('summary', {}, 'تغيير الإعدادات'), h('div', { class: 'fields' }, h('label', {}, 'عدد المتأهلين إلى النهائي', h('input', { type: 'number', min: 1, max: 30, value: passCount(), inputMode: 'numeric', onchange: e => setSetting('through', Math.max(1, Math.min(30, Math.round(+e.target.value) || 10))) }), h('small', {}, 'الأسرع توقيتًا'))))), h('section', { class: 'card' }, h('h2', {}, G > 1 ? 'ملخص المسابقة' : 'الملخص'), total, outcome));
   const kinds = final ? ['win', 'full'] : G > 1 ? ['main', 'groups', 'full'] : ['main', 'full'], type = kinds.includes(ui.report) ? ui.report : kinds[0], x = resultTable(type), box = h('section', { class: 'card' }, h('h2', {}, 'طباعة النتائج'), pick('نوع التقرير', kinds.map(k => [k, REPORTS[k]]), type, v => { ui.report = v; render(); view.querySelector('.reports').scrollIntoView({ block: 'start' }); }));
+  const held1 = Object.values(marksOf()).filter(m => m.q).length; if (held1) box.append(h('p', { class: 'note' }, `${marksText(held1)} بانتظار اعتماد admin، وما تدخل في التقارير قبل الاعتماد.`));
   box.classList.add('reports');
   // The report is worked out when it is opened or printed, so that it always holds the last entries.
   const make = () => { const y = resultTable(type), groups = [resultGroup(y)], opts = { ...options(), noun: '', cols: y.cols }; return { groups, opts, pages: sheetPages(comp.kind, 'names', groups, opts), name: `${y.title} ${YEAR}` }; };
@@ -1158,12 +1180,13 @@ function resultsTab() {
   return out;
 }
 // هدد التحدي: a participant may run any of their own birds that is ready. The two birds trade places in the draw, so none runs twice and the
-// total stays; a result already entered stays with the turn. The draw keeps its approval, and the trade goes to the movements.
+// total stays; a result already entered stays with the turn: a bird that was absent in its own turn is still free for another one, and the one it replaces takes that past turn. The draw keeps its approval, and the trade goes to the movements.
 function trade(k, other, why) {
+  if (!may('swap')) return toast(NOTMINE, true);
   const d = drawOf(), was = [k, other].map(z => placeIn(d.groups, z)), swap = z => z === k ? other : z === other ? k : z;
   save(s => {
     s.draws[slot()] = { ...structuredClone(d), groups: d.groups.map(g => g.map(swap)), edited: new Date().toISOString() };
-    const M = s.results[slot()]?.marks; if (M?.[k]) { M[other] = M[k]; delete M[k]; s.results[slot()].at = new Date().toISOString(); }
+    const M = s.results[slot()]?.marks; if (M?.[k] || M?.[other]) { const [a, b] = [M[k], M[other]]; delete M[k]; delete M[other]; if (a) M[other] = a; if (b) M[k] = b; s.results[slot()].at = new Date().toISOString(); }
     // A cleared result stays with the turn too, so it can still be put back after the trade.
     const swapKey = z => [swap(birdOf(z)), ...z.split('@').slice(1)].join('@');
     for (const u of Object.values(s.results[slot()]?.undo || {})) if (u.group.some(z => z === k || z === other)) { u.group = u.group.map(swap); u.marks = Object.fromEntries(Object.entries(u.marks).map(([z, m]) => [swapKey(z), m])); }
@@ -1177,24 +1200,90 @@ function tradedWith(k) {
   const mine = (saved.shifts || []).filter(x => x.slot === slot() && (x.why === TRADE || x.why === UNTRADE)), last = z => mine.findLast(x => x.k === z), a = last(k), G = drawOf()?.groups;
   if (a?.why !== TRADE) return null;
   const b = mine.find(x => x.at === a.at && x.k !== k && x.from[0] === a.to[0] && x.from[1] === a.to[1]), here = placeIn(G, k); if (!b || last(b.k) !== b) return null;
-  const there = placeIn(G, b.k); return here && there && here[0] === a.to[0] && here[1] === a.to[1] && there[0] === a.from[0] && there[1] === a.from[1] && !marksOf()[b.k] ? b.k : null;
+  const there = placeIn(G, b.k); return here && there && here[0] === a.to[0] && here[1] === a.to[1] && there[0] === a.from[0] && there[1] === a.from[1] && !tookPart(marksOf()[b.k]) ? b.k : null;
 }
 // A bird with any result but absent has taken part. It is not offered again. Where the participant registered one chip twice, the other entry stays until it has a result too.
 const tookPart = m => !!m && m.s !== 'غ';
 function chooseBird(k, done) {
   const map = byKey.get(comp.name), r = map.get(k), label = drawOf().label, M = marksOf(), groups = drawOf().groups;
   const others = otherBirds(k), over = z => tookPart(M[z]), gone = others.filter(over).map(z => chipText(map.get(z)));
-  const list = others.filter(z => !over(z)).map(z => { const [g, n] = placeIn(groups, z), m = M[z], day = dayOf(comp, stage, g); return { z, r: map.get(z), done: m && (STATUS[m.s] || 'له نتيجة'), where: `${label} ${g}، الترتيب ${n}${day ? ` · ${dateText(day).replace(/ \d{4}$/, '')}` : ''}` }; }).sort((a, b) => !!a.done - !!b.done);
+  const list = others.filter(z => !over(z)).map(z => { const [g, n] = placeIn(groups, z), m = M[z], day = dayOf(comp, stage, g); return { z, r: map.get(z), away: !!m, where: `${label} ${g}، الترتيب ${n}${day ? ` · ${dateText(day).replace(/ \d{4}$/, '')}` : ''}` }; });
   const cards = h('div', { class: 'cards' }), look = q => { const w = fold(q).trim(), hits = list.filter(x => !w || fold(`${x.r.c} ${x.r.no} ${x.where}`).includes(w));
-    cards.replaceChildren(...hits.map(x => h('button', { type: 'button', class: 'record bird-pick', disabled: !!x.done, onclick: () => { d.close(); done(x.z); } }, h('b', {}, h('bdi', { dir: 'ltr' }, chipText(x.r))), h('span', {}, x.where), h('small', {}, `${x.r.b} · طلب ${x.r.no}${x.done ? ` · ${x.done}، له نتيجة مسجلة` : ''}`))), hits.length ? '' : h('p', { class: 'muted center' }, w && gone.some(x => fold(x).includes(w)) ? 'هذي الشريحة شاركت، وما تنفع للتبديل' : list.length ? 'ما في شريحة بهذا الرقم لنفس المشارك' : 'ما بقت شرائح لهذا المشارك، كلها شاركت')); };
+    cards.replaceChildren(...hits.map(x => h('button', { type: 'button', class: 'record bird-pick', onclick: () => { d.close(); done(x.z); } }, h('b', {}, h('bdi', { dir: 'ltr' }, chipText(x.r))), h('span', {}, x.where), h('small', {}, `${x.r.b} · طلب ${x.r.no}${x.away ? ' · غاب في دوره، ويقدر يشارك' : ''}`))), hits.length ? '' : fresh1(w) || h('p', { class: 'muted center' }, w && gone.some(x => fold(x).includes(w)) ? 'هذي الشريحة شاركت، وما تنفع للتبديل' : list.length ? 'ما في شريحة بهذا الرقم لنفس المشارك' : 'ما بقت شرائح لهذا المشارك، كلها شاركت')); };
+  // A chip that is none of his registered birds: the one he brought today.
+  const fresh1 = w => { const v = chipOf1(w); return v && !gone.some(x => x.includes(v)) && v !== chipText(r) ? h('div', { class: 'fresh-chip' }, h('p', { class: 'note' }, 'الشريحة ', h('bdi', { dir: 'ltr' }, v), ' مش من طيوره المسجلة. لو هو الطير اللي معاه اليوم، تنحط مكان شريحته هنا في نفس المجموعة والترتيب.'), h('button', { type: 'button', class: 'btn', onclick: () => { d.close(); done({ chip: v }); } }, 'اعتماد هذه الشريحة بدل الحالية')) : ''; };
   const input = h('input', { type: 'search', inputMode: 'numeric', placeholder: 'رقم الشريحة أو آخر أرقامها', 'aria-label': 'بحث في طيور المشارك', oninput: e => look(e.target.value) });
-  const d = h('dialog', { class: 'ask finder swap-box' }, h('div', {}, h('h2', {}, r.n), h('p', { class: 'muted' }, 'الشريحة الحالية ', h('bdi', { dir: 'ltr' }, chipText(r)), '. الطير اللي تختاره يشارك هنا، والحالي ياخذ مكانه في القرعة.'), h('div', { class: 'row' }, input, h('button', { type: 'button', class: 'btn ghost', onclick: () => d.close() }, 'إغلاق'))), cards);
+  const d = h('dialog', { class: 'ask finder swap-box' }, h('div', {}, h('h2', {}, r.n), h('p', { class: 'muted' }, 'الشريحة الحالية ', h('bdi', { dir: 'ltr' }, chipText(r)), '. الطير اللي تختاره يشارك هنا، والحالي ياخذ مكانه في القرعة. لو جاب طير غير مسجل، اكتب رقم شريحته كامل.'), h('div', { class: 'row' }, input, h('button', { type: 'button', class: 'btn ghost', onclick: () => d.close() }, 'إغلاق'))), cards);
   d.addEventListener('close', () => d.remove()); document.body.append(d); look(''); d.showModal(); if (!handheld) input.focus();
+}
+// The whole number of a chip, as typed or read by the scanner.
+const chipOf1 = w => { const v = digits(w).replace(/\s/g, '').toUpperCase(); return /^[\dA-Z]{8,20}$/.test(v) && /\d{6}/.test(v) ? v : ''; };
+// A bird that was never registered takes the turn: the same participant, group and number, and another chip. What it stood for is kept beside it. Nothing of anybody else changes, so a chip that stands elsewhere is said before it is kept.
+async function newChip(k, v, c = comp) {
+  const r = byKey.get(c.name).get(k), P = crowdOf(c), G = drawOf(c, 'main')?.groups, now = chipText(r), twins = DATA.comps.flatMap(x => x.rows.map(y => [x, y])).filter(([x, y]) => (x !== c || y.k !== k) && chips(y).some(z => z.toUpperCase() === v));
+  const at = G && placeIn(G, k), say = twins.map(([x, y]) => { const p = x === c && G && placeIn(G, y.k); return `${x === c && P.of.get(y.k) === P.of.get(k) ? 'مسجلة لنفس المشارك' : `مسجلة باسم ${shownName(y)}`} في ${nice(x)}${p ? `، المجموعة ${p[0]} الترتيب ${p[1]}` : ''}.`; }), other = chips(r)[0];
+  if (!await ask({ title: twins.length ? 'الشريحة مسجلة من قبل' : 'شريحة جديدة', body: [`${shownName(r)}${at ? `، المجموعة ${at[0]} الترتيب ${at[1]}` : ''}.`, `من ${now} إلى ${v}.`, ...say, other && /^\d+$/.test(other) && other.length !== v.length && `عدد أرقامها ${v.length}، والشريحة الحالية ${other.length}. راجع الرقم.`, waits() && 'التبديل يشتغل على طول ويظهر عند admin للمراجعة.'].filter(Boolean), yes: 'اعتماد الشريحة', danger: twins.length > 0 })) return false;
+  const old = sealed.swaps[`${c.name}|${k}`]; await keepChip(c, k, { c: v, was: r.swap ? r.swap.was : r.v[c.cols.indexOf('رقم الشريحة')] || '', ...(twins.length ? { twin: say.join(' ') } : {}), ...(old ? { hist: [...old.hist || [], { c: old.c, at: old.at, by: old.by }] } : {}) }, now, v); return true;
+}
+const oldChip = (c, k) => { const z = sealed.swaps[`${c.name}|${k}`]; return keepChip(c, k, { ...z, off: true }, z.c, z.was); };
+async function keepChip(c, k, x, from, to) {
+  if (!may('swap')) return toast(NOTMINE, true); const at = new Date().toISOString(), { q, ...z } = x, p = placeIn(drawOf(c, 'main')?.groups || [], k);
+  await saveSealed(s => { s.swaps = { ...s.swaps, [`${c.name}|${k}`]: { ...z, at, by: me.name, ...(waits() && !z.off ? { q: 1 } : {}) } }; });
+  if (me.staff) save(s => { (s.acts ||= []).push({ at, by: me.name, slot: c.name, g: p?.[0], k, col: 'شريحة', from, to }); });
+}
+// ---------- what waits for admin: the results and the birds changed by an account whose work is reviewed
+const waitingGroups = () => [...everyGroup()].map(x => ({ ...x, M: marksOf(x.c, x.s), back: saved.results[slot(x.c, x.s)]?.back?.[x.n] })).map(x => ({ ...x, wait: x.keys.filter(k => x.M[k]?.q) })).filter(x => x.wait.length);
+const changedBirds = () => {
+  const S = saved.shifts || [], out = [];
+  S.forEach((x, i) => {
+    if (!x.q || x.why !== TRADE || sealed.seen[`${x.slot}|${x.at}`]) return; const y = S.slice(i + 1).find(z => z.slot === x.slot && z.by === x.by && z.why === TRADE && String(z.to) === String(x.from) && Math.abs(new Date(z.at) - new Date(x.at)) < 50); if (!y) return;
+    if (S.some(z => z.at > y.at && z.slot === x.slot && z.why === UNTRADE && (z.k === x.k || z.k === y.k))) return;
+    const c = DATA.comps.find(z => z.name === x.slot.split('|')[0]), map = c && byKey.get(c.name); if (map?.has(x.k) && map.has(y.k)) out.push({ at: x.at, by: x.by, c, k: x.k, other: y.k, id: `${x.slot}|${x.at}`, r: map.get(x.k), from: chipText(map.get(y.k)), to: chipText(map.get(x.k)), place: x.to, gone: y.to });
+  });
+  for (const [id, z] of Object.entries(sealed.swaps)) { if (!z.q || z.off) continue; const [name, k] = id.split('|'), c = DATA.comps.find(x => x.name === name), r = c && byKey.get(name).get(k); if (r) out.push({ at: z.at, by: z.by, c, k, r, from: z.was || 'بدون شريحة', to: z.c, place: placeIn(drawOf(c, 'main')?.groups || [], k), fresh: true, twin: z.twin, swap: id }); }
+  return out.sort((a, b) => a.at < b.at ? 1 : -1);
+};
+const lookNews = () => (saved.acts || []).filter(x => x.col === 'معاينة').map(x => { const c = DATA.comps.find(z => z.name === x.slot), r = c && byKey.get(c.name).get(x.k); return { ...x, r, id: `look|${x.at}|${x.k}`, place: r && placeIn(drawOf(c, 'main')?.groups || [], x.k) }; }).filter(x => x.r && !sealed.seen[x.id]).sort((a, b) => a.at < b.at ? 1 : -1);
+const inGroup = (x, fn) => save(s => { const r = s.results[slot(x.c, x.s)]; if (!r) return; fn(r); r.at = new Date().toISOString(); });
+// Only the results that were on the screen are approved: one that changed in the meantime goes on waiting.
+function approveGroup(x) {
+  const lost = x.wait.filter(k => x.M[k].s === 'ع' && !x.M[k].to).length; if (lost) return toast(`باقي ${birdsText(lost)} «يعاد» بدون مجموعة، اختر المجموعة أولًا`, true);
+  inGroup(x, r => { for (const k of x.wait) if (same(r.marks[k], x.M[k])) { r.marks[k] = { ...r.marks[k] }; delete r.marks[k].q; } if (r.back) { r.back = { ...r.back }; delete r.back[x.n]; } }); render(); toast(`اعتمدت نتائج ${x.name}`);
+}
+function sendBack(x) {
+  const why = h('textarea', { rows: 3, required: true, maxLength: 300, 'aria-label': 'المطلوب تصحيحه', placeholder: 'مثال: راجع رقم 7، الحضور مش مطابق للكشف' });
+  const d = h('dialog', { class: 'ask' }, h('form', { onsubmit: e => { e.preventDefault(); const t = why.value.trim(); if (!t) return; d.close(); inGroup(x, r => { r.back = { ...r.back, [x.n]: { why: t, at: new Date().toISOString(), by: me.name } }; }); render(); toast('رجعت للتصحيح'); } }, h('h2', {}, `إرجاع ${x.name}`), h('p', { class: 'muted' }, 'النتائج تبقى كما هي وما تنحذف، وملاحظتك تظهر فوق المجموعة عند اللي سجلها.'), why, h('div', { class: 'row end' }, h('button', { type: 'submit', class: 'btn' }, 'إرجاع للتصحيح'), h('button', { type: 'button', class: 'btn ghost', onclick: () => d.close() }, 'إلغاء'))));
+  d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal(); why.focus();
+}
+function waitNote(x, wait, back) {
+  const g = { ...x, M: marksOf(x.c, x.s), wait, back, name: `${label1(x)}` }, n = wait.length;
+  if (me.view || !n && !back && !waits() || saved.results[slot(x.c, x.s)]?.done) return []; if (me.staff && !waits()) return n ? [h('p', { class: 'note' }, `${marksText(n)} بانتظار اعتماد admin.`)] : [];
+  if (!me.staff) return n ? [h('div', { class: 'note wait-bar' }, h('p', {}, `${marksText(n)} بانتظار اعتمادك.`, back && ` رجعت للتصحيح: ${back.why}`), h('div', { class: 'row' }, button('اعتماد نتائج المجموعة', () => approveGroup(g), 'btn gold small'), !back && button('إرجاع للتصحيح', () => sendBack(g), 'btn ghost small')))] : [];
+  return [back ? h('div', { class: 'note bad', role: 'status' }, h('p', {}, `رجعها admin للتصحيح: ${back.why}`), button('صححتها، إرسال للمراجعة', () => { inGroup(g, r => { r.back = { ...r.back }; delete r.back[x.n]; }); render(); toast('وصلت لـ admin للمراجعة'); }, 'btn small')) : h('p', { class: 'note' }, 'اللي تسجله يوصل لـ admin على طول، ويصير رسمي بعد ما يعتمده.')];
+}
+const label1 = x => `${stageWord(x.s)}${nice(x.c)} المجموعة ${x.n}`;
+const marked1 = m => [m.s ? STATUS[m.s] + (m.s === 'ع' ? m.to ? ` في المجموعة ${m.to}` : '، بدون مجموعة' : '') : 'حضر', m.t, m.w ? `المركز ${['', 'الأول', 'الثاني', 'الثالث'][m.w]}` : ''].filter(Boolean).join('، ');
+function approvePage() {
+  const all = waitingGroups(), list = all.filter(x => !x.back), sent = all.filter(x => x.back), birds = changedBirds(), news = lookNews(), n = list.reduce((a, x) => a + x.wait.length, 0), see = x => openGroup({ c: x.c, s: x.s, ns: [x.n] });
+  const card = x => { const map = byKey.get(x.c.name), nums = numbers(x.c, orderOf(x.c, x.s)[x.n - 1]), g = orderOf(x.c, x.s)[x.n - 1], t = tally(x.wait, x.M), left = x.keys.filter(k => !x.M[k]).length, last = x.wait.map(k => x.M[k].q).sort((a, b) => a.at < b.at ? 1 : -1)[0];
+    return h('section', { class: 'card approve' }, h('div', { class: 'row between' }, h('h2', {}, x.name), h('small', {}, `${last.by} · ${when(last.at)}`)), x.back && h('p', { class: 'note bad' }, `رجعت للتصحيح: ${x.back.why}`),
+      h('p', { class: 'muted' }, [`${marksText(x.wait.length)} للمراجعة`, `حضور ${t.here}`, `غياب ${t.away}`, t.again && `يعاد ${t.again}`, t.out && `مستبعد ${t.out}`, left && `باقي ${left} ما تسجلوا`].filter(Boolean).join(' · ')),
+      h('details', { open: list.length + sent.length < 4 }, h('summary', {}, 'النتائج المسجلة'), h('ol', { class: 'look-over' }, x.wait.map(k => { const r = map.get(k), m = x.M[k]; return h('li', { 'data-s': m.s || 'ح' }, h('i', {}, nums[g.indexOf(k)]), h('span', {}, h('b', {}, r.n), h('bdi', { dir: 'ltr' }, x.c.kind === 'hadad' ? chipText(r) : r.r || chipText(r))), h('em', {}, marked1(m))); }))),
+      h('div', { class: 'row' }, button('اعتماد', () => approveGroup(x), 'btn gold'), button('تعديل', () => see(x), 'btn ghost'), !x.back && button('إرجاع للتصحيح', () => sendBack(x), 'btn ghost'))); };
+  const bird = x => h('li', {}, h('div', { class: 'row between' }, h('b', {}, x.r.n), h('small', {}, `${x.by} · ${when(x.at)}`)), h('p', { class: 'chip-move' }, h('bdi', { dir: 'ltr' }, x.from), h('span', {}, 'صار'), h('bdi', { dir: 'ltr' }, x.to)), h('p', { class: 'muted' }, [nice(x.c), x.place && `المجموعة ${x.place[0]} الترتيب ${x.place[1]}`, x.fresh ? 'شريحة غير مسجلة من قبل' : x.gone && `الطير السابق أخذ مكانه في المجموعة ${x.gone[0]} الترتيب ${x.gone[1]}`].filter(Boolean).join(' · ')), x.twin && h('p', { class: 'note bad' }, `انتبه: ${x.twin}`),
+    h('div', { class: 'row' }, button('موافق', async () => { const at = new Date().toISOString(); await saveSealed(s => { if (x.swap) { const { q, ...z } = s.swaps[x.swap]; s.swaps = { ...s.swaps, [x.swap]: { ...z, at, ok: at } }; } else s.seen = { ...s.seen, [x.id]: { at } }; }); render(); toast('تمت المراجعة'); }, 'btn gold small'),
+      button('إرجاع الشريحة السابقة', async () => {
+        if (!await ask({ title: 'إرجاع الشريحة السابقة', body: [`${x.r.n}: ترجع ${x.from} بدل ${x.to}.`], yes: 'إرجاع' })) return;
+        if (x.swap) await oldChip(x.c, x.k); else { const ok = during(x.c, 'main', () => { const o = tradedWith(x.k); if (!o) return false; trade(x.k, o, UNTRADE); return true; }); if (!ok) return toast('الطيرين تحركوا أو تسجلت لهم نتيجة بعد التبديل. راجع المجموعة بنفسك.', true); } render(); toast('رجعت الشريحة السابقة'); }, 'btn ghost small')));
+  return [h('div', { class: 'head' }, h('h1', {}, 'اعتماد النتائج')), !n && !birds.length && !sent.length && !news.length && h('section', { class: 'card empty' }, h('p', {}, 'ما في شيء بانتظار اعتمادك.')),
+    news.length > 0 && h('section', { class: 'card' }, h('h2', {}, `إشعارات المعاينة (${news.length})`), h('ul', { class: 'log birds-changed look-news' }, news.map(x => h('li', {}, h('div', { class: 'row between' }, h('b', {}, x.r.n), h('small', {}, `${x.by} · ${when(x.at)}`)), h('p', { class: `verdict${x.to === 'اعتماد' ? ' ok' : ''}` }, x.to === 'اعتماد' ? 'اعتمد المعاينة' : x.to.replace('رفض:', 'رفض المعاينة:')), h('p', { class: 'muted' }, h('bdi', { dir: 'ltr' }, chipText(x.r)), x.place && ` · المجموعة ${x.place[0]} الترتيب ${x.place[1]}`)))), h('div', { class: 'row' }, button('تمام، شفتها', async () => { const at = new Date().toISOString(); await saveSealed(s => { s.seen = { ...s.seen, ...Object.fromEntries(news.map(x => [x.id, { at }])) }; }); render(); }, 'btn small'), button('فتح المعاينة', () => visit('look'), 'btn ghost small'))),
+    birds.length > 0 && h('section', { class: 'card' }, h('h2', {}, `شرائح تبدلت (${birds.length})`), h('ul', { class: 'log birds-changed' }, birds.map(bird))),
+    list.length > 1 && h('div', { class: 'row' }, button(`اعتماد الكل (${n})`, async () => { if (!await ask({ title: 'اعتماد كل النتائج', body: [`${marksText(n)} في ${groupsText(list.length)}.`], yes: 'اعتماد الكل' })) return; for (const x of list) approveGroup(x); }, 'btn gold')), ...list.map(card), sent.length > 0 && h('h2', {}, 'رجعت للتصحيح'), ...sent.map(card)];
 }
 // Winners of every competition whose final has a result, one after the other on the same pages.
 async function allWinners(send = pdf) {
   const was = [comp, stage], rows = [];
-  for (const c of DATA.comps) { comp = c; stage = stagesOf(c).at(-1); const w = winners(c.kind, orderOf(), marksOf()).keys; w.forEach((k, i) => { const r = k && byKey.get(c.name).get(k); if (r) rows.push([nice(c), ['الأول', 'الثاني', 'الثالث'][i], shownName(r), c.kind === 'saluki' ? r.b : r.r || chips(r).join('\n'), marksOf()[k]?.t || '']); }); }
+  for (const c of DATA.comps) { comp = c; stage = stagesOf(c).at(-1); const w = winners(c.kind, orderOf(), official()).keys; w.forEach((k, i) => { const r = k && byKey.get(c.name).get(k); if (r) rows.push([nice(c), ['الأول', 'الثاني', 'الثالث'][i], shownName(r), c.kind === 'saluki' ? r.b : r.r || chips(r).join('\n'), marksOf()[k]?.t || '']); }); }
   [comp, stage] = was;
   if (!rows.length) throw new Error('ما في فائزين مسجلين بعد');
   const o = { ...options(), cols: [['المسابقة', 30], ['المركز', 10], ['الاسم', 34, 'r'], ['الحجل / السلق', 20], ['التوقيت', 12]].map(([head, w, align], i) => ({ head, w, size: 11.5, align, ltr: i === 4, whole: i === 2, get: r => r[i] })) }, title = 'الفائزون في كل المسابقات';
@@ -1214,7 +1303,7 @@ function* everyGroup() {
 }
 // Every change in the groups: repeats, birds swapped by hand, late additions, removals and new draws.
 const placeIn = (groups, k, d = drawOf()) => { const g = groups.findIndex(x => x.includes(k)); return g < 0 ? null : [g + 1, numberOf((seated.get(groups[g]) || [d?.seats])[0], g + 1, groups[g].filter(x => !x.includes('@')).indexOf(k)), drawOf()?.label]; };
-function shift(s, why, k = '', from = null, to = null) { (s.shifts ||= []).push({ at: new Date().toISOString(), by: me.name, slot: slot(), why, k, from, to }); }
+function shift(s, why, k = '', from = null, to = null) { (s.shifts ||= []).push({ at: new Date().toISOString(), by: me.name, slot: slot(), why, k, from, to, ...(waits() ? { q: 1 } : {}) }); }
 // A repeat belongs to the day its group runs; every other change to the day it was made.
 const movedOn = x => x.day || workday(x.at);
 const struckHome = (x, first) => { const d = saved.draws[x.slot] || DATA.draws[x.slot]; return !!d && !laterShift(x) && x.keys.every(k => String((placeIn(d.groups, k, d) || []).slice(0, 2)) === String(first(k))); };
@@ -1270,17 +1359,28 @@ const shiftsPage = () => shiftsView(shiftRows(), { linked: joined(), changed: Ob
 const dayDigits = () => today().split('-').reverse().join('-');
 function lookLists() {
   const c = DATA.comps.find(x => x.kind === 'hadad'), at = c ? c.cols.indexOf('الملاحظات') : -1; if (at < 0) return { c, at, rows: [], done: [] };
-  const one = r => { const p = placeIn(drawOf(c, 'main')?.groups || [], r.k, drawOf(c, 'main')), day = p && dayOf(c, 'main', p[0]), x = personOf(c, r.v), more = visible(r, 'الملاحظات', r.v[at]); return { r, k: r.k, n: r.n, no: r.no, nat: x.nat, p: r.p, c: chips(r).join(' / '), when: more.match(/تمت المعاينة ([\d-]+)/)?.[1] || '', more: setLook(more, false), place: p ? [`المجموعة ${p[0]}، الترتيب ${p[1]}`, day && dateText(day), PERIOD[periodOf(c, 'main', p[0])]].filter(Boolean).join('، ') : '' }; };
+  const one = r => { const p = placeIn(drawOf(c, 'main')?.groups || [], r.k, drawOf(c, 'main')), day = p && dayOf(c, 'main', p[0]), x = personOf(c, r.v), more = visible(r, 'الملاحظات', r.v[at]); return { r, k: r.k, n: r.n, no: r.no, nat: x.nat, p: r.p, c: chips(r).join(' / '), when: more.match(/تمت المعاينة ([\d-]+)/)?.[1] || '', more: setTurned(setLook(more, false), ''), no1: turned(more), place: p ? [`المجموعة ${p[0]}، الترتيب ${p[1]}`, day && dateText(day), PERIOD[periodOf(c, 'main', p[0])]].filter(Boolean).join('، ') : '' }; };
   return { c, at, rows: c.rows.filter(r => needsLook(r.v[at])).map(one), done: c.rows.filter(r => wasLooked(r.v[at])).map(one) };
 }
+// The one who inspects sees the birds of one group: today's first, and whichever he picks.
+function lookGroups({ c, rows, done }) {
+  const d = drawOf(c, 'main'), groups = [...everyGroup()].filter(g => g.c === c && g.s === 'main'), days = [...new Set(groups.map(g => dayOf(c, 'main', g.n)).filter(Boolean))].sort(), now = workday(), day = days.includes(ui.lookDay) ? ui.lookDay : days.find(x => x >= now) || days.at(-1) || '';
+  const of = g => { const has = new Set(g.keys); return rows.filter(x => has.has(x.k)); }, mine = groups.filter(g => (dayOf(c, 'main', g.n) || '') === day), loose = rows.filter(x => !groups.some(g => g.keys.includes(x.k))), on = mine.find(g => g.n === ui.lookGroup) || mine.find(g => of(g).length) || mine[0], out = ui.lookGroup === 'none' && loose.length;
+  const set = (x, n) => { ui.lookDay = x; ui.lookGroup = n; const y = scrollY; render(); scrollTo(0, y); }, tab = (t, n, k, here) => h('button', { type: 'button', 'aria-pressed': String(!!here), onclick: () => set(day, k) }, h('b', {}, t), h('span', {}, n ? `${n} للمعاينة` : 'خلصت ✓'));
+  const has = new Set(on?.keys), pick = h('div', { class: 'look-pick' }, dayStrip(days, day, x => set(x, 0), x => groups.some(g => dayOf(c, 'main', g.n) === x && of(g).length) ? 'some' : ''), h('div', { class: 'look-groups', role: 'group', 'aria-label': 'المجموعات' }, mine.map(g => tab(`${d?.label || 'المجموعة'} ${g.n}`, of(g).length, g.n, !out && g === on)), loose.length > 0 && tab('بدون مجموعة', loose.length, 'none', out)));
+  return out ? { pick, rows: loose, done: [] } : { pick, rows: on ? of(on) : [], done: done.filter(x => has.has(x.k)) };
+}
 function lookPage() {
-  const { c, at, rows, done } = lookLists(), turn = async (x, need) => { const y = scrollY; await saveSealed(s => change(s, x.r, 'الملاحظات', at, setLook(x.r.v[at], need, dayDigits()), new Date().toISOString())); render(); scrollTo(0, y); };
-  return lookView(rows, done, { finish: async x => { if (await askDone(x)) { await turn(x, false); toast('تمت المعاينة'); } }, reopen: async x => { await turn(x, true); toast('رجع إلى قائمة المعاينة'); }, edit: x => editRecord(x.r, c), add: c && (() => addRecord(c)), link: !joined() && (() => visit('keep')) }, { date: dateText(today()), year: YEAR, exportsRow, preview });
+  const all = lookLists(), { c, at } = all, { rows, done, pick } = easy() && c ? lookGroups(all) : all, turn = async (x, need) => { const y = scrollY; await saveSealed(s => change(s, x.r, 'الملاحظات', at, setLook(x.r.v[at], need, dayDigits()), new Date().toISOString())); render(); scrollTo(0, y); };
+  // Each decision goes to admin as a notice of its own: the bird, what was decided, why, by whom and when.
+  const decide = async (x, text, to) => { const y = scrollY, now = new Date().toISOString(); await saveSealed(s => change(s, x.r, 'الملاحظات', at, text(x.r.v[at]), now)); save(s => { (s.acts ||= []).push({ at: now, by: me.name, slot: c.name, k: x.k, col: 'معاينة', from: '', to }); }); render(); scrollTo(0, y); };
+  const match = me.team && may('look') && { plain: easy(), match: true, read: scan, clean: chipOf1, same: (x, v) => chips(x.r).some(z => z.toUpperCase() === v), done: x => decide(x, t => setLook(t, false, dayDigits()), 'اعتماد'), refuse: (x, why, v) => decide(x, t => setTurned(t, why, v), `رفض: ${why}${v ? ` (المقروءة ${v})` : ''}`), put: may('swap') && may('results') && ((x, v) => newChip(x.k, v, c)) };
+  return lookView(rows, done, { ...match, pick, finish: async x => { if (await askDone(x)) { await turn(x, false); toast('تمت المعاينة'); } }, reopen: async x => { await turn(x, true); toast('رجع إلى قائمة المعاينة'); }, edit: x => editRecord(x.r, c), add: c && !easy() && (() => addRecord(c)), link: !joined() && (() => visit('keep')) }, { date: dateText(today()), year: YEAR, exportsRow, preview });
 }
 // The statistics, worked out again at every change.
 function statsPage() {
   const F = figures(DATA.comps, { title: nice, groups: c => drawOf(c, 'main') ? orderOf(c, 'main').map((g, i) => [g.length, dayOf(c, 'main', i + 1), periodOf(c, 'main', i + 1)]) : [] }), x = statsSheets(F, dateText(today()), YEAR), pages = sheetPages('tala', 'names', x.groups, x.o);
-  const results = DATA.comps.filter(c => drawOf(c, 'main')).map(c => { const m = marksOf(c, 'main'), t = tally(once(orderOf(c, 'main').flat(), m), m); return { c, t }; }).filter(r => r.t.all > r.t.blank);
+  const results = DATA.comps.filter(c => drawOf(c, 'main')).map(c => { const m = official(c, 'main'), t = tally(once(orderOf(c, 'main').flat(), m), m); return { c, t }; }).filter(r => r.t.all > r.t.blank);
   return [h('div', { class: 'head' }, h('h1', {}, 'إحصائيات المهرجان')), statsView(F, { note: `محدثة من بيانات الموقع، ${dateText(today())}`, results: results.map(({ c, t }) => [nice(c), t.all, t.all - t.blank, t.blank]),
     extra: h('section', {}, exportsRow('tala', 'names', x.groups, x.o, pages, x.name), h('details', {}, h('summary', {}, 'معاينة الكشف قبل الطباعة'), preview(pages)), !link && h('p', { class: 'hint', style: 'margin:12px 0 0' }, 'الأرقام تتغير مباشرة مع أي تعديل على هذا الجهاز. باقي الأجهزة تشوفه بعد ربط الأجهزة أو الإرسال من «الحفظ والمزامنة».')) })];
 }
@@ -1291,7 +1391,7 @@ const extras = day => (DATA.schedule?.events || []).filter(e => e[0] === day);
 const inFestival = day => !DATA.schedule?.first || inFest(day) ? day : day < DATA.schedule.first ? DATA.schedule.first : DATA.schedule.last;
 function dayRows(day) {
   return onDay(day).map(x => {
-    const marks = marksOf(x.c, x.s), t = tally(x.keys, marks), last = isFinal(x.c, x.s), mine = new Set(x.keys);
+    const marks = official(x.c, x.s), t = tally(x.keys, marks), last = isFinal(x.c, x.s), mine = new Set(x.keys);
     const list = last ? [] : passed(x.c, x.s).keys.filter(k => mine.has(k)), places = last ? winners(x.c.kind, [x.keys], marks).keys : [];
     return { ...x, t, list, places, went: list.length, won: places.filter(Boolean).length };
   });
@@ -1354,7 +1454,7 @@ function agenda() {
     for (let n = 1; n <= count; n++) { const day = dayOf(c, s, n), period = periodOf(c, s, n), last = runs.at(-1); if (last && last.day === day && last.period === period) last.ns.push(n); else runs.push({ day, period, ns: [n] }); }
     for (const r of runs) {
       const { ns, day, period } = r, was = ns.map(n => planned(c, s, n)), text = stageWord(s) + nice(c) + (count < 2 || ns.length === count ? '' : ns.length === 1 ? ` ${label} ${ns[0]}` : ` المجموعات ${ns[0]} إلى ${ns.at(-1)}`);
-      const marks = marksOf(c, s), t = tally(every.filter(g => g.c === c && g.s === s && ns.includes(g.n)).flatMap(g => g.keys), marks);
+      const marks = official(c, s), t = tally(every.filter(g => g.c === c && g.s === s && ns.includes(g.n)).flatMap(g => g.keys), marks);
       const x = { c, s, ns, day, period, text, was, moved: was.some(w => w[0] && (w[0] !== day || w[1] !== period)), done: t.all > 0 && !t.blank, some: t.all > t.blank };
       if (day) add(day, period, x); else none.push(x);
     }
@@ -1655,13 +1755,13 @@ function teamsPage() {
 }
 
 // ---------- every bird of one participant or team
-const personPage = () => personView(ui.person ||= {}, { comps: () => DATA.comps, rows: allRows, matches, stagesOf, orderOf, drawOf, marksOf, numbers, passCount, dayOf, periodOf, nice, dateText, today, workday, year: YEAR, done: (c, s) => !!saved.results[slot(c, s)]?.done, again: () => { const y = scrollY; render(); scrollTo(0, y); }, print, pdf, waButton, preview, download, lib, office, XLSX });
+const personPage = () => personView(ui.person ||= {}, { comps: () => DATA.comps, rows: allRows, matches, stagesOf, orderOf, drawOf, marksOf: official, numbers, passCount, dayOf, periodOf, nice, dateText, today, workday, year: YEAR, done: (c, s) => !!saved.results[slot(c, s)]?.done, again: () => { const y = scrollY; render(); scrollTo(0, y); }, print, pdf, waButton, preview, download, lib, office, XLSX });
 
 // ---------- what each staff account did
 const DEEDS = ['نتيجة جديدة', 'تعديل نتيجة', 'مسح نتيجة', 'تعديل بيانات', 'تبديل طير', 'نقل ملكية', 'مشارك جديد', 'مواعيد وإعدادات', 'اعتماد نتيجة', 'فريق جديد', 'تعديل فريق', 'نقل بين المجموعات'];
 function deeds() {
   const out = [], mine = x => x.by && x.by !== 'admin', compOf = id => DATA.comps.find(c => c.name === id.split('|')[0]), title = id => { const [, st] = id.split('|'), c = compOf(id); return c ? stageWord(st || 'main') + nice(c) : id; }, full = (c, k) => c?.full.find(r => r.k === birdOf(k)), chipOf = r => r ? chips(r).join(' / ') || r.r || '' : '';
-  for (const x of saved.acts || []) { const c = compOf(x.slot), r = x.k && full(c, x.k), kind = x.col === 'نتيجة' ? !x.from ? 0 : x.to ? 1 : 2 : x.col === 'اعتماد' ? 8 : 7;
+  for (const x of saved.acts || []) { if (x.col === 'معاينة') continue; const c = compOf(x.slot), r = x.k && full(c, x.k), kind = x.col === 'نتيجة' ? !x.from ? 0 : x.to ? 1 : 2 : x.col === 'اعتماد' ? 8 : x.col === 'شريحة' ? 4 : 7;
     out.push({ at: x.at, by: x.by, kind, who: r ? r.n : '', chip: chipOf(r), where: title(x.slot) + (x.g ? `، المجموعة ${x.g}` : ''), what: x.col === 'إعدادات' ? 'إعدادات المسابقة' : /^موعد/.test(x.col) ? 'الموعد' : '', from: x.from, to: x.to }); }
   const moved = new Set(sealed.moves.map(m => m.at + m.k));
   for (const x of sealed.log.filter(mine)) { if (moved.has(x.at + x.k)) continue; const c = DATA.comps.find(y => y.full.some(r => r.k === x.k)), r = full(c, x.k); if (r) out.push({ at: x.at, by: x.by, kind: 3, who: r.n, chip: chipOf(r), where: nice(c), what: x.col, from: inLog(r, x.col, x.from), to: inLog(r, x.col, x.to) }); }
@@ -1778,6 +1878,25 @@ function enterPage() {
       step(3, 'اطبع التقرير اليومي', h('div', { class: 'row' }, button('التقرير اليومي', () => { visit('day'); ui.day = day; render(); }, 'btn ghost small'))),
       step(4, 'أرسل ملفات بكرة لقناة الكأس', h('div', { class: 'row' }, button('ملفات قناة الكأس', () => { visit('kass'); ui.kass = inFestival(nextDay(day)); render(); }, 'btn ghost small'))))))];
 }
+// ---------- the two pages of an account that only records
+function easyPage() {
+  const day = ui.enter ||= focusDay(), list = onDay(day), now = workday(), days = [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).filter(Boolean).concat(day))].sort(), back = waitingGroups().filter(x => x.back), turn = d => { ui.enter = d; render(); }, old = overdue().filter(([d]) => d !== day);
+  const card = g => { const { t, left, state } = stateOf(g), M = marksOf(g.c, g.s), wait = g.keys.filter(k => M[k]?.q).length, ok = t.all - left - wait;
+    return h('button', { type: 'button', class: `ez-group ${state}`, onclick: () => openGroup({ c: g.c, s: g.s, ns: [g.n] }) }, h('b', { class: 'ez-n' }, g.n), h('span', { class: 'ez-say' }, h('strong', {}, `${stageWord(g.s)}المجموعة ${g.n}`), h('span', {}, [PERIOD[g.period], birdsText(t.all)].filter(Boolean).join(' · ')), h('span', { class: 'ez-state' }, !state ? 'ابدأ تسجيل النتائج' : [left ? `باقي ${left}` : 'خلصت', wait && `${wait} بانتظار الاعتماد`, ok && `${ok} معتمدة`].filter(Boolean).join(' · ')), h('span', { class: 'meter' }, h('i', { style: `width:${t.all ? (t.all - left) / t.all * 100 : 0}%` }))), h('i', { class: 'ez-go', 'aria-hidden': 'true' }, '‹')); };
+  return [h('div', { class: 'ez-head' }, h('small', {}, me.name), h('h1', {}, day === now ? 'مجموعات اليوم' : 'مجموعات اليوم المختار'), h('p', {}, dateText(day))), dayStrip(days, day, turn, d => { const l = onDay(d).map(stateOf); return !l.some(x => x.state) ? '' : l.every(x => x.state === 'full') ? 'full' : 'some'; }),
+    ...back.map(x => h('section', { class: 'note bad' }, h('p', {}, h('b', {}, `${x.name} رجعت للتصحيح: `), x.back.why), button('فتح المجموعة', () => openGroup({ c: x.c, s: x.s, ns: [x.n] }), 'btn small'))),
+    h('section', { class: 'ez-list' }, list.length ? list.map(card) : h('p', { class: 'card muted center' }, 'ما في مجموعات في هذا اليوم.')),
+    old.length > 0 && h('section', { class: 'note' }, h('p', {}, 'أيام سابقة باقي فيها نتائج:'), h('div', { class: 'row' }, old.map(([d, n]) => button(`${short(d)} (${groupsText(n)})`, () => turn(d), 'btn ghost small')))), sees('look') && (n => button(n ? `معاينة الطيور (${n})` : 'معاينة الطيور', () => visit('look'), 'btn big wide'))(lookLists().rows.filter(x => list.some(g => g.keys.includes(x.k))).length), sees('names') && button('كشوف أسماء الأيام الباقية', () => visit('names'), 'btn ghost big wide')];
+}
+// Who takes part on each day that is left, as the draw stands now. Only to be read.
+function namesPage() {
+  const now = workday(), days = [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).filter(d => d && d >= now))].sort(), day = days.includes(ui.namesDay) ? ui.namesDay : days[0], head = h('div', { class: 'head' }, h('h1', {}, 'كشوف الأسماء')); if (!day) return [head, h('section', { class: 'card empty' }, h('p', {}, 'ما بقت أيام في الجدول.'))];
+  const list = onDay(day).filter(g => drawOf(g.c, g.s)), none1 = h('p', { class: 'muted center', hidden: true }, 'ما في مشارك بهذا البحث في هذا اليوم');
+  const cards = list.map(g => { const map = byKey.get(g.c.name), nums = numbers(g.c, orderOf(g.c, g.s)[g.n - 1]), at = orderOf(g.c, g.s)[g.n - 1];
+    return h('section', { class: 'card ez-names' }, h('h2', {}, g.name, h('small', {}, [PERIOD[g.period], birdsText(g.keys.length)].filter(Boolean).join(' · '))), h('ol', {}, g.keys.map(k => { const r = map.get(k), id = g.c.kind === 'hadad' ? chipText(r) : r.r || r.b || chipText(r); return h('li', { 'data-find': fold(`${r.n} ${r.c} ${r.r || ''}`) }, h('i', {}, nums[at.indexOf(k)]), h('b', {}, shownName(r)), h('bdi', { dir: 'ltr' }, id)); }))); });
+  const seek = h('input', { type: 'search', placeholder: 'اسم أو شريحة', 'aria-label': 'بحث في كشوف اليوم', oninput: () => { const q = fold(seek.value.trim()); let n = 0; for (const c of cards) { let on = 0; for (const li of c.querySelectorAll('li')) { li.hidden = !!q && !li.dataset.find.includes(q); on += !li.hidden; } c.hidden = !on; n += on; } none1.hidden = n > 0; } });
+  return [head, dayStrip(days, day, d => { ui.namesDay = d; render(); }), h('section', { class: 'card' }, h('h2', {}, dateText(day)), seek), ...cards, none1, !cards.length && h('section', { class: 'card empty' }, h('p', {}, 'القرعة ما انعملت بعد.'))];
+}
 // The countdown to the opening, on Qatar's clock whatever the device is set to. The schedule gives the day and the evening session; the hour is 11:00, when the evening session gathers, unless it says another in `open`.
 const opening = () => Date.parse(`${DATA.schedule.first}T${DATA.schedule.open || '11:00'}:00+03:00`);
 const countdown = (zero, left) => {
@@ -1798,7 +1917,8 @@ function homePage() {
   const info = DATA.comps.map(c => { const d = drawOf(c, 'main'), m = marksOf(c, 'main'), t = tally(once(orderOf(c, 'main').flat(), m), m); return { c, d, t, done: t.all - t.blank, late: lateOf(c), warn: checks(c).filter(x => !x[0].startsWith('تنبيه')).length }; });
   const owners = new Set(all.map(([, r]) => r.n)).size, fees = new Set(all.filter(([, r]) => r.fee).map(([, r]) => r.k)).size;
   const wait = info.filter(x => x.d && !x.d.approved), late = info.filter(x => x.late), warn = info.reduce((n, x) => n + x.warn, 0);
-  const todo = [...overdue().map(([d, n]) => [`يوم ${short(d)}: نتائج ${groupsText(n)} لم تكتمل`, 'استكمال النتائج', () => { visit('enter'); ui.enter = d; render(); }]), ...(me.staff || me.view ? [] : late).map(x => [`${nice(x.c)}: ${plural(x.late, 'تغيير واحد ما دخل', 'تغييرين ما دخلوا', 'تغييرات ما دخلت', 'تغيير ما دخل')} القرعة`, 'تحديث القرعة', () => open(x.c, 'draw')]),
+  const toOk = me.staff || me.view ? [0, 0, 0] : [waitingGroups().filter(x => !x.back).reduce((n, x) => n + x.wait.length, 0), changedBirds().length, lookNews().length], returned = waits() ? waitingGroups().filter(x => x.back) : [];
+  const todo = [toOk[0] && [`${marksText(toOk[0])} بانتظار اعتمادك`, 'مراجعة واعتماد', () => visit('approve')], toOk[1] && [`${plural(toOk[1], 'شريحة واحدة تبدلت', 'شريحتان تبدلتا', 'شرائح تبدلت', 'شريحة تبدلت')}`, 'مراجعة', () => visit('approve')], toOk[2] && [`${plural(toOk[2], 'إشعار واحد', 'إشعاران', 'إشعارات', 'إشعار')} من معاينة الطيور`, 'عرض', () => visit('approve')], ...returned.map(x => [`${x.name}: رجعت للتصحيح`, 'فتح المجموعة', () => openGroup({ c: x.c, s: x.s, ns: [x.n] })]), ...overdue().map(([d, n]) => [`يوم ${short(d)}: نتائج ${groupsText(n)} لم تكتمل`, 'استكمال النتائج', () => { visit('enter'); ui.enter = d; render(); }]), ...(me.staff || me.view ? [] : late).map(x => [`${nice(x.c)}: ${plural(x.late, 'تغيير واحد ما دخل', 'تغييرين ما دخلوا', 'تغييرات ما دخلت', 'تغيير ما دخل')} القرعة`, 'تحديث القرعة', () => open(x.c, 'draw')]),
     wait.length && !me.staff && !me.view && [`${plural(wait.length, 'قرعة واحدة جاهزة', 'قرعتان جاهزتان', 'قرعات جاهزة', 'قرعة جاهزة')} للاعتماد`, 'راجع واعتمد', () => open(wait[0].c, 'draw')],
     warn && !me.view && [`${plural(warn, 'ملاحظة واحدة', 'ملاحظتان', 'ملاحظات', 'ملاحظة')} على الشرائح والحجول`, 'عرض الملاحظات', () => open(info.reduce((a, b) => b.warn > a.warn ? b : a).c, 'data')],
     crossed.length && [`${plural(crossed.length, 'تغيير واحد مختلف', 'تغييرين مختلفين', 'تغييرات مختلفة', 'تغيير مختلف')} بين جهازيك`, 'اختيار', () => visit('keep')], cloud.bad && [`المزامنة واقفة: ${cloud.bad}`, 'حل المشكلة', () => visit('keep')],
@@ -1859,7 +1979,7 @@ function backup() {
     const own = o => Object.entries(o || {}).filter(([k]) => names.has(k.split('|')[0])), count = [`${own(x.draws).length} قرعة`, `${own(x.results).length} نتيجة`, `${Object.keys(x.edits || {}).length} سجل معدل`].join('، ');
     if (!await ask({ title: 'استرجاع من ملف', body: `الملف فيه ${count}. يحل محل نفس القرعات والنتائج والتعديلات على هذا الجهاز، والباقي ما يتغير. القرعات القديمة تنحفظ في السجل.`, yes: 'استرجاع', danger: true })) return;
     save(s => { for (const [k, d] of own(x.draws)) { if (s.draws[k]) s.archive.unshift({ ...s.draws[k], slot: k, closed: new Date().toISOString() }); s.draws[k] = { groups: d.groups, label: d.label === 'الشوط' ? 'الشوط' : 'المجموعة', at: String(d.at || ''), approved: !!d.approved, ...(d.seats ? { seats: d.seats } : {}), ...(d.edited ? { edited: String(d.edited) } : {}) }; } for (const [k, v] of own(x.finalists)) if (Array.isArray(v)) s.finalists[k] = v.filter(i => typeof i === 'string'); for (const [k, v] of own(x.results)) if (v?.marks) s.results[k] = v; for (const [k, v] of own(x.set)) s.set[k] = v; const seen = new Set((s.shifts || []).map(y => y.at + y.k)); s.shifts = [...s.shifts || [], ...(x.shifts || []).filter(y => !seen.has(y.at + y.k))]; const did = new Set((s.acts || []).map(y => y.at + y.k + y.col)); s.acts = [...s.acts || [], ...(x.acts || []).filter(y => !did.has(y.at + y.k + y.col))].sort((a, b) => a.at < b.at ? -1 : 1); });
-    if (x.edits) await saveSealed(s => { for (const [k, v] of Object.entries(x.edits)) s.edits[k] = { ...s.edits[k], ...v }; const has = new Set(s.log.map(l => l.at + l.k + l.col)); s.log = [...s.log, ...(x.log || []).filter(l => !has.has(l.at + l.k + l.col))].sort((a, b) => a.at < b.at ? 1 : -1); Object.assign(s.kin, x.kin); Object.assign(s.teams, x.teams); Object.assign(s.boxes, x.boxes); Object.assign(s.whys, x.whys); Object.assign(s.gone, x.gone); for (const [c, list] of Object.entries(x.added || {})) s.added[c] = [...(s.added[c] || []).filter(a => !list.some(b => b.k === a.k)), ...list]; const seen = new Set(s.moves.map(m => m.at + m.k)); s.moves = [...s.moves, ...(x.moves || []).filter(m => !seen.has(m.at + m.k))].sort((a, b) => a.at < b.at ? 1 : -1); });
+    if (x.edits) await saveSealed(s => { for (const [k, v] of Object.entries(x.edits)) s.edits[k] = { ...s.edits[k], ...v }; const has = new Set(s.log.map(l => l.at + l.k + l.col)); s.log = [...s.log, ...(x.log || []).filter(l => !has.has(l.at + l.k + l.col))].sort((a, b) => a.at < b.at ? 1 : -1); Object.assign(s.kin, x.kin); Object.assign(s.teams, x.teams); Object.assign(s.boxes, x.boxes); s.swaps = { ...s.swaps, ...x.swaps }; Object.assign(s.whys, x.whys); Object.assign(s.gone, x.gone); for (const [c, list] of Object.entries(x.added || {})) s.added[c] = [...(s.added[c] || []).filter(a => !list.some(b => b.k === a.k)), ...list]; const seen = new Set(s.moves.map(m => m.at + m.k)); s.moves = [...s.moves, ...(x.moves || []).filter(m => !seen.has(m.at + m.k))].sort((a, b) => a.at < b.at ? 1 : -1); });
     render(); toast('رجعت البيانات من الملف');
   } });
   const due = pending();
@@ -1964,7 +2084,7 @@ function during(c, s, work) { const was = [comp, stage]; [comp, stage] = [c, s];
 // The winners of a competition as its results stand now: the last round, and in هدد التحدي everyone who went through as well.
 function prizeWinners(name) {
   const c = DATA.comps.find(x => x.name === name); if (!c) return null;
-  const last = stagesOf(c).at(-1), w = winners(c.kind, orderOf(c, last), marksOf(c, last)), map = byKey.get(c.name), line = (k, more) => { const r = map.get(birdOf(k)), x = personOf(c, r.v); return { key: `${birdOf(k)}${more.kind ? '|t' : ''}`, name: x.o || x.n, team: x.t, nid: x.id, ...more }; };
+  const last = stagesOf(c).at(-1), w = winners(c.kind, orderOf(c, last), official(c, last)), map = byKey.get(c.name), line = (k, more) => { const r = map.get(birdOf(k)), x = personOf(c, r.v); return { key: `${birdOf(k)}${more.kind ? '|t' : ''}`, name: x.o || x.n, team: x.t, nid: x.id, ...more }; };
   const lines = w.keys.map((k, i) => k && map.has(birdOf(k)) && line(k, { kind: '', rank: i + 1 })).filter(Boolean), done = !!saved.results[slot(c, last)]?.done;
   if (c.kind !== 'hadad') return { lines, done, tie: w.tie };
   const groups = orderOf(c, 'main'), went = passed(c, 'main').keys.map(k => line(k, { kind: 'through', group: groups.findIndex(g => g.includes(k)) + 1 }));
@@ -1973,7 +2093,7 @@ function prizeWinners(name) {
 // The results that go with a payment letter, as the results page prints them.
 function prizeResults(name) {
   const c = DATA.comps.find(x => x.name === name); if (!c) return []; const last = stagesOf(c).at(-1), make = (s, types) => during(c, s, () => types.flatMap(t => { const y = resultTable(t); if (!y.rows.length) return []; return sheetPages(c.kind, 'names', [resultGroup(y)], { ...options(), noun: '', cols: y.cols }); }));
-  return [...winners(c.kind, orderOf(c, last), marksOf(c, last)).keys.some(Boolean) ? make(last, ['win', 'full']) : [], ...c.kind === 'hadad' ? make('main', ['main']) : []];
+  return [...winners(c.kind, orderOf(c, last), official(c, last)).keys.some(Boolean) ? make(last, ['win', 'full']) : [], ...c.kind === 'hadad' ? make('main', ['main']) : []];
 }
 // A viewing account gets the prizes and who won them. The bank details, the documents and the letters stay with admin.
 const NOTSEEN = 'هذه القائمة غير مفتوحة لحسابك', tabsNow = () => TABS.filter(([k]) => sees(k)), hasComps = () => tabsNow().some(([k]) => k !== 'keep');
@@ -1987,12 +2107,12 @@ function shutHere(e) {
 }
 const moneyPage = () => me.view || me.team ? prizesView(DATA.prizes || [], prizeWinners) : financeView({ prizes: DATA.finance, purse, site: prizeWinners, races: DATA.comps.map(c => [c.name, nice(c)]), names: () => new Map(DATA.comps.flatMap(c => c.rows.map(r => personOf(c, r.v))).filter(x => x.o || x.n).map(x => [x.o || x.n, x])), today, dateText, again: () => page === 'money' && render(), link: () => visit('keep') },
   { print, pdfFile, preview, download, lib, office, results: prizeResults, XLSX, year: YEAR });
-const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], stats: ['إحصائيات المهرجان', () => statsPage()], look: ['معاينة الطيور', () => lookPage()], enter: ['رصد النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], shifts: ['سجل تحركات القرعة', () => shiftsPage()], review: ['تدقيق البيانات', () => reviewPage()], teams: ['الفرق المشاركة', () => teamsPage()], person: ['كشف شخص أو فريق', () => personPage()], boxes: ['ملصقات الصناديق', () => boxesView({ names: DATA.boxes, edits: sealed.boxes, linked: joined(), link: () => visit('keep'), keep: async (id, x) => { await saveSealed(s => { s.boxes = { ...s.boxes, [id]: { ...x, at: new Date().toISOString(), by: me.name } }; }); render(); } }, () => page === 'boxes' && render(), { picture, print, pdf, preview, waButton, download, lib, office, XLSX })], money: ['مالية الجوائز', () => moneyPage()], staff: ['سجل عمل الموظفين', () => staffPage()], users: ['المستخدمون', () => usersPage()], keep: ['الحفظ والمزامنة', () => [h('div', { class: 'head' }, h('h1', {}, 'الحفظ والمزامنة')), ...[linkCard()].flat(), twinCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]] };
-const MENU = [['نظرة عامة', ['home', 'stats', 'person']], ['عمليات اليوم', ['enter', 'look', 'day', 'kass']], ['تنظيم المهرجان', ['plan', 'shifts', 'moves', 'teams', 'boxes']], ['الإدارة والمتابعة', ['review', 'money', 'staff', 'users', 'keep']]];
+const PAGES = { home: ['اللوحة الرئيسية', () => easy() ? easyPage() : homePage()], names: ['كشوف الأسماء', () => namesPage()], approve: ['اعتماد النتائج', () => approvePage()], stats: ['إحصائيات المهرجان', () => statsPage()], look: ['معاينة الطيور', () => lookPage()], enter: ['رصد النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], shifts: ['سجل تحركات القرعة', () => shiftsPage()], review: ['تدقيق البيانات', () => reviewPage()], teams: ['الفرق المشاركة', () => teamsPage()], person: ['كشف شخص أو فريق', () => personPage()], boxes: ['ملصقات الصناديق', () => boxesView({ names: DATA.boxes, edits: sealed.boxes, linked: joined(), link: () => visit('keep'), keep: async (id, x) => { await saveSealed(s => { s.boxes = { ...s.boxes, [id]: { ...x, at: new Date().toISOString(), by: me.name } }; }); render(); } }, () => page === 'boxes' && render(), { picture, print, pdf, preview, waButton, download, lib, office, XLSX })], money: ['مالية الجوائز', () => moneyPage()], staff: ['سجل عمل الموظفين', () => staffPage()], users: ['المستخدمون', () => usersPage()], keep: ['الحفظ والمزامنة', () => [h('div', { class: 'head' }, h('h1', {}, 'الحفظ والمزامنة')), ...[linkCard()].flat(), twinCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]] };
+const MENU = [['نظرة عامة', ['home', 'stats', 'person']], ['عمليات اليوم', ['enter', 'approve', 'names', 'look', 'day', 'kass']], ['تنظيم المهرجان', ['plan', 'shifts', 'moves', 'teams', 'boxes']], ['الإدارة والمتابعة', ['review', 'money', 'staff', 'users', 'keep']]];
 // What changing a page is called in an account of the team. The pages that stand here without a name are only looked at.
 const NEEDS = { enter: 'results', plan: 'plan', shifts: '', look: 'look', moves: '', teams: 'teams', boxes: 'boxes' };
-const menu = () => MENU.map(([t, list]) => [t, list.filter(k => !sees(k) ? false : k === 'users' ? !!crew?.boss && !me.staff && !me.view : k === 'money' && me.team ? !!DATA.prizes : k === 'money' ? !!purse || me.view : k === 'review' ? !me.view : k === 'staff' ? (!me.staff || me.team) && (DATA.staff || me.team) : k !== 'boxes' || DATA.boxes)]);
-const ICON = { person: '<circle cx="8" cy="8" r="3.500"/><path d="M2 20c0-3.600 2.600-6 6-6 1.600 0 3 .5 4 1.400M15 5h7M15 10h7M16 15h6M16 20h6"/>', shifts: '<path d="M7 4v14M3.500 7.500L7 4l3.500 3.500M17 20V6M13.500 16.500L17 20l3.500-3.500"/>', teams: '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6"/><path d="M15.500 5a3.300 3.300 0 0 1 0 6.200M18 14.500c2.200.8 3.500 2.800 3.500 5.500"/>', boxes: '<path d="M3.500 8L12 3.500 20.500 8v8.500L12 21l-8.500-4.500zM3.500 8l8.500 4.500L20.500 8M12 12.500V21"/>', moves: '<path d="M4 9h15M15 5l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>', review: '<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/>', money: '<path d="M3 6.500h18v11H3z"/><circle cx="12" cy="12" r="2.800"/><path d="M6.500 12h.01M17.500 12h.01"/>', users: '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-3.600 2.900-6 6.500-6 1.300 0 2.500.3 3.500.9M18 13.500v7M14.500 17h7"/>', staff: '<path d="M4 7.500h16V20H4zM9 7.500V4h6v3.500M4 13h16M12 12v2.500"/>', comp: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5.500H3.500c0 3 1.500 5 4 5M17 5.500h3.500c0 3-1.500 5-4 5M12 14v3.500M8 20.500h8"/>', stats: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M16 3.500A9 9 0 0 1 20.500 8H16z"/>', plus: '<circle cx="10" cy="8" r="4"/><path d="M3 20c0-4 3-6 7-6M18 13v8M14 17h8"/>', plan: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>', look: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', back: '<path d="M5 12h14M13 6l6 6-6 6"/>', enter: '<path d="M9 5h11v15H4V5h5zM9 3h6v4H9zM8 14l3 3 5-6"/>', home: '<path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/>', find: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>', day: '<path d="M5 20V11M12 20V4M19 20v-6"/>', kass: '<path d="M3 11.500L21 4l-6 17-4-7z"/>', keep: '<path d="M12 15V4M7.500 8.500L12 4l4.500 4.500M4 14v6h16v-6"/>' };
+const menu = () => MENU.map(([t, list]) => [t, list.filter(k => !sees(k) ? false : k === 'users' ? !!crew?.boss && !me.staff && !me.view : k === 'money' && me.team ? !!DATA.prizes : k === 'money' ? !!purse || me.view : k === 'review' ? !me.view : k === 'approve' ? !me.staff && !me.view && !!crew?.boss : k === 'names' ? !!me.team : k === 'enter' && easy() ? false : k === 'staff' ? (!me.staff || me.team) && (DATA.staff || me.team) : k !== 'boxes' || DATA.boxes)]);
+const ICON = { names: '<path d="M5 3.500h14v17H5zM8.500 8h7M8.500 12h7M8.500 16h4"/>', approve: '<path d="M5 3.500h14v17H5z"/><path d="M8.500 12l2.500 2.500 4.500-5"/>', person: '<circle cx="8" cy="8" r="3.500"/><path d="M2 20c0-3.600 2.600-6 6-6 1.600 0 3 .5 4 1.400M15 5h7M15 10h7M16 15h6M16 20h6"/>', shifts: '<path d="M7 4v14M3.500 7.500L7 4l3.500 3.500M17 20V6M13.500 16.500L17 20l3.500-3.500"/>', teams: '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6"/><path d="M15.500 5a3.300 3.300 0 0 1 0 6.200M18 14.500c2.200.8 3.500 2.800 3.500 5.500"/>', boxes: '<path d="M3.500 8L12 3.500 20.500 8v8.500L12 21l-8.500-4.500zM3.500 8l8.500 4.500L20.500 8M12 12.500V21"/>', moves: '<path d="M4 9h15M15 5l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>', review: '<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/>', money: '<path d="M3 6.500h18v11H3z"/><circle cx="12" cy="12" r="2.800"/><path d="M6.500 12h.01M17.500 12h.01"/>', users: '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-3.600 2.900-6 6.500-6 1.300 0 2.500.3 3.500.9M18 13.500v7M14.500 17h7"/>', staff: '<path d="M4 7.500h16V20H4zM9 7.500V4h6v3.500M4 13h16M12 12v2.500"/>', comp: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5.500H3.500c0 3 1.500 5 4 5M17 5.500h3.500c0 3-1.500 5-4 5M12 14v3.500M8 20.500h8"/>', stats: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M16 3.500A9 9 0 0 1 20.500 8H16z"/>', plus: '<circle cx="10" cy="8" r="4"/><path d="M3 20c0-4 3-6 7-6M18 13v8M14 17h8"/>', plan: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>', look: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', back: '<path d="M5 12h14M13 6l6 6-6 6"/>', enter: '<path d="M9 5h11v15H4V5h5zM9 3h6v4H9zM8 14l3 3 5-6"/>', home: '<path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/>', find: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>', day: '<path d="M5 20V11M12 20V4M19 20v-6"/>', kass: '<path d="M3 11.500L21 4l-6 17-4-7z"/>', keep: '<path d="M12 15V4M7.500 8.500L12 4l4.500 4.500M4 14v6h16v-6"/>' };
 const icon = k => { const s = h('span', { class: 'ic', 'aria-hidden': 'true' }); s.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`; return s; };
 // After the site moved itself to a newer version, the page that was open opens again.
 function comeBack() {
@@ -2012,10 +2132,11 @@ setInterval(newDay, 30000); addEventListener('visibilitychange', newDay); addEve
 
 // ---------- the head every page shares: its section, its task, its own figures and its main action
 const ABOUT = {
+  approve: ['عمليات اليوم', 'ما سجلته حسابات الفريق، والشرائح اللي تبدلت، للمراجعة والاعتماد.'], names: ['عمليات اليوم', 'أسماء المشاركين وشرائحهم في الأيام الباقية، للعرض فقط.'],
   stats: ['نظرة عامة', 'أعداد المشاركات في كل مسابقة، وجنسيات المشاركين في هدد التحدي.', () => [[DATA.comps.reduce((n, c) => n + c.rows.length, 0), 'مشاركة'], [DATA.comps.length, 'مسابقة'], [DATA.comps[0].rows.length, 'طير في هدد التحدي']]],
   person: ['نظرة عامة', 'كل طيور الشخص أو الفريق في جميع المسابقات، بالقرعة والموعد والحالة والنتيجة، في كشف واحد جاهز للطباعة.'],
   enter: ['عمليات اليوم', 'سجل حضور كل مجموعة ونتيجتها، وتابع ما تبقى من اليوم.'],
-  look: ['عمليات اليوم', 'طيور هدد التحدي التي تنتظر المعاينة قبل موعد مشاركتها.', () => { const x = lookLists(); return [[x.rows.length, 'بانتظار المعاينة'], [x.done.length, 'تمت معاينتها'], [x.rows.filter(r => !r.c).length, 'بدون شريحة']]; }],
+  look: ['عمليات اليوم', 'طيور هدد التحدي التي تنتظر المعاينة قبل موعد مشاركتها.', () => { if (easy()) return []; const x = lookLists(); return [[x.rows.length, 'بانتظار المعاينة'], [x.done.length, 'تمت معاينتها'], [x.rows.filter(r => !r.c).length, 'بدون شريحة']]; }],
   day: ['عمليات اليوم', 'الحضور والغياب والمتأهلون في يوم واحد، جاهز للطباعة والإرسال.', () => { const r = dayRows(ui.day), a = f => r.reduce((n, x) => n + f(x), 0), all = a(x => x.t.all); return [[all, 'طيور اليوم'], [a(x => x.t.here), 'حضور'], [a(x => x.t.away), 'غياب'], [a(x => x.t.blank), 'لم يُسجل']]; }],
   kass: ['عمليات اليوم', 'كشوف اليوم التالي وجوالات المتأهلين، ملفات جاهزة لفريق البث.', () => { const r = onDay(ui.kass); return [[new Set(r.map(g => g.c.name)).size, 'مسابقة'], [r.length, 'مجموعة'], [r.reduce((n, g) => n + g.keys.length, 0), 'طير']]; }],
   plan: ['تنظيم المهرجان', 'موعد كل مسابقة وفترتها. الكشوف والتقارير تأخذ تاريخها من هنا.', () => { const { days } = agenda(), on = days.filter(([, x]) => x.am.length + x.pm.length + x[''].length), all = on.flatMap(([, x]) => [...x.am, ...x.pm, ...x['']]); return [[on.length, 'يوم منافسات'], [all.length, 'موعد'], [all.filter(x => x.done).length, 'مكتمل'], [all.filter(x => x.moved).length, 'تغير موعده']]; }],
@@ -2041,7 +2162,7 @@ function entrance(h1, head) {
   head.classList.add('tt-in');
 }
 function dress(k) {
-  view.className = k === 'home' ? '' : 'pg pg-' + k; if (k === 'home') return entrance(view.querySelector('.hm-hero h1'), view.querySelector('.hm-hero'));
+  view.className = k === 'home' ? '' : 'pg pg-' + k; if (k === 'home' && easy()) view.className = 'pg pg-easy'; if (k === 'home') return entrance(view.querySelector('.hm-hero h1'), view.querySelector('.hm-hero'));
   const head = view.querySelector(':scope>.head'), about = ABOUT[k], h1 = head?.querySelector('h1'); if (!h1) return; entrance(h1, head);
   const way = view.querySelector(':scope>.back'), acts = [...head.children].filter(x => x !== h1 && !x.contains(h1) && !x.classList.contains('stats')), own = head.querySelector('.stats'), inner = h1.parentElement !== head ? h1.parentElement : null;
   // The figures the page already shows move up to its head.
@@ -2129,7 +2250,8 @@ async function open(data) {
     h('header', { class: 'top pg-top' }, h('button', { type: 'button', class: 'pg-logo', 'aria-label': 'اللوحة الرئيسية', title: 'اللوحة الرئيسية', onclick: () => goHome() }, h('img', { src: url('admin/img/marmi.png').href, alt: 'مرمي' }), icon('home')), h('div', {}, h('b', {}, me.view ? me.name : me.staff ? [`${YEAR} · `, h('bdi', {}, me.name)] : `إدارة ${YEAR}`), h('span', { class: 'up' })), h('button', { type: 'button', class: 'btn light wide-only', onclick: finder }, 'بحث سريع'), h('button', { type: 'button', class: 'btn light wide-only', 'data-work': 'الحفظ والمزامنة', onclick: () => visit('keep') }, 'الحفظ والمزامنة ', h('i', { hidden: true })), h('button', { type: 'button', class: 'btn light', onclick: out }, 'تسجيل الخروج')),
     h('div', { class: 'phone' }, back('on-phone'), h('label', {}, h('span', { class: 'sr' }, 'المسابقة'), h('select', { onchange: e => PAGES[e.target.value] ? visit(e.target.value) : go(DATA.comps.find(c => c.name === e.target.value)) }, menu().map(([t, list]) => h('optgroup', { label: t }, list.map(k => h('option', { value: k }, PAGES[k][0])))), h('optgroup', { label: 'المسابقات' }, DATA.comps.filter(c => inScope(c) && hasComps()).map(c => h('option', { value: c.name }, `${nice(c)} (${c.rows.length})`)))))),
     h('nav', { 'aria-label': 'المسابقات' }, menu().map(([t, list]) => [h('h2', {}, t), list.map(k => h('button', { type: 'button', class: 'daily', 'data-c': k, onclick: () => visit(k) }, icon(k), h('span', {}, PAGES[k][0])))]), sections.filter(([, k]) => hasComps() && DATA.comps.some(c => c.kind === k && inScope(c))).map(([t, k]) => [h('h2', {}, t), DATA.comps.filter(c => c.kind === k).map(c => h('button', { type: 'button', 'data-c': c.name, onclick: () => go(c) }, h('span', {}, k === 'dawo' ? called(c.name).replace('دعو ', '') : k === 'saluki' ? c.name.replace('السلوقي ', '') : c.name), h('i', {}, c.rows.length)))])), view);
-  dock = h('div', { class: 'dock', role: 'navigation', 'aria-label': 'اختصارات' }, [['home', 'الرئيسية'], ['enter', 'النتائج'], ['find', 'بحث'], ['day', 'التقرير'], ['kass', 'الكأس'], ['keep', 'إرسال']].filter(([k]) => k === 'find' || sees(k)).map(([k, t]) => h('button', { type: 'button', ...(k === 'find' ? {} : { 'data-p': k }), ...(k === 'keep' ? { 'data-work': 'الحفظ والمزامنة' } : {}), onclick: () => k === 'find' ? finder() : visit(k) }, icon(k), h('span', {}, t), k === 'keep' && h('i', { hidden: true }))));
+  document.documentElement.classList.toggle('easy', easy());
+  dock = h('div', { class: 'dock', role: 'navigation', 'aria-label': 'اختصارات' }, easy() ? [['home', 'اليوم'], ['names', 'الكشوف'], ['look', 'المعاينة'], ['keep', 'الحفظ']].filter(([k]) => sees(k)).map(([k, t]) => h('button', { type: 'button', 'data-p': k, ...(k === 'keep' ? { 'data-work': 'الحفظ والمزامنة' } : {}), onclick: () => visit(k) }, icon(k), h('span', {}, t), k === 'keep' && h('i', { hidden: true }))) : [['home', 'الرئيسية'], ['enter', 'النتائج'], ['find', 'بحث'], ['day', 'التقرير'], ['kass', 'الكأس'], ['keep', 'إرسال']].filter(([k]) => k === 'find' || sees(k)).map(([k, t]) => h('button', { type: 'button', ...(k === 'find' ? {} : { 'data-p': k }), ...(k === 'keep' ? { 'data-work': 'الحفظ والمزامنة' } : {}), onclick: () => k === 'find' ? finder() : visit(k) }, icon(k), h('span', {}, t), k === 'keep' && h('i', { hidden: true }))));
   const up = back('stay'); root.append(dock, up); document.body.replaceChildren(root); const far = () => { up.hidden = page === 'home' || scrollY < 170; }; addEventListener('scroll', far, { passive: true }); far();
   const signal = () => { root.querySelector('.top').classList.toggle('off', !navigator.onLine); root.querySelector('.top .up').textContent = me.view ? 'للعرض فقط' : navigator.onLine ? `آخر تحديث ${DATA.updated}` : 'بدون إنترنت، شغلك ينحفظ'; };
   hearReader(); addEventListener('online', signal); addEventListener('offline', signal); signal();

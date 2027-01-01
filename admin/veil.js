@@ -8,7 +8,7 @@ export async function veilKeys(shared) {
   return { view: hexOf(view), mask: new Uint8Array(mask), post: hexOf(post) };
 }
 export const HID = 'مخفي';
-const SECRET = /الجوال|الشخصي|الهوية|الميلاد/, FIELD = new Set(['p', 'id', 'nid', 'phone', 'phones', 'more']), PLAIN = /الشريحة|المرجع|رقم الطلب|رقم التسجيل/, KEEP = new Set(['k', 'c', 'no', 'chip', 'slot', 'at', 'edited', 'closed', 'key', 'day']);
+const SECRET = /الجوال|الشخصي|الهوية|الميلاد/, FIELD = new Set(['p', 'id', 'nid', 'phone', 'phones', 'more']), PLAIN = /الشريحة|المرجع|رقم الطلب|رقم التسجيل/, KEEP = new Set(['k', 'c', 'no', 'chip', 'was', 'slot', 'at', 'edited', 'closed', 'key', 'day']);
 const digits = s => s.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '');
 // Phones and personal numbers written inside a note, a ring or any other text.
 const RING = /حجل/, INSIDE = /(?<![\dA-Za-z])(?:\+?974[ -]?)?[3-7]\d{3}[ -]?\d{4}(?!\d)|(?<![\dA-Za-z])[23]\d{10}(?!\d)/g;
@@ -40,7 +40,7 @@ const only = (x, keys) => Object.fromEntries(keys.filter(k => x?.[k] !== undefin
 const drawn = d => only(d, ['groups', 'label', 'seats', 'at', 'approved', 'edited', 'passed']), settings = z => { const { groups, spread, ...x } = z; return x; };
 const HOW = /القرعة|قرعة/; // a movement that tells of a draw made again or put back
 const DATA = ['updated', 'approved', 'clear', 'reset', 'schedule', 'accepted', 'both', 'boxes', 'struck', 'teams', 'transfers', 'comps', 'draws'];
-const WORK = ['finalists', 'results', 'wiped', 'edits', 'log', 'gone', 'moves', 'acts', 'teams', 'boxes', 'whys'];
+const WORK = ['finalists', 'results', 'wiped', 'edits', 'log', 'gone', 'moves', 'acts', 'teams', 'boxes', 'whys', 'swaps'];
 
 // The published data. What is not named here is left out, so something new stays hidden until it is added on purpose.
 export async function veilData(data, mask) {
@@ -48,7 +48,10 @@ export async function veilData(data, mask) {
   return { ...head, comps: lists, draws: Object.fromEntries(Object.entries(draws || {}).map(([c, d]) => [c, { ...drawn(d), run: true, ...(moves[c].length ? { moves: moves[c] } : {}) }])), ...(data.staff ? { staff: { names: data.staff.names } } : {}), ...(data.finance?.items ? { prizes: data.finance.items.map(x => only(x, ['id', 'name', 'label', 'prizes', 'each', 'rest', 'comp'])) } : {}) };
 }
 // The work of the devices since then.
-export async function veilWork(doc, cols, mask) {
+// A result that admin has not approved yet is not sent to them, except the group a bird runs again in, which its sheet needs.
+const approved = r => { const { undo, back, ...x } = r; return { ...x, marks: Object.fromEntries(Object.entries(r.marks || {}).filter(([, m]) => !m.q || m.s === 'ع')) }; };
+export async function veilWork(all, cols, mask) {
+  const doc = { ...all, results: each(all.results, approved) };
   const added = Object.entries(doc.added || {}), out = await veil([[only(doc, WORK), null], ...added.map(([c, l]) => [l, cols(c)])], mask);
   return { ...out[0], added: Object.fromEntries(added.map(([c], i) => [c, out[i + 1]])), draws: each(doc.draws, drawn), set: each(doc.set, settings), shifts: (doc.shifts || []).filter(x => x.k && x.from && x.to && !HOW.test(x.why || '')), kin: {} };
 }

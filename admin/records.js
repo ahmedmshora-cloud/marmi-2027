@@ -73,17 +73,19 @@ export function derive(kind, cols, v) {
 }
 
 // Lays the corrections over the rows. A correction whose starting value no longer matches a newer registration file is not applied; it is returned for review.
-export function applyEdits(comps, edits) {
+// A bird brought in place of the registered one (`swaps`) changes the chip alone, as long as the registration still has the chip it stood for.
+export function applyEdits(comps, edits, swaps = {}) {
   const clash = [];
   for (const c of comps) for (const r of c.rows) {
     r.base ||= r.v;
-    const e = edits[r.k]; if (!e && r.v === r.base) continue;
+    const e = edits[r.k], z = swaps[`${c.name}|${r.k}`]; r.swap = null; if (!e && !z && r.v === r.base) continue;
     const v = [...r.base]; let changed = false;
     for (const [col, x] of Object.entries(e || {})) {
       const i = c.cols.indexOf(col); if (i < 0 || r.base[i] === x.to) continue;
       if (r.base[i] !== x.from) { if (!clash.some(z => z.k === r.k && z.col === col)) clash.push({ k: r.k, col, now: r.base[i], ...x }); continue; }
       v[i] = x.to; changed = true;
     }
+    const chip = c.cols.indexOf('رقم الشريحة'); if (z && !z.off && chip >= 0 && v[chip] === z.was) { v[chip] = z.c; changed = true; r.swap = z; }
     r.v = changed ? v : r.base; Object.assign(r, derive(c.kind, c.cols, r.v)); r.edited = changed;
   }
   return clash;

@@ -14,11 +14,12 @@ export const bossKeys = async secret => ({ boss: await mac(enc.encode(secret), '
 
 // ---------- what an account may open and change. A list of marks: `p:…` is a menu it sees, a bare name is a menu it also changes.
 // [menu, its name, what changing it is called (none: it is only looked at)]. The home page and the saving page are always there.
-export const MENUS = [['stats', 'إحصائيات المهرجان'], ['person', 'كشف شخص أو فريق'], ['enter', 'رصد النتائج', 'results'], ['look', 'معاينة الطيور', 'look'], ['day', 'التقرير اليومي'], ['kass', 'ملفات قناة الكأس'], ['plan', 'جدول المهرجان والمواعيد', 'plan'], ['shifts', 'سجل تحركات القرعة'], ['moves', 'نقل الملكية'], ['teams', 'الفرق المشاركة', 'teams'], ['boxes', 'ملصقات الصناديق', 'boxes'], ['draw', 'القرعة والمجموعات'], ['sheets', 'الكشوف والطباعة'], ['data', 'سجل المشاركين', 'data'], ['money', 'مالية الجوائز'], ['staff', 'سجل عمل الموظفين']];
+export const MENUS = [['stats', 'إحصائيات المهرجان'], ['person', 'كشف شخص أو فريق'], ['enter', 'رصد النتائج', 'results'], ['look', 'معاينة الطيور', 'look'], ['names', 'كشوف أسماء الأيام الباقية'], ['day', 'التقرير اليومي'], ['kass', 'ملفات قناة الكأس'], ['plan', 'جدول المهرجان والمواعيد', 'plan'], ['shifts', 'سجل تحركات القرعة'], ['moves', 'نقل الملكية'], ['teams', 'الفرق المشاركة', 'teams'], ['boxes', 'ملصقات الصناديق', 'boxes'], ['draw', 'القرعة والمجموعات'], ['sheets', 'الكشوف والطباعة'], ['data', 'سجل المشاركين', 'data'], ['money', 'مالية الجوائز'], ['staff', 'سجل عمل الموظفين']];
 // Some of the sections only. None named is all of them.
 export const ONLY = [['hadad', 'هدد التحدي'], ['tala', 'الطلع'], ['dawo', 'الدعو'], ['saluki', 'السلوقي']];
 const EDITS = MENUS.map(x => x[2]).filter(Boolean), SECTIONS = ONLY.map(x => x[0]);
-export const MAY = [...MENUS.map(([k]) => `p:${k}`), ...EDITS, 'print', ...SECTIONS];
+export const MAY = [...MENUS.map(([k]) => `p:${k}`), ...EDITS, 'print', 'wait', 'swap', ...SECTIONS];
+// `wait`: what it records is not final until admin approves it. `swap`: it may change the bird a participant of هدد التحدي brings.
 export const writes = may => may.some(x => EDITS.includes(x));
 export const covers = (may, kind) => !may.some(x => SECTIONS.includes(x)) || may.includes(kind);
 // The shared work travels in parts, each sealed by itself under its name, so the server can refuse a part an account was not given without reading it.
@@ -26,19 +27,20 @@ export function mayWrite(may, part) {
   const [what, kind] = part.split(':'), any = (...l) => l.some(x => may.includes(x));
   return what === 'race' ? any('results') && covers(may, kind) : what === 'set' ? any('results', 'plan') && covers(may, kind) : what === 'edits' ? any('data', 'look') : what === 'teams' || what === 'boxes' ? any(what) : what === 'acts' && writes(may);
 }
-const BY_SLOT = ['draws', 'results', 'finalists'], REST = ['added', 'gone', 'moves', 'kin', 'wiped', 'whys'];
+const BY_SLOT = ['draws', 'results', 'finalists'], REST = ['added', 'gone', 'moves', 'kin', 'wiped', 'whys', 'seen'];
 export function parted(doc, kindOf) {
   const out = { edits: { edits: doc.edits, log: doc.log }, teams: { teams: doc.teams }, boxes: { boxes: doc.boxes }, acts: { acts: doc.acts }, base: Object.fromEntries(REST.map(k => [k, doc[k]])) }, at = (n, k) => (out[n] ||= {})[k] ||= {};
   for (const k of BY_SLOT) for (const [id, v] of Object.entries(doc[k] || {})) at(`race:${kindOf(id)}`, k)[id] = v; for (const [id, v] of Object.entries(doc.set || {})) at(`set:${kindOf(id)}`, 'set')[id] = v;
+  for (const [id, v] of Object.entries(doc.swaps || {})) at(`race:${kindOf(id)}`, 'swaps')[id] = v;
   for (const x of doc.shifts || []) { const o = out[`race:${kindOf(x.slot)}`] ||= {}; (o.shifts ||= []).push(x); } return out;
 }
 export function whole(parts) {
-  const out = { draws: {}, results: {}, finalists: {}, set: {}, shifts: [] }; for (const x of Object.values(parts)) for (const [k, v] of Object.entries(x)) if (k === 'shifts') out.shifts.push(...v); else if (k in out) Object.assign(out[k], v); else out[k] = v;
+  const out = { draws: {}, results: {}, finalists: {}, set: {}, swaps: {}, shifts: [] }; for (const x of Object.values(parts)) for (const [k, v] of Object.entries(x)) if (k === 'shifts') out.shifts.push(...v); else if (k in out) Object.assign(out[k], v); else out[k] = v;
   out.shifts.sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0); return out;
 }
 // Ready choices. Each is only a start: admin changes any of it, for any account, at any time.
 const see = (...l) => l.map(k => `p:${k}`), ALL = see(...MENUS.map(x => x[0])), race = kind => [...see('stats', 'person', 'enter', 'day', 'plan', 'draw', 'sheets'), 'results', 'print', kind];
-export const KINDS = [['الإدارة العليا، عرض كل القوائم', [...ALL, 'print']], ['الإعلام، عرض فقط', see('stats', 'enter', 'day', 'kass', 'plan', 'draw')], ['المحاسب', [...see('money', 'enter', 'person'), 'print']], ['التجهيزات والطباعة', [...see('day', 'kass', 'plan', 'boxes', 'draw', 'sheets'), 'print']], ['رصد هدد التحدي', race('hadad')], ['رصد الطلع', race('tala')], ['رصد الدعو', race('dawo')], ['معاينة الطيور', [...see('look', 'draw', 'sheets'), 'look', 'print', 'hadad']], ['بيانات المشاركين والفرق', [...see('stats', 'person', 'teams', 'draw', 'sheets', 'data'), 'teams', 'data', 'print']]];
+export const KINDS = [['الإدارة العليا، عرض كل القوائم', [...ALL, 'print']], ['الإعلام، عرض فقط', see('stats', 'enter', 'day', 'kass', 'plan', 'draw')], ['المحاسب', [...see('money', 'enter', 'person'), 'print']], ['التجهيزات والطباعة', [...see('day', 'kass', 'plan', 'boxes', 'draw', 'sheets'), 'print']], ['رصد هدد التحدي، بمراجعة admin', [...see('enter', 'names', 'look'), 'results', 'look', 'hadad', 'wait', 'swap']], ['رصد الطلع', race('tala')], ['رصد الدعو', race('dawo')], ['معاينة الطيور', [...see('look', 'draw', 'sheets'), 'look', 'print', 'hadad']], ['بيانات المشاركين والفرق', [...see('stats', 'person', 'teams', 'draw', 'sheets', 'data'), 'teams', 'data', 'print']]];
 // The accounts asked for on 1 January 2027, made with one button while there are none.
 export const FIRST = [['مدير المهرجان', 0], ['نائب مدير المهرجان', 0], ['رئيس اللجنة', 0], ['اللجنة الإعلامية', 1], ['المحاسب', 2], ['التجهيزات', 3], ['هدد التحدي', 4], ['الطلع', 5]].map(([t, i]) => [t, KINDS[i][1]]);
 export const USER = /^marmi\d{2,3}$/;
