@@ -9,6 +9,15 @@ const PLACE = ['', 'الأول', 'الثاني', 'الثالث'], SHORT = 10;
 export function board(root, { go = () => {}, logo } = {}) {
   let v = null, live = false, year = false, fresh = new Set(), open = new Set(), strip = 0;
   const newest = () => v.races.flatMap(r => r.rows.map(x => ({ r, x }))).sort((a, b) => a.x.at < b.x.at ? 1 : -1)[0];
+  // The heading goes through everyone who qualified or won that day, one name at a time. A result that has just arrived comes first, under its time.
+  const won = (r, x) => x.w || r.stage === 'final' && r.done && x.place <= 3 && x.place, keyOf = ({ r, x }) => r.id + '|' + x.n; let at = '', news = '';
+  function turns() {
+    const n = newest(); if (!n) return null; const all = [...v.races].sort(order).flatMap(r => r.rows.filter(x => x.q || won(r, x)).map(x => ({ r, x }))), k = keyOf(n), list = all.length && n.r.done || all.some(y => keyOf(y) === k) ? all : [n, ...all];
+    if (news && news !== k + n.x.at && v.date === v.today) at = k; news = k + n.x.at; if (!list.some(y => keyOf(y) === at)) at = keyOf(list[0]);
+    return h('div', { class: 'latest turns', 'aria-live': list.length > 1 ? 'off' : 'polite' }, list.map((y, i) => { const { r, x } = y, w = won(r, x), last = list.length === 1 || keyOf(y) === k && Date.now() - Date.parse(x.at) < 180000 || !x.q && !w;
+      return h('div', { class: 'turn' + (keyOf(y) === at ? ' on' : ''), 'data-k': keyOf(y) }, h('small', {}, last ? `آخر نتيجة أُعلنت، ${clock(x.at)}` : `${w ? `المركز ${PLACE[w]}` : 'متأهل'}، ${i + 1} من ${list.length}`), h('strong', {}, x.name), h('div', {}, h('span', {}, raceTitle(r)), x.t && h('span', { class: 'num' }, x.t))); }));
+  }
+  setInterval(() => { if (document.hidden || root.hidden) return; const all = [...root.querySelectorAll('.turns .turn')]; if (all.length < 2) return; const i = all.findIndex(x => x.classList.contains('on')), to = all[(i + 1) % all.length]; all[i]?.classList.remove('on'); to.classList.add('on'); at = to.dataset.k; }, 4000);
   function row(r, x) {
     const win = x.w || r.stage === 'final' && x.place <= 3 && x.place;
     return h('li', { class: [win && 'win', fresh.has(r.id + x.n) && 'fresh'].filter(Boolean).join(' ') }, h('b', {}, win || x.place || (x.q ? '✓' : '')),
@@ -33,8 +42,7 @@ export function board(root, { go = () => {}, logo } = {}) {
   function day() {
     const n = newest(), list = [...v.races].sort(order), parts = ['am', 'pm'].map(p => [p, list.filter(r => r.period === p), v.events.filter(e => e.period === p)]).filter(x => x[1].length || x[2].length);
     return [hero('slim show', [lit(['نتائج', dayName(v.date)], dayText(v.date)),
-      h('div', { class: 'latest', 'aria-live': 'polite' }, n ? [h('small', {}, `آخر نتيجة أُعلنت، ${clock(n.x.at)}`), h('strong', {}, n.x.name), h('div', {}, h('span', {}, raceTitle(n.r)), n.x.t && h('span', { class: 'num' }, n.x.t))]
-        : h('p', { class: 'wait' }, h('i'), v.date > v.today ? 'تظهر النتائج هنا لحظة إعلانها' : v.date === v.today ? 'بانتظار أول نتيجة' : 'لم تُعلن نتائج لهذا اليوم')),
+      turns() || h('div', { class: 'latest', 'aria-live': 'polite' }, h('p', { class: 'wait' }, h('i'), v.date > v.today ? 'تظهر النتائج هنا لحظة إعلانها' : v.date === v.today ? 'بانتظار أول نتيجة' : 'لم تُعلن نتائج لهذا اليوم')),
       !n && parts.length > 0 && h('ul', { class: 'bill' }, parts.flatMap(([p]) => lines(v, v.date, p).map(x => h('li', {}, sign(p), h('b', {}, x.t), ' ', x.g))))]),
     h('nav', { class: 'days', 'aria-label': 'أيام المهرجان' }, h('ol', { class: 'wrap' }, v.days.map(d => h('li', {}, h('button', { 'aria-current': d.date === v.date && 'date', onclick: () => pick(d.date) }, dayName(d.date), h('b', {}, dayText(d.date))))))),
     h('main', { class: 'wrap' }, h('div', { class: 'bar' }, h('h2', {}, 'نتائج اليوم حسب المسابقة'), h('button', { class: 'link', onclick: () => { year = true; go(`/${v.year}`); draw(); } }, 'كل النتائج')),
