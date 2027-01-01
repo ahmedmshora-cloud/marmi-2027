@@ -1,7 +1,7 @@
 // Keeps the admin devices equal: joins what each device changed, and stores the encrypted result in a private GitHub repository.
 export const SPACE = { owner: 'ahmedmshora-cloud', repo: 'marmi-sync', file: 'admin.json' };
 
-import { moveTurn, numberOf } from './outcome.js?v=20270101d';
+import { moveTurn, numberOf, saidOf } from './outcome.js?v=20270101e';
 
 // ---------- the draw belongs to admin
 // A page left open on an older version can still send a bird moved by a staff account. A move made after the lock is undone wherever work is joined, the latest first; older ones stay, and so do trades where results are entered.
@@ -14,6 +14,30 @@ export function onlyAdmin(doc, since = LOCKED) {
     const { seats, ...rest } = d, back = moveTurn(d.groups, seats, x.k, x.from[0], x.from[1]); out.draws[x.slot] = { ...rest, groups: back.groups, ...(back.seats ? { seats: back.seats } : {}) };
   }
   return out;
+}
+
+// ---------- what admin approved is closed
+// A change written without internet can arrive after the approval. The approved result stays as it is, and admin finds what came late in `acts`.
+export const LATE = 'بعد الاعتماد';
+const note = (late, x) => { if (!late.some(z => z.slot === x.slot && z.k === x.k && z.at === x.at)) late.push({ ...x, col: LATE }); };
+// The trades one side made with a bird whose result the other side approved meanwhile go back, and every trade after that touched the same birds.
+export function inTime(base, one, other, late) {
+  const old = new Set((base.shifts || []).map(x => [x.at, x.slot, x.k].join('|'))), fresh = (one.shifts || []).filter(x => x.q && x.from && x.to && /التبديل$|^تبديل الشريحة$/.test(x.why) && !old.has([x.at, x.slot, x.k].join('|'))); if (!fresh.length) return one;
+  const out = { ...one, draws: { ...one.draws }, results: { ...one.results } }, drop = new Set();
+  for (const slot of new Set(fresh.map(x => x.slot))) {
+    const was = base.results[slot], now = other.results[slot], list = fresh.filter(x => x.slot === slot), pairs = []; for (let i = 0; i + 1 < list.length; i += 2) pairs.push([list[i], list[i + 1]]);
+    const shut = now?.done && !was?.done, hit = new Set(Object.keys(now?.marks || {}).filter(k => !now.marks[k].q && !same(now.marks[k], was?.marks?.[k]))), bad = new Set();
+    for (let n = -1; n !== bad.size;) { n = bad.size; for (const p of pairs) if (!bad.has(p) && (shut || p.some(x => hit.has(x.k)))) { bad.add(p); for (const x of p) hit.add(x.k); } }
+    if (!bad.size) continue; const r = out.results[slot] && { ...out.results[slot], marks: { ...out.results[slot].marks } }; let groups = out.draws[slot]?.groups;
+    for (const [a, b] of pairs.filter(p => bad.has(p)).reverse()) {
+      groups = groups?.map(g => g.map(z => z === a.k ? b.k : z === b.k ? a.k : z)); drop.add(a); drop.add(b);
+      if (r) for (const { k } of [a, b]) { if (was?.marks?.[k]) r.marks[k] = was.marks[k]; else delete r.marks[k]; }
+      note(late, { at: b.at, by: b.by, slot, k: b.k, from: '', to: 'تبديل شريحة ما انحفظ، لأن النتيجة كانت معتمدة' });
+    }
+    if (r) { if (was?.undo) r.undo = was.undo; else delete r.undo; out.results[slot] = r; }
+    if (groups) out.draws[slot] = same(groups, base.draws[slot]?.groups) ? base.draws[slot] : { ...out.draws[slot], groups };
+  }
+  return drop.size ? { ...out, shifts: one.shifts.filter(x => !drop.has(x)) } : one;
 }
 
 // ---------- joining two devices
@@ -44,6 +68,8 @@ function three(base, mine, theirs, path, clash) {
     if (Array.isArray(mine) && Array.isArray(theirs)) return lists(Array.isArray(base) ? base : [], mine, theirs, path, clash);
     if (isMap(mine) && isMap(theirs)) { const out = {}; for (const k of new Set([...Object.keys(mine), ...Object.keys(theirs)])) { const v = three(isMap(base) ? base[k] : undefined, mine[k], theirs[k], [...path, k], clash); if (v !== undefined) out[k] = v; } return out; }
   }
+  // A result that admin approved does not give way to a change, or a removal, that had not heard of it.
+  if (path[0] === 'results' && path[2] === 'marks' && path.length === 4 && (!base || base.q)) { const won = [mine, theirs].find(m => m && !m.q), lost = won === mine ? theirs : mine; if (won && (!lost || lost.q)) { const q = lost?.q || base?.q; if (saidOf(won) !== saidOf(lost)) note(clash.late, { at: q.at, by: q.by, slot: path[1], k: path[3], from: saidOf(won), to: saidOf(lost) }); return won; } }
   // Changed on one device and removed on the other: the changed one stays.
   if (mine === undefined) return theirs; if (theirs === undefined) return mine;
   // An approved draw is never replaced by one that is still a trial.
@@ -74,8 +100,9 @@ const EMPTY = { draws: {}, finalists: {}, results: {}, set: {}, shifts: [], wipe
 export const full = x => ({ ...structuredClone(EMPTY), ...x });
 export function join(base, mine, theirs) {
   // A device on an older version does not know a newer list, so what it leaves out is unchanged, not removed.
-  const clash = [], m = full(mine), b = full(base), t = full({ ...Object.fromEntries(Object.keys(EMPTY).filter(k => base?.[k] !== undefined && theirs?.[k] === undefined).map(k => [k, structuredClone(base[k])])), ...theirs }), w = {}; for (const k of ['results', 'data', 'fresh']) w[k] = [m.wiped[k], t.wiped[k]].filter(Boolean).sort().at(-1) || ''; const [B, M, T] = [b, m, t].map(x => forget(onlyAdmin(x), w, b)), out = {};
+  const clash = [], late = clash.late = [], m = full(mine), b = full(base), t = full({ ...Object.fromEntries(Object.keys(EMPTY).filter(k => base?.[k] !== undefined && theirs?.[k] === undefined).map(k => [k, structuredClone(base[k])])), ...theirs }), w = {}; for (const k of ['results', 'data', 'fresh']) w[k] = [m.wiped[k], t.wiped[k]].filter(Boolean).sort().at(-1) || ''; const [B, M0, T0] = [b, m, t].map(x => forget(onlyAdmin(x), w, b)), M = inTime(B, M0, T0, late), T = inTime(B, T0, M0, late), out = {};
   for (const k of Object.keys(EMPTY)) out[k] = three(B[k], M[k], T[k], [k], clash) ?? structuredClone(EMPTY[k]);
+  for (const x of late) if (!out.acts.some(z => idOf(z) === idOf(x))) out.acts.push(x); if (late.length) out.acts.sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
   return { doc: out, clash };
 }
 

@@ -1,5 +1,5 @@
 // Results: times, attendance, who goes through and who wins. The rounds follow the Katara 2026 results.
-import { latin } from './ui.js?v=20270101d';
+import { latin } from './ui.js?v=20270101e';
 
 // timed: the fastest go through by themselves. Otherwise the committee names them.
 export const RULES = {
@@ -21,6 +21,8 @@ export function readTime(text, clock) {
 }
 // Status of a bird: ح present, ت through (also present), ع present and runs again in another group, غ absent, م excluded.
 export const STATUS = { ح: 'حضر', ت: 'متأهل', ع: 'يعاد', غ: 'غائب', م: 'مستبعد' };
+// A result in words.
+export const saidOf = m => !m ? '' : [m.s ? STATUS[m.s] + (m.to ? ` في المجموعة ${m.to}` : '') : m.t || m.w ? 'حضر' : '', m.t, m.w ? ['', 'الأول', 'الثاني', 'الثالث'][m.w] : ''].filter(Boolean).join('، ');
 
 // A bird that runs again has a second turn in the group chosen for it. That turn has its own key, `bird@group`, and its own result,
 // and stands right after the bird of the group that has the same number: 7 is followed by «7 مكرر».

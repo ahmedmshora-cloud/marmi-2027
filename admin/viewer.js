@@ -1,6 +1,6 @@
 // The look of a viewing account: every tool is there, and those that change something are dim and closed. The page is only the sign: app.js refuses to save for such an account, and its device holds no key that writes.
 // A new button is closed until its words are named here, or it carries data-free.
-import { h, toast, button } from './ui.js?v=20270101d';
+import { h, toast, button } from './ui.js?v=20270101e';
 export const HINT = 'للعرض فقط، التعديل من حساب admin';
 
 // What only opens, looks for, prints or downloads.
