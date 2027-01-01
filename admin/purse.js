@@ -1,7 +1,7 @@
 // Keeps the finance work: winners' bank details and the uploaded documents. Only the admin login can open it.
 // Everything is sealed under a key worked out from the admin secret, so staff devices cannot open it even though they reach the same private repository.
 // It lives in this browser, and in the private repository when the device is linked. It is never written to the site itself.
-import { SPACE, Refused, zip, unzip } from './sync.js?v=20270102d';
+import { SPACE, Refused, zip, unzip } from './sync.js?v=20270102e';
 
 const DB = 'marmi-finance', DOC = 'finance/data.json', KIND = 'marmi-finance';
 export const LIMIT = 15 * 1024 * 1024; // the largest document that can be uploaded

@@ -1,8 +1,8 @@
 // المالية, for the admin login only: the approved prizes, the winners from the recorded results, their bank details and documents, and a payment letter for each competition.
 // The prizes and the wording come with the encrypted data. What is entered here is kept by purse.js.
-import { h, plural, fold, latin, toast, ask, button, pick } from './ui.js?v=20270102d';
-import { blankLetter, letterPages, letterDocx, withGuide, imagePages, useImage, inWords, money } from './letter.js?v=20270102d';
-import { LIMIT } from './purse.js?v=20270102d';
+import { h, plural, fold, latin, toast, ask, button, pick } from './ui.js?v=20270102e';
+import { blankLetter, letterPages, letterDocx, withGuide, imagePages, useImage, inWords, money } from './letter.js?v=20270102e';
+import { LIMIT } from './purse.js?v=20270102e';
 
 const PLACE = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر'], COUNT = { 1: 'المركز الأول', 2: 'المركزين الأول والثاني', 3: 'المراكز الثلاثة الأولى', 5: 'المراكز الخمسة الأولى' };
 const DOCS = [['card', 'صورة البطاقة الشخصية'], ['iban', 'شهادة الآيبان'], ['bank', 'صورة البيانات البنكية']], CHEQUE = 'يرجى إصدار شيك لعدم توافر بيانات بنكية حسب طلب المشارك';
