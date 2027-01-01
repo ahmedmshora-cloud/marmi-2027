@@ -133,7 +133,7 @@ export class Board extends DurableObject {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (request.method === 'GET') return say(!now ? { sha: '' } : now.sha === url.searchParams.get('have') ? { sha: now.sha, at: now.at } : { sha: now.sha, at: now.at, box: JSON.parse(now.box) });
     if (request.method !== 'POST') return say({ error: 'post only' }, 405);
-    const mark = this.sql.exec("SELECT v FROM meta WHERE k = 'viewkey'").toArray()[0]?.v, given = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    const mark = this.sql.exec("SELECT v FROM meta WHERE k = 'viewkey'").toArray()[0]?.v, given = (request.headers.get('x-marmi-key') || request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     // A member of the team who may write leaves the copy too. The object of the team says who that is.
     const member = async () => { const r = await this.env.BOARD.get(this.env.BOARD.idFromName('team')).fetch('https://marmi.live/api/team/me', { headers: { authorization: `Bearer ${given}` } }); return r.ok && writes((await r.json()).may); };
     if (!given || !(mark && await equal(this.key, hex(await crypto.subtle.digest('SHA-256', bytes(given))), mark)) && !await member()) return say({ error: 'not allowed' }, 401);

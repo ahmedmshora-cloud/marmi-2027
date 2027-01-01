@@ -52,7 +52,10 @@ export async function veilData(data, mask) {
 // The work of the devices since then.
 // A result that admin has not approved yet is not sent to them, except the group a bird runs again in, which its sheet needs.
 export const approved = r => { const { undo, back, ...x } = r; return { ...x, marks: Object.fromEntries(Object.entries(r.marks || {}).filter(([, m]) => !m.q || m.s === 'ع')) }; };
-export const veilWork = async (...x) => { const { acts, log, ...rest } = await hidden(...x); return unsigned(rest); };
+export const nameless = ({ acts, log, ...rest }) => unsigned(rest);
+export const veilWork = async (...x) => nameless(await hidden(...x));
+// The copy carries the work it was made from and how it was made, so one from before a change of what is hidden is made again.
+export const copyOf = sha => `${sha}-2`;
 async function hidden(all, cols, mask) {
   const doc = { ...all, results: each(all.results, approved) };
   const added = Object.entries(doc.added || {}), out = await veil([[only(doc, WORK), null], ...added.map(([c, l]) => [l, cols(c)])], mask);
