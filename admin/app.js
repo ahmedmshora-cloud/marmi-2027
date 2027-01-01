@@ -27,6 +27,8 @@ import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270102b';
 import { teamKeys, bossKeys, keysOf, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102b';
 import { usersView, teamTitles } from './users.js?v=20270102b';
 import { shell, turn, between, appCard, slider } from './shell.js?v=20270102b';
+import { countUp, rings, welcome, hourThere, soonCard, cheer, cheerPicture, endParty } from './touches.js?v=20270102b';
+import { nightButton } from './night.js?v=20270102b';
 import { figures, statsView, statsSheets } from './stats.js?v=20270102b';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAY = 'marmi-stay', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
@@ -533,6 +535,11 @@ async function sendWork(share = true) {
   const files = share && handheld ? [['.json', 'application/json'], ['.txt', 'text/plain']].map(([e, type]) => [new File([text], name + e, { type })]).find(x => navigator.canShare?.({ files: x })) : null;
   if (files) { try { await navigator.share({ files }); } catch (e) { if (e.name === 'AbortError') return; download(files[0].name, files[0]); } } else download(name + '.json', text, 'application/json');
   save(s => { s.kept = at.toISOString(); s.print = print; }); render(); toast(files ? 'انحفظت النسخة' : 'نزلت النسخة على الجهاز');
+}
+async function shareCard(x) {
+  const file = new File([await cheerPicture(x)], `${x.title} ${x.name} ${YEAR}.png`, { type: 'image/png' });
+  if (handheld && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  download(file.name, file); toast('نزلت البطاقة على الجهاز');
 }
 async function shareText(text) {
   if (handheld && navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
@@ -1210,16 +1217,19 @@ function resultsTab() {
     outcome.replaceChildren(h('h3', {}, final ? 'الفائزون' : `المتأهلون إلى ${STAGE[nextStage()]}${names.length ? ` (${names.length})` : ''}`), names.length ? h('ol', { class: 'top3' }, names) : h('p', { class: 'muted' }, 'ما تسجل أحد بعد'), w.tie ? h('p', { class: 'note bad' }, final ? 'فيه تعادل في التوقيت بين أصحاب المراكز، راجع اللجنة.' : 'فيه تعادل على آخر مركز متأهل، دخلوا كلهم في القائمة. راجع اللجنة.') : '');
   };
   // The three places are given by hand where the clock does not decide.
+  // Said to who recorded it. Only an account whose results are final at once, and that may print, can send the card.
+  const joy = (k, w) => { const r = map.get(k); if (!r) return; const x = { title: w ? ['', 'المركز الأول', 'المركز الثاني', 'المركز الثالث'][w] : 'متأهل', name: shownName(r), where: `${stageWord()}${nice(comp)}${G > 1 ? ` · ${label} ${at + 1}` : ''}`, ring: comp.kind === 'hadad' ? '' : comp.kind === 'saluki' ? r.b : r.r, day: day ? dateText(day) : '' };
+    cheer({ ...x, note: waits() ? 'بانتظار اعتماد الإدارة' : '', share: !waits() && may('print') && (() => shareCard(x)) }); };
   const row = (k, i) => {
     const r = map.get(k), li = h('li', { 'data-k': k }), draw = () => {
       const m = marksOf()[k] || {}, now = m.s || (m.t || m.w ? 'ح' : ''), fixed = shut || waits() && !!now && !m.q, old = !r.again && tradedWith(k);
       const tap = (v, t) => h('button', { type: 'button', 'data-s': v, 'aria-pressed': String(now === v), disabled: fixed, onclick: () => {
-        const on = now !== v; if (on && v === 'ت' && rule.each) { const has = g.filter(x => x !== k && marksOf()[x]?.s === 'ت'), max = passCount(); if (max === 1 && has.length) { for (const x of has) put(x, { s: 'ح' }); put(k, { s: v }); lines.replaceChildren(...g.map(row)); paint(); return; } if (max > 1 && has.length >= max) return toast(`عدد المتأهلين في المجموعة ${max}، شيل واحد أولًا`, true); }
-        put(k, { s: on ? v : '', to: '', at: '', ...(on && (v === 'غ' || v === 'م') ? { w: '' } : {}) }); draw(); paint(); } }, t);
+        const on = now !== v; if (on && v === 'ت' && rule.each) { const has = g.filter(x => x !== k && marksOf()[x]?.s === 'ت'), max = passCount(); if (max === 1 && has.length) { for (const x of has) put(x, { s: 'ح' }); put(k, { s: v }); lines.replaceChildren(...g.map(row)); paint(); joy(k); return; } if (max > 1 && has.length >= max) return toast(`عدد المتأهلين في المجموعة ${max}، شيل واحد أولًا`, true); }
+        put(k, { s: on ? v : '', to: '', at: '', ...(on && (v === 'غ' || v === 'م') ? { w: '' } : {}) }); draw(); paint(); if (on && v === 'ت') joy(k); } }, t);
       const input = rule.clock && h('input', { type: 'text', inputMode: 'decimal', dir: 'ltr', value: m.t || '', disabled: fixed || now === 'غ', placeholder: rule.clock === 's' ? '19.525' : '00:34:10', 'aria-label': `توقيت ${r.n}`, enterKeyHint: 'next',
         onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); const f = [...lines.querySelectorAll('input:not(:disabled)')]; (f[f.indexOf(e.target) + 1] || e.target).focus(); if (document.activeElement === e.target) e.target.blur(); } }, onfocus: e => e.target.select(),
         onchange: e => { const t = readTime(e.target.value, rule.clock); e.target.classList.toggle('wrong', t === null); if (t === null) return toast(rule.clock === 's' ? 'اكتب التوقيت مثل 19.525' : 'اكتب التوقيت مثل 00:34:10', true); put(k, { t }); e.target.value = t; const b = li.querySelector('[data-s="ح"]'), x = marksOf()[k] || {}; if (!x.s) b.setAttribute('aria-pressed', String(!!t)); paint(); } });
-      const place = final && !rule.timed && h('select', { 'aria-label': `مركز ${r.n}`, disabled: fixed || now === 'غ' || now === 'م', onchange: e => { const w = +e.target.value; if (w) for (const x of g) if (x !== k && marksOf()[x]?.w === w) put(x, { w: '' }); put(k, { w: w || '' }); lines.replaceChildren(...g.map(row)); paint(); } }, [['', 'المركز'], [1, 'الأول'], [2, 'الثاني'], [3, 'الثالث']].map(([v, t]) => h('option', { value: v, selected: (m.w || '') === v }, t)));
+      const place = final && !rule.timed && h('select', { 'aria-label': `مركز ${r.n}`, disabled: fixed || now === 'غ' || now === 'م', onchange: e => { const w = +e.target.value; if (w) for (const x of g) if (x !== k && marksOf()[x]?.w === w) put(x, { w: '' }); put(k, { w: w || '' }); lines.replaceChildren(...g.map(row)); paint(); if (w) joy(k, w); } }, [['', 'المركز'], [1, 'الأول'], [2, 'الثاني'], [3, 'الثالث']].map(([v, t]) => h('option', { value: v, selected: (m.w || '') === v }, t)));
       // The group a bird runs again in. It takes its own number there, after the bird that has that number.
       const again = now === 'ع' && h('label', { class: 'again' }, 'يعاد في', h('select', { 'aria-label': `مجموعة إعادة ${r.n}`, disabled: fixed, onchange: e => { put(k, { to: +e.target.value || '', at: e.target.value ? new Date().toISOString() : '' }); draw(); paint(); if (e.target.value) toast(`انضاف إلى ${label} ${e.target.value} بترتيب ${r.turn || nums[i]} مكرر`); } },
         h('option', { value: '' }, 'الموعد بعدين، من «الإعادات»'), groups.map((x, j) => j + 1).filter(n => n === m.to || n !== at + 1 && !groups[n - 1].includes(`${birdOf(k)}@${n}`)).map(n => h('option', { value: n, selected: n === m.to }, `${label} ${n}${dayOf(comp, stage, n) ? ` (${short(dayOf(comp, stage, n))})` : ''}`))));
@@ -1970,6 +1980,7 @@ function enterPage() {
   const sum = f => states.reduce((n, x) => n + f(x.t), 0), old = overdue().filter(([d]) => d !== day), step = (n, t, ...x) => h('li', {}, h('i', {}, n), h('div', {}, h('b', {}, t), ...x));
   return [h('div', { class: 'head' }, h('h1', {}, 'رصد النتائج'), !me.staff && h('div', { class: 'row' }, ...deleteButtons())),
     dayStrip(all, day, turn, d => { const l = onDay(d).map(stateOf); return !l.some(x => x.state) ? '' : l.every(x => x.state === 'full') ? 'full' : 'some'; }), h('div', { class: 'pg-desk' }, h('section', { class: 'card pg-work' }, h('h2', {}, dateText(day)),
+      rings(list.map((g, k) => ({ g, id: `${g.c.name}|${g.s}|${g.n}`, name: g.name, all: states[k].t.all, left: states[k].left })), x => openGroup({ c: x.g.c, s: x.g.s, ns: [x.g.n] })),
       h('div', { class: 'tally' }, [['مجموعات مكتملة', `${full}/${list.length}`], ['طيور اليوم', sum(t => t.all)], ['حضور', sum(t => t.here)], ['غياب', sum(t => t.away)], ['لم يُسجل', sum(t => t.blank)]].map(([t, v]) => h('div', {}, h('b', {}, v), h('span', {}, t)))),
       next && h('div', { class: 'row' }, button(full || states.some(x => x.state) ? `متابعة: ${next.name}` : `ابدأ: ${next.name}`, () => openGroup({ c: next.c, s: next.s, ns: [next.n] }), 'btn gold big')),
       extras(day).length > 0 && h('p', { class: 'note' }, `في الجدول أيضًا: ${extras(day).map(([, p, t]) => `${t} (${PERIOD[p]})`).join('، ')}`),
@@ -1987,7 +1998,7 @@ function easyPage() {
   const card = g => { const { t, left, state } = stateOf(g), M = marksOf(g.c, g.s), wait = g.keys.filter(k => M[k]?.q).length, shut = closedFor(g.keys, M);
     return tile(`ez-group ${state}${shut ? ' closed-group' : ''}${left ? '' : ' over'}`, icon('tick'), `نتائج ${stageWord(g.s)}المجموعة ${g.n}`, shut ? `${CLOSED} · عرض فقط` : left ? `باقي ${birdsText(left)}${list.length > 1 && g.period ? ` · ${PERIOD[g.period]}` : ''}` : wait ? 'انتهت، بانتظار اعتماد الإدارة' : 'انتهت ✓', () => openGroup({ c: g.c, s: g.s, ns: [g.n] })); };
   const look = lookLists(), mine = new Set(list.flatMap(g => g.keys)), cut = sees('look') ? look.rows.filter(x => mine.has(x.k)).length : 0, cutDone = sees('look') && look.done.some(x => mine.has(x.k));
-  return [h('div', { class: 'ez-head' }, h('small', {}, [me.name, day === workday() && 'اليوم'].filter(Boolean).join(' · ')), h('h1', {}, dateText(day)), list.length > 0 && h('p', {}, list.map(g => [`${stageWord(g.s)}المجموعة ${g.n}`, PERIOD[g.period], birdsText(g.keys.length)].filter(Boolean).join(' · ')).map(t => h('span', {}, t)))),
+  return [h('div', { class: 'ez-head' }, h('small', {}, [welcome(me.name), day === workday() && 'اليوم'].filter(Boolean).join(' · ')), h('h1', {}, dateText(day)), list.length > 0 && h('p', {}, list.map(g => [`${stageWord(g.s)}المجموعة ${g.n}`, PERIOD[g.period], birdsText(g.keys.length)].filter(Boolean).join(' · ')).map(t => h('span', {}, t)))), soon1(),
     ...back.map(x => h('section', { class: 'note bad' }, h('p', {}, h('b', {}, `${x.name} رجعت للتصحيح: `), x.back.why), button('فتح المجموعة', () => openGroup({ c: x.c, s: x.s, ns: [x.n] }), 'btn small'))),
     h('section', { class: 'ez-list' }, sees('look') && tile(`ez-cut${cut ? '' : ' over'}`, cutIcon(50), cut || !cutDone ? 'قرض الطير' : 'انتهى القرض ✓', cut ? `باقي ${birdsText(cut)}` : cutDone ? 'كل طيور هذا اليوم مؤكدة' : 'ما في طيور للقرض في هذا اليوم', () => { ui.lookDay = day; ui.cut = ''; visit('look'); }), ...list.length ? list.map(card) : [h('p', { class: 'card muted center' }, 'ما في مجموعات في هذا اليوم.')]),
     sees('again') && (n => n > 0 && button(`الإعادات (${n} بدون موعد)`, () => visit('again'), 'btn ghost big wide'))(countOf(repeatsNow()).none),
@@ -2017,6 +2028,23 @@ const countdown = (zero, left) => {
   const next = () => setTimeout(() => { if (!box.isConnected) return; if (!document.hidden) tick(); next(); }, 1000 - (Date.now() % 1000) + 15);
   tick(); next(); return box;
 };
+// The hours the periods gather at, as the committee gave them, on Qatar's clock. The schedule may say others in `hours`.
+const HOURS = { am: '05:00', pm: '11:00' }, startOf = (day, p) => Date.parse(`${day}T${DATA.schedule?.hours?.[p] || HOURS[p]}:00+03:00`);
+// The period of today that is about to begin. While the page counts to the opening of the festival itself, that count is enough.
+function nearPeriod(at) {
+  const day = today(), list = onDay(day), open = DATA.schedule?.first ? opening() : 0;
+  for (const p of ['am', 'pm']) { const mine = list.filter(g => g.period === p), t = startOf(day, p); if (mine.length && t > at && !(at < open && t === open && !easy())) return { at: t, title: `${PERIOD[p]} تبدأ الساعة ${DATA.schedule?.hours?.[p] || HOURS[p].replace(/^0/, '')}`, say: [mine.length === 1 ? mine[0].name : groupsText(mine.length), birdsText(mine.reduce((n, g) => n + g.keys.length, 0))].join(' · '), g: mine[0] }; }
+  return null;
+}
+const soon1 = () => soonCard(nearPeriod, x => openGroup({ c: x.g.c, s: x.g.s, ns: [x.g.n] }));
+// The day in a line, beside the welcome.
+function daySay(day, now, list, states) {
+  // Between three and five in the morning the work still belongs to yesterday, and the one who opens the site is up for the day that begins.
+  const next = today(), up = next !== now && hourThere() >= 3 ? onDay(next) : []; if (up.length) return `برنامج اليوم: ${groupsText(up.length)}، ${birdsText(up.reduce((n, g) => n + g.keys.length, 0))}.`;
+  if (!list.length) return 'لا توجد منافسات في الجدول.'; if (day !== now) return day < now ? 'اكتملت أيام المنافسات.' : `القادم: ${dateText(day)}، ${groupsText(list.length)}.`;
+  const full = states.filter(x => !x.left).length, left = states.reduce((n, x) => n + x.left, 0);
+  return !left ? `كل مجموعات اليوم مكتملة (${list.length}).` : `مجموعات اليوم المكتملة ${full} من ${list.length}، والباقي ${birdsText(left)}.`;
+}
 function homePage() {
   const all = allRows(), open = (c, tab) => { go(c); tabName = tab; render(); };
   const lateOf = c => { const d = drawOf(c, 'main'); if (!d) return 0; const a = new Set(d.groups.flat()), rows = pool(c, 'main'), b = new Set(rows.map(r => r.k)); return rows.filter(r => !a.has(r.k)).length + [...a].filter(k => !b.has(k)).length; };
@@ -2040,7 +2068,7 @@ function homePage() {
   const first = DATA.schedule?.first, last = DATA.schedule?.last, zero = first ? opening() : 0, soon = Date.now() < zero, now = soon ? today() : workday(), gapOf = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5), left = first ? gapOf(now, first) : 0, day = focusDay(), list = onDay(day), states = list.map(stateOf), some = states.some(x => x.state), open1 = states.filter(x => x.left).length;
   const names = [...new Set(list.map(g => stageWord(g.s) + nice(g.c)))], sessions = [...new Set(list.map(g => PERIOD[g.period]).filter(Boolean))].join(' و'), birdsNow = states.reduce((n, x) => n + x.t.all, 0), doneNow = birdsNow - states.reduce((n, x) => n + x.left, 0);
   const lead = !first ? ['', 'اللوحة الرئيسية'] : last && now > last ? ['', 'اكتمل المهرجان'] : [gapOf(first, now) + 1, `من ${gapOf(first, last) + 1} يومًا`, 'اليوم'];
-  const hero = h('section', { class: 'hm-hero' }, h('div', { class: 'hm-hero-art', 'aria-hidden': 'true' }), h('div', { class: 'hm-ed' }, h('marmi-edition', { n: '18' })), h('div', { class: 'hm-hero-in' },
+  const hero = h('section', { class: 'hm-hero' }, h('div', { class: 'hm-hero-art', 'aria-hidden': 'true' }), h('div', { class: 'hm-ed' }, h('marmi-edition', { n: '18' })), h('div', { class: 'hm-hero-in' }, h('div', { class: 'hi' }, h('b', {}, welcome(me.staff || me.view || me.team ? me.name : '')), h('span', {}, daySay(day, now, list, states))), soon1(),
     h('div', { class: 'hm-hero-say' }, h('p', {}, 'مهرجان قطر الدولي للصقور والصيد'), soon ? [h('h1', { class: 'ct-title' }, 'العد التنازلي للانطلاق'), countdown(zero, left)] : h('h1', { class: 'ct-in' }, lead[2] && h('span', {}, lead[2]), lead[0] !== '' && h('b', {}, lead[0]), h('span', {}, lead[1]))),
     list.length > 0 && h('div', { class: 'hm-ticket' }, h('div', { class: 'hm-ticket-day' }, h('small', {}, day === now ? 'اليوم' : left > 0 ? 'يوم الافتتاح' : 'الموعد القادم'), h('strong', {}, +day.slice(8)), h('span', {}, dateText(day).split(' ')[0]), h('span', {}, dateText(day).split(' ').slice(2).join(' '))),
       h('div', { class: 'hm-ticket-what' }, h('h2', {}, names.slice(0, 3).join('، ') + (names.length > 3 ? ` و${names.length - 3} غيرها` : '')), h('p', {}, [`${list.length === 1 && list[0].name.includes('المجموعة') ? `المجموعة ${list[0].n}` : groupsText(list.length)}`, birdsText(birdsNow), sessions].filter(Boolean).join('، ')),
@@ -2310,7 +2338,7 @@ function dayStrip(days, on, turn, state, word) {
   return strip;
 }
 function render() {
-  drawnOn = dayStamp();
+  drawnOn = dayStamp(); endParty();
   store(sessionStorage, 'marmi-at', page || comp.name);
   for (const b of root.querySelectorAll('nav button')) b.setAttribute('aria-current', String(b.dataset.c === (page || comp.name)));
   for (const b of dock.querySelectorAll('[data-p]')) b.setAttribute('aria-current', String(b.dataset.p === page));
@@ -2320,7 +2348,7 @@ function render() {
   root.querySelector('.phone .back').hidden = page === 'home';
   if (page !== 'home' && !history.state?.marmi) history.pushState({ marmi: 1 }, '');
   for (const c of hasComps() ? DATA.comps.filter(inScope) : []) { root.querySelector(`nav [data-c="${c.name}"] i`).textContent = c.rows.length; root.querySelector(`.phone option[value="${c.name}"]`).textContent = `${nice(c)} (${c.rows.length})`; }
-  if (page) { document.title = `${PAGES[page][0]} | إدارة ${YEAR}`; view.replaceChildren(...[page !== 'home' && back(''), ...PAGES[page][1]()].filter(Boolean)); dress(page); return; }
+  if (page) { document.title = `${PAGES[page][0]} | إدارة ${YEAR}`; view.replaceChildren(...[page !== 'home' && back(''), ...PAGES[page][1]()].filter(Boolean)); dress(page); countUp(view, page); return; }
   if (!stagesOf().includes(stage)) stage = 'main'; if (!tabsNow().some(([k]) => k === tabName)) tabName = tabsNow()[0][0];
   const d = drawOf(comp, 'main'), owners = new Set(comp.rows.map(r => r.n)).size, fees = comp.rows.filter(r => r.fee).length;
   document.title = `${nice(comp)} | إدارة ${YEAR}`;
@@ -2331,7 +2359,7 @@ function render() {
     h('div', { class: 'tabs', role: 'tablist' }, tabsNow().map(([k, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tabName), onclick: () => turn(() => { tabName = k; render(); }, between(tabsNow().map(x => x[0]), tabName, k)) }, t))),
     ...drawChoice(comp.name) || [], ...TABS.find(([k]) => k === tabName)[2](),
   ].filter(Boolean));
-  dress('comp');
+  dress('comp'); countUp(view, comp.name);
 }
 // A fresh start published with the data: every device clears its own trials once, and keeps them aside in case something was real.
 let BEFORE = 'marmi-admin-before';
@@ -2368,7 +2396,7 @@ async function open(data) {
   const out = async () => { if (me.team) await Promise.race([call('/api/team/out', { key: crew.key, body: {} }).catch(() => {}), new Promise(ok => setTimeout(ok, 1500))]); store(sessionStorage, SESSION, null); store(localStorage, STAY, null); store(sessionStorage, 'marmi', null); location.reload(); };
   view = h('main');
   root = h('div', { class: 'app' },
-    h('header', { class: 'top pg-top' }, h('button', { type: 'button', class: 'pg-logo', 'aria-label': 'اللوحة الرئيسية', title: 'اللوحة الرئيسية', onclick: () => goHome() }, h('img', { src: url('admin/img/marmi.png').href, alt: 'مرمي' }), icon('home')), h('div', {}, h('b', { class: me.view ? 'office' : '' }, me.view ? me.name : me.staff ? [`${YEAR} · `, h('bdi', {}, me.name)] : `إدارة ${YEAR}`), h('span', { class: 'up' })), h('button', { type: 'button', class: 'btn light wide-only', onclick: finder }, 'بحث سريع'), h('button', { type: 'button', class: 'btn light wide-only', 'data-work': 'الحفظ والمزامنة', onclick: () => visit('keep') }, 'الحفظ والمزامنة ', h('i', { hidden: true })), h('button', { type: 'button', class: 'btn light', onclick: out }, 'تسجيل الخروج')),
+    h('header', { class: 'top pg-top' }, h('button', { type: 'button', class: 'pg-logo', 'aria-label': 'اللوحة الرئيسية', title: 'اللوحة الرئيسية', onclick: () => goHome() }, h('img', { src: url('admin/img/marmi.png').href, alt: 'مرمي' }), icon('home')), h('div', {}, h('b', { class: me.view ? 'office' : '' }, me.view ? me.name : me.staff ? [`${YEAR} · `, h('bdi', {}, me.name)] : `إدارة ${YEAR}`), h('span', { class: 'up' })), h('button', { type: 'button', class: 'btn light wide-only', onclick: finder }, 'بحث سريع'), h('button', { type: 'button', class: 'btn light wide-only', 'data-work': 'الحفظ والمزامنة', onclick: () => visit('keep') }, 'الحفظ والمزامنة ', h('i', { hidden: true })), nightButton(), h('button', { type: 'button', class: 'btn light', onclick: out }, 'تسجيل الخروج')),
     h('div', { class: 'phone' }, back('on-phone'), h('label', {}, h('span', { class: 'sr' }, 'المسابقة'), h('select', { onchange: e => PAGES[e.target.value] ? visit(e.target.value) : go(DATA.comps.find(c => c.name === e.target.value)) }, menu().map(([t, list]) => h('optgroup', { label: t }, list.map(k => h('option', { value: k }, PAGES[k][0])))), h('optgroup', { label: 'المسابقات' }, DATA.comps.filter(c => inScope(c) && hasComps()).map(c => h('option', { value: c.name }, `${nice(c)} (${c.rows.length})`)))))),
     h('nav', { 'aria-label': 'المسابقات' }, menu().map(([t, list]) => [h('h2', {}, t), list.map(k => h('button', { type: 'button', class: 'daily', 'data-c': k, onclick: () => visit(k) }, icon(k), h('span', {}, PAGES[k][0])))]), sections.filter(([, k]) => hasComps() && DATA.comps.some(c => c.kind === k && inScope(c))).map(([t, k]) => [h('h2', {}, t), DATA.comps.filter(c => c.kind === k).map(c => h('button', { type: 'button', 'data-c': c.name, onclick: () => go(c) }, h('span', {}, k === 'dawo' ? called(c.name).replace('دعو ', '') : k === 'saluki' ? c.name.replace('السلوقي ', '') : c.name), h('i', {}, c.rows.length)))])), view);
   document.documentElement.classList.toggle('easy', easy());
