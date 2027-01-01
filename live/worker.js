@@ -93,7 +93,7 @@ export class Board extends DurableObject {
       // Until the final has its winners, everyone who reached it, group by group as each one closes.
       if (!s.cars?.length && !s.qualifiers?.length) {
         const all = this.hadad(y).map(publicRace).filter(r => r.stage !== 'final' && r.done && r.rows.some(x => x.q)).sort((a, b) => a.group - b.group);
-        if (all.length) { s.through = all.map(r => ({ group: r.group, date: r.date, rows: r.rows.filter(x => x.q).sort((a, b) => a.n - b.n).map(x => ({ n: x.n, name: x.name })) })); s.last = this.draw().events.find(e => e.date.startsWith(y) && /نهائي هدد/.test(e.title))?.date || ''; }
+        if (all.length) { s.through = all.map(r => ({ group: r.group, date: r.date, rows: r.rows.filter(x => x.q).sort((a, b) => a.n - b.n).map(x => ({ n: x.n, no: x.no, name: x.name })) })); s.last = this.draw().events.find(e => e.date.startsWith(y) && /نهائي هدد/.test(e.title))?.date || ''; }
       }
       return s;
     }) };
