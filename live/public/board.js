@@ -18,10 +18,12 @@ export function board(root, { go = () => {}, logo } = {}) {
       return h('div', { class: 'turn' + (keyOf(y) === at ? ' on' : ''), 'data-k': keyOf(y) }, h('small', {}, last ? `آخر نتيجة أُعلنت، ${clock(x.at)}` : `${w ? `المركز ${PLACE[w]}` : 'متأهل'}، ${i + 1} من ${list.length}`), oneLine(nameBox('strong', x.name))[0], h('div', {}, h('span', {}, raceTitle(r)), x.t && h('span', { class: 'num' }, x.t))); }));
   }
   setInterval(() => { if (document.hidden || root.hidden) return; const all = [...root.querySelectorAll('.turns .turn')]; if (all.length < 2) return; const i = all.findIndex(x => x.classList.contains('on')), to = all[(i + 1) % all.length]; all[i]?.classList.remove('on'); to.classList.add('on'); at = to.dataset.k; }, 4000);
-  function row(r, x) {
+  // Whoever went through without a time keeps the whole name on one line, all of a list in one size.
+  function row(r, x, names) {
     const win = x.w || r.stage === 'final' && x.place <= 3 && x.place;
-    return h('li', { class: [win && 'win', fresh.has(r.id + x.n) && 'fresh'].filter(Boolean).join(' ') }, h('b', {}, win || x.place || (x.q ? '✓' : '')),
-      h('span', { class: 'who' }, x.name, x.ring && h('small', {}, 'الحجل: ', h('span', { class: 'num' }, x.ring))),
+    const pass = x.q && !win && !x.t, name = pass ? nameBox('div', x.name) : x.name; if (pass) names.push(name);
+    return h('li', { class: [win && 'win', pass && 'pass', fresh.has(r.id + x.n) && 'fresh'].filter(Boolean).join(' ') }, h('b', {}, win || x.place || (x.q ? '✓' : '')),
+      h('span', { class: 'who' }, name, x.ring && h('small', {}, 'الحجل: ', h('span', { class: 'num' }, x.ring))),
       h('span', { class: 'end-side' }, x.t && h('span', { class: 'num' }, x.t), x.w ? [h('span', { class: 'q' }, `المركز ${PLACE[x.w]}`), r.stage === 'final' && r.done && share({ car: r.kind === 'hadad' && x.w < 3, w: x.w, names: [x.name], comp: r.comp, mark: x.t, unit: r.kind === 'dawo' && 'ثانية', year: r.date.slice(0, 4), live: true })] : x.q && h('span', { class: 'q' }, 'متأهل')));
   }
   // Everyone who qualified has a card of his own, once the group is over. They stand in a row that a finger moves.
@@ -33,10 +35,10 @@ export function board(root, { go = () => {}, logo } = {}) {
   function card(r) {
     // A final that is over opens with its cups.
     const top = r.done && r.stage === 'final' ? r.rows.filter(x => (x.w || x.place) <= 3 && (x.w || x.place)).slice(0, 3) : [], list = r.rows.filter(x => !top.includes(x));
-    const all = open.has(r.id) || list.length <= SHORT + 2, rows = all ? list : list.slice(0, SHORT);
+    const all = open.has(r.id) || list.length <= SHORT + 2, rows = all ? list : list.slice(0, SHORT), names = [], lines = rows.map(x => row(r, x, names)); oneLine(...names);
     return h('section', { class: 'race', 'data-group': r.kind === 'hadad' && r.stage !== 'final' && r.group }, h('header', {}, h('h3', {}, raceTitle(r)), h('span', { class: 'tag ' + (r.done ? 'end' : r.rows.length ? 'go' : '') }, r.done ? 'انتهت' : r.rows.length ? 'جارية الآن' : people(r.count))),
       top.length > 0 && podium(top.map(x => ({ w: x.w || x.place, name: x.name, ring: x.ring, v: x.t })), r.kind === 'dawo' && 's', { cars: r.kind === 'hadad', comp: r.comp, year: r.date.slice(0, 4), live: true }),
-      r.rows.length ? rows.length > 0 && h('ol', {}, rows.map(x => row(r, x))) : h('p', { class: 'none' }, r.done ? 'لا يوجد متأهلون في هذه المجموعة' : 'لم تُعلن نتائج بعد'), cards(r),
+      r.rows.length ? rows.length > 0 && h('ol', {}, lines) : h('p', { class: 'none' }, r.done ? 'لا يوجد متأهلون في هذه المجموعة' : 'لم تُعلن نتائج بعد'), cards(r),
       !all && h('button', { class: 'more', onclick: () => { open.add(r.id); draw(); } }, `عرض كل النتائج (${r.rows.length})`));
   }
   function day() {
