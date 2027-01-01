@@ -1,5 +1,6 @@
 // marmi.live: serves the pages, keeps the results in one durable object, and sends every published result to all open pages at once.
 import { DurableObject } from 'cloudflare:workers';
+import { near } from './near.js';
 import { putTitle, dropTitle, emptySeason, checkYear, groupOf } from './public/seasons.js';
 import { calendar } from './public/calendar.js';
 import { Team } from './team.js';
@@ -21,12 +22,13 @@ const home = ip => ip.includes(':') ? ip.replace(/^::/, '0::').split('::')[0].sp
 
 // The working team has an object of its own, away from the crowd of the public pages (team.js).
 const TEAM = /^\/api\/(team\/|work$)/;
+const copies = near();
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (TEAM.test(url.pathname)) return env.BOARD.get(env.BOARD.idFromName('team')).fetch(request);
-    if (url.pathname === '/ws' || url.pathname.startsWith('/api/')) return env.BOARD.get(env.BOARD.idFromName('marmi')).fetch(request);
+    if (url.pathname === '/ws' || url.pathname.startsWith('/api/')) { const board = () => env.BOARD.get(env.BOARD.idFromName('marmi')).fetch(request); return url.pathname === '/ws' ? board() : copies(request, board); }
     return env.ASSETS.fetch(request);
   },
 };
