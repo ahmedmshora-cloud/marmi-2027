@@ -1,5 +1,5 @@
 // Results: times, attendance, who goes through and who wins. The rounds follow the Katara 2026 results.
-import { latin } from './ui.js?v=20270101e';
+import { latin } from './ui.js?v=20270101f';
 
 // timed: the fastest go through by themselves. Otherwise the committee names them.
 export const RULES = {
@@ -22,7 +22,7 @@ export function readTime(text, clock) {
 // Status of a bird: ح present, ت through (also present), ع present and runs again in another group, غ absent, م excluded.
 export const STATUS = { ح: 'حضر', ت: 'متأهل', ع: 'يعاد', غ: 'غائب', م: 'مستبعد' };
 // A result in words.
-export const saidOf = m => !m ? '' : [m.s ? STATUS[m.s] + (m.to ? ` في المجموعة ${m.to}` : '') : m.t || m.w ? 'حضر' : '', m.t, m.w ? ['', 'الأول', 'الثاني', 'الثالث'][m.w] : ''].filter(Boolean).join('، ');
+export const saidOf = m => !m ? '' : [m.s ? STATUS[m.s] + (m.to ? `${m.s === 'ع' ? '' : '، ويعاد'} في المجموعة ${m.to}` : '') : m.t || m.w ? 'حضر' : '', m.t, m.w ? ['', 'الأول', 'الثاني', 'الثالث'][m.w] : ''].filter(Boolean).join('، ');
 
 // A bird that runs again has a second turn in the group chosen for it. That turn has its own key, `bird@group`, and its own result,
 // and stands right after the bird of the group that has the same number: 7 is followed by «7 مكرر».
@@ -36,11 +36,18 @@ export function moveTurn(groups, seats, k, to, n) {
   const own = Object.fromEntries(nums.map((l, i) => [i + 1, l]).filter(([, l]) => l.some((x, i) => x !== i + 1))); return { groups: out, seats: Object.keys(own).length ? own : undefined };
 }
 export const birdOf = k => k.split('@')[0];
+// A turn that is followed by another one: «يعاد», or a repeat the bird was absent from and that was given a new group.
+export const runs = (k, m) => m?.s === 'ع' || m?.s === 'غ' && !!m.to && k.includes('@');
+// It has a result of any kind but absent.
+export const did = m => !!m && m.s !== 'غ' && !!(m.s || m.t || m.w);
+// The same result with another group to run again in, and nothing else changed.
+const bare = ({ to, at, q, ...m }) => JSON.stringify(Object.entries(m).sort());
+export const regrouped = (a, b) => !!a && !!b && a.s === b.s && 'عغ'.includes(a.s || '-') && (a.to || 0) !== (b.to || 0) && bare(a) === bare(b);
 export function withRepeats(groups, marks, seats) {
   const turns = new Map(), out = groups.map(g => [...g]), todo = groups.flatMap((g, i) => g.map((k, n) => ({ k, group: i + 1, turn: numberOf(seats, i + 1, n) }))).filter(x => marks[x.k]?.s === 'ع');
   for (const x of todo) {
     const to = marks[x.k].to, id = `${birdOf(x.k)}@${to}`; if (!to || !out[to - 1] || turns.has(id)) continue;
-    turns.set(id, { from: x.group, turn: x.turn }); if (marks[id]?.s === 'ع') todo.push({ k: id, group: to, turn: x.turn });
+    turns.set(id, { from: x.group, turn: x.turn }); if (runs(id, marks[id])) todo.push({ k: id, group: to, turn: x.turn });
   }
   for (const [id, x] of turns) {
     const g = out[id.split('@')[1] - 1], to = +id.split('@')[1], main = groups[to - 1].findLast((_, i) => numberOf(seats, to, i) === x.turn); let at = main ? g.indexOf(main) + 1 : g.length;
@@ -50,7 +57,7 @@ export function withRepeats(groups, marks, seats) {
   return { groups: out, turns };
 }
 // One entry for each bird, whose last turn decides.
-export const once = (keys, marks) => { const has = new Set(keys); return keys.filter(k => !(marks[k]?.s === 'ع' && has.has(`${birdOf(k)}@${marks[k].to}`))); };
+export const once = (keys, marks) => { const has = new Set(keys); return keys.filter(k => !(runs(k, marks[k]) && has.has(`${birdOf(k)}@${marks[k].to}`))); };
 const gone = m => m.s === 'غ' || m.s === 'م', value = t => t.includes(':') ? t.split(':').reduce((n, x, i) => n + x * [6000, 100, 1][i], 0) : +t * 1000;
 export const byTime = (keys, marks) => keys.filter(k => marks[k]?.t && !gone(marks[k])).sort((a, b) => value(marks[a].t) - value(marks[b].t));
 
