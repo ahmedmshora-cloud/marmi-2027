@@ -208,6 +208,7 @@ addEventListener('hashchange',()=>{if(/^#(admin|staff)=/.test(location.hash))loc
 const link=location.hash.match(/^#admin=([\w-]{22})(?:\.([\w-]+))?$/);
 const staffLink=location.hash.match(/^#staff=([\w-]{22})(?:\.([\w-]+))?$/);
 if(staffLink){let ok=false;try{localStorage.setItem('marmi-staff-device',staffLink[1]);if(staffLink[2])localStorage.setItem('marmi-staff-join',staffLink[2]);ok=true}catch{}history.replaceState(null,'',location.pathname);m.textContent=ok?'تم تفعيل هذا الجهاز للموظفين. ادخل باسمك وكلمة مرورك.':'المتصفح منع حفظ التفعيل. افتح الرابط في متصفح عادي بدون الوضع الخاص.';return}
+{const who=location.hash.match(/^#u=(marmi\d{2,3})$/i);if(who){history.replaceState(null,'',location.pathname);f.user.value=who[1].toLowerCase();f.pass.focus()}}
 if(location.hash.startsWith('#sync=')){f.user.value='admin';m.textContent='رابط ربط الأجهزة. اكتب كلمة مرور admin وينربط هذا الجهاز لوحده.'}
 if(link){let ok=false;try{localStorage.setItem('marmi-device',link[1]);ok=true}catch{}history.replaceState(null,'',location.pathname+(ok&&link[2]?'#sync='+link[2]:''));f.user.value='admin';f.pass.focus();m.textContent=ok?'تم تفعيل هذا الجهاز لدخول admin. اكتب كلمة المرور.':'المتصفح منع حفظ التفعيل. افتح الرابط في متصفح عادي بدون الوضع الخاص.';return}
 try{if(sessionStorage.getItem('marmi-admin')){m.textContent='جاري الدخول...';area().then(a=>a.resume()).then(ok=>{if(!ok)m.textContent=''}).catch(()=>{m.textContent=''});return}}catch{}
