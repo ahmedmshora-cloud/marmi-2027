@@ -1,6 +1,6 @@
 // The birds of هدد التحدي that still need an inspection. The status is kept in the notes column, as the registration file has it, so a change is logged, synced and taken back like any other correction.
-import { h, fold, button, toast } from './ui.js?v=20270101m';
-import { sheetPages } from './sheets.js?v=20270101m';
+import { h, fold, button, toast } from './ui.js?v=20270101n';
+import { sheetPages } from './sheets.js?v=20270101n';
 
 const NEEDS = /[يت]حتاج\s+(?:[إا]لى\s+|ل)?معاينة/, DONE = /تمت المعاينة(?:\s+\d{1,2}-\d{1,2}-\d{4})?/, NEED = 'يحتاج معاينة';
 export const EARLY = 'تسجيل مبكر';
@@ -39,12 +39,13 @@ export function lookView(rows, done, act, { date, year, exportsRow, preview }) {
   if (rows.length) look('');
   const undo = last && h('div', { class: 'cut-undo', role: 'status' }, h('span', {}, '✓ ', last.n, ' ', h('b', {}, 'مؤكد')), button('تراجع', () => act.reopen(last), 'btn ghost small'));
   const link = act.link && h('div', { class: 'note bad row between' }, h('span', {}, 'هذا الجهاز غير مربوط بالمزامنة. قرض الطير يبقى على هذا المتصفح فقط وما يظهر عند باقي الحسابات.'), button('فتح المزامنة', act.link, 'btn ghost small'));
-  const chipless = bare.length > 0 && h('section', { class: 'card cut-bare' }, h('h2', {}, `مؤكدة وباقي شريحتها (${bare.length})`), h('ul', { class: 'log' }, bare.map(r => h('li', { 'data-k': r.k }, h('span', {}, h('b', {}, r.n), h('small', { class: 'lines' }, r.place)), chipButton(r)))));
-  if (plain) return [h('div', { class: 'ez-head cut-head' }, cutIcon(40), h('h1', {}, 'قرض الطير'), h('p', { role: 'status' }, rows.length ? ['باقي ', h('b', {}, rows.length)] : 'انتهى القرض ✓')), link, rows.length > 0 && list, undo, chipless, act.pick];
+  // Confirmed without a chip, and apart from them those whose new chip admin has not approved yet: it can still be put right.
+  const chipless = [['مؤكدة وباقي شريحتها', 'cut-bare', bare.filter(r => !r.c)], ['شرائح انضافت، بانتظار اعتماد الإدارة', 'cut-new', bare.filter(r => r.c)]].filter(x => x[2].length).map(([t, cls, l]) => h('section', { class: `card ${cls}` }, h('h2', {}, `${t} (${l.length})`), h('ul', { class: 'log' }, l.map(r => h('li', { 'data-k': r.k }, h('span', {}, h('b', {}, r.n), h('small', { class: 'lines' }, [r.place, r.c].filter(Boolean).join(' · '))), chipButton(r))))));
+  if (plain) return [h('div', { class: 'ez-head cut-head' }, cutIcon(40), h('h1', {}, 'قرض الطير'), h('p', { role: 'status' }, rows.length ? ['باقي ', h('b', {}, rows.length)] : 'انتهى القرض ✓')), link, rows.length > 0 && list, undo, ...chipless, act.pick];
   return [h('div', { class: 'head' }, h('h1', {}, 'قرض الطير'), act.add && button('تسجيل طير جديد', act.add, 'btn ghost')),
     h('section', { class: 'card' }, h('p', { class: 'note', role: 'status' }, rows.length ? `هدد التحدي: باقي ${rows.length} للقرض` : 'انتهى القرض، وكل الطيور مؤكدة ✓'), rows.length > 0 && exportsRow('tala', 'names', groups, o, pages, name), link,
       rows.length > 4 && h('label', {}, 'بحث', h('input', { type: 'search', placeholder: 'الاسم أو الشريحة أو رقم الطلب', oninput: e => look(e.target.value) }))),
-    undo, rows.length > 0 && list, chipless,
+    undo, rows.length > 0 && list, ...chipless,
     done.length > 0 && h('details', { class: 'card' }, h('summary', {}, `الطيور المؤكدة (${done.length})`), h('ul', { class: 'log' }, done.map(r => h('li', {}, h('span', {}, h('b', {}, r.n), h('small', { class: 'lines' }, ['مؤكد ✓', `طلب ${r.no}`, r.c, r.when].filter(Boolean).join(' · '))), act.reopen && button('رجوع إلى القرض', () => act.reopen(r), 'btn ghost small'))))),
     ...pages.length ? [h('h2', {}, 'التقرير'), ...preview(pages)] : []];
 }
