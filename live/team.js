@@ -1,6 +1,6 @@
 // The accounts of the committee's working team, and the one copy of their work (admin/crew.js). It lives in a durable object of its own, so a crowd on the public pages never slows the desk.
 // Nothing here can be read by the server: the work and each account's key arrive sealed. The server decides who gets in, which parts of the work each one receives, and which it may write.
-import { MAY, writes, narrow, mayRead, mayWrite } from '../admin/crew.js';
+import { MAY, writes, narrow, sees, mayRead, mayWrite } from '../admin/crew.js';
 
 const JSON_HEAD = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization', 'access-control-max-age': '86400' };
 const say = (x, status = 200) => new Response(JSON.stringify(x), { status, headers: JSON_HEAD });
@@ -89,6 +89,15 @@ export class Team {
     return say({ sha: id });
   }
 
+  // The phones, sealed: left here by a device of admin or the staff, and handed to an account that was given them and to no other.
+  async phones(request, url) {
+    const now = () => JSON.parse(this.one("SELECT v FROM keys WHERE k = 'phones'")?.v || '{"sha":""}');
+    if (request.method === 'GET') { const u = await this.who(request); if (!u) return say({ error: 'انتهى الدخول', gone: true }, 401); if (!sees(u.may)) return say({ error: 'الأرقام مش من صلاحيات حسابك' }, 403); const x = now(); return say(x.sha === url.searchParams.get('have') ? { sha: x.sha } : x); }
+    if (!await this.holds('boss', request) && !await this.holds('work', request)) return say({ error: 'هذه الخطوة لحساب admin' }, 403);
+    const x = await body(request, 6e5); if (!MARK.test(x.sha) || !sealed(x, 5e5)) throw new Bad('النسخة غير صحيحة');
+    if (now().sha !== x.sha) this.sql.exec("INSERT OR REPLACE INTO keys VALUES ('phones', ?)", JSON.stringify({ sha: x.sha, ...bare(x) })); return say({ sha: x.sha });
+  }
+
   async fetch(request) {
     const url = new URL(request.url), at = url.pathname, get = request.method === 'GET';
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: JSON_HEAD });
@@ -96,6 +105,7 @@ export class Team {
     try {
       if (!get && !(request.headers.get('content-type') || '').startsWith('application/json')) return say({ error: 'json only' }, 415);
       if (at === '/api/work') return await this.work(request, url);
+      if (at === '/api/team/phones') return await this.phones(request, url);
       if (at === '/api/team/login' && !get) return await this.login(request);
       if (at === '/api/team/me' && get) { const u = await this.who(request); return u ? say(this.mine(u)) : say({ error: 'انتهى الدخول', gone: true }, 401); }
       if (at === '/api/team/out' && !get) { this.sql.exec('DELETE FROM ins WHERE mark = ?', await sha(keyOf(request))); return say({ ok: true }); }

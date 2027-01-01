@@ -29,10 +29,11 @@ function walk(x, cols, on, known, kind) {
     return [k, KEEP.has(k) && typeof v !== 'object' ? v : walk(v, cols, on, known, kindOf(['from', 'to'].includes(k) && x.col || k))];
   }));
 }
+const standOf = async (s, mask) => HID + [...new Uint8Array(await mac(mask, digits(s) || s))].slice(0, 5).flatMap(b => [b >> 6, b >> 4 & 3, b >> 2 & 3, b & 3]).map(n => String.fromCharCode(0x2060 + n)).join('');
 // The parts are walked twice: once to learn what is hidden, and once to replace it. The same number gets the same stand-in, written in signs that do not show, so that one person's birds still count as one person's.
 async function veil(parts, mask) {
   const seen = new Set(), known = new Set(); for (const [x, cols] of parts) walk(x, cols, s => { seen.add(s); return HID; }, known);
-  const stand = new Map(); for (const s of seen) { const d = digits(s); if (d.length >= 7) known.add(d); if (s.startsWith(HID)) stand.set(s, s); else stand.set(s, HID + [...new Uint8Array(await mac(mask, d || s))].slice(0, 5).flatMap(b => [b >> 6, b >> 4 & 3, b >> 2 & 3, b & 3]).map(n => String.fromCharCode(0x2060 + n)).join('')); }
+  const stand = new Map(); for (const s of seen) { const d = digits(s); if (d.length >= 7) known.add(d); stand.set(s, s.startsWith(HID) ? s : await standOf(s, mask)); }
   return parts.map(([x, cols]) => walk(x, cols, s => stand.get(s), known));
 }
 // Who did what is between admin and the staff: the log of the work is left out, and so is the name beside a change.
@@ -61,6 +62,16 @@ async function hidden(all, cols, mask) {
   const added = Object.entries(doc.added || {}), out = await veil([[only(doc, WORK), null], ...added.map(([c, l]) => [l, cols(c)])], mask);
   return { ...out[0], added: Object.fromEntries(added.map(([c], i) => [c, out[i + 1]])), draws: each(doc.draws, drawn), set: each(doc.set, settings), shifts: (doc.shifts || []).filter(x => x.k && x.from && x.to && !HOW.test(x.why || '')), kin: {} };
 }
+
+// ---------- the phones, for the offices admin gave them to: what each stand-in stands for. Phones alone: a personal number keeps its stand-in.
+const TEL = /الجوال/, TELS = new Set(['p', 'phone', 'phones', 'more']);
+export async function phoneBook(comps, rest, mask) {
+  const all = new Set(), add = v => { if (Array.isArray(v)) v.forEach(add); else if (v && typeof v === 'object') Object.entries(v).forEach(([k, y]) => ['at', 'by', 'k'].includes(k) || add(y)); else { const s = String(v ?? ''), d = digits(s); if (d.length >= 7 && !/^[23]\d{10}$/.test(d) && !s.startsWith(HID)) all.add(s); } };
+  const go = x => { if (Array.isArray(x)) { if (typeof x[0] === 'string' && x.length === 3 && TEL.test(x[0])) add(x.slice(1)); else x.forEach(go); } else if (x && typeof x === 'object') for (const [k, v] of Object.entries(x)) if (TELS.has(k) || TEL.test(k) || ['from', 'to'].includes(k) && TEL.test(x.col || '')) add(v); else go(v); };
+  for (const c of comps) { const at = c.cols.flatMap((t, i) => TEL.test(t) ? [i] : []); for (const r of new Set([...c.source || [], ...c.rows])) for (const v of [r.v, r.base]) if (v) for (const i of at) add(v[i]); } go(rest);
+  const out = {}; for (const s of [...all].sort()) out[await standOf(s, mask)] ||= s; return out;
+}
+export const withPhones = (x, book) => typeof x === 'string' ? x.startsWith(HID) ? book[x] ?? x : x : Array.isArray(x) ? x.map(y => withPhones(y, book)) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, withPhones(v, book)])) : x;
 
 // ---------- what one section of the festival gets, for the accounts that work in it or look at it alone (crew.js)
 // The published data of a section: its competitions, their draws and nothing of the others. Of a team only its name. `seen` is what the viewing accounts get, so the phones are hidden already.

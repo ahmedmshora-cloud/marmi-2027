@@ -1,33 +1,33 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270101n';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270101n';
-import { people, pairKey } from './kin.js?v=20270101n';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270101n';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270101n';
-import { knownBox, calmEnter } from './known.js?v=20270101n';
-import { scan, listen, refIn, digits } from './scan.js?v=20270101n';
-import { check, renew, versionLine } from './fresh.js?v=20270101n';
-import { needsLook, wasLooked, setLook, lookView, CUT, cutIcon, EARLY, turned, setTurned } from './look.js?v=20270101n';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, overall, saidOf, runs, did, regrouped } from './outcome.js?v=20270101n';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270101n';
-import { againView, repeatsOf, countOf } from './again.js?v=20270101n';
-import { findings } from './review.js?v=20270101n';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270101n';
-import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270101n';
-import { personView } from './person.js?v=20270101n';
-import './edition.js?v=20270101n'; // <marmi-edition>, the same file as marmi.live
-import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270101n';
-import { boxesView } from './boxes.js?v=20270101n';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270101n';
-import { moveBird } from './move.js?v=20270101n';
-import { openPurse } from './purse.js?v=20270101n';
-import { financeView, leaveFinance } from './finance.js?v=20270101n';
-import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts } from './veil.js?v=20270101n';
-import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270101n';
-import { teamKeys, bossKeys, keysOf, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, userOf, call, desk, Gone } from './crew.js?v=20270101n';
-import { usersView, teamTitles } from './users.js?v=20270101n';
-import { shell, turn, between, appCard } from './shell.js?v=20270101n';
-import { figures, statsView, statsSheets } from './stats.js?v=20270101n';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270101p';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270101p';
+import { people, pairKey } from './kin.js?v=20270101p';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270101p';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270101p';
+import { knownBox, calmEnter } from './known.js?v=20270101p';
+import { scan, listen, refIn, digits } from './scan.js?v=20270101p';
+import { check, renew, versionLine } from './fresh.js?v=20270101p';
+import { needsLook, wasLooked, setLook, lookView, CUT, cutIcon, EARLY, turned, setTurned } from './look.js?v=20270101p';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, overall, saidOf, runs, did, regrouped } from './outcome.js?v=20270101p';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270101p';
+import { againView, repeatsOf, countOf } from './again.js?v=20270101p';
+import { findings } from './review.js?v=20270101p';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270101p';
+import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270101p';
+import { personView } from './person.js?v=20270101p';
+import './edition.js?v=20270101p'; // <marmi-edition>, the same file as marmi.live
+import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270101p';
+import { boxesView } from './boxes.js?v=20270101p';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270101p';
+import { moveBird } from './move.js?v=20270101p';
+import { openPurse } from './purse.js?v=20270101p';
+import { financeView, leaveFinance } from './finance.js?v=20270101p';
+import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts, phoneBook, withPhones } from './veil.js?v=20270101p';
+import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270101p';
+import { teamKeys, bossKeys, keysOf, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270101p';
+import { usersView, teamTitles } from './users.js?v=20270101p';
+import { shell, turn, between, appCard } from './shell.js?v=20270101p';
+import { figures, statsView, statsSheets } from './stats.js?v=20270101p';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAY = 'marmi-stay', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -126,12 +126,18 @@ const may = x => !me.team || me.may.includes(x);
 const inScope = c => !me.team || covers(me.may, c.kind);
 // The menus it was given. The home page and the saving page are everyone's; the users and the review of the data are admin's.
 const sees = k => !(me.view && k === 'staff') && (!me.team || ['home', 'keep'].includes(k) || me.may.includes(`p:${['results', 'again'].includes(k) ? 'enter' : k}`) && (k !== 'again' || covers(me.may, 'hadad')));
+// So do the two offices that look at everything.
+const OFFICES = ['chairman', 'director'];
 // A committee that only records signs in once: its device opens by itself until it signs out, or admin stops it or changes its password.
-const keepIn = x => { const t = 'team:' + JSON.stringify(x); store(sessionStorage, SESSION, t); store(localStorage, STAY, easy() ? t : null); };
+const keepIn = x => { const t = 'team:' + JSON.stringify(x); store(sessionStorage, SESSION, t); store(localStorage, STAY, easy() || OFFICES.includes(x.user) ? t : null); };
+// The phones, for an office that was given them: from the server at every sign-in, and kept in the open page alone.
+let book = { sha: '', map: {}, key: '', token: '' };
+async function newPhones() { const x = await call(`/api/team/phones?have=${book.sha}`, { key: book.token }); if (!x.box) return false; const map = await unshut(book.key, x); if (!map) throw new Error('the phones did not open'); book.sha = x.sha; book.map = map; return true; }
 async function unlockTeam(x) {
   const own = await unshut(x.wrap, x.box); if (!own) return null; const sees = !writes(x.may), take = async (f, key) => { const r = await fetch(url(f), { cache: 'no-cache' }); return r.ok ? opened(await aes(key), await r.json()) : null; };
   let data; if (own.s) data = together(await Promise.all(Object.entries(own.s).map(([k, key]) => take(`admin/team-${k}.json`, key)))); else data = await take(sees ? 'admin/view.json' : 'admin/team.json', own.w);
-  if (!data) return null; await openPrizes(data, own.m); shared = await aes(own.k || own.w);
+  if (!data) return null; await openPrizes(data, own.m); shared = await aes(own.k || own.w); book = { sha: '', map: {}, key: own.p && seesPhones(x.may) ? own.p : '', token: x.token };
+  if (book.key) { await newPhones().catch(() => newPhones()).catch(e => { if (e instanceof Gone) throw e; console.warn(e); }); data = withPhones(data, book.map); }
   if (!me.team) apart(`${sees ? '-view' : '-team'}-${x.user}`); me = { name: x.title, staff: !sees, ...(sees ? { view: true } : {}), team: true, user: x.user, may: x.may };
   veil = own.veil ? { view: own.veil.view, mask: raw(own.veil.mask), post: x.token } : null; crew = { key: x.token, team: own.s ? '' : own.w, s: own.s, b: own.b }; return data;
 }
@@ -326,7 +332,7 @@ async function syncNow() {
     else if (crew && Date.now() - hubAsked > 3e5) { hubAsked = Date.now(); desk(crew.key).read('').then(() => { hub = true; if (!stale && !document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input,select,textarea'))) render(); syncSoon(0); }, () => {}); }
     if (docs.git && docs.hub && !same(docs.git, docs.hub)) syncSoon();
   };
-  try { await (navigator.locks ? navigator.locks.request('marmi-sync', both) : both()); if (joined()) cloud = { at: new Date().toISOString(), bad: '' }; showViewers(); }
+  try { await (navigator.locks ? navigator.locks.request('marmi-sync', both) : both()); if (joined()) cloud = { at: new Date().toISOString(), bad: '' }; showViewers(); showPhones(); }
   catch (e) { if (e instanceof Refused) cloud = { ...cloud, bad: e.message }; else { console.warn(e); syncSoon(20000); } }
   finally { busy = false; paintWork(); const s = view.querySelector('.link-state'); if (s) s.textContent = linkState(); }
 }
@@ -340,6 +346,13 @@ async function showViewers() {
     const box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, await zip(seen)); if (await leaveCopy(veil.post, { sha, was, box: { iv: text64(iv), box: text64(box) } })) given = work;
   } catch (e) { console.warn(e); } finally { giving = false; }
 }
+// The phones go to the server by themselves, under a key of their own, when one of them changed. A device of a team account does not send them.
+let toldPhones = '', telling = false;
+async function showPhones() {
+  if (me.view || me.team || !hub || !crew?.team || !veil || !reached || telling || toldPhones === reached.sha) return; telling = true;
+  try { const work = reached.sha, map = await phoneBook(DATA.comps, [DATA.teams, DATA.transfers, reached.doc], veil.mask), sha = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([await phonesKey(crew.team), map]))))].map(b => b.toString(16).padStart(2, '0')).join(''); if (sha !== store(sessionStorage, 'marmi-tels')) { await call('/api/team/phones', { key: crew.key, body: { sha, ...await shutBox(await phonesKey(crew.team), map) } }); store(sessionStorage, 'marmi-tels', sha); } toldPhones = work; }
+  catch (e) { console.warn(e); } finally { telling = false; }
+}
 // A viewing account takes the newest copy as it is. There is nothing of its own to join.
 let copy = '', copyAt = '', following = false;
 async function follow() {
@@ -347,8 +360,9 @@ async function follow() {
   try {
     if (me.team) try { if (changedWork(await call('/api/team/me', { key: crew.key }))) return; } catch (e) { if (e instanceof Gone) return signedOut(); throw e; }
     if (crew?.s) { await followParts(); return; }
+    if (book.key) { const first = !book.sha; if (await newPhones().catch(e => { if (e instanceof Gone) throw e; console.warn(e); return false; })) { if (first && !store(sessionStorage, 'marmi-tel')) { store(sessionStorage, 'marmi-tel', '1'); return location.reload(); } copy = ''; } }
     const x = await lastCopy(copy);
-    if (x.box) { const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw(x.box.iv) }, shared, raw(x.box.box)), doc = full(nameless(await unzip(plain))), news = !same(doc, full(snapshot())); if (news) await adopt(doc, []); copy = x.sha; }
+    if (x.box) { const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw(x.box.iv) }, shared, raw(x.box.box)), doc = full(withPhones(nameless(await unzip(plain)), book.map)), news = !same(doc, full(snapshot())); if (news) await adopt(doc, []); copy = x.sha; }
     copyAt = x.at || ''; cloud = { at: new Date().toISOString(), bad: '' };
   } catch (e) { console.warn(e); cloud = { ...cloud, bad: 'تعذر جلب آخر تحديث، ونجرب مرة ثانية تلقائيًا' }; }
   finally { following = false; paintWork(); const s = view.querySelector('.link-state'); if (s) s.textContent = linkState(); }
@@ -755,7 +769,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20270101n');
+const office = () => import('./office.js?v=20270101p');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -2332,7 +2346,7 @@ async function open(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270101n`).href, onload: ok, onerror: no })))));
+  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270101p`).href, onload: ok, onerror: no })))));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney(); if (me.team) guard(shutHere, me.view ? HINT : NOTMINE); else if (me.view) guard(); if (!inScope(comp)) comp = DATA.comps.find(inScope) || comp;

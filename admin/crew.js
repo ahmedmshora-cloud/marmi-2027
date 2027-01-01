@@ -18,7 +18,7 @@ export const MENUS = [['stats', 'إحصائيات المهرجان'], ['person',
 // Some of the sections only. None named is all of them.
 export const ONLY = [['hadad', 'هدد التحدي'], ['tala', 'الطلع'], ['dawo', 'الدعو'], ['saluki', 'السلوقي']];
 const EDITS = MENUS.map(x => x[2]).filter(Boolean), SECTIONS = ONLY.map(x => x[0]);
-export const MAY = [...MENUS.map(([k]) => `p:${k}`), ...EDITS, 'print', 'wait', 'swap', ...SECTIONS];
+export const MAY = [...MENUS.map(([k]) => `p:${k}`), ...EDITS, 'print', 'wait', 'swap', 'phones', ...SECTIONS];
 // `wait`: what it records is not final until admin approves it. `swap`: it may put another registered bird of the same participant in the turn. A bird that was never registered is added by admin, or by who corrects the data.
 export const writes = may => may.some(x => EDITS.includes(x));
 export const covers = (may, kind) => !may.some(x => SECTIONS.includes(x)) || may.includes(kind);
@@ -31,10 +31,13 @@ export const sectionsOf = may => SECTIONS.filter(k => covers(may, k));
 export const partKey = async (team, part) => { const [what, kind] = part.split(':'); return kind || what === 'boxes' ? mac(rawOf(team), `marmi-part-v1:${kind || what}`) : team; };
 // What opens the prizes, for the accounts whose menu of money is open and no other.
 export const cashKey = team => mac(rawOf(team), 'marmi-prizes-v1');
+// What opens the phones, for an account that only looks at everything and was given them (`phones`). They are never published, not even sealed: the server hands them to such an account alone (live/team.js).
+export const phonesKey = team => mac(rawOf(team), 'marmi-phones-v1');
+export const sees = may => may.includes('phones') && !deep(may) && !narrow(may);
 // The envelope of an account. `k` seals what its own device keeps.
 export async function envelopeOf(may, user, team, veil) {
   const k = await mac(rawOf(team), `marmi-device-v1:${user}`), m = may.includes('p:money') && !writes(may) ? { m: await cashKey(team) } : {};
-  if (deep(may)) return { w: team, k, veil }; if (!narrow(may)) return { w: veil.view, ...m };
+  if (deep(may)) return { w: team, k, veil }; if (!narrow(may)) return { w: veil.view, ...m, ...(sees(may) ? { p: await phonesKey(team) } : {}) };
   const s = {}; for (const x of sectionsOf(may)) s[x] = await partKey(team, `race:${x}`); return { s, k, ...m, ...(mayRead(may, 'boxes') ? { b: await partKey(team, 'boxes') } : {}) };
 }
 // The shared work travels in parts, each sealed by itself under its name, so the server can refuse a part an account was not given, and not hand it out either, without reading it.
