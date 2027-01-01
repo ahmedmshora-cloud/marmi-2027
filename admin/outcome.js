@@ -1,5 +1,5 @@
 // Results: times, attendance, who goes through and who wins. The rounds follow the Katara 2026 results.
-import { latin } from './ui.js?v=20270101h';
+import { latin } from './ui.js?v=20270101i';
 
 // timed: the fastest go through by themselves. Otherwise the committee names them.
 export const RULES = {
@@ -78,3 +78,9 @@ export const tally = (keys, marks) => {
   for (const k of keys) { const m = marks[k] || {}; n[m.s === 'غ' ? 'away' : m.s === 'م' ? 'out' : m.s || m.t || m.w ? 'here' : 'blank']++; if (m.s === 'ت') n.through++; if (m.s === 'ع') n.again++; }
   return n;
 };
+// The same for a whole competition, where each bird counts once. Its last turn decides, unless that one has no result yet or the bird was absent from it: a bird that took part and runs again on another day has been present.
+export function overall(keys, marks) {
+  const birds = new Map(); for (const k of keys) { const b = birdOf(k); if (birds.has(b)) birds.get(b).push(k); else birds.set(b, [k]); }
+  const one = l => l.find(k => did(marks[k]) && !runs(k, marks[k])) || l.find(k => did(marks[k])) || l.find(k => marks[k]?.s === 'غ') || l[0];
+  return { ...tally([...birds.values()].map(one), marks), again: keys.filter(k => marks[k]?.s === 'ع').length };
+}

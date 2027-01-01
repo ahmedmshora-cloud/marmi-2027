@@ -1,6 +1,6 @@
 // The detailed statistics. Every number is worked out from the registrations and the draws as they stand, so a change anywhere shows here by itself.
 // The view-only login gets the same figures, worked out when the site is published: totals and names of participants only, never phones, IDs or reasons.
-import { h, plural } from './ui.js?v=20270101h';
+import { h, plural } from './ui.js?v=20270101i';
 
 export const KINDS = { hadad: 'هدد التحدي', dawo: 'الدعو', tala: 'الطلع', saluki: 'السلوقي' };
 // The two statistics the user chose. The other sections are kept: `ALL = true` brings them back, on the page and in the files.
@@ -90,7 +90,7 @@ function showOf(F) {
   const own = F.list.filter(x => x.n), later = x => LATER.some(([, is]) => is.test(x.title)), of = k => own.filter(x => x.kind === k && !later(x)), sum = l => l.reduce((n, x) => n + x.n, 0);
   const acts = [['hadad', 'هدد التحدي', 'dive'], ['tala', 'الطلع', 'rise'], ['dawo', 'الدعو المحلي', 'turn'], ['saluki', 'سباق السلوقي', 'run']].map(([k, title, move]) => { const l = of(k); return { title, value: sum(l), move, items: l.map(x => [x.title.replace(/^(سباق )?السلوقي /, ''), x.n]) }; });
   const list = [...acts, ...own.filter(later).map(x => ({ title: x.title, value: x.n }))].filter(x => x.value), data = [...list, { title: 'إجمالي المشاركات', value: F.total, line: `في ${plural(own.length, 'مسابقة واحدة', 'مسابقتين', 'مسابقات', 'مسابقة')}`, total: true }];
-  show ||= document.createElement('marmi-show'); import('./show.js?v=20270101h').then(() => { show.data = data; }).catch(() => show.closest('section')?.remove());
+  show ||= document.createElement('marmi-show'); import('./show.js?v=20270101i').then(() => { show.data = data; }).catch(() => show.closest('section')?.remove());
   return list.length > 0 && h('section', { class: 'show' }, show);
 }
 
