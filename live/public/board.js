@@ -2,7 +2,7 @@
 import { h, bones, dayName, dayText, PERIOD, raceTitle, clock, people, foot, masthead } from './ui.js';
 import { order } from './core.js';
 import { podium, sign } from './art.js';
-import { share } from './card.js';
+import { share, shown } from './card.js';
 import { hero, lines, lit } from './stage.js';
 const PLACE = ['', 'الأول', 'الثاني', 'الثالث'], SHORT = 10;
 
@@ -15,13 +15,19 @@ export function board(root, { go = () => {}, logo } = {}) {
       h('span', { class: 'who' }, x.name, x.ring && h('small', {}, 'الحجل: ', h('span', { class: 'num' }, x.ring))),
       h('span', { class: 'end-side' }, x.t && h('span', { class: 'num' }, x.t), x.w ? [h('span', { class: 'q' }, `المركز ${PLACE[x.w]}`), r.stage === 'final' && r.done && share({ car: r.kind === 'hadad' && x.w < 3, w: x.w, names: [x.name], comp: r.comp, mark: x.t, unit: r.kind === 'dawo' && 'ثانية', year: r.date.slice(0, 4), live: true })] : x.q && h('span', { class: 'q' }, 'متأهل')));
   }
+  // Everyone who qualified has a card of his own, once the group is over. They stand in a row that a finger moves.
+  function cards(r) {
+    const all = r.kind === 'hadad' && r.stage !== 'final' && r.done ? r.rows.filter(x => x.q).sort((a, b) => a.no - b.no) : []; if (!all.length) return null;
+    const last = v.days.find(d => d.comps.some(c => /نهائي هدد/.test(c)))?.date, year = r.date.slice(0, 4);
+    return h('ul', { class: 'passed' + (all.length > 1 ? ' many' : ''), 'aria-label': 'بطاقات المتأهلين', 'data-id': r.id }, all.map(x => shown({ no: x.no || 0, names: [x.name], comp: r.comp, group: r.group, n: x.n, day: dayText(r.date), last: last && [...dayText(last).split(' '), dayName(last)], year, link: `https://marmi.live/${year}/${r.date.slice(5)}` })));
+  }
   function card(r) {
     // A final that is over opens with its cups.
     const top = r.done && r.stage === 'final' ? r.rows.filter(x => (x.w || x.place) <= 3 && (x.w || x.place)).slice(0, 3) : [], list = r.rows.filter(x => !top.includes(x));
     const all = open.has(r.id) || list.length <= SHORT + 2, rows = all ? list : list.slice(0, SHORT);
     return h('section', { class: 'race' }, h('header', {}, h('h3', {}, raceTitle(r)), h('span', { class: 'tag ' + (r.done ? 'end' : r.rows.length ? 'go' : '') }, r.done ? 'انتهت' : r.rows.length ? 'جارية الآن' : people(r.count))),
       top.length > 0 && podium(top.map(x => ({ w: x.w || x.place, name: x.name, ring: x.ring, v: x.t })), r.kind === 'dawo' && 's', { cars: r.kind === 'hadad', comp: r.comp, year: r.date.slice(0, 4), live: true }),
-      r.rows.length ? rows.length > 0 && h('ol', {}, rows.map(x => row(r, x))) : h('p', { class: 'none' }, r.done ? 'لا يوجد متأهلون في هذه المجموعة' : 'لم تُعلن نتائج بعد'),
+      r.rows.length ? rows.length > 0 && h('ol', {}, rows.map(x => row(r, x))) : h('p', { class: 'none' }, r.done ? 'لا يوجد متأهلون في هذه المجموعة' : 'لم تُعلن نتائج بعد'), cards(r),
       !all && h('button', { class: 'more', onclick: () => { open.add(r.id); draw(); } }, `عرض كل النتائج (${r.rows.length})`));
   }
   function day() {
@@ -40,11 +46,12 @@ export function board(root, { go = () => {}, logo } = {}) {
         h('ol', {}, v.days.map(d => h('li', {}, h('button', { onclick: () => pick(d.date) }, h('b', {}, `${dayName(d.date)} ${dayText(d.date)}`), h('span', {}, d.comps.join('، ')), h('small', {}, d.shown ? `${d.shown} نتيجة` : ''))))))];
   }
   function draw() {
-    const at = root.querySelector('.days ol')?.scrollLeft;
+    const at = root.querySelector('.days ol')?.scrollLeft, was = new Map([...root.querySelectorAll('.passed')].map(e => [e.dataset.id, e.scrollLeft]));
     root.replaceChildren(h('div', { class: 'board' }, masthead({ live, on: 'live', go, logo }),
       v ? year ? whole() : day() : bones('جارٍ تحميل النتائج'), foot()));
     const ol = root.querySelector('.days ol'), on = ol?.querySelector('[aria-current]');
     if (ol) if (strip === v.date) ol.scrollLeft = at; else { strip = v.date; ol.scrollLeft += on.getBoundingClientRect().left + on.offsetWidth / 2 - ol.getBoundingClientRect().left - ol.offsetWidth / 2; }
+    for (const e of root.querySelectorAll('.passed')) e.scrollLeft = was.get(e.dataset.id) || 0;
     fresh = new Set();
   }
   const pick = d => { year = false; go(`/${d.slice(0, 4)}/${d.slice(5)}`); api.load(d); };

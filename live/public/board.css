@@ -356,3 +356,8 @@ html,body{overscroll-behavior-y:contain}
 @media(prefers-reduced-motion:reduce){.heaven::before{animation:none!important}}
 [data-sky=noon] .hero h1:not(.lit){text-shadow:0 1px 12px #6d1030}
 @media(max-width:700px){[data-sky=morning] .hero.show{--glow:150px}[data-sky=morning] .hero.show .heaven::before{left:46px;width:84px;height:84px;margin-left:-42px}[data-sky=morning] .hero.show .wrap>:last-child *{color:#fff}}
+
+/* The cards of those who qualified. */
+.passed{list-style:none;margin:0;padding:16px;display:flex;justify-content:center;gap:14px;border-top:1px solid var(--line)}.passed li{flex:0 1 360px;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:0;border:0;background:none}
+.passed.many{justify-content:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 16px;overscroll-behavior-x:contain}.passed.many li{flex:0 0 min(82%,320px);scroll-snap-align:start}
+.passed .pic{display:block;width:100%;aspect-ratio:4/5;padding:0;border:0;border-radius:16px;overflow:hidden;background:#4d0a1f;color:#ffdf9c;font:inherit;font-weight:900;cursor:pointer;box-shadow:0 10px 26px #4d0a1f40}.passed canvas{display:block;width:100%;height:100%}.passed .pic:focus-visible{outline:3px solid #d9ac55;outline-offset:3px}

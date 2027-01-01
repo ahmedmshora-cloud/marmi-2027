@@ -14,3 +14,7 @@
   ! Permissions-Policy
   Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=()
   X-Robots-Tag: noindex, nofollow
+
+# A new picture gets a new name.
+/card/qualified-*
+  Cache-Control: public, max-age=2592000, immutable

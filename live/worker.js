@@ -3,7 +3,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { near } from './near.js';
 import { putTitle, dropTitle, emptySeason, checkYear, groupOf } from './public/seasons.js';
 import { calendar } from './public/calendar.js';
-import { castOf, enter, close, approve, publicRace, publicDraw, waiting, order, summary, qatarDay, startDay, Wrong } from './public/core.js';
+import { castOf, enter, close, approve, publicRace, publicDraw, waiting, order, number, summary, qatarDay, startDay, Wrong } from './public/core.js';
 
 const JSON_HEAD = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }, given = x => new Response(x.body, { headers: JSON_HEAD });
 const json = (x, status = 200, headers = {}) => new Response(JSON.stringify(x), { status, headers: { ...JSON_HEAD, ...headers } });
@@ -43,6 +43,8 @@ export class Board extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS races (id TEXT PRIMARY KEY, date TEXT, doc TEXT); CREATE INDEX IF NOT EXISTS by_date ON races (date); CREATE TABLE IF NOT EXISTS events (date TEXT, period TEXT, title TEXT); CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT); CREATE TABLE IF NOT EXISTS tries (ip TEXT, at INTEGER); CREATE TABLE IF NOT EXISTS copies (k TEXT PRIMARY KEY, sha TEXT, at TEXT, box TEXT); CREATE TABLE IF NOT EXISTS seasons (year TEXT PRIMARY KEY, doc TEXT)');
     // The key that signs the logins is made here once and never leaves.
     this.sql.exec("INSERT OR IGNORE INTO meta VALUES ('key', ?)", crypto.randomUUID() + crypto.randomUUID()); this.key = this.sql.exec("SELECT v FROM meta WHERE k = 'key'").one().v;
+    // Groups that were over before the birds had numbers.
+    for (const r of this.hadad(qatarDay().slice(0, 4)).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : order(a, b))) if (this.number(r)) this.save(r);
     // Answered without waking the object, so quiet hours cost nothing.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
@@ -52,7 +54,9 @@ export class Board extends DurableObject {
   day(date) { return this.ready(`day ${qatarDay()} ${date || ''}`, () => this.view(date)); }
   races(date) { return this.sql.exec('SELECT doc FROM races WHERE date = ?', date).toArray().map(x => JSON.parse(x.doc)).sort(order); }
   race(id) { const x = this.sql.exec('SELECT doc FROM races WHERE id = ?', id).toArray()[0]; if (!x) throw new Wrong('المجموعة غير موجودة'); return JSON.parse(x.doc); }
-  save(r) { this.sql.exec('INSERT OR REPLACE INTO races (id, date, doc) VALUES (?, ?, ?)', r.id, r.date, JSON.stringify(r)); }
+  hadad(year) { return this.sql.exec("SELECT doc FROM races WHERE date LIKE ? AND json_extract(doc, '$.kind') = 'hadad'", `${year}-%`).toArray().map(x => JSON.parse(x.doc)); }
+  number(r) { return r.kind === 'hadad' && r.pubDone && number(r, Math.max(0, ...this.hadad(r.date.slice(0, 4)).filter(x => x.id !== r.id).flatMap(x => Object.values(x.no || {})))); }
+  save(r) { this.number(r); this.sql.exec('INSERT OR REPLACE INTO races (id, date, doc) VALUES (?, ?, ?)', r.id, r.date, JSON.stringify(r)); }
   events(date) { return this.sql.exec('SELECT period, title FROM events WHERE date = ?', date).toArray(); }
   // Direct unless the committee head's approval was asked for.
   get direct() { return this.sql.exec("SELECT v FROM meta WHERE k = 'mode'").toArray()[0]?.v !== 'approve'; }
@@ -173,7 +177,7 @@ export class Board extends DurableObject {
       }
       if (at === '/api/reset') {
         if (this.open) return json({ error: 'المسح متاح فقط والموقع مغلق' }, 400); checkYear(body.year);
-        for (const x of this.sql.exec('SELECT doc FROM races WHERE date LIKE ?', `${body.year}-%`).toArray()) this.save({ ...JSON.parse(x.doc), marks: {}, pub: {}, done: false, pubDone: false, at: '' });
+        for (const x of this.sql.exec('SELECT doc FROM races WHERE date LIKE ?', `${body.year}-%`).toArray()) this.save({ ...JSON.parse(x.doc), marks: {}, pub: {}, no: {}, done: false, pubDone: false, at: '' });
         for (const ws of this.ctx.getWebSockets()) try { ws.close(1012, 'again'); } catch { /* already gone */ }
         return json({ said: 'مُسحت نتائج التجربة' });
       }
@@ -196,7 +200,7 @@ export class Board extends DurableObject {
       for (const r of races) {
         const was = old.get(r.id); old.delete(r.id); const has = new Set(r.entries.map(e => e.k)), lost = (was?.entries || []).filter(e => !has.has(e.k) && (was.marks[e.k] || was.pub[e.k]));
         if (lost.length) kept.push(...lost.map(e => `${r.comp} ${r.group}: ${e.name}`));
-        this.save({ ...r, entries: [...r.entries, ...lost], marks: was?.marks || {}, pub: was?.pub || {}, done: was?.done || false, pubDone: was?.pubDone || false, at: was?.at || '' });
+        this.save({ ...r, entries: [...r.entries, ...lost], marks: was?.marks || {}, pub: was?.pub || {}, no: was?.no || {}, done: was?.done || false, pubDone: was?.pubDone || false, at: was?.at || '' });
       }
       for (const r of old.values()) if (Object.keys(r.marks).length || Object.keys(r.pub).length) kept.push(`${r.comp} ${r.group}`); else this.sql.exec('DELETE FROM races WHERE id = ?', r.id);
       this.sql.exec('DELETE FROM events WHERE date LIKE ?', `${year}-%`); for (const e of events) this.sql.exec('INSERT INTO events VALUES (?, ?, ?)', e.date, e.period, e.title);
