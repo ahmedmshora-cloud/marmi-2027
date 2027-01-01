@@ -1,5 +1,6 @@
 // marmi.live: serves the pages, keeps the results in one durable object, and sends every published result to all open pages at once.
 import { DurableObject } from 'cloudflare:workers';
+import { near } from './near.js';
 import { putTitle, dropTitle, emptySeason, checkYear, groupOf } from './public/seasons.js';
 import { calendar } from './public/calendar.js';
 import { castOf, enter, close, approve, publicRace, publicDraw, waiting, order, summary, qatarDay, startDay, Wrong } from './public/core.js';
@@ -17,10 +18,12 @@ async function short(request, most) {
 // One home is one visitor: an IPv6 network counts as a single address.
 const home = ip => ip.includes(':') ? ip.replace(/^::/, '0::').split('::')[0].split(':').slice(0, 4).join(':') : ip;
 
+const copies = near();
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === '/ws' || url.pathname.startsWith('/api/')) return env.BOARD.get(env.BOARD.idFromName('marmi')).fetch(request);
+    if (url.pathname === '/ws' || url.pathname.startsWith('/api/')) { const board = () => env.BOARD.get(env.BOARD.idFromName('marmi')).fetch(request); return url.pathname === '/ws' ? board() : copies(request, board); }
     return env.ASSETS.fetch(request);
   },
 };
