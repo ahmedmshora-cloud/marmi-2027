@@ -1,15 +1,18 @@
 name: check
-on: [push, pull_request]
+# One job on a push, so that a private repository stays inside the free minutes. A push already covers its pull request.
+on:
+  push:
+    paths: [index.html, sw.js, manifest.webmanifest, 'admin/**', 'tests/**', 'tools/**', .github/workflows/check.yml]
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   site:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        run: [parts.js, app.js, site.js laptop, site.js phone, draws.js, teams.js laptop, teams.js phone, clear.js laptop, clear.js phone, send.js laptop, send.js phone, pages.js, finance.js laptop, finance.js phone, twin.js laptop, twin.js phone, person.js laptop, person.js phone, view.js laptop, view.js phone, team.js laptop, team.js phone]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,4 +30,5 @@ jobs:
             sudo dpkg --configure -a || true
           done
           exit 1
-      - run: node tests/${{ matrix.run }}
+      # Two lanes, laptop and phone, which never use the same port. Every test runs even after one fails.
+      - run: bash tests/all.sh
