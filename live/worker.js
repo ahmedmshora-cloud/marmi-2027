@@ -2,6 +2,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import { putTitle, dropTitle, emptySeason, checkYear, groupOf } from './public/seasons.js';
 import { calendar } from './public/calendar.js';
+import { Team } from './team.js';
+import { writes } from '../admin/crew.js';
 import { castOf, enter, close, approve, publicRace, publicDraw, waiting, order, summary, qatarDay, startDay, Wrong } from './public/core.js';
 
 const JSON_HEAD = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }, given = x => new Response(x.body, { headers: JSON_HEAD });
@@ -17,9 +19,13 @@ async function short(request, most) {
 // One home is one visitor: an IPv6 network counts as a single address.
 const home = ip => ip.includes(':') ? ip.replace(/^::/, '0::').split('::')[0].split(':').slice(0, 4).join(':') : ip;
 
+// The working team has an object of its own, away from the crowd of the public pages (team.js).
+const TEAM = /^\/api\/(team\/|work$)/;
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (TEAM.test(url.pathname)) return env.BOARD.get(env.BOARD.idFromName('team')).fetch(request);
     if (url.pathname === '/ws' || url.pathname.startsWith('/api/')) return env.BOARD.get(env.BOARD.idFromName('marmi')).fetch(request);
     return env.ASSETS.fetch(request);
   },
@@ -116,7 +122,9 @@ export class Board extends DurableObject {
     if (request.method === 'GET') return say(!now ? { sha: '' } : now.sha === url.searchParams.get('have') ? { sha: now.sha, at: now.at } : { sha: now.sha, at: now.at, box: JSON.parse(now.box) });
     if (request.method !== 'POST') return say({ error: 'post only' }, 405);
     const mark = this.sql.exec("SELECT v FROM meta WHERE k = 'viewkey'").toArray()[0]?.v, given = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-    if (!mark || !given || !await equal(this.key, hex(await crypto.subtle.digest('SHA-256', bytes(given))), mark)) return say({ error: 'not allowed' }, 401);
+    // A member of the team who may write leaves the copy too. The object of the team says who that is.
+    const member = async () => { const r = await this.env.BOARD.get(this.env.BOARD.idFromName('team')).fetch('https://marmi.live/api/team/me', { headers: { authorization: `Bearer ${given}` } }); return r.ok && writes((await r.json()).may); };
+    if (!given || !(mark && await equal(this.key, hex(await crypto.subtle.digest('SHA-256', bytes(given))), mark)) && !await member()) return say({ error: 'not allowed' }, 401);
     const x = await short(request, 1.9e6).catch(() => null), box = x?.box; if (!x || typeof x.sha !== 'string' || !/^\w{1,80}$/.test(x.sha) || typeof box?.iv !== 'string' || typeof box.box !== 'string') return say({ error: 'bad copy' }, 400);
     // Two devices at once: the later one looks again.
     if ((this.sql.exec("SELECT sha FROM copies WHERE k = 'view'").toArray()[0]?.sha || '') !== (x.was || '')) return say({ error: 'changed' }, 409);
@@ -125,6 +133,7 @@ export class Board extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url), at = url.pathname, date = url.searchParams.get('d');
+    if (TEAM.test(at)) return (this.team ||= new Team(this.ctx.storage.sql, x => this.helper(x), home)).fetch(request);
     if (at === '/api/view') return this.copy(request, url);
     const free = at === '/ws' || request.method === 'GET' && ['/api/day', '/api/archive', '/api/draw', '/api/cast', '/api/calendar'].includes(at);
     if (free && !this.open && !await this.role(request)) return json({ error: 'الموقع مغلق حاليًا', closed: true }, 403);

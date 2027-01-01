@@ -295,3 +295,9 @@ main:not(.pg) .pg-no{display:none!important}
 .pg-band.tt-in::after{transform-origin:100% 50%;animation:tt-line .9s cubic-bezier(.16,1,.3,1) backwards}@keyframes tt-line{from{transform:scaleX(0)}}
 .pg-band.tt-in::before{content:'';position:absolute;z-index:-1;inset:0 auto 0 0;width:30%;background:linear-gradient(90deg,transparent,#f3d99538,transparent);opacity:0;animation:tt-sun 1.15s .1s ease-in-out}@keyframes tt-sun{from{opacity:1;transform:translateX(340%)}to{opacity:1;transform:translateX(-110%)}}
 .tt-in .pg-art{animation:tt-art 1.1s cubic-bezier(.16,1,.3,1) backwards}@keyframes tt-art{from{opacity:0;transform:translateX(-46px)}}}
+
+/* المستخدمون */
+.jobs{border:1px solid var(--line);border-radius:10px;padding:8px 14px 12px;margin:12px 0;min-width:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 14px}.jobs legend{font-weight:700;padding:0 6px}.jobs small{grid-column:1/-1}
+.crew li>div:first-child{flex:1 1 240px;min-width:0}.crew li p{margin:2px 0}.crew .on{color:#1c6b3c;font-weight:700}.crew .off>div:first-child{opacity:.55}
+.crew .pass{display:flex;flex-wrap:wrap;gap:4px 18px;font-weight:700;font-size:1.08em}.made{border-inline-start:5px solid var(--gold,#d3a248)}
+.jobs.menus label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:400;min-height:44px}.jobs.menus select{width:auto;min-width:104px;flex:none}.jobs.menus label[data-on=edit] select{background:#8a1538;color:#fff;border-color:#8a1538}.jobs.menus label[data-on=see] select{background:#f6ecd6}.jobs.menus label[data-on=""] span{opacity:.55}.jobs.menus .row{grid-column:1/-1}@media(min-width:700px){.jobs.menus{grid-template-columns:1fr 1fr;gap:4px 26px}}

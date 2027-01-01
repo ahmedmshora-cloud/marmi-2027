@@ -22,7 +22,9 @@ import { moveBird } from './move.js?v=20261231e';
 import { openPurse } from './purse.js?v=20261231e';
 import { financeView, leaveFinance } from './finance.js?v=20261231e';
 import { veilKeys, veilWork, lastCopy, leaveCopy } from './veil.js?v=20261231e';
-import { guard, HINT, prizesView } from './viewer.js?v=20261231e';
+import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20261231e';
+import { teamKeys, bossKeys, keysOf, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, userOf, call, desk, Gone } from './crew.js?v=20261231e';
+import { usersView, teamTitles } from './users.js?v=20261231e';
 import { figures, statsView, statsSheets } from './stats.js?v=20261231e';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
@@ -40,15 +42,15 @@ export function activate(code) {
 const raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), text64 = b => { let s = ''; for (const x of new Uint8Array(b)) s += String.fromCharCode(x); return btoa(s); };
 // Who is signed in. Staff do the day's work, but do not delete participants, change a draw, or put an old copy back.
 // These limits are kept by the site itself, not by a server.
-let me = { name: 'admin', staff: false }, veil = null, shared; // shared: the key of what admin and staff devices exchange, worked out from the admin secret
+let me = { name: 'admin', staff: false }, veil = null, crew = null, shared; // shared: the key of what admin and staff devices exchange, worked out from the admin secret
 const bytesOf = hex => Uint8Array.from(hex.match(/../g), x => parseInt(x, 16)), aes = hex => crypto.subtle.importKey('raw', bytesOf(hex), 'AES-GCM', false, ['encrypt', 'decrypt']);
 async function shareKey(secret) {
   const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const hex = [...new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode('marmi-work-v1')))].map(x => x.toString(16).padStart(2, '0')).join('');
-  veil = await veilKeys(hex); return aes(hex);
+  veil = await veilKeys(hex); crew = { ...await teamKeys(hex), ...await bossKeys(secret) }; crew.key = crew.boss; return aes(hex);
 }
-async function sealShared(value) {
-  const iv = crypto.getRandomValues(new Uint8Array(12)), box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, shared, new TextEncoder().encode(JSON.stringify(value)));
+async function sealShared(value, key = shared) {
+  const iv = crypto.getRandomValues(new Uint8Array(12)), box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(value)));
   return { w: 1, iv: text64(iv), box: text64(box) };
 }
 let vault; // the key that opened the data; it also seals corrections on this device and in the backup file
@@ -77,13 +79,13 @@ export function invite(text) {
   const m = text.trim().match(/(?:#staff=|^)([\w-]{22})(?:\.([\w-]+))?$/); if (!m || !store(localStorage, STAFF, m[1])) return false;
   if (m[2]) store(localStorage, JOIN, m[2]); return true;
 }
-const apart = x => { for (const f of [() => STORE += x, () => SEALED += x, () => LINK += x, () => BASE += x, () => CLASH += x, () => TRASH += x, () => BEFORE += x, () => BIN += x]) f(); };
+const apart = x => { for (const f of [() => STORE += x, () => SEALED += x, () => LINK += x, () => BASE += x, () => HUB += x, () => CLASH += x, () => TRASH += x, () => BEFORE += x, () => BIN += x]) f(); };
 async function unlockStaff(secret) {
   const r = await fetch(url('admin/staff.json'), { cache: 'no-cache' }); if (!r.ok) return null;
   const file = await r.json(), key = await keyFor(secret, file); let who = null;
   for (const u of file.users) if (who ||= await opened(key, u)) break;
   if (!who) return null;
-  shared = await aes(who.w); veil = await veilKeys(who.w); const data = await opened(shared, file); if (!data) return null;
+  shared = await aes(who.w); veil = await veilKeys(who.w); crew = await teamKeys(who.w); crew.key = crew.work; const data = await opened(shared, file); if (!data) return null;
   // Work done under a staff account never mixes with what admin keeps on the same device.
   if (!me.staff) apart('-staff');
   me = { name: who.name, staff: true }; return data;
@@ -108,6 +110,34 @@ export async function viewLogin(user, password) {
   if (!data) return false;
   store(sessionStorage, SESSION, 'view:' + secret); await open(data); return true;
 }
+// ---------- the accounts admin makes on the page of users (crew.js): a name and a password, from any device. Who only looks gets what the viewing accounts get. Who works gets the team's data, and its work goes to the server as it is entered.
+const may = x => !me.team || me.may.includes(x);
+// An account can be given some of the sections only. It does not see the others, and nothing it does reaches them.
+const inScope = c => !me.team || covers(me.may, c.kind);
+// The menus it was given. The home page and the saving page are everyone's; the users and the review of the data are admin's.
+const sees = k => !me.team || ['home', 'keep'].includes(k) || me.may.includes(`p:${k === 'results' ? 'enter' : k}`);
+const keepIn = x => store(sessionStorage, SESSION, 'team:' + JSON.stringify(x));
+async function unlockTeam(x) {
+  const own = await unshut(x.wrap, x.box); if (!own) return null; const sees = !writes(x.may), r = await fetch(url(sees ? 'admin/view.json' : 'admin/team.json'), { cache: 'no-cache' }); if (!r.ok) return null;
+  shared = await aes(own.w); const data = await opened(shared, await r.json()); if (!data) return null;
+  if (!me.team) apart(`${sees ? '-view' : '-team'}-${x.user}`); me = { name: x.title, staff: !sees, ...(sees ? { view: true } : {}), team: true, user: x.user, may: x.may };
+  veil = own.veil ? { view: own.veil.view, mask: raw(own.veil.mask), post: x.token } : null; crew = { key: x.token, team: own.w }; return data;
+}
+// Returns '' when the account opened, or what to tell.
+export async function teamLogin(name, password) {
+  const user = userOf(name), k = await keysOf(user, password); let x; try { x = await call('/api/team/login', { body: { user, proof: k.proof, device: innerWidth < 760 ? 'phone' : 'computer' } }); } catch (e) { return e.message; }
+  const ins = { ...x, wrap: k.wrap }, data = await unlockTeam(ins); if (!data) return 'الحساب صحيح، لكن بيانات الموقع ما انفتحت. جرب بعد دقيقة أو راجع admin';
+  keepIn(ins); await open(data); return '';
+}
+async function resumeTeam(text) {
+  let x = JSON.parse(text); try { x = { ...x, ...await call('/api/team/me', { key: x.token }) }; } catch (e) { if (e instanceof Gone) { store(sessionStorage, SESSION, null); return null; } }
+  const data = await unlockTeam(x); if (data) keepIn(x); return data;
+}
+// Stopped, or given a new password: the page closes. What was not sent yet stays on the device, and goes out when the same account comes back.
+function signedOut() { store(sessionStorage, SESSION, null); store(sessionStorage, 'marmi-gone', '1'); location.reload(); }
+// Given other work by admin: the page opens again as the account now is.
+const given2 = x => JSON.stringify([x.title, [...x.may].sort()]);
+function changedWork(x) { if (!x.may || given2(x) === given2({ title: me.name, may: me.may }) || lost.saved || lost.sealed) return false; location.reload(); return true; }
 export async function login(password) {
   const secret = `admin\n${clean(password)}\n${store(localStorage, DEVICE)}`, data = await unlock(secret);
   if (!data) return false;
@@ -116,7 +146,7 @@ export async function login(password) {
   return true;
 }
 export async function resume() {
-  const secret = store(sessionStorage, SESSION), data = secret && await (secret.startsWith('staff:') ? unlockStaff(secret.slice(6)) : secret.startsWith('view:') ? unlockView(secret.slice(5)) : unlock(secret));
+  const secret = store(sessionStorage, SESSION), data = secret && await (secret.startsWith('team:') ? resumeTeam(secret.slice(5)) : secret.startsWith('staff:') ? unlockStaff(secret.slice(6)) : secret.startsWith('view:') ? unlockView(secret.slice(5)) : unlock(secret));
   if (!data) { store(sessionStorage, SESSION, null); return false; }
   await open(data);
   return true;
@@ -154,13 +184,25 @@ addEventListener('beforeunload', e => { if (lost.saved || lost.sealed) e.prevent
 function save(change) {
   if (me.view && !system) return toast(HINT, true);
   // Read again first, so that two open tabs do not overwrite each other's draws.
-  saved = latest(); const before = me.staff && !system ? structuredClone({ draws: saved.draws, results: saved.results, set: saved.set, shifts: (saved.shifts || []).length }) : null;
-  change(saved); if (before) record(before);
+  saved = latest(); const before = me.staff && !system ? structuredClone({ draws: saved.draws, results: saved.results, set: saved.set, finalists: saved.finalists, shifts: (saved.shifts || []).length }) : null;
+  change(saved); if (before) { if (me.team) onlyMine(before); record(before); }
   kept('saved', !!store(localStorage, STORE, JSON.stringify(saved)));
   paintWork(); syncSoon();
 }
 // What a staff account changed in results and dates, written down one by one. Corrections, transfers, new participants and trades carry the name in their own lists.
 const saidOf = m => !m ? '' : [m.s ? STATUS[m.s] + (m.to ? ` في المجموعة ${m.to}` : '') : m.t || m.w ? 'حضر' : '', m.t, m.w ? ['', 'الأول', 'الثاني', 'الثالث'][m.w] : ''].filter(Boolean).join('، ');
+const NOTMINE = 'هذا الشغل مش من صلاحيات حسابك';
+// An account of the team changes only what it was given: whatever else moved goes back before it is stored.
+function onlyMine(before) {
+  let back = false; const mine = (id, part) => { const c = DATA.comps.find(c => c.name === String(id).split('|')[0]); return !!c && mayWrite(me.may, `${part === 'set' ? 'set' : 'race'}:${c.kind}`); };
+  for (const part of ['draws', 'results', 'set', 'finalists']) for (const id of new Set([...Object.keys(before[part] || {}), ...Object.keys(saved[part] || {})])) if (!same(before[part]?.[id], saved[part]?.[id]) && !mine(id, part)) { back = true; if (before[part]?.[id] === undefined) delete saved[part][id]; else saved[part][id] = before[part][id]; }
+  const list = saved.shifts || [], kept = list.filter((x, i) => i < before.shifts || mine(x.slot)); if (kept.length !== list.length) { back = true; saved.shifts = kept; }
+  if (back) toast(NOTMINE, true);
+}
+function notMine(was, now) {
+  const notes = x => Object.fromEntries(Object.entries(x).map(([k, e]) => [k, Object.fromEntries(Object.entries(e).filter(([col]) => col !== 'الملاحظات'))]).filter(([, e]) => Object.keys(e).length));
+  return HIDDEN.some(k => !same(was[k], now[k]) && !(k === 'log' ? may('data') || may('look') : k === 'edits' ? may('data') || may('look') && same(notes(was.edits), notes(now.edits)) : ['teams', 'boxes'].includes(k) && may(k)));
+}
 function record(before) {
   const at = new Date().toISOString(), out = [], add = x => out.push({ at, by: me.name, ...x }), ids = (a, b) => new Set([...Object.keys(a || {}), ...Object.keys(b || {})]);
   const traded = (saved.shifts || []).length > before.shifts && [TRADE, UNTRADE].includes(saved.shifts.at(-1).why);
@@ -188,6 +230,7 @@ async function saveSealed(change) {
   if (cut) for (const [k, was] of cut) if (sealed.teams[k]?.gone !== was) sealed.teams[k].gone = was;
   if (gone && !same(gone, sealed.gone)) { sealed.gone = gone; toast('الحذف والإرجاع من صلاحيات admin فقط', true); }
   if (all && !same(heldOf(all), heldOf(sealed))) { sealed = all; toast(ONLY, true); }
+  if (all && me.team && notMine(all, sealed)) { sealed = all; toast(NOTMINE, true); }
   setUp(); kept('sealed', !!store(localStorage, SEALED, JSON.stringify(await seal(sealed))));
   paintWork(); syncSoon();
 }
@@ -204,8 +247,8 @@ const work = () => ({ draws: saved.draws, finalists: saved.finalists, results: s
 const print32 = () => { const t = JSON.stringify(work()); let n = 5381; for (let i = 0; i < t.length; i++) n = (n * 33 ^ t.charCodeAt(i)) | 0; return `${t.length}.${n}`; };
 function pending() {
   if (me.view) return [];
-  if (link ? baseDoc && same(full(snapshot()), baseDoc) : !hasWork() || saved.print === print32()) return [];
-  const since = (link ? cloud.at : saved.kept) || '', after = list => list.filter(x => (x.at || '') > since).length, out = [], title = id => { const [n, st] = id.split('|'), c = DATA.comps.find(x => x.name === n); return c ? nice(c) + (st ? ` (${STAGE[st]})` : '') : n; };
+  if (joined() ? spots().length && spots().every(x => docs[x] && same(full(snapshot()), docs[x])) : !hasWork() || saved.print === print32()) return [];
+  const since = (joined() ? cloud.at : saved.kept) || '', after = list => list.filter(x => (x.at || '') > since).length, out = [], title = id => { const [n, st] = id.split('|'), c = DATA.comps.find(x => x.name === n); return c ? nice(c) + (st ? ` (${STAGE[st]})` : '') : n; };
   for (const [id, x] of Object.entries(saved.results)) if ((x.at || '') > since) out.push(`نتائج ${title(id)}`);
   for (const [id, d] of Object.entries(saved.draws)) if ((d.edited || d.at || '') > since) out.push(`قرعة ${title(id)}`);
   const edits = after(sealed.log), added = after(Object.values(sealed.added).flat()), gone = after(Object.values(sealed.gone)), teams = after(Object.values(sealed.teams));
@@ -220,29 +263,37 @@ function pending() {
 let dock;
 function paintWork() {
   if (!root) return; const n = pending().length;
-  if (dock) dock.querySelector('[data-work] span:not(.ic)').textContent = me.view ? 'التحديث' : !link ? 'إرسال' : cloud.bad ? 'مشكلة' : !navigator.onLine ? 'بدون نت' : n ? 'يتزامن' : 'متزامن';
+  if (dock) dock.querySelector('[data-work] span:not(.ic)').textContent = me.view ? 'التحديث' : !joined() ? 'إرسال' : cloud.bad ? 'مشكلة' : !navigator.onLine ? 'بدون نت' : n ? 'يتزامن' : 'متزامن';
   for (const b of root.querySelectorAll('[data-work]')) { b.classList.toggle('due', !!n); const i = b.querySelector('i'); i.textContent = n || ''; i.hidden = !n; b.setAttribute('aria-label', n ? `${b.dataset.work}، ${n} ما انرسلت` : b.dataset.work); }
 }
 // ---------- the same work on every device
-let LINK = 'marmi-admin-link', BASE = 'marmi-admin-base', CLASH = 'marmi-admin-clash';
+let LINK = 'marmi-admin-link', BASE = 'marmi-admin-base', HUB = 'marmi-admin-hub', CLASH = 'marmi-admin-clash';
 const EVERY = 15000, HIDDEN = ['edits', 'log', 'kin', 'added', 'gone', 'moves', 'teams', 'boxes', 'whys'];
-let link = '', baseDoc = null, cloud = { at: '', bad: '' }, crossed = [], busy = false, quiet = false, timer = 0, stale = false;
+// The work meets in two places: the private repository, for devices that were linked to it, and the server of marmi.live, which every device of admin, the staff and the team reaches by its own login. A device that reaches both carries each one's news to the other.
+let link = '', hub = false, hubSha = '', hubAsked = 0; const docs = { git: null, hub: null }, spots = () => [link && !me.team && 'git', hub && 'hub'].filter(Boolean), joined = () => !!link || hub;
+let cloud = { at: '', bad: '' }, crossed = [], busy = false, quiet = false, timer = 0, stale = false;
 const snapshot = () => ({ draws: saved.draws, finalists: saved.finalists, results: saved.results, set: saved.set, shifts: saved.shifts || [], wiped: saved.wiped || {}, acts: saved.acts || [], ...sealed });
 const keepSealed = async (k, v) => store(localStorage, k, v == null ? null : JSON.stringify(await seal(v))), readSealed = async k => { const x = store(localStorage, k); return x ? unseal(JSON.parse(x)).catch(() => null) : null; };
-function syncSoon(ms = 2500) { if (!link || quiet) return; clearTimeout(timer); timer = setTimeout(syncNow, ms); }
+function syncSoon(ms = 2500) { if (!joined() || quiet) return; clearTimeout(timer); timer = setTimeout(syncNow, ms); }
 async function syncNow() {
   if (me.view) return follow();
-  if (!link || !navigator.onLine) return paintWork();
+  if (!link && !crew || !navigator.onLine) return paintWork();
   if (busy || document.querySelector('dialog[open]')) return syncSoon(3000);
   busy = true;
-  try { await (navigator.locks ? navigator.locks.request('marmi-sync', exchange) : exchange()); cloud = { at: new Date().toISOString(), bad: '' }; showViewers(); }
+  const both = async () => {
+    if (link && !me.team) await exchange({ at: 'git', base: BASE, far: space(link) });
+    // Until the accounts are put to use on the server, it knows none of these keys, and the devices go on as before. It is asked again every few minutes.
+    if (crew && (hub || Date.now() - hubAsked > 3e5)) { hubAsked = Date.now(); try { await exchange({ at: 'hub', base: HUB, far: desk(crew.key) }); if (!hub) { hub = true; if (!stale && !document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input,select,textarea'))) render(); } } catch (e) { if (!(e instanceof Gone)) { if (hub || me.team) throw e; } else if (me.team) return signedOut(); else hub = false; } }
+    if (docs.git && docs.hub && !same(docs.git, docs.hub)) syncSoon();
+  };
+  try { await (navigator.locks ? navigator.locks.request('marmi-sync', both) : both()); if (joined()) cloud = { at: new Date().toISOString(), bad: '' }; showViewers(); }
   catch (e) { if (e instanceof Refused) cloud = { ...cloud, bad: e.message }; else { console.warn(e); syncSoon(20000); } }
   finally { busy = false; paintWork(); const s = view.querySelector('.link-state'); if (s) s.textContent = linkState(); }
 }
 // What the viewing accounts see is sent after the work itself is safe, and never holds it up. Whoever finds a newer state of the private repository sends it, so a copy that was missed is sent by the next device that looks.
 let reached = null, given = '', giving = false;
 async function showViewers() {
-  if (!DATA.viewers || !veil || !reached || given === reached.sha || giving) return; giving = true;
+  if (!DATA.viewers && !hub || !veil || !reached || given === reached.sha || giving) return; giving = true;
   try {
     const { sha, doc } = reached, was = (await lastCopy(sha)).sha; if (was === sha) { given = sha; return; }
     const seen = await veilWork(doc, name => DATA.comps.find(c => c.name === name)?.cols || [], veil.mask), key = await aes(veil.view), iv = crypto.getRandomValues(new Uint8Array(12));
@@ -254,30 +305,45 @@ let copy = '', copyAt = '', following = false;
 async function follow() {
   if (!navigator.onLine || following) return paintWork(); if (document.querySelector('dialog[open]')) return; following = true;
   try {
+    if (me.team) try { if (changedWork(await call('/api/team/me', { key: crew.key }))) return; } catch (e) { if (e instanceof Gone) return signedOut(); throw e; }
     const x = await lastCopy(copy);
     if (x.box) { const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw(x.box.iv) }, shared, raw(x.box.box)), doc = full(await unzip(plain)), news = !same(doc, full(snapshot())); if (news) await adopt(doc, []); copy = x.sha; }
     copyAt = x.at || ''; cloud = { at: new Date().toISOString(), bad: '' };
   } catch (e) { console.warn(e); cloud = { ...cloud, bad: 'تعذر جلب آخر تحديث، ونجرب مرة ثانية تلقائيًا' }; }
   finally { following = false; paintWork(); const s = view.querySelector('.link-state'); if (s) s.textContent = linkState(); }
 }
-async function exchange() {
-  const far = space(link);
-  for (let i = 0; i < 6; i++) {
-    const { sha, box } = await far.read(), opened1 = box && await unseal(box), theirs = opened1 && full(opened1.z ? await unzip(raw(opened1.z)) : opened1.doc);
-    if (box && !theirs) throw new Refused(me.staff ? 'افتح الموقع من جهاز admin مرة واحدة حتى تبدأ المزامنة' : 'المحفوظ في المزامنة بكلمة مرور ثانية');
-    const base = await readSealed(BASE), undo = theirs && !base && hasWork() ? await seal({ saved, sealed }) : null;
+const kindOf = id => DATA.comps.find(c => c.name === String(id).split('|')[0])?.kind || 'other', packed = async doc => typeof CompressionStream === 'function' ? { z: text64(await zip(doc)) } : { doc }, unpacked = async x => x.z ? unzip(raw(x.z)) : x.doc;
+async function exchange({ at, base: BASE, far }) {
+  const hubs = at === 'hub';
+  // What is remembered of the other side is a copy of its own: the work on the page goes on changing, and must not change it too.
+  for (let i = 0; i < 12; i++) {
+    const got = await far.read(hubs && docs.hub ? hubSha : ''), { sha, box } = got; if (me.team && changedWork(got)) return; let theirs = null;
+    if (hubs) { if (got.parts) { const out = {}; for (const [k, x] of Object.entries(got.parts)) { const y = await unshut(crew.team, x); if (!y) throw new Refused('المحفوظ على السيرفر بكلمة مرور admin ثانية'); out[k] = await unpacked(y); } theirs = full(whole(out)); } else if (sha && sha === hubSha) theirs = docs.hub; }
+    else if (box) { const x = await unseal(box); if (!x) throw new Refused(me.staff ? 'افتح الموقع من جهاز admin مرة واحدة حتى تبدأ المزامنة' : 'المحفوظ في المزامنة بكلمة مرور ثانية'); theirs = full(await unpacked(x)); }
+    // The first meeting at the server starts from what this device last shared in the other place, so old values do not come back as new ones.
+    const base = await readSealed(BASE) || (hubs ? docs.git : null), undo = theirs && !base && hasWork() ? await seal({ saved, sealed }) : null;
     // From here to the end of taking the other device's work in, nothing waits, so no tap is lost in between.
     if (document.querySelector('dialog[open]')) { syncSoon(3000); return; }
-    saved = latest(); const mine = full(snapshot()), { doc, clash: cross } = theirs ? join(base, mine, theirs) : { doc: mine, clash: [] };
+    saved = latest(); const mine = full(snapshot()); let { doc, clash: cross } = theirs ? join(base, mine, theirs) : { doc: mine, clash: [] }, send = null;
+    if (hubs) {
+      const now = parted(doc, kindOf), was = theirs ? parted(theirs, kindOf) : {}, moved = [...new Set([...Object.keys(now), ...Object.keys(was)])].filter(k => !same(now[k] || {}, was[k] || {}));
+      // What is not this account's work stays as the server has it: it would be refused there.
+      const off = me.team ? moved.filter(k => !mayWrite(me.may, k)) : []; if (off.length) { for (const k of off) if (was[k]) now[k] = was[k]; else delete now[k]; doc = full(whole(now)); cross = cross.filter(x => !off.includes(partOf(x.path))); }
+      send = moved.filter(k => !off.includes(k)).map(k => [k, now[k] || {}]);
+    }
     if (theirs && !same(doc, mine)) { if (undo) store(localStorage, TRASH, JSON.stringify(undo)); await adopt(doc, cross); }
-    if (theirs) { await keepSealed(BASE, theirs); baseDoc = theirs; }
+    if (theirs && theirs !== docs[at]) { await keepSealed(BASE, theirs); docs[at] = structuredClone(theirs); if (hubs) hubSha = sha; }
     if (cross.length) await keepCrossed(cross);
-    if (theirs && box.w && same(doc, theirs)) { reached = { sha, doc }; return; }
-    const next = typeof CompressionStream === 'function' ? { z: text64(await zip(doc)) } : { doc };
-    const wrote = await far.write(await sealShared(next), sha); if (wrote) { await keepSealed(BASE, doc); baseDoc = doc; reached = { sha: wrote, doc }; return; }
+    if (hubs ? !send.length : theirs && box.w && same(doc, theirs)) { if (hubs) { docs.hub = structuredClone(doc); hubSha = sha; } if (hubs ? sha : !hub) reached = { sha, doc }; return; }
+    const wrote = await far.write(hubs ? Object.fromEntries(await Promise.all(send.map(async ([k, x]) => [k, await shutBox(crew.team, await packed(x))]))) : await sealShared(await packed(doc)), sha);
+    if (wrote) { await keepSealed(BASE, doc); docs[at] = structuredClone(doc); if (hubs) hubSha = wrote; if (hubs || !hub) reached = { sha: wrote, doc }; return; }
+    // Many at once: each waits a different moment before it joins again.
+    await new Promise(ok => setTimeout(ok, 60 + Math.random() * 200 * (i + 1)));
   }
   throw new Error('busy');
 }
+// The part of the work a path belongs to.
+const partOf = ([k, id]) => ['draws', 'results', 'finalists'].includes(k) ? `race:${kindOf(id)}` : k === 'shifts' ? 'race' : k === 'set' ? `set:${kindOf(id)}` : ['edits', 'log'].includes(k) ? 'edits' : ['teams', 'boxes', 'acts'].includes(k) ? k : 'base';
 async function adopt(doc, cross) {
   quiet = true;
   try {
@@ -286,7 +352,7 @@ async function adopt(doc, cross) {
     await done; followDraws();
   } finally { quiet = false; }
   if (view.contains(document.activeElement?.closest('input,select'))) stale = true; else { const y = scrollY; render(); scrollTo(0, y); }
-  if (!me.view) toast('وصل جديد من جهازك الثاني');
+  if (!me.view) toast(me.team ? 'وصل جديد من الفريق' : 'وصل جديد من جهازك الثاني');
 }
 // The same thing changed on both devices in different ways: this device's value stands until the user says otherwise.
 async function keepCrossed(list) {
@@ -325,13 +391,15 @@ async function toTwin() {
 }
 const twinCard = () => !me.view && link && location.host !== new URL(TWIN).host && h('section', { class: 'card' }, h('h2', {}, 'الموقع على marmi.live'), h('p', {}, 'نفس الموقع ونفس الحسابات، وأي شغل هنا يظهر هناك والعكس. اضغط مرة واحدة على كل جهاز، وبعدها ادخل بنفس اسمك وكلمة مرورك.'), h('div', { class: 'row' }, button('فتح marmi.live/admin على هذا الجهاز', toTwin, 'btn gold big')));
 function linkCard() {
+  if (me.team) return h('section', { class: 'card' }, h('h2', {}, me.view ? 'حساب للعرض فقط' : 'الحفظ على السيرفر'), h('p', { class: 'note link-state', role: 'status' }, linkState()), h('p', {}, me.view ? 'تشوف النتائج والكشوف أول بأول.' : 'شغلك ينحفظ على السيرفر خلال ثواني ويظهر لباقي الفريق. لو انقطع النت يبقى على جهازك وينتقل لوحده لما يرجع.'), h('div', { class: 'row' }, button('تحديث الآن', async () => { await syncNow(); render(); }, 'btn ghost')));
+  if (hub && !link) return h('section', { class: 'card' }, h('h2', {}, 'الحفظ على السيرفر'), h('p', { class: 'note link-state', role: 'status' }, linkState()), h('p', {}, 'هذا الجهاز متصل بالسيرفر بدخولك مباشرة، بدون رابط ربط. شغلك وشغل الفريق يظهر على كل الأجهزة خلال ثواني.'), h('div', { class: 'row' }, button('مزامنة الآن', async () => { await syncNow(); render(); }, 'btn ghost')));
   if (me.view) return h('section', { class: 'card' }, h('h2', {}, 'حساب للعرض فقط'), h('p', { class: 'note link-state', role: 'status' }, linkState()), h('p', {}, 'تشوف الكشوف والقرعة والنتائج أول بأول، وتبحث وتطبع. التعديل من حساب admin.'), h('div', { class: 'row' }, button('تحديث الآن', async () => { await syncNow(); render(); }, 'btn ghost')));
   if (me.staff) return h('section', { class: 'card' }, h('h2', {}, 'المزامنة'), h('p', { class: `note link-state${link ? '' : ' bad'}`, role: 'status' }, link ? linkState() : 'هذا الجهاز غير مربوط، وشغلك ما يوصل لجهاز admin. اطلب رابط تفعيل جديد وافتحه هنا.'),
     link && h('p', {}, 'شغلك يوصل لجهاز admin خلال ثواني. لازم يكون الموقع مفتوح والنت شغال.'), link && h('div', { class: 'row' }, button('مزامنة الآن', async () => { await syncNow(); render(); }, 'btn ghost')));
   if (link) return h('section', { class: 'card' }, h('h2', {}, 'أجهزتك المربوطة'), h('p', { class: 'note link-state', role: 'status' }, linkState()),
     h('p', {}, 'أي قرعة أو نتيجة أو تعديل على جهاز يظهر على الثاني خلال ثواني. لازم يكون الموقع مفتوح والنت شغال.'),
     h('div', { class: 'row' }, button('ربط جهاز ثاني', async () => { const code = btoa(JSON.stringify(await seal(link))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); await shareText(`${location.origin}${location.pathname}#sync=${code}`); }, 'btn gold big'), button('مزامنة الآن', async () => { await syncNow(); render(); }, 'btn ghost'),
-      button('فك ربط هذا الجهاز', async () => { if (await ask({ title: 'فك ربط هذا الجهاز', body: 'شغلك يبقى على الجهاز، لكن ما ينتقل منه ولا إليه شيء.', yes: 'فك الربط' })) { link = ''; baseDoc = null; cloud = { at: '', bad: '' }; store(localStorage, LINK, null); store(localStorage, BASE, null); render(); } }, 'btn ghost')),
+      button('فك ربط هذا الجهاز', async () => { if (await ask({ title: 'فك ربط هذا الجهاز', body: 'شغلك يبقى على الجهاز، لكن ما ينتقل منه ولا إليه شيء.', yes: 'فك الربط' })) { link = ''; docs.git = null; cloud = { at: '', bad: '' }; store(localStorage, LINK, null); store(localStorage, BASE, null); render(); } }, 'btn ghost')),
     h('p', { class: 'muted' }, 'رابط الجهاز الثاني مشفر، وما يشتغل إلا على جهاز مفعل وبكلمة مرور admin.'));
   const input = h('input', { type: 'password', autocomplete: 'off', placeholder: 'github_pat_...', 'aria-label': 'مفتاح المزامنة', dir: 'ltr' });
   const paste = h('input', { type: 'text', name: 'sync', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'الصق رابط الربط هنا', 'aria-label': 'رابط الربط' });
@@ -362,8 +430,8 @@ async function joinBy(text) {
 }
 async function startSync() {
   if (me.view) { link = 'view'; render(); syncNow(); setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, EVERY); document.addEventListener('visibilitychange', () => syncNow()); addEventListener('online', () => syncNow()); return; }
-  link = await readSealed(LINK) || ''; baseDoc = link ? await readSealed(BASE) : null; crossed = await readSealed(CLASH) || [];
-  if (crossed.length) render(); await acceptLink(); await acceptInvite(); syncNow();
+  link = await readSealed(LINK) || ''; docs.git = link ? await readSealed(BASE) : null; if (me.team) hub = true; crossed = await readSealed(CLASH) || [];
+  if (crossed.length) render(); if (!me.team) { await acceptLink(); await acceptInvite(); } syncNow();
   setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, EVERY);
   document.addEventListener('visibilitychange', () => syncNow()); addEventListener('online', () => syncNow()); addEventListener('hashchange', acceptLink);
   view.addEventListener('focusout', () => setTimeout(() => { if (stale && !view.contains(document.activeElement?.closest('input,select')) && !document.querySelector('dialog[open]')) { stale = false; const y = scrollY; render(); scrollTo(0, y); } }, 300));
@@ -1138,7 +1206,7 @@ const workday = (at = Date.now()) => { return new Date(+new Date(at) - 2 * 36e5)
 const setDay = (c, s, n, day) => save(x => moveTo(x, slot(c, s), [n], day));
 // Every group of every round, in the order of the festival's report.
 function* everyGroup() {
-  for (const kind of ['tala', 'dawo', 'saluki', 'hadad']) for (const c of DATA.comps.filter(x => x.kind === kind)) for (const s of stagesOf(c)) {
+  for (const kind of ['tala', 'dawo', 'saluki', 'hadad']) for (const c of DATA.comps.filter(x => x.kind === kind && inScope(x))) for (const s of stagesOf(c)) {
     const groups = drawOf(c, s) ? orderOf(c, s) : (s === 'main' && c.kind !== 'hadad' || pool(c, s).length ? [pool(c, s).map(r => r.k)] : []), label = drawOf(c, s)?.label || 'المجموعة';
     for (const [i, g] of groups.entries()) { const keys = g.filter(k => byKey.get(c.name).has(k)); if (keys.length) yield { c, s, n: i + 1, keys, name: stageWord(s) + nice(c) + (groups.length > 1 ? ` ${label} ${i + 1}` : '') }; }
   }
@@ -1180,7 +1248,7 @@ function startMove(first) {
     const g = groups[to - 1], mine = chips(b.r), same = g.birds.filter(x => chips(x.r).some(z => mine.includes(z))), own = g.birds.filter(x => !same.includes(x) && P.of.get(x.k) === P.of.get(b.k)), day = dayOf(c, 'main', to);
     return [...same.map(x => `نفس الشريحة موجودة في ${g.title}: الترتيب ${x.n}، ${x.name}`), ...own.map(x => `لنفس المشارك طير ثاني في ${g.title}: الترتيب ${x.n}، الشريحة ${x.chip}`), g.birds.some(x => marks[x.k]) && `${g.title} مسجل فيها نتائج`, day && day < workday() && `موعد ${g.title} فات`].filter(Boolean);
   };
-  moveBird({ birds, groups, first, check, linked: !!link, link: () => visit('keep'), reasons: [...new Set([...Object.values(sealed.whys).map(x => x.t), ...(DATA.draws[c.name]?.moves || []).map(x => x.reason)].filter(Boolean))], done: async (b, to, n, why) => { await relocate(b.k, to, n, MOVE, why); render(); toast(`انتقل ${b.name} إلى ${lead(to)} برقم ${n}`); } });
+  moveBird({ birds, groups, first, check, linked: joined(), link: () => visit('keep'), reasons: [...new Set([...Object.values(sealed.whys).map(x => x.t), ...(DATA.draws[c.name]?.moves || []).map(x => x.reason)].filter(Boolean))], done: async (b, to, n, why) => { await relocate(b.k, to, n, MOVE, why); render(); toast(`انتقل ${b.name} إلى ${lead(to)} برقم ${n}`); } });
 }
 // Takes the last move of a bird back, while it still stands where that move left it and has no result.
 function takeBack(x) {
@@ -1196,7 +1264,7 @@ function shiftRows() {
   const all = settled(movements()), last = new Map(all.filter(x => x.k && x.from && x.to).map(x => [x.slot + x.k, x]));
   return moved(all).filter(x => workday(x.at) >= SHIFTS_FROM).map(x => { const s = x.slot.split('|')[1] || 'main', id = shiftId(x), day = workday(x.at); return { id, at: x.at, name: x.r.n, chip: chips(x.r).join(' / ') || x.r.r || '', comp: nice(x.c), from: place(x.from, x.c, s), to: place(x.to, x.c, s), why: sealed.whys[id]?.t ?? x.reason ?? ([TRADE, UNTRADE].includes(x.why) ? x.why : ''), day, date: dateText(day).replace(' ', '\n'), undo: last.get(x.slot + x.k) === x && takeBack(x) }; }).reverse();
 }
-const shiftsPage = () => shiftsView(shiftRows(), { linked: !!link, changed: Object.keys(sealed.whys).length > 0 || (saved.shifts || []).some(x => x.why === MOVE), move: !me.staff && drawOf(DATA.comps[0], 'main') && (() => startMove()), link: () => visit('keep'), keep: async (id, t) => { await saveSealed(s => { s.whys = { ...s.whys, [id]: { t, at: new Date().toISOString(), by: me.name } }; }); render(); } }, () => page === 'shifts' && render(), { today: dateText(today()), year: YEAR, exportsRow, preview });
+const shiftsPage = () => shiftsView(shiftRows(), { linked: joined(), changed: Object.keys(sealed.whys).length > 0 || (saved.shifts || []).some(x => x.why === MOVE), move: !me.staff && drawOf(DATA.comps[0], 'main') && (() => startMove()), link: () => visit('keep'), keep: async (id, t) => { await saveSealed(s => { s.whys = { ...s.whys, [id]: { t, at: new Date().toISOString(), by: me.name } }; }); render(); } }, () => page === 'shifts' && render(), { today: dateText(today()), year: YEAR, exportsRow, preview });
 // ---------- the birds of هدد التحدي that need an inspection
 const dayDigits = () => today().split('-').reverse().join('-');
 function lookLists() {
@@ -1206,7 +1274,7 @@ function lookLists() {
 }
 function lookPage() {
   const { c, at, rows, done } = lookLists(), turn = async (x, need) => { const y = scrollY; await saveSealed(s => change(s, x.r, 'الملاحظات', at, setLook(x.r.v[at], need, dayDigits()), new Date().toISOString())); render(); scrollTo(0, y); };
-  return lookView(rows, done, { finish: async x => { if (await askDone(x)) { await turn(x, false); toast('تمت المعاينة'); } }, reopen: async x => { await turn(x, true); toast('رجع إلى قائمة المعاينة'); }, edit: x => editRecord(x.r, c), add: c && (() => addRecord(c)), link: !link && (() => visit('keep')) }, { date: dateText(today()), year: YEAR, exportsRow, preview });
+  return lookView(rows, done, { finish: async x => { if (await askDone(x)) { await turn(x, false); toast('تمت المعاينة'); } }, reopen: async x => { await turn(x, true); toast('رجع إلى قائمة المعاينة'); }, edit: x => editRecord(x.r, c), add: c && (() => addRecord(c)), link: !joined() && (() => visit('keep')) }, { date: dateText(today()), year: YEAR, exportsRow, preview });
 }
 // The statistics, worked out again at every change.
 function statsPage() {
@@ -1280,7 +1348,7 @@ function daySchedule(day, title) {
 // ---------- the festival's schedule: every day with its two periods, and moving what is put off
 function agenda() {
   const days = new Map(), none = [], every = [...everyGroup()], add = (day, period, x) => { if (!days.has(day)) days.set(day, { am: [], pm: [], '': [] }); days.get(day)[period || ''].push(x); };
-  for (const kind of ['tala', 'dawo', 'saluki', 'hadad']) for (const c of DATA.comps.filter(x => x.kind === kind)) for (const s of stagesOf(c)) {
+  for (const kind of ['tala', 'dawo', 'saluki', 'hadad']) for (const c of DATA.comps.filter(x => x.kind === kind && inScope(x))) for (const s of stagesOf(c)) {
     const plan = DATA.schedule?.plan[slot(c, s)] || {}, d = drawOf(c, s), count = d?.groups.length || Math.max(1, ...Object.keys(plan).map(Number).filter(Boolean)), label = d?.label || 'المجموعة', runs = [];
     for (let n = 1; n <= count; n++) { const day = dayOf(c, s, n), period = periodOf(c, s, n), last = runs.at(-1); if (last && last.day === day && last.period === period) last.ns.push(n); else runs.push({ day, period, ns: [n] }); }
     for (const r of runs) {
@@ -1605,7 +1673,7 @@ function deeds() {
   return out.sort((a, b) => a.at < b.at ? 1 : -1);
 }
 function staffPage() {
-  const every = deeds(), days = [...new Set(every.map(x => workday(x.at)))].sort(), day = ui.staffDay ?? workday(), who = ui.staffWho || '', list = every.filter(x => (!day || workday(x.at) === day) && (!who || x.by === who)), names = [...new Set([...DATA.staff?.names || [], ...every.map(x => x.by)])], clock = x => new Date(x.at).toLocaleTimeString('ar-QA-u-nu-latn', { timeZone: 'Asia/Qatar', hour: 'numeric', minute: '2-digit' }), of = (n, k) => list.filter(x => x.by === n && (k == null || x.kind === k)).length;
+  const every = deeds(), days = [...new Set(every.map(x => workday(x.at)))].sort(), day = ui.staffDay ?? workday(), who = ui.staffWho || '', list = every.filter(x => (!day || workday(x.at) === day) && (!who || x.by === who)), names = [...new Set([...DATA.staff?.names || [], ...teamTitles(), ...every.map(x => x.by)])], clock = x => new Date(x.at).toLocaleTimeString('ar-QA-u-nu-latn', { timeZone: 'Asia/Qatar', hour: 'numeric', minute: '2-digit' }), of = (n, k) => list.filter(x => x.by === n && (k == null || x.kind === k)).length;
   const used = DEEDS.map((t, k) => [t, k]).filter(([, k]) => list.some(x => x.kind === k)), badge = { label: day ? dateText(day) : 'كل الأيام', n: '' }, title = 'ملخص شغل الموظفين', name = `${title} ${day ? dayName(day) : 'كل الأيام'}${who ? ' ' + who : ''} ${YEAR}`, rows = names.filter(n => !who || n === who).map(n => ({ n }));
   const cols = [{ head: 'الوقت', w: 13, size: 10.5, get: x => (day ? '' : short(workday(x.at)) + '\n') + clock(x) }, { head: 'الموظف', w: 12, size: 11, ltr: true, get: x => x.by }, { head: 'العمل', w: 15, size: 11, get: x => [DEEDS[x.kind], x.what].filter(Boolean).join('\n') }, { head: 'المشارك والمسابقة', w: 32, size: 10.5, align: 'r', pad: 5, get: x => [x.who, x.where].filter(Boolean).join('\n') }, { head: 'قبل', w: 19, size: 10.5, get: x => x.from || '--' }, { head: 'بعد', w: 19, size: 10.5, get: x => x.to || '--' }];
   const o = { date: dateText(today()), name: '', noun: '', cols }, groups = [{ title, tab: 'الملخص', badge, rows, foot: `الإجمالي: ${list.length}`, cols: [{ head: 'الموظف', w: 18, size: 13, ltr: true, get: r => r.n }, ...used.map(([t, k]) => ({ head: t, headSize: 9.5, w: 13, size: 13, get: r => of(r.n, k) || '--' })), { head: 'الإجمالي', w: 13, size: 13, get: r => of(r.n) }] }, { title: 'تفاصيل شغل الموظفين', tab: 'التفاصيل', badge, rows: [...list].reverse(), foot: `العدد: ${list.length}` }];
@@ -1613,7 +1681,7 @@ function staffPage() {
   const turn = d => { ui.staffDay = d; render(); };
   return [h('div', { class: 'head' }, h('h1', {}, 'سجل عمل الموظفين')),
     h('section', { class: 'card' }, h('div', { class: 'fields' }, h('label', {}, 'اليوم', h('input', { type: 'date', value: day, onchange: e => turn(e.target.value) }), h('small', {}, day ? dateText(day) : 'كل الأيام'))), days.length > 0 && h('div', { class: 'chips days' }, [['', 'الكل'], ...days.map(d => [d, short(d)])].map(([d, t]) => h('button', { type: 'button', 'aria-pressed': String(d === day), onclick: () => turn(d) }, t))), names.length > 1 && pick('الموظف', [['', 'الكل'], ...names.map(n => [n, n])], who, v => { ui.staffWho = v; render(); }),
-      !link && h('p', { class: 'note bad' }, 'هذا الجهاز غير مربوط بالمزامنة، فشغل الموظفين ما يوصل هنا.'),
+      !joined() && h('p', { class: 'note bad' }, 'هذا الجهاز غير مربوط بالمزامنة، فشغل الموظفين ما يوصل هنا.'),
       h('div', { class: 'people' }, rows.map(({ n }) => h('div', {}, h('h3', {}, h('bdi', {}, n), h('b', {}, of(n))), used.filter(([, k]) => of(n, k)).map(([t, k]) => h('p', {}, `${t}: ${of(n, k)}`)), !of(n) && h('p', { class: 'muted' }, 'ما عمل شيء')))),
       list.length ? exportsRow('tala', 'names', groups, o, sheetPages('tala', 'names', groups, o), name) : null),
     list.length > 0 && h('section', { class: 'card' }, h('h2', {}, 'التفاصيل، الأحدث أولًا'), ul, more)];
@@ -1641,7 +1709,7 @@ function hitCard(c, r, at, owners, leave = () => {}) {
     h('div', { class: 'row' }, at && button('تسجيل النتيجة', to, 'btn small'), button('تعديل البيانات', () => { leave(); editRecord(r, c); }, 'btn ghost small'), !me.staff && button('نقل ملكية', () => { leave(); ui.deal = { q: chips(r)[0] || r.r, keys: [r.k] }; visit('moves'); }, 'btn ghost small'),
       !me.staff && c.kind === 'hadad' && drawOf(c, 'main')?.groups.some(g => g.includes(r.k)) && button('نقل لمجموعة ثانية', () => { leave(); startMove(r.k); }, 'btn ghost small')));
 }
-const allRows = () => DATA.comps.flatMap(c => c.rows.map(r => [c, r]));
+const allRows = () => DATA.comps.filter(inScope).flatMap(c => c.rows.map(r => [c, r]));
 // A request of الدعو or الطلع has a reference number; written in full, or read from its barcode, it brings that request alone.
 const refOf = (c, r) => digits(r.v[c.cols.indexOf('المرجع')]).trim();
 const byRef = (all, q) => { const n = digits(q).trim(); return /^\d{8,}$/.test(n) ? all.filter(([c, r]) => refOf(c, r) === n) : []; };
@@ -1795,11 +1863,11 @@ function backup() {
   } });
   const due = pending();
   if (me.staff) return h('section', { class: 'card' }, h('h2', {}, 'نسخة احتياطية'), h('div', { class: 'row' }, button('تنزيل نسخة كاملة', () => sendWork(false), 'btn ghost')), h('p', { class: 'muted' }, 'الملف مشفر، ويفتحه admin فقط.'));
-  return h('section', { class: 'card' }, h('h2', {}, link ? 'نسخة احتياطية' : 'عملك على هذا الجهاز'),
-    link ? null : due.length ? h('div', { class: 'note' }, h('b', {}, saved.kept ? `تغيرت بعد آخر نسخة (${when(saved.kept)}):` : 'على هذا الجهاز وما انرسل بعد:'), h('ul', { class: 'due' }, due.map(t => h('li', {}, t)))) : h('p', { class: 'note' }, hasWork() ? `كل شغلك محفوظ في آخر نسخة (${when(saved.kept)}).` : 'ما في شغل على هذا الجهاز بعد.'),
-    h('div', { class: 'row' }, !link && button('إرسال الشغل', () => sendWork(), 'btn gold big'), button('تنزيل نسخة كاملة', () => sendWork(false), 'btn ghost'), !me.staff && button('استرجاع من ملف', () => input.click(), 'btn ghost'), !me.staff && input),
-    h('p', {}, link ? 'شغلك ينحفظ ويوصل لأجهزتك المربوطة لوحده. نزل نسخة لو حبيت تحتفظ بها في مكان ثاني.' : 'اضغط «إرسال الشغل» وأرسل الملف لي في المحادثة، وأنا أحدث الملفات وأنشره على كل الأجهزة. نفس الملف يفتح على أي جهاز مفعل من «استرجاع من ملف».'),
-    h('p', { class: 'muted' }, link ? 'الملف مشفر وما ينفتح إلا من دخول admin.' : 'القرعات والنتائج والتعديلات تنحفظ على هذا الجهاز وهذا المتصفح فقط لين ترسلها. الملف مشفر وما ينفتح إلا من دخول admin.'));
+  return h('section', { class: 'card' }, h('h2', {}, joined() ? 'نسخة احتياطية' : 'عملك على هذا الجهاز'),
+    joined() ? null : due.length ? h('div', { class: 'note' }, h('b', {}, saved.kept ? `تغيرت بعد آخر نسخة (${when(saved.kept)}):` : 'على هذا الجهاز وما انرسل بعد:'), h('ul', { class: 'due' }, due.map(t => h('li', {}, t)))) : h('p', { class: 'note' }, hasWork() ? `كل شغلك محفوظ في آخر نسخة (${when(saved.kept)}).` : 'ما في شغل على هذا الجهاز بعد.'),
+    h('div', { class: 'row' }, !joined() && button('إرسال الشغل', () => sendWork(), 'btn gold big'), button('تنزيل نسخة كاملة', () => sendWork(false), 'btn ghost'), !me.staff && button('استرجاع من ملف', () => input.click(), 'btn ghost'), !me.staff && input),
+    h('p', {}, joined() ? 'شغلك ينحفظ ويوصل لأجهزتك المربوطة لوحده. نزل نسخة لو حبيت تحتفظ بها في مكان ثاني.' : 'اضغط «إرسال الشغل» وأرسل الملف لي في المحادثة، وأنا أحدث الملفات وأنشره على كل الأجهزة. نفس الملف يفتح على أي جهاز مفعل من «استرجاع من ملف».'),
+    h('p', { class: 'muted' }, joined() ? 'الملف مشفر وما ينفتح إلا من دخول admin.' : 'القرعات والنتائج والتعديلات تنحفظ على هذا الجهاز وهذا المتصفح فقط لين ترسلها. الملف مشفر وما ينفتح إلا من دخول admin.'));
 }
 
 // ---------- deleting results
@@ -1867,21 +1935,21 @@ function trials() {
   const hasA = marks > 0 || Object.keys(saved.results).length > 0 || rounds > 0, hasB = !!data, hasC = loose.length > 0, old = !!store(localStorage, TRASH);
   const wipe = async () => {
     const x = hasA && a.checked, y = hasB && b.checked, z = hasC && c.checked; if (!x && !y && !z) throw new Error('اختر وش تمسح أولًا');
-    if (!await ask({ title: 'مسح التجارب', body: [`ينمسح من ${link ? 'كل أجهزتك المربوطة' : 'هذا الجهاز'}: ${[x && 'النتائج', y && 'تعديلات البيانات', z && 'القرعات غير المعتمدة'].filter(Boolean).join('، ')}.`, kept.length ? `تبقى القرعة المعتمدة: ${names(kept)}.` : 'ما في قرعة معتمدة على هذا الجهاز.', 'البيانات المنشورة على الموقع ما تتغير.'], yes: 'مسح', danger: true })) return;
+    if (!await ask({ title: 'مسح التجارب', body: [`ينمسح من ${joined() ? 'كل أجهزتك المربوطة' : 'هذا الجهاز'}: ${[x && 'النتائج', y && 'تعديلات البيانات', z && 'القرعات غير المعتمدة'].filter(Boolean).join('، ')}.`, kept.length ? `تبقى القرعة المعتمدة: ${names(kept)}.` : 'ما في قرعة معتمدة على هذا الجهاز.', 'البيانات المنشورة على الموقع ما تتغير.'], yes: 'مسح', danger: true })) return;
     if (!store(localStorage, TRASH, JSON.stringify(await seal({ saved, sealed })))) throw new Error('المتصفح رفض حفظ نسخة للتراجع، فما مسحت شيء');
     if (y) await saveSealed(() => { sealed = { ...none(), teams: sealed.teams, boxes: sealed.boxes, whys: sealed.whys }; });
     save(s => { if (x) { s.results = {}; s.finalists = {}; for (const id of Object.keys(s.draws)) if (!base(id)) delete s.draws[id]; } if (y) s.shifts = []; const at = new Date().toISOString(); s.wiped = { ...s.wiped, ...(x ? { results: at } : {}), ...(y ? { data: at } : {}) }; if (z) for (const [id] of loose) delete s.draws[id]; });
     ui.group = {}; render(); toast('انمسحت التجارب');
   };
   if (me.staff || !hasA && !hasB && !hasC && !old) return null;
-  return h('section', { class: 'card trials' }, h('h2', {}, link ? 'مسح التجارب من كل الأجهزة' : 'مسح التجارب من هذا الجهاز'), hasA || hasB || hasC ? [hasA && A, hasB && B, hasC && C, h('p', { class: 'note' }, kept.length ? `القرعة المعتمدة تبقى مثل ما هي: ${names(kept)}.` : 'ما في قرعة معتمدة على هذا الجهاز. لو اعتمدتها على جهاز ثاني، امسح التجارب من هناك.')] : h('p', { class: 'muted' }, 'ما بقيت تجارب على هذا الجهاز.'),
+  return h('section', { class: 'card trials' }, h('h2', {}, joined() ? 'مسح التجارب من كل الأجهزة' : 'مسح التجارب من هذا الجهاز'), hasA || hasB || hasC ? [hasA && A, hasB && B, hasC && C, h('p', { class: 'note' }, kept.length ? `القرعة المعتمدة تبقى مثل ما هي: ${names(kept)}.` : 'ما في قرعة معتمدة على هذا الجهاز. لو اعتمدتها على جهاز ثاني، امسح التجارب من هناك.')] : h('p', { class: 'muted' }, 'ما بقيت تجارب على هذا الجهاز.'),
     h('div', { class: 'row' }, (hasA || hasB || hasC) && button('مسح التجارب', wipe, 'btn danger'), old && button('التراجع عن آخر مسح', () => putBackAll(TRASH), 'btn ghost')));
 }
 
 // ---------- frame
 const TABS = [['draw', 'القرعة', drawTab], ['sheets', 'الكشوف والطباعة', sheetsTab], ['results', 'النتائج', resultsTab], ['data', 'سجل المشاركين', dataTab], ['keep', 'الحفظ والمزامنة', () => [...[linkCard()].flat(), twinCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]]];
 let page = 'home';
-function go(c) { page = ''; comp = c; stage = 'main'; ui.search = ''; render(); scrollTo(0, 0); }
+function go(c) { if (!hasComps() || !inScope(c)) return toast(NOTSEEN, true); page = ''; comp = c; stage = 'main'; ui.search = ''; render(); scrollTo(0, 0); }
 // ---------- المالية: for the admin login only. Staff do not get the prizes, the page or the key.
 let purse = null;
 async function openMoney() {
@@ -1907,23 +1975,34 @@ function prizeResults(name) {
   return [...winners(c.kind, orderOf(c, last), marksOf(c, last)).keys.some(Boolean) ? make(last, ['win', 'full']) : [], ...c.kind === 'hadad' ? make('main', ['main']) : []];
 }
 // A viewing account gets the prizes and who won them. The bank details, the documents and the letters stay with admin.
-const moneyPage = () => me.view ? prizesView(DATA.prizes || [], prizeWinners) : financeView({ prizes: DATA.finance, purse, site: prizeWinners, races: DATA.comps.map(c => [c.name, nice(c)]), names: () => new Map(DATA.comps.flatMap(c => c.rows.map(r => personOf(c, r.v))).filter(x => x.o || x.n).map(x => [x.o || x.n, x])), today, dateText, again: () => page === 'money' && render(), link: () => visit('keep') },
+const NOTSEEN = 'هذه القائمة غير مفتوحة لحسابك', tabsNow = () => TABS.filter(([k]) => sees(k)), hasComps = () => tabsNow().some(([k]) => k !== 'keep');
+const usersPage = () => usersView({ key: crew.boss, safe: crew.safe, ready: () => { if (!hub) { hubAsked = 0; syncNow(); } }, again: () => page === 'users' && !document.querySelector('dialog[open]') && render(), share: shareText,
+  envelope: async list => writes(list) ? { w: crew.team, veil: { view: veil.view, mask: text64(veil.mask) } } : { w: veil.view },
+  sheet: async rows => { const title = `حسابات موقع الإدارة ${YEAR}`; download(`${title}.xlsx`, await (await office()).dataXlsx(await lib('exceljs.min.js', 'ExcelJS'), [{ name: 'الحسابات', title, heads: ['الاسم', 'العمل', 'اسم المستخدم', 'كلمة المرور'], rows }], { date: dateText(today()) }), XLSX); } });
+// Closed for an account of the team: printing it was not given, and the tools of a page that is not its work.
+function shutHere(e) {
+  if (e.closest('[data-free]')) return false; if (!may('print') && prints(e)) return true; if (me.view) return shut(e);
+  const need = page ? NEEDS[page] : { results: 'results', data: 'data' }[tabName]; return need !== undefined && !may(need) && !e.closest('dialog') && (shut(e) || e.matches('.record'));
+}
+const moneyPage = () => me.view || me.team ? prizesView(DATA.prizes || [], prizeWinners) : financeView({ prizes: DATA.finance, purse, site: prizeWinners, races: DATA.comps.map(c => [c.name, nice(c)]), names: () => new Map(DATA.comps.flatMap(c => c.rows.map(r => personOf(c, r.v))).filter(x => x.o || x.n).map(x => [x.o || x.n, x])), today, dateText, again: () => page === 'money' && render(), link: () => visit('keep') },
   { print, pdfFile, preview, download, lib, office, results: prizeResults, XLSX, year: YEAR });
-const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], stats: ['إحصائيات المهرجان', () => statsPage()], look: ['معاينة الطيور', () => lookPage()], enter: ['رصد النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], shifts: ['سجل تحركات القرعة', () => shiftsPage()], review: ['تدقيق البيانات', () => reviewPage()], teams: ['الفرق المشاركة', () => teamsPage()], person: ['كشف شخص أو فريق', () => personPage()], boxes: ['ملصقات الصناديق', () => boxesView({ names: DATA.boxes, edits: sealed.boxes, linked: !!link, link: () => visit('keep'), keep: async (id, x) => { await saveSealed(s => { s.boxes = { ...s.boxes, [id]: { ...x, at: new Date().toISOString(), by: me.name } }; }); render(); } }, () => page === 'boxes' && render(), { picture, print, pdf, preview, waButton, download, lib, office, XLSX })], money: ['مالية الجوائز', () => moneyPage()], staff: ['سجل عمل الموظفين', () => staffPage()], keep: ['الحفظ والمزامنة', () => [h('div', { class: 'head' }, h('h1', {}, 'الحفظ والمزامنة')), ...[linkCard()].flat(), twinCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]] };
-const MENU = [['نظرة عامة', ['home', 'stats', 'person']], ['عمليات اليوم', ['enter', 'look', 'day', 'kass']], ['تنظيم المهرجان', ['plan', 'shifts', 'moves', 'teams', 'boxes']], ['الإدارة والمتابعة', ['review', 'money', 'staff', 'keep']]];
-const menu = () => MENU.map(([t, list]) => [t, list.filter(k => k === 'money' ? !!purse || me.view : k === 'review' ? !me.view : k === 'staff' ? !me.staff && DATA.staff : k !== 'boxes' || DATA.boxes)]);
-const ICON = { person: '<circle cx="8" cy="8" r="3.500"/><path d="M2 20c0-3.600 2.600-6 6-6 1.600 0 3 .5 4 1.400M15 5h7M15 10h7M16 15h6M16 20h6"/>', shifts: '<path d="M7 4v14M3.500 7.500L7 4l3.500 3.500M17 20V6M13.500 16.500L17 20l3.500-3.500"/>', teams: '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6"/><path d="M15.500 5a3.300 3.300 0 0 1 0 6.200M18 14.500c2.200.8 3.500 2.800 3.500 5.500"/>', boxes: '<path d="M3.500 8L12 3.500 20.500 8v8.500L12 21l-8.500-4.500zM3.500 8l8.500 4.500L20.500 8M12 12.500V21"/>', moves: '<path d="M4 9h15M15 5l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>', review: '<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/>', money: '<path d="M3 6.500h18v11H3z"/><circle cx="12" cy="12" r="2.800"/><path d="M6.500 12h.01M17.500 12h.01"/>', staff: '<path d="M4 7.500h16V20H4zM9 7.500V4h6v3.500M4 13h16M12 12v2.500"/>', comp: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5.500H3.500c0 3 1.500 5 4 5M17 5.500h3.500c0 3-1.500 5-4 5M12 14v3.500M8 20.500h8"/>', stats: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M16 3.500A9 9 0 0 1 20.500 8H16z"/>', plus: '<circle cx="10" cy="8" r="4"/><path d="M3 20c0-4 3-6 7-6M18 13v8M14 17h8"/>', plan: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>', look: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', back: '<path d="M5 12h14M13 6l6 6-6 6"/>', enter: '<path d="M9 5h11v15H4V5h5zM9 3h6v4H9zM8 14l3 3 5-6"/>', home: '<path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/>', find: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>', day: '<path d="M5 20V11M12 20V4M19 20v-6"/>', kass: '<path d="M3 11.500L21 4l-6 17-4-7z"/>', keep: '<path d="M12 15V4M7.500 8.500L12 4l4.500 4.500M4 14v6h16v-6"/>' };
+const PAGES = { home: ['اللوحة الرئيسية', () => homePage()], stats: ['إحصائيات المهرجان', () => statsPage()], look: ['معاينة الطيور', () => lookPage()], enter: ['رصد النتائج', () => enterPage()], plan: ['جدول المهرجان', () => planPage()], day: ['التقرير اليومي', () => dayPage()], kass: ['ملفات قناة الكأس', () => kassPage()], moves: ['نقل الملكية', () => movesPage()], shifts: ['سجل تحركات القرعة', () => shiftsPage()], review: ['تدقيق البيانات', () => reviewPage()], teams: ['الفرق المشاركة', () => teamsPage()], person: ['كشف شخص أو فريق', () => personPage()], boxes: ['ملصقات الصناديق', () => boxesView({ names: DATA.boxes, edits: sealed.boxes, linked: joined(), link: () => visit('keep'), keep: async (id, x) => { await saveSealed(s => { s.boxes = { ...s.boxes, [id]: { ...x, at: new Date().toISOString(), by: me.name } }; }); render(); } }, () => page === 'boxes' && render(), { picture, print, pdf, preview, waButton, download, lib, office, XLSX })], money: ['مالية الجوائز', () => moneyPage()], staff: ['سجل عمل الموظفين', () => staffPage()], users: ['المستخدمون', () => usersPage()], keep: ['الحفظ والمزامنة', () => [h('div', { class: 'head' }, h('h1', {}, 'الحفظ والمزامنة')), ...[linkCard()].flat(), twinCard(), staffCard(), crossCard(), freshNote(true), backup(), trials()]] };
+const MENU = [['نظرة عامة', ['home', 'stats', 'person']], ['عمليات اليوم', ['enter', 'look', 'day', 'kass']], ['تنظيم المهرجان', ['plan', 'shifts', 'moves', 'teams', 'boxes']], ['الإدارة والمتابعة', ['review', 'money', 'staff', 'users', 'keep']]];
+// What changing a page is called in an account of the team. The pages that stand here without a name are only looked at.
+const NEEDS = { enter: 'results', plan: 'plan', shifts: '', look: 'look', moves: '', teams: 'teams', boxes: 'boxes' };
+const menu = () => MENU.map(([t, list]) => [t, list.filter(k => !sees(k) ? false : k === 'users' ? !!crew?.boss && !me.staff && !me.view : k === 'money' && me.team ? !!DATA.prizes : k === 'money' ? !!purse || me.view : k === 'review' ? !me.view : k === 'staff' ? (!me.staff || me.team) && (DATA.staff || me.team) : k !== 'boxes' || DATA.boxes)]);
+const ICON = { person: '<circle cx="8" cy="8" r="3.500"/><path d="M2 20c0-3.600 2.600-6 6-6 1.600 0 3 .5 4 1.400M15 5h7M15 10h7M16 15h6M16 20h6"/>', shifts: '<path d="M7 4v14M3.500 7.500L7 4l3.500 3.500M17 20V6M13.500 16.500L17 20l3.500-3.500"/>', teams: '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6"/><path d="M15.500 5a3.300 3.300 0 0 1 0 6.200M18 14.500c2.200.8 3.500 2.800 3.500 5.500"/>', boxes: '<path d="M3.500 8L12 3.500 20.500 8v8.500L12 21l-8.500-4.500zM3.500 8l8.500 4.500L20.500 8M12 12.500V21"/>', moves: '<path d="M4 9h15M15 5l4 4-4 4M20 16H5M9 12l-4 4 4 4"/>', review: '<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/>', money: '<path d="M3 6.500h18v11H3z"/><circle cx="12" cy="12" r="2.800"/><path d="M6.500 12h.01M17.500 12h.01"/>', users: '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-3.600 2.900-6 6.500-6 1.300 0 2.500.3 3.500.9M18 13.500v7M14.500 17h7"/>', staff: '<path d="M4 7.500h16V20H4zM9 7.500V4h6v3.500M4 13h16M12 12v2.500"/>', comp: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5.500H3.500c0 3 1.500 5 4 5M17 5.500h3.500c0 3-1.500 5-4 5M12 14v3.500M8 20.500h8"/>', stats: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M16 3.500A9 9 0 0 1 20.500 8H16z"/>', plus: '<circle cx="10" cy="8" r="4"/><path d="M3 20c0-4 3-6 7-6M18 13v8M14 17h8"/>', plan: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>', look: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', back: '<path d="M5 12h14M13 6l6 6-6 6"/>', enter: '<path d="M9 5h11v15H4V5h5zM9 3h6v4H9zM8 14l3 3 5-6"/>', home: '<path d="M4 11l8-7 8 7v9h-5.500v-6h-5v6H4z"/>', find: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/>', day: '<path d="M5 20V11M12 20V4M19 20v-6"/>', kass: '<path d="M3 11.500L21 4l-6 17-4-7z"/>', keep: '<path d="M12 15V4M7.500 8.500L12 4l4.500 4.500M4 14v6h16v-6"/>' };
 const icon = k => { const s = h('span', { class: 'ic', 'aria-hidden': 'true' }); s.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`; return s; };
 // After the site moved itself to a newer version, the page that was open opens again.
 function comeBack() {
   const was = store(sessionStorage, 'marmi-return') && store(sessionStorage, 'marmi-at'), c = DATA.comps.find(x => x.name === was); store(sessionStorage, 'marmi-return', null);
-  if (c) { page = ''; comp = c; } else if (menu().some(([, list]) => list.includes(was))) page = was;
+  if (c && inScope(c) && hasComps()) { page = ''; comp = c; } else if (menu().some(([, list]) => list.includes(was))) page = was;
 }
 // The way back to the dashboard, on every page but the dashboard itself. The device's own back button does the same instead of leaving the site.
 const goHome = () => { document.activeElement?.blur(); visit('home'); };
 const back = cls => h('button', { type: 'button', class: `btn ghost back ${cls}`, 'aria-label': 'رجوع للوحة الرئيسية', onclick: goHome }, icon('back'), h('span', {}, cls === 'on-phone' ? 'رجوع' : 'اللوحة الرئيسية'));
 const onBack = () => { const d = document.querySelector('dialog[open]'); if (d) { d.close(); if (page !== 'home') history.pushState({ marmi: 1 }, ''); } else if (page !== 'home') goHome(); };
-const visit = p => { leaveFinance(); page = p; ui.day = ui.kass = ui.enter = ''; ui.find = ''; render(); scrollTo(0, 0); }, openDay = () => visit('day');
+const visit = p => { if (!sees(p)) return toast(NOTSEEN, true); leaveFinance(); page = p; ui.day = ui.kass = ui.enter = ''; ui.find = ''; render(); scrollTo(0, 0); }, openDay = () => visit('day');
 // A page left open past midnight is drawn again, so that its reports carry the new day.
 let drawnOn = '';
 const dayStamp = () => `${today()} ${workday()}`;
@@ -1945,8 +2024,9 @@ const ABOUT = {
   boxes: ['تنظيم المهرجان', 'ملصق لكل صندوق باسمه ورقمه، بالمقاس والعدد الذي تحتاجه.', () => [[boxCount(), 'صندوق']]],
   review: ['الإدارة والمتابعة', 'البيانات المتعارضة أو الناقصة في كل المسابقات. لا يتغير شيء إلا بتعديل منك.'],
   money: ['الإدارة والمتابعة', 'الجوائز المستحقة وكتب الصرف وبيانات الفائزين البنكية.'],
+  users: ['الإدارة والمتابعة', 'لكل شخص اسم وكلمة مرور وشغله. يدخل من أي جهاز بدون رابط تفعيل.'],
   staff: ['الإدارة والمتابعة', 'ما سجله كل موظف في اليوم، بالوقت والتفاصيل.', () => { const l = deeds(), d = ui.staffDay ?? workday(); return [[l.filter(x => workday(x.at) === d).length, 'عملية في اليوم'], [(DATA.staff?.names || []).length, 'موظف']]; }],
-  keep: ['الإدارة والمتابعة', 'ربط الأجهزة، والنسخة الاحتياطية، وإرسال العمل بين الأجهزة.', () => [[link ? 'مربوط' : 'غير مربوط', 'حالة هذا الجهاز'], [pending().length, 'تعديل لم يُرسل']]],
+  keep: ['الإدارة والمتابعة', 'ربط الأجهزة، والنسخة الاحتياطية، وإرسال العمل بين الأجهزة.', () => [[joined() ? 'مربوط' : 'غير مربوط', 'حالة هذا الجهاز'], [pending().length, 'تعديل لم يُرسل']]],
   comp: ['المسابقات', ''],
 };
 const boxCount = () => view.querySelectorAll('.chips.boxes button').length - 1;
@@ -1996,16 +2076,16 @@ function render() {
   root.querySelector('.phone select').value = page || comp.name;
   root.querySelector('.phone .back').hidden = page === 'home';
   if (page !== 'home' && !history.state?.marmi) history.pushState({ marmi: 1 }, '');
-  for (const c of DATA.comps) { root.querySelector(`nav [data-c="${c.name}"] i`).textContent = c.rows.length; root.querySelector(`.phone option[value="${c.name}"]`).textContent = `${nice(c)} (${c.rows.length})`; }
+  for (const c of hasComps() ? DATA.comps.filter(inScope) : []) { root.querySelector(`nav [data-c="${c.name}"] i`).textContent = c.rows.length; root.querySelector(`.phone option[value="${c.name}"]`).textContent = `${nice(c)} (${c.rows.length})`; }
   if (page) { document.title = `${PAGES[page][0]} | إدارة ${YEAR}`; view.replaceChildren(...[page !== 'home' && back(''), ...PAGES[page][1]()].filter(Boolean)); dress(page); return; }
-  if (!stagesOf().includes(stage)) stage = 'main';
+  if (!stagesOf().includes(stage)) stage = 'main'; if (!tabsNow().some(([k]) => k === tabName)) tabName = tabsNow()[0][0];
   const d = drawOf(comp, 'main'), owners = new Set(comp.rows.map(r => r.n)).size, fees = comp.rows.filter(r => r.fee).length;
   document.title = `${nice(comp)} | إدارة ${YEAR}`;
   view.replaceChildren(...[
     back(''),
     h('div', { class: 'head' }, h('h1', {}, nice(comp)), h('div', { class: 'stats' }, [[comp.kind === 'saluki' ? 'سلوقي' : 'طير', comp.rows.length], fees && ['منها رسوم', fees], ['مالك وفريق', owners], ['القرعة', d ? d.approved ? 'معتمدة' : 'منفذة' : 'لم تُعمل']].filter(Boolean).map(([t, v]) => h('div', {}, h('b', {}, v), h('span', {}, t))))),
-    comp.kind === 'hadad' && h('div', { class: 'row look-open' }, button(`طيور تحتاج معاينة (${lookLists().rows.length})`, () => visit('look'), 'btn gold')),
-    h('div', { class: 'tabs', role: 'tablist' }, TABS.map(([k, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tabName), onclick: () => { tabName = k; render(); } }, t))),
+    comp.kind === 'hadad' && sees('look') && h('div', { class: 'row look-open' }, button(`طيور تحتاج معاينة (${lookLists().rows.length})`, () => visit('look'), 'btn gold')),
+    h('div', { class: 'tabs', role: 'tablist' }, tabsNow().map(([k, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tabName), onclick: () => { tabName = k; render(); } }, t))),
     ...drawChoice(comp.name) || [], ...TABS.find(([k]) => k === tabName)[2](),
   ].filter(Boolean));
   dress('comp');
@@ -2040,15 +2120,15 @@ async function open(data) {
   await new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/app.css?v=20261231e').href, onload: ok, onerror: no })));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
-  await openMoney(); if (me.view) guard();
+  await openMoney(); if (me.team) guard(shutHere, me.view ? HINT : NOTMINE); else if (me.view) guard(); if (!inScope(comp)) comp = DATA.comps.find(inScope) || comp;
   const sections = [['هدد التحدي', 'hadad'], ['الطلع', 'tala'], ['الدعو', 'dawo'], ['السلوقي', 'saluki']];
-  const out = () => { store(sessionStorage, SESSION, null); store(sessionStorage, 'marmi', null); location.reload(); };
+  const out = async () => { if (me.team) await Promise.race([call('/api/team/out', { key: crew.key, body: {} }).catch(() => {}), new Promise(ok => setTimeout(ok, 1500))]); store(sessionStorage, SESSION, null); store(sessionStorage, 'marmi', null); location.reload(); };
   view = h('main');
   root = h('div', { class: 'app' },
     h('header', { class: 'top pg-top' }, h('button', { type: 'button', class: 'pg-logo', 'aria-label': 'اللوحة الرئيسية', title: 'اللوحة الرئيسية', onclick: () => goHome() }, h('img', { src: url('admin/img/marmi.png').href, alt: 'مرمي' }), icon('home')), h('div', {}, h('b', {}, me.view ? me.name : me.staff ? [`${YEAR} · `, h('bdi', {}, me.name)] : `إدارة ${YEAR}`), h('span', { class: 'up' })), h('button', { type: 'button', class: 'btn light wide-only', onclick: finder }, 'بحث سريع'), h('button', { type: 'button', class: 'btn light wide-only', 'data-work': 'الحفظ والمزامنة', onclick: () => visit('keep') }, 'الحفظ والمزامنة ', h('i', { hidden: true })), h('button', { type: 'button', class: 'btn light', onclick: out }, 'تسجيل الخروج')),
-    h('div', { class: 'phone' }, back('on-phone'), h('label', {}, h('span', { class: 'sr' }, 'المسابقة'), h('select', { onchange: e => PAGES[e.target.value] ? visit(e.target.value) : go(DATA.comps.find(c => c.name === e.target.value)) }, menu().map(([t, list]) => h('optgroup', { label: t }, list.map(k => h('option', { value: k }, PAGES[k][0])))), h('optgroup', { label: 'المسابقات' }, DATA.comps.map(c => h('option', { value: c.name }, `${nice(c)} (${c.rows.length})`)))))),
-    h('nav', { 'aria-label': 'المسابقات' }, menu().map(([t, list]) => [h('h2', {}, t), list.map(k => h('button', { type: 'button', class: 'daily', 'data-c': k, onclick: () => visit(k) }, icon(k), h('span', {}, PAGES[k][0])))]), sections.map(([t, k]) => [h('h2', {}, t), DATA.comps.filter(c => c.kind === k).map(c => h('button', { type: 'button', 'data-c': c.name, onclick: () => go(c) }, h('span', {}, k === 'dawo' ? called(c.name).replace('دعو ', '') : k === 'saluki' ? c.name.replace('السلوقي ', '') : c.name), h('i', {}, c.rows.length)))])), view);
-  dock = h('div', { class: 'dock', role: 'navigation', 'aria-label': 'اختصارات' }, [['home', 'الرئيسية'], ['enter', 'النتائج'], ['find', 'بحث'], ['day', 'التقرير'], ['kass', 'الكأس'], ['keep', 'إرسال']].map(([k, t]) => h('button', { type: 'button', ...(k === 'find' ? {} : { 'data-p': k }), ...(k === 'keep' ? { 'data-work': 'الحفظ والمزامنة' } : {}), onclick: () => k === 'find' ? finder() : visit(k) }, icon(k), h('span', {}, t), k === 'keep' && h('i', { hidden: true }))));
+    h('div', { class: 'phone' }, back('on-phone'), h('label', {}, h('span', { class: 'sr' }, 'المسابقة'), h('select', { onchange: e => PAGES[e.target.value] ? visit(e.target.value) : go(DATA.comps.find(c => c.name === e.target.value)) }, menu().map(([t, list]) => h('optgroup', { label: t }, list.map(k => h('option', { value: k }, PAGES[k][0])))), h('optgroup', { label: 'المسابقات' }, DATA.comps.filter(c => inScope(c) && hasComps()).map(c => h('option', { value: c.name }, `${nice(c)} (${c.rows.length})`)))))),
+    h('nav', { 'aria-label': 'المسابقات' }, menu().map(([t, list]) => [h('h2', {}, t), list.map(k => h('button', { type: 'button', class: 'daily', 'data-c': k, onclick: () => visit(k) }, icon(k), h('span', {}, PAGES[k][0])))]), sections.filter(([, k]) => hasComps() && DATA.comps.some(c => c.kind === k && inScope(c))).map(([t, k]) => [h('h2', {}, t), DATA.comps.filter(c => c.kind === k).map(c => h('button', { type: 'button', 'data-c': c.name, onclick: () => go(c) }, h('span', {}, k === 'dawo' ? called(c.name).replace('دعو ', '') : k === 'saluki' ? c.name.replace('السلوقي ', '') : c.name), h('i', {}, c.rows.length)))])), view);
+  dock = h('div', { class: 'dock', role: 'navigation', 'aria-label': 'اختصارات' }, [['home', 'الرئيسية'], ['enter', 'النتائج'], ['find', 'بحث'], ['day', 'التقرير'], ['kass', 'الكأس'], ['keep', 'إرسال']].filter(([k]) => k === 'find' || sees(k)).map(([k, t]) => h('button', { type: 'button', ...(k === 'find' ? {} : { 'data-p': k }), ...(k === 'keep' ? { 'data-work': 'الحفظ والمزامنة' } : {}), onclick: () => k === 'find' ? finder() : visit(k) }, icon(k), h('span', {}, t), k === 'keep' && h('i', { hidden: true }))));
   const up = back('stay'); root.append(dock, up); document.body.replaceChildren(root); const far = () => { up.hidden = page === 'home' || scrollY < 170; }; addEventListener('scroll', far, { passive: true }); far();
   const signal = () => { root.querySelector('.top').classList.toggle('off', !navigator.onLine); root.querySelector('.top .up').textContent = me.view ? 'للعرض فقط' : navigator.onLine ? `آخر تحديث ${DATA.updated}` : 'بدون إنترنت، شغلك ينحفظ'; };
   hearReader(); addEventListener('online', signal); addEventListener('offline', signal); signal();
