@@ -1,6 +1,6 @@
 // The repeats of هدد التحدي: every bird that runs again, the day and group it was given, and the groups that are left. A repeat is a result «يعاد» on the bird's turn; the group given to it stands in the same result (`to`, outcome.js).
-import { h, plural, groupsText, fold, button, pick } from './ui.js?v=20270101i';
-import { birdOf, runs, did, STATUS, tally } from './outcome.js?v=20270101i';
+import { h, plural, groupsText, fold, button, pick } from './ui.js?v=20270101j';
+import { birdOf, runs, did, STATUS, tally } from './outcome.js?v=20270101j';
 
 export const repeatsText = n => plural(n, 'إعادة', 'إعادتان', 'إعادات', 'إعادة');
 // One entry for each repeat. `none`: no group yet, `set`: it has one and did not run, `done`: it ran. A bird that was absent from its repeat is still owed one: it stands once, under the turn it missed.

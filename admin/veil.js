@@ -1,4 +1,4 @@
-// What the two viewing accounts (the head of the committee and the festival's manager) receive: the same data without phones, personal numbers, and how the draw was made.
+// What the accounts that only look receive: the same data without phones, personal numbers, how the draw was made, and the work of the staff.
 // The hiding happens before anything is sealed for them, here on the working devices and in tools/encrypt.js, so what is hidden never reaches their device. Their key opens this copy only: the key the working devices share is not in it and cannot be worked out from it.
 const enc = new TextEncoder(), hexOf = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const mac = async (key, text) => crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), enc.encode(text));
@@ -35,6 +35,8 @@ async function veil(parts, mask) {
   const stand = new Map(); for (const s of seen) { const d = digits(s); if (d.length >= 7) known.add(d); if (s.startsWith(HID)) stand.set(s, s); else stand.set(s, HID + [...new Uint8Array(await mac(mask, d || s))].slice(0, 5).flatMap(b => [b >> 6, b >> 4 & 3, b >> 2 & 3, b & 3]).map(n => String.fromCharCode(0x2060 + n)).join('')); }
   return parts.map(([x, cols]) => walk(x, cols, s => stand.get(s), known));
 }
+// Who did what is between admin and the staff: the log of the work is left out, and so is the name beside a change.
+const unsigned = x => Array.isArray(x) ? x.map(unsigned) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'by').map(([k, v]) => [k, unsigned(v)])) : x;
 const only = (x, keys) => Object.fromEntries(keys.filter(k => x?.[k] !== undefined).map(k => [k, x[k]])), each = (x, f) => Object.fromEntries(Object.entries(x || {}).map(([k, v]) => [k, f(v)]));
 // Of a draw only its outcome: the groups, their numbers and whether it is approved. The birds moved or added after it go along in the published data, for the page of movements.
 const drawn = d => only(d, ['groups', 'label', 'seats', 'at', 'approved', 'edited', 'passed']), settings = z => { const { groups, spread, ...x } = z; return x; };
@@ -45,12 +47,13 @@ const WORK = ['finalists', 'results', 'wiped', 'edits', 'log', 'gone', 'moves', 
 // The published data. What is not named here is left out, so something new stays hidden until it is added on purpose.
 export async function veilData(data, mask) {
   const { comps, draws, ...rest } = only(data, DATA), [head, moves, ...lists] = await veil([[rest, null], [each(draws, d => (d.moves || []).filter(x => x.k && !HOW.test(x.why || ''))), null], ...comps.map(c => [c, c.cols])], mask);
-  return { ...head, comps: lists, draws: Object.fromEntries(Object.entries(draws || {}).map(([c, d]) => [c, { ...drawn(d), run: true, ...(moves[c].length ? { moves: moves[c] } : {}) }])), ...(data.staff ? { staff: { names: data.staff.names } } : {}), ...(data.finance?.items ? { prizes: data.finance.items.map(x => only(x, ['id', 'name', 'label', 'prizes', 'each', 'rest', 'comp'])) } : {}) };
+  return { ...unsigned(head), comps: lists, draws: Object.fromEntries(Object.entries(draws || {}).map(([c, d]) => [c, { ...drawn(d), run: true, ...(moves[c].length ? { moves: unsigned(moves[c]) } : {}) }])), ...(data.finance?.items ? { prizes: data.finance.items.map(x => only(x, ['id', 'name', 'label', 'prizes', 'each', 'rest', 'comp'])) } : {}) };
 }
 // The work of the devices since then.
 // A result that admin has not approved yet is not sent to them, except the group a bird runs again in, which its sheet needs.
 export const approved = r => { const { undo, back, ...x } = r; return { ...x, marks: Object.fromEntries(Object.entries(r.marks || {}).filter(([, m]) => !m.q || m.s === 'ع')) }; };
-export async function veilWork(all, cols, mask) {
+export const veilWork = async (...x) => { const { acts, log, ...rest } = await hidden(...x); return unsigned(rest); };
+async function hidden(all, cols, mask) {
   const doc = { ...all, results: each(all.results, approved) };
   const added = Object.entries(doc.added || {}), out = await veil([[only(doc, WORK), null], ...added.map(([c, l]) => [l, cols(c)])], mask);
   return { ...out[0], added: Object.fromEntries(added.map(([c], i) => [c, out[i + 1]])), draws: each(doc.draws, drawn), set: each(doc.set, settings), shifts: (doc.shifts || []).filter(x => x.k && x.from && x.to && !HOW.test(x.why || '')), kin: {} };
@@ -66,7 +69,7 @@ export function sectionData(seen, kind) {
 export const secret = (col, ...values) => SECRET.test(col || '') || values.some(v => { const s = String(v ?? ''); return s.includes(HID) || walk(s, null, x => x, new Set(), kindOf(col || '')) !== s; });
 // Of the work of the devices, what each section needs beside its own: who was added, removed and moved, and corrections whose text hides a number.
 export async function openParts(doc, comps, row, mask) {
-  const x = await veilWork(doc, n => comps.find(c => c.name === n)?.cols || [], mask), out = {};
+  const x = await hidden(doc, n => comps.find(c => c.name === n)?.cols || [], mask), out = {};
   for (const kind of new Set(comps.map(c => c.kind))) {
     const has = new Set(comps.filter(c => c.kind === kind).map(c => c.name)), mine = o => Object.fromEntries(Object.entries(o || {}).filter(([id]) => has.has(id.split('|')[0]))), edits = {};
     for (const [k, e] of Object.entries(doc.edits || {})) if (row(k) === kind) for (const [col, y] of Object.entries(e)) if (!SECRET.test(col) && secret(col, y.from, y.to)) (edits[k] ||= {})[col] = x.edits[k][col];
