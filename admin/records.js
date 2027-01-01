@@ -1,5 +1,5 @@
 // Corrections made by the admin. The registration file stays as it came; corrections are laid over it, so both the old and the new value are always known.
-import { latin } from './ui.js?v=20270101f';
+import { latin } from './ui.js?v=20270101g';
 
 const FALCON = ['اسم المالك', 'اسم الفريق', 'الجوال', 'رقم الهوية', 'حجل القناص', 'حجل المزرعة', 'الشريحة 1', 'الشريحة 2', 'إسم الصقر', 'ملاحظات'];
 export const FIELDS = {
@@ -74,7 +74,8 @@ export function derive(kind, cols, v) {
 
 // Lays the corrections over the rows. A correction whose starting value no longer matches a newer registration file is not applied; it is returned for review.
 // A bird brought in place of the registered one (`swaps`) changes the chip alone, as long as the registration still has the chip it stood for.
-export function applyEdits(comps, edits, swaps = {}) {
+// The chip a committee gave to a bird that had none (`f`) counts only where `first` says it may: the lock is here, on every device that reads, whatever was sent.
+export function applyEdits(comps, edits, swaps = {}, first = () => false) {
   const clash = [];
   for (const c of comps) for (const r of c.rows) {
     r.base ||= r.v;
@@ -85,7 +86,7 @@ export function applyEdits(comps, edits, swaps = {}) {
       if (r.base[i] !== x.from) { if (!clash.some(z => z.k === r.k && z.col === col)) clash.push({ k: r.k, col, now: r.base[i], ...x }); continue; }
       v[i] = x.to; changed = true;
     }
-    const chip = c.cols.indexOf('رقم الشريحة'); if (z && !z.off && chip >= 0 && v[chip] === z.was) { v[chip] = z.c; changed = true; r.swap = z; }
+    const chip = c.cols.indexOf('رقم الشريحة'); if (z && !z.off && chip >= 0 && (v[chip] ?? '') === z.was && (!z.f || !z.was && first(c, r.base, v, z.c))) { v[chip] = z.c; changed = true; r.swap = z; }
     r.v = changed ? v : r.base; Object.assign(r, derive(c.kind, c.cols, r.v)); r.edited = changed;
   }
   return clash;

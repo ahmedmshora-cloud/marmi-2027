@@ -1,7 +1,7 @@
 // Keeps the admin devices equal: joins what each device changed, and stores the encrypted result in a private GitHub repository.
 export const SPACE = { owner: 'ahmedmshora-cloud', repo: 'marmi-sync', file: 'admin.json' };
 
-import { moveTurn, numberOf, saidOf, regrouped, birdOf } from './outcome.js?v=20270101f';
+import { moveTurn, numberOf, saidOf, regrouped, birdOf } from './outcome.js?v=20270101g';
 
 // ---------- the draw belongs to admin
 // A page left open on an older version can still send a bird moved by a staff account. A move made after the lock is undone wherever work is joined, the latest first; older ones stay, and so do trades where results are entered.
@@ -71,8 +71,11 @@ function lists(base = [], mine = [], theirs = [], path, clash) {
 // Values that only make sense whole: a draw, the marks of one bird, one corrected field.
 const whole = p => p[0] === 'draws' && p.length === 2 || p[0] === 'results' && (p[2] === 'marks' && p.length === 4 || p[2] === 'undo' && p.length === 4) || p[0] === 'edits' && p.length === 3 || ['gone', 'boxes', 'whys', 'swaps', 'seen'].includes(p[0]) && p.length === 2;
 function three(base, mine, theirs, path, clash) {
-  if (same(mine, theirs) || same(base, theirs)) return mine;
-  if (same(base, mine)) return theirs;
+  // What admin approved or wrote comes before a first chip of the committee (`f`). That one is never taken out, only marked off: missing on a side, it was not known there.
+  if (path[0] === 'swaps' && path.length === 2) { const one = mine || theirs; if (!mine || !theirs) { if (one?.f) return one; } else if (!mine.f !== !theirs.f && !same(base, mine.f ? theirs : mine)) return mine.f ? theirs : mine; }
+  const each = path[0] === 'swaps' && path.length === 1 && isMap(mine) && isMap(theirs);
+  if (!each && (same(mine, theirs) || same(base, theirs))) return mine;
+  if (!each && same(base, mine)) return theirs;
   if (!whole(path)) {
     if (Array.isArray(mine) && Array.isArray(theirs)) return lists(Array.isArray(base) ? base : [], mine, theirs, path, clash);
     if (isMap(mine) && isMap(theirs)) { const out = {}; for (const k of new Set([...Object.keys(mine), ...Object.keys(theirs)])) { const v = three(isMap(base) ? base[k] : undefined, mine[k], theirs[k], [...path, k], clash); if (v !== undefined) out[k] = v; } return out; }
