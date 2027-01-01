@@ -30,10 +30,10 @@ export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = 
       all > 0 && group && h('div', { class: 'birds' }, h('h3', {}, 'المتأهلون للنهائي'), h('p', {}, h('b', { class: 'num' }, all), ' طيرًا مع ', h('b', { class: 'num' }, who.length), ` ${few}`),
         h('ol', {}, who.map(x => h('li', { class: x.n > 1 ? 'many' : '' }, h('b', { class: 'num' }, x.n), h('div', {}, whole(x.name), h('small', {}, reached(x.n).replace(/^\d+ /, ''), is(s.cars, x.name) ? h('em', {}, 'سيارة لكزس') : is(s.won, x.name) && h('em', {}, 'فائز في النهائي'))))))));
   }
-  // Before its final هدد التحدي shows who reached it. A tick and not a number, so that nobody reads a place in it.
+  // Before its final هدد التحدي shows who reached it. The number is the one on the card of each (المتأهل رقم), which goes on from group to group.
   function through(s) {
     const names = [], box = h('section', { class: 'hadad' }, h('header', {}, h('h2', {}, HADAD), h('p', {}, 'المتأهلون إلى النهائي', s.last && h('small', {}, `النهائي ${dayName(s.last)} ${dayText(s.last)}`))),
-      s.through.map(g => h('div', { class: 'birds reach' }, h('h3', {}, `المجموعة ${g.group}`, h('small', {}, `${dayName(g.date)} ${dayText(g.date)}`)), h('ol', {}, g.rows.map(x => { const n = nameBox('div', x.name); names.push(n); return h('li', {}, h('b', { 'aria-hidden': 'true' }, '✓'), n); })))));
+      s.through.map(g => h('div', { class: 'birds reach' }, h('h3', {}, `المجموعة ${g.group}`, h('small', {}, `${dayName(g.date)} ${dayText(g.date)}`)), h('ol', {}, g.rows.map((x, i) => { const n = nameBox('div', x.name); names.push(n); return h('li', {}, h('b', { class: 'num' + (x.no > 99 ? ' long' : '') }, h('span', {}, x.no || i + 1)), n); })))));
     oneLine(...names); return box;
   }
   // Who stood on the podium most often, each with the cups that were won.
