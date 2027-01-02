@@ -2408,8 +2408,8 @@ let purse = null;
 // The earlier years, for the admin login only: no other account loads the code, the look or the data.
 let past = null;
 async function openPast() {
-  if (!isBoss()) return; const css = new Promise(ok => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/past.css?v=20270102q').href, onload: ok, onerror: ok })));
-  try { const { startPast } = await import('./past.js?v=20270102q'); await css; past = startPast({ secret: vault.secret, purse: () => purse, open: () => page === 'past' ? pastAgain() : visit('past'), home: () => goHome(), again: () => { if (page === 'past') pastAgain(); } }); } catch (e) { console.warn(e); }
+  if (!isBoss()) return; const css = new Promise(ok => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/past.css?v=20270102r').href, onload: ok, onerror: ok })));
+  try { const { startPast } = await import('./past.js?v=20270102r'); await css; past = startPast({ secret: vault.secret, purse: () => purse, open: () => page === 'past' ? pastAgain() : visit('past'), home: () => goHome(), again: () => { if (page === 'past') pastAgain(); } }); } catch (e) { console.warn(e); }
 }
 const pastAgain = () => { const y = scrollY; render(); scrollTo(0, y); };
 async function openMoney() {
