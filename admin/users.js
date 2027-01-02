@@ -1,6 +1,6 @@
 // «المستخدمون»: admin adds the people of the team, gives each his work, and resets or stops an account. Every password is made here, shown once, and kept nowhere.
-import { h, toast, ask, button, when, plural } from './ui.js?v=20270102g';
-import { MENUS, ONLY, KINDS, FIRST, writes, deep, narrow, sees, call, newPassword, keysOf, shut, unshut } from './crew.js?v=20270102g';
+import { h, toast, ask, button, when, plural } from './ui.js?v=20270102h';
+import { MENUS, ONLY, KINDS, FIRST, writes, deep, narrow, sees, call, newPassword, keysOf, shut, unshut } from './crew.js?v=20270102h';
 
 let users = null, bad = '', fresh = [], asking = false;
 const people = n => plural(n, 'مستخدم واحد', 'مستخدمين', 'مستخدمين', 'مستخدم');

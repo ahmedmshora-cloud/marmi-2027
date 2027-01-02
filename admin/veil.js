@@ -58,14 +58,15 @@ export const wasSure = (x, seen) => x.at <= SINCE || !!seen?.[cutId(x)];
 export const heldCuts = doc => (doc.acts || []).filter(x => x.col === CUTS && x.to === 'اعتماد' && !wasSure(x, doc.seen) && doc.edits?.[x.k]?.[NOTE]?.at === x.at);
 export function sureEdits(doc) { const held = heldCuts(doc); if (!held.length) return doc.edits; const out = { ...doc.edits }; for (const { k } of held) { const { [NOTE]: _, ...rest } = out[k]; if (Object.keys(rest).length) out[k] = rest; else delete out[k]; } return out; }
 // The work of the devices since then.
-// A result that admin has not approved yet is not sent to them, except the group a bird runs again in, which its sheet needs.
-export const approved = r => { const { undo, back, ...x } = r; return { ...x, marks: Object.fromEntries(Object.entries(r.marks || {}).filter(([, m]) => !m.q || m.s === 'ع')) }; };
+// A result that admin has not approved yet is not sent to them. A bird that runs again is one too: it joins the sheet of its other group once approved.
+// `again` keeps those that wait, as it was before.
+export const approved = (r, again = false) => { const { undo, back, ...x } = r; return { ...x, marks: Object.fromEntries(Object.entries(r.marks || {}).filter(([, m]) => !m.q || again && m.s === 'ع')) }; };
 export const nameless = ({ acts, log, ...rest }) => unsigned(rest);
 export const veilWork = async (...x) => nameless(await hidden(...x));
 // The copy carries the work it was made from and how it was made, so one from before a change of what is hidden is made again.
-export const copyOf = sha => `${sha}-3`;
+export const copyOf = sha => `${sha}-4`;
 async function hidden(all, cols, mask) {
-  const doc = { ...all, results: each(all.results, approved), ...(all.edits ? { edits: sureEdits(all) } : {}) };
+  const doc = { ...all, results: each(all.results, r => approved(r)), ...(all.edits ? { edits: sureEdits(all) } : {}) };
   const added = Object.entries(doc.added || {}), out = await veil([[only(doc, WORK), null], ...added.map(([c, l]) => [l, cols(c)])], mask);
   return { ...out[0], added: Object.fromEntries(added.map(([c], i) => [c, out[i + 1]])), draws: each(doc.draws, drawn), set: each(doc.set, settings), shifts: (doc.shifts || []).filter(x => x.k && x.from && x.to && !HOW.test(x.why || '')), kin: {} };
 }
