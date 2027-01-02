@@ -24,7 +24,7 @@ import { openPurse } from './purse.js?v=20270102m';
 import { financeView, leaveFinance } from './finance.js?v=20270102m';
 import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts, phoneBook, withPhones, heldCuts, sureEdits, cutId, wasSure } from './veil.js?v=20270102m';
 import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270102m';
-import { teamKeys, bossKeys, keysOf, adminKeys, firm, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102m';
+import { teamKeys, bossKeys, keysOf, adminKeys, firm, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, keepSure, sureParts, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102m';
 import { usersView, teamTitles } from './users.js?v=20270102m';
 import { shell, turn, between, appCard, slider } from './shell.js?v=20270102m';
 import { countUp, rings, welcome, soonCard, cheer, cheerPicture, endParty } from './touches.js?v=20270102m';
@@ -246,7 +246,7 @@ function save(change) {
   if (me.view && !system) return toast(HINT, true);
   // Read again first, so that two open tabs do not overwrite each other's draws.
   saved = latest(); const before = me.staff && !system ? structuredClone({ draws: saved.draws, results: saved.results, set: saved.set, finalists: saved.finalists, shifts: (saved.shifts || []).length }) : null;
-  change(saved); if (before) { if (me.team) onlyMine(before); if (waits()) hold(before); record(before); }
+  change(saved); if (before) { if (me.team) onlyMine(before); if (waits()) hold(before); keepShut(before); record(before); }
   kept('saved', !!store(localStorage, STORE, JSON.stringify(saved)));
   paintWork(); syncSoon();
 }
@@ -265,12 +265,17 @@ function hold(before) {
   for (const id of Object.keys({ ...before.results, ...saved.results })) {
     const a = before.results[id], b = saved.results[id]; if (same(a, b)) continue;
     if (a?.done) { saved.results[id] = a; back = true; continue; } if (!b) { saved.results[id] = a; continue; } if (b.done) { b.done = false; back = true; }
-    if (!traded) for (const k of Object.keys({ ...a?.marks, ...b.marks })) { const was = a?.marks?.[k], now = b.marks[k]; if (same(was, now)) continue; if (regrouped(was, now) && now.to && !(was.to && b.marks[`${birdOf(k)}@${was.to}`])) { const { q: _, ...m } = now; b.marks[k] = was.q ? { ...m, q: was.q } : m; continue; } if (was && !was.q) { b.marks[k] = was; back = true; } else if (now) b.marks[k] = { ...now, q }; }
+    if (!traded) for (const k of Object.keys({ ...a?.marks, ...b.marks })) { const was = a?.marks?.[k], now = b.marks[k]; if (same(was, now)) continue; if (regrouped(was, now) && now.to && (was.q || !was.to && (was.s === 'ع' || k.includes('@'))) && !(was.to && b.marks[`${birdOf(k)}@${was.to}`])) { const { q: _, ...m } = now; b.marks[k] = was.q ? { ...m, q: was.q } : m; continue; } if (was && !was.q) { b.marks[k] = was; back = true; } else if (now) b.marks[k] = { ...now, q }; }
   }
   if (back) toast(SETTLED, true);
 }
+// A group that is closed, and a competition that admin closed, stay as they were, whichever button the change came from.
+function keepShut(before) {
+  const { draws, results, set } = keepSure(saved, sureParts(before, () => 'x', DATA.draws)); if (same([draws, results, set], [saved.draws, saved.results, saved.set])) return;
+  Object.assign(saved, { draws, results, set }); toast(SETTLED, true);
+}
 // What admin approved, or recorded: no longer waiting. A group whose every bird is so is closed to the account that recorded it.
-const final1 = m => !!m && !m.q, closedFor = (keys, M) => waits() && keys.length > 0 && keys.every(k => final1(M[k])), CLOSED = 'تم اعتماد النتائج';
+const final1 = m => !!m && !m.q, closedFor = (keys, M) => me.staff && keys.length > 0 && keys.every(k => final1(M[k])), CLOSED = 'تم اعتماد النتائج';
 const SETTLED = 'هذه النتيجة اعتمدها admin. لو فيها خطأ كلمه يصححها';
 function notMine(was, now) {
   const notes = x => Object.fromEntries(Object.entries(x).map(([k, e]) => [k, Object.fromEntries(Object.entries(e).filter(([col]) => col !== 'الملاحظات'))]).filter(([, e]) => Object.keys(e).length));
@@ -405,7 +410,7 @@ async function follow() {
 }
 // One that looks at some of the sections takes their parts from the server. What admin did not approve yet is left out.
 async function followParts() {
-  const got = await desk(crew.key).read(hubSha); if (got.parts) { const x = full(whole(await openedParts(got.parts), true)); onlySure(x); if (!same(x, full(snapshot()))) await adopt(x, []); hubSha = got.sha; }
+  const got = await desk(crew.key).read(hubSha); if (got.parts) { const parts = await openedParts(got.parts), x = full(keepSure(whole(parts, true), parts)); onlySure(x); if (!same(x, full(snapshot()))) await adopt(x, []); hubSha = got.sha; }
   copyAt = new Date().toISOString(); cloud = { at: copyAt, bad: '' };
 }
 async function openedParts(parts) { const out = {}; for (const [k, x] of Object.entries(parts)) { const key = await keyOfPart(k); if (!key) continue; const y = await unshut(key, x); if (!y) throw new Refused('المحفوظ على السيرفر بكلمة مرور admin ثانية'); out[k] = await unpacked(y); } return out; }
@@ -420,7 +425,7 @@ function restored(parts) {
 // The work in parts, as this device may send it. What the sections get of the rest is made after it (`open`), because that takes a moment.
 function partsOf(doc, was) {
   const row = rowsOf(doc), of = { kind: kindOf, row };
-  if (crew.team) return parted(doc, { ...of, secret });
+  if (crew.team) return parted(doc, { ...of, secret, boss: approves(), draws: DATA.draws });
   const now = parted(doc, { ...of, secret: () => false });
   // A correction that came with its number hidden is not this device's to send back.
   for (const [n, p] of Object.entries(now)) if (n.startsWith('edits:')) for (const [k, e] of Object.entries(p.edits || {})) { for (const col of Object.keys(e)) if (same(e[col], was[`open:${n.slice(6)}`]?.edits?.[k]?.[col]) && !same(e[col], was[n]?.edits?.[k]?.[col])) delete e[col]; if (!Object.keys(e).length) delete p.edits[k]; }
@@ -428,22 +433,25 @@ function partsOf(doc, was) {
 }
 let openAt = null, hubParts = {}; // the parts as the server last had them
 const kindOf = id => DATA.comps.find(c => c.name === String(id).split('|')[0])?.kind || 'other', packed = async doc => typeof CompressionStream === 'function' ? { z: text64(await zip(doc)) } : { doc }, unpacked = async x => x.z ? unzip(raw(x.z)) : x.doc;
+const approves = () => !!crew?.boss && isBoss(); // this device holds the key of admin at the server
 async function exchange({ at, base: BASE, far }) {
   const hubs = at === 'hub';
   // What is remembered of the other side is a copy of its own: the work on the page goes on changing, and must not change it too.
   for (let i = 0; i < 12; i++) {
     const got = await far.read(hubs && docs.hub ? hubSha : ''), { sha, box } = got; if (me.team && changedWork(got)) return; let theirs = null;
-    if (hubs) { if (got.parts) { hubParts = await openedParts(got.parts); theirs = full(whole(crew.team ? restored(structuredClone(hubParts)) : hubParts, !crew.team)); } else if (sha && sha === hubSha) theirs = docs.hub; }
+    if (hubs) { if (got.parts) { hubParts = await openedParts(got.parts); theirs = full(keepSure(whole(crew.team ? restored(structuredClone(hubParts)) : hubParts, !crew.team), hubParts)); } else if (sha && sha === hubSha) theirs = docs.hub; }
     else if (box) { const x = await unseal(box); if (!x) throw new Refused(me.staff ? 'افتح الموقع من جهاز admin مرة واحدة حتى تبدأ المزامنة' : 'المحفوظ في المزامنة بكلمة مرور ثانية'); theirs = full(await unpacked(x)); }
     // The first meeting at the server starts from what this device last shared in the other place, so old values do not come back as new ones.
     const base = await readSealed(BASE) || (hubs ? docs.git : null), undo = theirs && !base && hasWork() ? await seal({ saved, sealed }) : null;
     // From here to the end of taking the other device's work in, nothing waits, so no tap is lost in between.
     if (document.querySelector('dialog[open]')) { syncSoon(3000); return; }
     saved = latest(); const mine = full(snapshot()); let { doc, clash: cross } = theirs ? join(base, mine, theirs) : { doc: mine, clash: [] }, send = null;
+    // Whatever this device holds of an approved group, only admin changes it.
+    if (hubs && theirs && !approves()) { doc = full(keepSure(doc, hubParts)); cross = cross.filter(x => !(x.path[0] === 'results' && hubParts[`sure:${kindOf(x.path[1])}`]?.sure?.[x.path[1]]?.marks[x.path[3]])); }
     if (hubs) {
-      const was = theirs ? hubParts : {}, now = partsOf(doc, was), moved = [...new Set([...Object.keys(now), ...Object.keys(was)])].filter(k => !(crew.team && k.startsWith('open:')) && !same(now[k] || {}, was[k] || {}));
+      const was = theirs ? hubParts : {}, now = partsOf(doc, was), moved = [...new Set([...Object.keys(now), ...Object.keys(was)])].filter(k => !(crew.team && k.startsWith('open:')) && !(k.startsWith('sure:') && !approves()) && !same(now[k] || {}, was[k] || {}));
       // What is not this account's work stays as the server has it: it would be refused there.
-      const off = me.team ? moved.filter(k => !mayWrite(me.may, k)) : []; if (off.length) { for (const k of off) if (was[k]) now[k] = was[k]; else delete now[k]; doc = full(whole(now, !crew.team)); cross = cross.filter(x => !off.includes(partOf(x.path))); }
+      const off = me.team ? moved.filter(k => !mayWrite(me.may, k)) : []; if (off.length) { for (const k of off) if (was[k]) now[k] = was[k]; else delete now[k]; doc = full(keepSure(whole(now, !crew.team), hubParts)); cross = cross.filter(x => !off.includes(partOf(x.path))); }
       send = moved.filter(k => !off.includes(k)).map(k => [k, now[k] || {}]);
     }
     if (theirs && !same(doc, mine)) { if (undo) store(localStorage, TRASH, JSON.stringify(undo)); await adopt(doc, cross); }
@@ -1215,14 +1223,15 @@ function resultsTab() {
   if (comp.kind === 'dawo' && stage === 'main' && !direct()) out[0] ||= null;
   const shut = !!saved.results[slot()]?.done, G = groups.length, at = Math.min(ui.group[slot()] ?? 0, G - 1), g = groups[at];
   const put = (k, x) => save(s => { const r = s.results[slot()] ||= { marks: {} }, m = { ...r.marks[k], ...x }; delete m.q; for (const z of Object.keys(m)) if (m[z] === '' || m[z] == null) delete m[z]; if (Object.keys(m).length) r.marks[k] = m; else delete r.marks[k]; r.at = new Date().toISOString(); (r.on ||= {})[at + 1] ??= nightDay(); });
-  const sealed1 = waits() && (shut || closedFor(g, marksOf())), some1 = waits() && g.some(k => final1(marksOf()[k])), waiting = g.filter(k => marksOf()[k]?.q), back = saved.results[slot()]?.back?.[at + 1];
+  // The committee records a group from the start of its own day, not before (the user's word, 2 January 2027).
+  const early = waits() && comp.kind === 'hadad' && (dayOf(comp, stage, at + 1) || '') > today(), sealed1 = me.staff && (shut || closedFor(g, marksOf())), some1 = waits() && g.some(k => final1(marksOf()[k])), waiting = g.filter(k => marksOf()[k]?.q), back = saved.results[slot()]?.back?.[at + 1];
   const total = h('div', { class: 'tally' }), here = h('div', { class: 'tally small' }), outcome = h('div'), lines = h('ol', { class: 'marks' });
   const counts = t => [['المشاركون', t.all], ['الحضور', t.here], ...rule.timed || final ? [] : [['المتأهلون', t.through]], ...comp.kind === 'hadad' && !final ? [['يعاد', t.again]] : [], ['الغياب', t.away], ['المستبعد', t.out], ...t.wait ? [['بانتظار الاعتماد', t.wait]] : [], ['لم يُسجل', t.blank]].map(([x, n]) => h('div', {}, h('b', {}, n), h('span', {}, x)));
   const word = G > 1 ? `نتيجة ${d?.label || 'المجموعة'} ${at + 1}` : 'النتيجة', undo = clearedOf(comp, stage, at + 1, g);
   const later = () => { const next = nextStage(); return next && (drawOf(comp, next) || Object.keys(marksOf(comp, next)).length) ? `${STAGE[next]} له قرعة أو نتائج مسجلة. راجعه بعد التعديل لأن المتأهلين ممكن يتغيرون.` : ''; };
   // It stays in sight above the list, also while the group is still empty.
   const redo = button(`مسح ${word} وإعادة الإدخال`, async () => {
-    if (!g.some(k => marksOf()[k])) return toast(NOTHING.redo, true); if (waits() && (shut || g.some(k => marksOf()[k] && !marksOf()[k].q))) return toast(SETTLED, true);
+    if (!g.some(k => marksOf()[k])) return toast(NOTHING.redo, true); if (sealed1 || waits() && (g.some(k => marksOf()[k] && !marksOf()[k].q))) return toast(SETTLED, true);
     const M = marksOf(), keys = clearedKeys(g, M), away = keys.filter(k => !g.includes(k)).length;
     if (await ask({ title: `إعادة إدخال ${word}`, body: [`ينمسح تسجيل ${birdsText(keys.length - away)}${G > 1 ? '، وباقي المجموعات ما تتغير' : ''}. تقدر ترجعه بعدها بزر «${RESTORE}».`, away && `تنمسح معها نتيجة ${birdsText(away)} أعاد في مجموعة ثانية.`, shut && 'النتيجة معتمدة، وبتنفتح للتعديل وتحتاج اعتماد من جديد.', later()].filter(Boolean), yes: CLEAR, danger: true })) { swapGroup(at + 1, g); toast(`انمسحت ${word}، سجلها من جديد`); }
   }, 'btn ghost redo');
@@ -1270,7 +1279,7 @@ function resultsTab() {
     cheer({ ...x, note: waits() ? 'بانتظار اعتماد الإدارة' : '', share: !waits() && may('print') && (() => shareCard(x)) }); };
   const row = (k, i) => {
     const r = map.get(k), li = h('li', { 'data-k': k }), draw = () => {
-      const m = marksOf()[k] || {}, now = m.s || (m.t || m.w ? 'ح' : ''), fixed = shut || waits() && !!now && !m.q, old = !r.again && tradedWith(k);
+      const m = marksOf()[k] || {}, now = m.s || (m.t || m.w ? 'ح' : ''), fixed = shut || sealed1 || early || waits() && !!now && !m.q, old = !r.again && tradedWith(k);
       const tap = (v, t) => h('button', { type: 'button', 'data-s': v, 'aria-pressed': String(now === v), disabled: fixed, onclick: () => {
         const on = now !== v; if (on && v === 'ت' && rule.each) { const has = g.filter(x => x !== k && marksOf()[x]?.s === 'ت'), max = passCount(); if (max === 1 && has.length) { for (const x of has) put(x, { s: 'ح' }); put(k, { s: v }); lines.replaceChildren(...g.map(row)); paint(); joy(k); return; } if (max > 1 && has.length >= max) return toast(`عدد المتأهلين في المجموعة ${max}، شيل واحد أولًا`, true); }
         put(k, { s: on ? v : '', to: '', at: '', ...(on && (v === 'غ' || v === 'م') ? { w: '' } : {}) }); draw(); paint(); if (on && v === 'ت') joy(k); } }, t);
@@ -1292,9 +1301,9 @@ function resultsTab() {
   if (!d) out.push(h('p', { class: 'note' }, 'هذه المرحلة ما لها قرعة بعد، والأسماء بترتيب التسجيل. الأفضل تعمل القرعة قبل النتائج.'));
   else if (!d.approved) out.push(h('p', { class: 'note' }, 'القرعة غير معتمدة. لو عدتها بعد إدخال النتائج، النتائج تبقى مع الطيور لكن المجموعات تتغير.'));
   out.push(h('section', { class: `card entry${sealed1 ? ' is-closed' : ''}` }, day && h('div', { class: 'row between' }, h('b', {}, `مجموعات ${short(day)}`), button('كل اليوم', () => { visit(easy() ? 'home' : 'enter'); ui.enter = day; render(); }, 'btn ghost small')), mates.length > 1 && strip, h('p', { class: 'when' }, dayOf(comp, stage, at + 1) ? groupDate(at + 1) : 'بدون موعد في الجدول', ' ', !sealed1 && button('تغيير الموعد', () => reschedule(comp, stage, [at + 1]), 'btn ghost small')), G > 1 && h('div', { class: 'row between pager' }, h('button', { type: 'button', class: 'btn ghost', disabled: !at, onclick: () => move(at - 1) }, 'السابقة'), h('select', { 'aria-label': 'المجموعة', onchange: e => move(+e.target.value) }, groups.map((_, i) => h('option', { value: i, selected: i === at }, `${label} ${i + 1}`))), h('button', { type: 'button', class: 'btn ghost', disabled: at === G - 1, onclick: () => move(at + 1) }, 'التالية')), G > 1 && here,
-      sealed1 && h('div', { class: 'closed', role: 'status' }, h('b', {}, CLOSED), h('span', {}, 'المجموعة مقفلة وللعرض فقط. لو فيها خطأ كلم admin.')), shut && !waits() && h('p', { class: 'note' }, 'النتيجة معتمدة ومقفلة. اضغط «فتح للتعديل» لو تحتاج تصحيح.'), ...sealed1 ? [] : waitNote({ c: comp, s: stage, n: at + 1, keys: g }, waiting, back), h('div', { class: 'row fix' }, !some1 && !sealed1 && [redo, putBack], !me.staff && !me.view && !!crew?.boss && !shut && !waiting.length && !back && doneBy(g).length > 0 && button('إرجاع للتصحيح', () => sendBack({ c: comp, s: stage, n: at + 1, keys: g, name: label1({ c: comp, s: stage, n: at + 1 }), open: true }), 'btn ghost'), ...deleteButtons(comp)), undo && !sealed1 && h('p', { class: 'note' }, `انمسحت ${word} ${when(undo.at)}، وتقدر ترجعها.`), g.length > 8 && h('div', { class: 'sift' }, seek, h('label', { class: 'check' }, only, 'الباقي فقط')), lines, none1,
-      h('div', { class: 'row' }, !shut && !sealed1 && button('الباقي حضر', () => { for (const k of g) { const m = marksOf()[k] || {}; if (!m.s && !m.t && !m.w) put(k, { s: 'ح' }); } render(); }, 'btn ghost'),
-        waits() ? '' : shut ? button('فتح للتعديل', () => { save(s => { s.results[slot()].done = false; }); render(); }, 'btn ghost') : button('اعتماد النتيجة', async () => { const M = marksOf(), t = tally(groups.flat(), M), lost = groups.flat().filter(k => M[k]?.s === 'ع' && !M[k].to).length; if (lost) return toast(`باقي ${birdsText(lost)} «يعاد» بدون موعد، حددها من صفحة «الإعادات» أولًا`, true); if (await ask({ title: 'اعتماد النتيجة', body: t.blank ? `باقي ${birdsText(t.blank)} بدون تسجيل. تعتمد النتيجة بدونهم؟` : 'تنقفل النتيجة ولا تتغير إلا لو فتحتها للتعديل.', yes: 'اعتماد' })) { save(s => { const R = s.results[slot()] ||= { marks: {} }; for (const m of Object.values(R.marks)) delete m.q; delete R.back; R.done = true; }); render(); toast('اعتمدت النتيجة'); } }, 'btn gold'), follow, button('مشاركة النتيجة نصًا', () => shareText(asText()), 'btn ghost share')),
+      sealed1 && h('div', { class: 'closed', role: 'status' }, h('b', {}, CLOSED), h('span', {}, 'المجموعة مقفلة وللعرض فقط. لو فيها خطأ كلم admin.')), early && h('p', { class: 'note', role: 'status' }, `التسجيل في هذه المجموعة ينفتح يوم ${dateText(dayOf(comp, stage, at + 1))}.`), shut && !me.staff && h('p', { class: 'note' }, 'النتيجة معتمدة ومقفلة. اضغط «فتح للتعديل» لو تحتاج تصحيح.'), ...sealed1 ? [] : waitNote({ c: comp, s: stage, n: at + 1, keys: g }, waiting, back), h('div', { class: 'row fix' }, !some1 && !sealed1 && !early && [redo, putBack], !me.staff && !me.view && !!crew?.boss && !shut && !waiting.length && !back && doneBy(g).length > 0 && button('إرجاع للتصحيح', () => sendBack({ c: comp, s: stage, n: at + 1, keys: g, name: label1({ c: comp, s: stage, n: at + 1 }), open: true }), 'btn ghost'), ...deleteButtons(comp)), undo && !sealed1 && h('p', { class: 'note' }, `انمسحت ${word} ${when(undo.at)}، وتقدر ترجعها.`), g.length > 8 && h('div', { class: 'sift' }, seek, h('label', { class: 'check' }, only, 'الباقي فقط')), lines, none1,
+      h('div', { class: 'row' }, !shut && !sealed1 && !early && button('الباقي حضر', () => { for (const k of g) { const m = marksOf()[k] || {}; if (!m.s && !m.t && !m.w) put(k, { s: 'ح' }); } render(); }, 'btn ghost'),
+        waits() || me.staff && shut ? '' : shut ? button('فتح للتعديل', () => { save(s => { s.results[slot()].done = false; }); render(); }, 'btn ghost') : button('اعتماد النتيجة', async () => { const M = marksOf(), t = tally(groups.flat(), M), lost = groups.flat().filter(k => M[k]?.s === 'ع' && !M[k].to).length; if (lost) return toast(`باقي ${birdsText(lost)} «يعاد» بدون موعد، حددها من صفحة «الإعادات» أولًا`, true); if (await ask({ title: 'اعتماد النتيجة', body: t.blank ? `باقي ${birdsText(t.blank)} بدون تسجيل. تعتمد النتيجة بدونهم؟` : 'تنقفل النتيجة ولا تتغير إلا لو فتحتها للتعديل.', yes: 'اعتماد' })) { save(s => { const R = s.results[slot()] ||= { marks: {} }; for (const m of Object.values(R.marks)) delete m.q; delete R.back; R.done = true; }); render(); toast('اعتمدت النتيجة'); } }, 'btn gold'), follow, button('مشاركة النتيجة نصًا', () => shareText(asText()), 'btn ghost share')),
       G > 1 && h('div', { class: 'row between' }, h('b', {}, `كل مجموعات ${nice(comp)}`), done1), G > 1 && map1,
       rule.timed && !final && h('details', {}, h('summary', {}, 'تغيير الإعدادات'), h('div', { class: 'fields' }, h('label', {}, 'عدد المتأهلين إلى النهائي', h('input', { type: 'number', min: 1, max: 30, value: passCount(), inputMode: 'numeric', onchange: e => setSetting('through', Math.max(1, Math.min(30, Math.round(+e.target.value) || 10))) }), h('small', {}, 'الأسرع توقيتًا'))))), h('section', { class: 'card' }, h('h2', {}, G > 1 ? 'ملخص المسابقة' : 'الملخص'), total, outcome));
   const kinds = final ? ['win', 'full'] : wentReport() ? ['main', 'full'] : G > 1 ? ['main', 'groups', 'full'] : ['main', 'full'], type = kinds.includes(ui.report) ? ui.report : kinds[0], x = resultTable(type), box = h('section', { class: 'card' }, h('h2', {}, 'طباعة النتائج'), pick('نوع التقرير', kinds.map(k => [k, REPORTS[k]]), type, v => { ui.report = v; render(); view.querySelector('.reports').scrollIntoView({ block: 'start' }); }));
@@ -1314,9 +1323,11 @@ function resultsTab() {
 }
 // هدد التحدي: a participant may run any of their own birds that is ready. The two birds trade places in the draw, so none runs twice and the
 // total stays; a result already entered stays with the turn: a bird that was absent in its own turn is still free for another one, and the one it replaces takes that past turn. The draw keeps its approval, and the trade goes to the movements.
+// A bird whose result admin approved, or whose group is closed, is not traded by anyone else.
+const shutBird = (k, c = comp, s = stage) => me.staff && (!!saved.results[slot(c, s)]?.done || waits() && final1(marksOf(c, s)[k]) || closedFor((drawOf(c, s)?.groups || []).find(g => g.includes(k)) || [], marksOf(c, s)));
 function trade(k, other, why) {
   if (!may('swap')) return toast(NOTMINE, true);
-  if (waits() && (saved.results[slot()]?.done || final1(marksOf()[k]) && marksOf()[k].s !== 'غ' || tookPart(marksOf()[other]))) return toast(SETTLED, true);
+  if (shutBird(k) || shutBird(other) || waits() && tookPart(marksOf()[other])) return toast(SETTLED, true);
   const d = drawOf(), was = [k, other].map(z => placeIn(d.groups, z)), swap = z => z === k ? other : z === other ? k : z;
   save(s => {
     s.draws[slot()] = { ...structuredClone(d), groups: d.groups.map(g => g.map(swap)), edited: new Date().toISOString() };
@@ -1341,8 +1352,8 @@ const tookPart = m => !!m && m.s !== 'غ';
 function chooseBird(k, done) {
   const map = byKey.get(comp.name), r = map.get(k), label = drawOf().label, M = marksOf(), groups = drawOf().groups;
   // All his birds stand in the list, the present one first. One that took part, or has no place in the draw, is there to see and cannot be picked.
-  const others = otherBirds(k), over = z => tookPart(M[z]), gone = others.filter(over).map(z => chipText(map.get(z))), P = crowdOf(), mine = P.of.get(k), loose = comp.rows.map(x => x.k).filter(z => z !== k && P.of.get(z) === mine && !others.includes(z));
-  const list = [k, ...others, ...loose].map((z, i) => { const at = placeIn(groups, z), [g, n] = at || [], day = at && dayOf(comp, stage, g), no = z === k ? 'الطير الحالي' : !at ? 'ما دخل القرعة، راجع admin' : over(z) ? 'شارك، ما ينفع للتبديل' : ''; return { z, i, no, r: map.get(z), rank: z === k ? 0 : no ? 2 : 1, away: z !== k && M[z]?.s === 'غ', where: at ? `${label} ${g}، الترتيب ${n}${day ? ` · ${dateText(day).replace(/ \d{4}$/, '')}` : ''}` : '' }; }).sort((a, b) => a.rank - b.rank || a.i - b.i), free = list.filter(x => !x.no).length;
+  const others = otherBirds(k), over = z => tookPart(M[z]), shut1 = z => shutBird(z), gone = others.filter(over).map(z => chipText(map.get(z))), P = crowdOf(), mine = P.of.get(k), loose = comp.rows.map(x => x.k).filter(z => z !== k && P.of.get(z) === mine && !others.includes(z));
+  const list = [k, ...others, ...loose].map((z, i) => { const at = placeIn(groups, z), [g, n] = at || [], day = at && dayOf(comp, stage, g), no = z === k ? 'الطير الحالي' : !at ? 'ما دخل القرعة، راجع admin' : over(z) ? 'شارك، ما ينفع للتبديل' : shut1(z) ? 'مجموعته معتمدة، التبديل من admin فقط' : ''; return { z, i, no, r: map.get(z), rank: z === k ? 0 : no ? 2 : 1, away: z !== k && M[z]?.s === 'غ' && !shut1(z), where: at ? `${label} ${g}، الترتيب ${n}${day ? ` · ${dateText(day).replace(/ \d{4}$/, '')}` : ''}` : '' }; }).sort((a, b) => a.rank - b.rank || a.i - b.i), free = list.filter(x => !x.no).length;
   const cards = h('div', { class: 'cards' }), look = q => { const w = fold(q).trim(), hits = list.filter(x => !w || fold(`${x.r.c} ${x.r.no} ${x.where}`).includes(w));
     cards.replaceChildren(...hits.map(x => h('button', { type: 'button', class: 'record bird-pick', disabled: !!x.no, onclick: () => { d.close(); done(x.z); } }, h('b', {}, h('bdi', { dir: 'ltr' }, chipText(x.r)), ' ', sureMark(x.r, comp)), x.where && h('span', {}, x.where), h('small', {}, [x.no, x.r.b, `طلب ${x.r.no}`, x.away && 'غاب في دوره، ويقدر يشارك'].filter(Boolean).join(' · ')))), hits.length ? '' : fresh1(w) || h('p', { class: 'muted center' }, 'ما في شريحة بهذا الرقم لنفس المشارك')); };
   // A chip that is none of his registered birds: the one he brought today.
@@ -1363,11 +1374,11 @@ function twinsOf(k, v, c) {
 }
 async function newChip(k, v, c = comp) {
   const r = byKey.get(c.name).get(k), G = drawOf(c, 'main')?.groups, now = chipText(r), at = G && placeIn(G, k), say = twinsOf(k, v, c), twins = say, other = chips(r)[0], id = `${c.name}|${k}`, f = !mayNew();
-  if (f && !(mayFirst() && canFirst(id, sealed.swaps[id]))) { toast(NOTMINE, true); return false; }
+  if (f && !(mayFirst() && canFirst(id, sealed.swaps[id]))) { toast(NOTMINE, true); return false; } if (shutBird(k, c, 'main')) { toast(SETTLED, true); return false; }
   if (!await ask({ title: twins.length ? 'الشريحة مسجلة من قبل' : other ? 'شريحة جديدة' : 'إضافة شريحة', body: [`${shownName(r)}${at ? `، المجموعة ${at[0]} الترتيب ${at[1]}` : ''}.`, other ? `من ${now} إلى ${v}.` : `الشريحة ${v}.`, ...say, !other && !/^\d{15}$/.test(v) && `عدد أرقامها ${v.length}، والمعتاد 15. راجع الرقم.`, other && /^\d+$/.test(other) && other.length !== v.length && `عدد أرقامها ${v.length}، والشريحة الحالية ${other.length}. راجع الرقم.`, waits() && (f ? 'الشريحة تنضاف للطير على طول، وتظهر عند admin للمراجعة.' : 'التبديل يشتغل على طول ويظهر عند admin للمراجعة.')].filter(Boolean), yes: 'اعتماد الشريحة', danger: twins.length > 0 })) return false;
   const old = sealed.swaps[id]; await keepChip(c, k, { ...(f ? { f: 1 } : {}), c: v, was: r.swap ? r.swap.was : r.v[c.cols.indexOf('رقم الشريحة')] || '', ...(twins.length ? { twin: say.join(' ') } : {}), ...(old ? { hist: [...old.hist || [], { c: old.c, at: old.at, by: old.by }] } : {}) }, now, v); return true;
 }
-const oldChip = (c, k) => { const z = sealed.swaps[`${c.name}|${k}`]; return keepChip(c, k, { ...z, off: true }, z.c, z.was); };
+const oldChip = (c, k) => { if (shutBird(k, c, 'main')) return toast(SETTLED, true); const z = sealed.swaps[`${c.name}|${k}`]; return keepChip(c, k, { ...z, off: true }, z.c, z.was); };
 async function keepChip(c, k, x, from, to) {
   if (!mayNew() && !x.f) return toast(NOTMINE, true); const at = new Date().toISOString(), { q, ...z } = x, p = placeIn(drawOf(c, 'main')?.groups || [], k);
   await saveSealed(s => { s.swaps = { ...s.swaps, [`${c.name}|${k}`]: { ...z, at, by: me.name, ...(waits() && !z.off ? { q: 1 } : {}) } }; });
@@ -1533,7 +1544,7 @@ const otherDay = (day, strip) => h('details', { class: 'card ez-day', ontoggle: 
 const hadadOf = () => DATA.comps.find(c => c.kind === 'hadad' && inScope(c)), repeatsNow = () => { const c = hadadOf(); return c && drawOf(c, 'main') ? repeatsOf(orderOf(c, 'main'), marksOf(c, 'main')) : []; };
 function againPage() {
   const c = hadadOf(), id = c && slot(c, 'main'); if (!c || !drawOf(c, 'main')) return [h('section', { class: 'card empty' }, h('p', {}, 'الإعادات تظهر بعد قرعة هدد التحدي.'))]; const groups = orderOf(c, 'main');
-  return againView(ui.again ||= {}, { groups, marks: marksOf(c, 'main'), rows: byKey.get(c.name), numbers: g => numbers(c, g), dayOf: n => dayOf(c, 'main', n), period: n => PERIOD[periodOf(c, 'main', n)], now: workday(), dateText, dayStrip, chip: chipText, name: shownName, head: nice(c), say: t => toast(t, true), can: !me.view && may('results') && !saved.results[id]?.done,
+  return againView(ui.again ||= {}, { groups, marks: marksOf(c, 'main'), rows: byKey.get(c.name), numbers: g => numbers(c, g), dayOf: n => dayOf(c, 'main', n), period: n => PERIOD[periodOf(c, 'main', n)], now: workday(), dateText, dayStrip, chip: chipText, name: shownName, head: nice(c), say: t => toast(t, true), can: !me.view && may('results') && !saved.results[id]?.done, fixed: x => !!x.to && shutBird(x.k, c, 'main'),
     again: () => { render(); scrollTo(0, 0); }, give: (x, n) => {
       const m = marksOf(c, 'main')[x.k], M = marksOf(c, 'main'); if (!m || m.s !== (x.missed ? 'غ' : 'ع') || m.to && did(M[`${birdOf(x.k)}@${m.to}`])) return toast('الإعادة تغيرت على جهاز ثاني، راجعها.', true);
       save(s => { const r = s.results[id]; r.marks[x.k] = { ...r.marks[x.k], to: n, at: new Date().toISOString() }; r.at = new Date().toISOString(); }); if (marksOf(c, 'main')[x.k]?.to === n) toast(`انضافت إلى المجموعة ${n}`);
