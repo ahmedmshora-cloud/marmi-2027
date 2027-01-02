@@ -1,37 +1,37 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270102h';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270102h';
-import { people, pairKey } from './kin.js?v=20270102h';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270102h';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270102h';
-import { knownBox, calmEnter } from './known.js?v=20270102h';
-import { scan, listen, refIn, digits } from './scan.js?v=20270102h';
-import { check, renew, versionLine } from './fresh.js?v=20270102h';
-import { needsLook, wasLooked, setLook, lookView, CUT, cutIcon, EARLY, turned, setTurned } from './look.js?v=20270102h';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, overall, saidOf, runs, did, regrouped } from './outcome.js?v=20270102h';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270102h';
-import { againView, repeatsOf, countOf } from './again.js?v=20270102h';
-import { findings } from './review.js?v=20270102h';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270102h';
-import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270102h';
-import { personView } from './person.js?v=20270102h';
-import './edition.js?v=20270102h'; // <marmi-edition>, the same file as marmi.live
-import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270102h';
-import { boxesView } from './boxes.js?v=20270102h';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270102h';
-import { moveBird } from './move.js?v=20270102h';
-import { openPurse } from './purse.js?v=20270102h';
-import { financeView, leaveFinance } from './finance.js?v=20270102h';
-import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts, phoneBook, withPhones, heldCuts, sureEdits, cutId, wasSure } from './veil.js?v=20270102h';
-import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270102h';
-import { teamKeys, bossKeys, keysOf, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102h';
-import { usersView, teamTitles } from './users.js?v=20270102h';
-import { shell, turn, between, appCard, slider } from './shell.js?v=20270102h';
-import { countUp, rings, welcome, soonCard, cheer, cheerPicture, endParty } from './touches.js?v=20270102h';
-import { story, capsule, longPress, holdMenu, shrink, skeleton } from './live.js?v=20270102h';
-import { startBell, stopBell, bellCard, bellOffer, badge } from './push.js?v=20270102h';
-import { nightButton } from './night.js?v=20270102h';
-import { figures, statsView, statsSheets } from './stats.js?v=20270102h';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270102i';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270102i';
+import { people, pairKey } from './kin.js?v=20270102i';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270102i';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270102i';
+import { knownBox, calmEnter } from './known.js?v=20270102i';
+import { scan, listen, refIn, digits } from './scan.js?v=20270102i';
+import { check, renew, versionLine } from './fresh.js?v=20270102i';
+import { needsLook, wasLooked, setLook, lookView, CUT, cutIcon, EARLY, turned, setTurned } from './look.js?v=20270102i';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, overall, saidOf, runs, did, regrouped } from './outcome.js?v=20270102i';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270102i';
+import { againView, repeatsOf, countOf } from './again.js?v=20270102i';
+import { findings } from './review.js?v=20270102i';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270102i';
+import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270102i';
+import { personView } from './person.js?v=20270102i';
+import './edition.js?v=20270102i'; // <marmi-edition>, the same file as marmi.live
+import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270102i';
+import { boxesView } from './boxes.js?v=20270102i';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270102i';
+import { moveBird } from './move.js?v=20270102i';
+import { openPurse } from './purse.js?v=20270102i';
+import { financeView, leaveFinance } from './finance.js?v=20270102i';
+import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts, phoneBook, withPhones, heldCuts, sureEdits, cutId, wasSure } from './veil.js?v=20270102i';
+import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270102i';
+import { teamKeys, bossKeys, keysOf, adminKeys, firm, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102i';
+import { usersView, teamTitles } from './users.js?v=20270102i';
+import { shell, turn, between, appCard, slider } from './shell.js?v=20270102i';
+import { countUp, rings, welcome, soonCard, cheer, cheerPicture, endParty } from './touches.js?v=20270102i';
+import { story, capsule, longPress, holdMenu, shrink, skeleton } from './live.js?v=20270102i';
+import { startBell, stopBell, bellCard, bellOffer, badge } from './push.js?v=20270102i';
+import { nightButton } from './night.js?v=20270102i';
+import { figures, statsView, statsSheets } from './stats.js?v=20270102i';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAY = 'marmi-stay', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -176,9 +176,22 @@ function changedWork(x) { if (!x.may || given2(x) === given2({ title: me.name, m
 export async function login(password) {
   const secret = `admin\n${clean(password)}\n${store(localStorage, DEVICE)}`, data = await unlock(secret);
   if (!data) return false;
-  store(sessionStorage, SESSION, secret);
+  store(sessionStorage, SESSION, secret); if (brought && !store(localStorage, LINK)) await keepSealed(LINK, brought); brought = '';
   await open(data);
   return true;
+}
+// Admin from a device that was never activated: the password brings the key of an activated device, and the way to the shared space, from the server of marmi.live. Returns '' when it opened, or what to tell.
+let brought = '';
+export async function anywhere(password) {
+  const k = await adminKeys(password); let x; try { x = await call('/api/team/admin', { body: { proof: k.proof, device: innerWidth < 760 ? 'phone' : 'computer' } }); } catch (e) { return e.message; }
+  const own = await unshut(k.wrap, x.box), had = store(localStorage, DEVICE); if (!own) return 'كلمة المرور غير صحيحة'; if (!store(localStorage, DEVICE, own.d)) return 'المتصفح منع حفظ الدخول. افتح الموقع في متصفح عادي بدون الوضع الخاص.';
+  brought = own.l || ''; if (await login(password)) return ''; brought = ''; store(localStorage, DEVICE, had); return 'كلمة مرور admin تغيرت. افتح الموقع من جهازك المفعل مرة واحدة، وبعدها جرب.';
+}
+// An activated device leaves the envelope for the others by itself, once, and again when the login changed. Turned off on the page of users, it stays off until it is turned on there.
+async function leaveKey(on) {
+  const [, password, d] = vault.secret.split('\n'); if (!firm(password)) { if (on) throw new Error('كلمة مرور admin قصيرة على الدخول بدون رابط'); return null; }
+  if (!on) { const x = await call('/api/team/door', { key: crew.boss }); if (x.off || x.fits && (x.link || !link)) return null; }
+  const k = await adminKeys(password); return call('/api/team/door', { key: crew.boss, body: { proof: k.proof, box: await shutBox(k.wrap, { d, ...(link ? { l: link } : {}) }), link: !!link, ...(on ? { on: true } : {}) } });
 }
 export async function resume() {
   const secret = store(sessionStorage, SESSION), data = secret && await (secret.startsWith('team:') ? resumeTeam(secret.slice(5)) : secret.startsWith('staff:') ? unlockStaff(secret.slice(6)) : secret.startsWith('view:') ? unlockView(secret.slice(5)) : unlock(secret));
@@ -337,7 +350,7 @@ async function syncNow() {
     if (link && !me.team) await exchange({ at: 'git', base: BASE, far: space(link) });
     if (crew && hub) try { await exchange({ at: 'hub', base: HUB, far: desk(crew.key) }); } catch (e) { if (!(e instanceof Gone)) throw e; if (me.team) return signedOut(); hub = false; }
     // Until the accounts are put to use on the server, it knows none of these keys, and the devices go on as before. It is asked every few minutes, beside the work and never in its way.
-    else if (crew && Date.now() - hubAsked > 3e5) { hubAsked = Date.now(); desk(crew.key).read('').then(() => { hub = true; if (!stale && !document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input,select,textarea'))) render(); syncSoon(0); }, () => {}); }
+    else if (crew && Date.now() - hubAsked > 3e5) { hubAsked = Date.now(); desk(crew.key).read('').then(() => { hub = true; if (crew.boss) leaveKey().catch(e => console.warn(e)); if (!stale && !document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input,select,textarea'))) render(); syncSoon(0); }, () => {}); }
     if (docs.git && docs.hub && !same(docs.git, docs.hub)) syncSoon();
   };
   try { await (navigator.locks ? navigator.locks.request('marmi-sync', both) : both()); if (joined()) cloud = { at: new Date().toISOString(), bad: '' }; showViewers(); showPhones(); }
@@ -786,7 +799,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20270102h');
+const office = () => import('./office.js?v=20270102i');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -2291,7 +2304,7 @@ function prizeResults(name) {
 }
 // A viewing account gets the prizes and who won them. The bank details, the documents and the letters stay with admin.
 const NOTSEEN = 'هذه القائمة غير مفتوحة لحسابك', tabsNow = () => TABS.filter(([k]) => sees(k)), hasComps = () => tabsNow().some(([k]) => k !== 'keep');
-const usersPage = () => usersView({ viewers: DATA.viewers, key: crew.boss, safe: crew.safe, ready: () => { if (!hub) { hubAsked = 0; syncNow(); } }, again: () => page === 'users' && !document.querySelector('dialog[open]') && render(), share: shareText,
+const usersPage = () => usersView({ viewers: DATA.viewers, door: on => on ? leaveKey(true) : call('/api/team/door', { key: crew.boss, body: { off: true } }), key: crew.boss, safe: crew.safe, ready: () => { if (!hub) { hubAsked = 0; syncNow(); } }, again: () => page === 'users' && !document.querySelector('dialog[open]') && render(), share: shareText,
   envelope: (list, user) => sealFor(list, user, crew.team, { view: veil.view, mask: text64(veil.mask) }),
   sheet: async rows => { const title = `حسابات موقع الإدارة ${YEAR}`; download(`${title}.xlsx`, await (await office()).dataXlsx(await lib('exceljs.min.js', 'ExcelJS'), [{ name: 'الحسابات', title, heads: ['الاسم', 'العمل', 'اسم المستخدم', 'كلمة المرور'], rows }], { date: dateText(today()) }), XLSX); } });
 // Closed for an account of the team: printing it was not given, and the tools of a page that is not its work.
@@ -2451,7 +2464,7 @@ async function openSite(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270102h`).href, onload: ok, onerror: no })))));
+  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270102i`).href, onload: ok, onerror: no })))));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney(); if (me.team) guard(shutHere, me.view ? HINT : NOTMINE); else if (me.view) guard(); if (!inScope(comp)) comp = DATA.comps.find(inScope) || comp;

@@ -6,7 +6,7 @@ import { fits, newKeys, push } from './push.js';
 const JSON_HEAD = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization', 'access-control-max-age': '86400' };
 const say = (x, status = 200) => new Response(JSON.stringify(x), { status, headers: JSON_HEAD });
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''), sha = async s => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
-const USER = /^(marmi\d{2,3}|chairman|director)$/, MARK = /^[0-9a-f]{64}$/, PART = /^(race|set|edits|fixes|swaps|acts|open):\w{1,12}$|^(edits|teams|boxes|acts|base)$/, QUARTER = 15 * 60e3, LASTS = 14 * 864e5, KEPT = 300;
+const USER = /^(marmi\d{2,3}|chairman|director)$/, MARK = /^[0-9a-f]{64}$/, PART = /^(race|set|edits|fixes|swaps|acts|open):\w{1,12}$|^(edits|teams|boxes|acts|base)$/, QUARTER = 15 * 60e3, LASTS = 14 * 864e5, KEPT = 300, DAY = 864e5;
 const sealed = (x, most) => typeof x?.iv === 'string' && typeof x.box === 'string' && x.iv.length < 40 && x.box.length < most, bare = x => ({ iv: x.iv, box: x.box });
 // `x-marmi-key` is for tools/account.mjs: where it runs, the way out to this site writes a key of its own in the usual header.
 const keyOf = r => (r.headers.get('x-marmi-key') || r.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
@@ -23,7 +23,7 @@ export class Team {
   // `wake` asks to be woken at a time; `out` is the way to the push services.
   constructor(sql, helper, home, { wake = () => {}, out } = {}) {
     this.sql = sql; this.helper = helper; this.home = home; this.wake = wake; this.out = out;
-    sql.exec('CREATE TABLE IF NOT EXISTS crew (user TEXT PRIMARY KEY, title TEXT UNIQUE, may TEXT, proof TEXT, box TEXT, wrap TEXT, off INTEGER DEFAULT 0, made TEXT, reset TEXT, seen TEXT); CREATE TABLE IF NOT EXISTS ins (mark TEXT PRIMARY KEY, user TEXT, until INTEGER, at TEXT, device TEXT); CREATE TABLE IF NOT EXISTS misses (who TEXT, at INTEGER); CREATE TABLE IF NOT EXISTS keys (k TEXT PRIMARY KEY, v TEXT); CREATE TABLE IF NOT EXISTS work (n INTEGER PRIMARY KEY AUTOINCREMENT, sha TEXT, at TEXT, by TEXT, parts TEXT); CREATE TABLE IF NOT EXISTS bells (endpoint TEXT PRIMARY KEY, mark TEXT, who TEXT, sub TEXT, list TEXT, at TEXT)');
+    sql.exec('CREATE TABLE IF NOT EXISTS crew (user TEXT PRIMARY KEY, title TEXT UNIQUE, may TEXT, proof TEXT, box TEXT, wrap TEXT, off INTEGER DEFAULT 0, made TEXT, reset TEXT, seen TEXT); CREATE TABLE IF NOT EXISTS ins (mark TEXT PRIMARY KEY, user TEXT, until INTEGER, at TEXT, device TEXT); CREATE TABLE IF NOT EXISTS misses (who TEXT, at INTEGER); CREATE TABLE IF NOT EXISTS keys (k TEXT PRIMARY KEY, v TEXT); CREATE TABLE IF NOT EXISTS work (n INTEGER PRIMARY KEY AUTOINCREMENT, sha TEXT, at TEXT, by TEXT, parts TEXT); CREATE TABLE IF NOT EXISTS bells (endpoint TEXT PRIMARY KEY, mark TEXT, who TEXT, sub TEXT, list TEXT, at TEXT); CREATE TABLE IF NOT EXISTS door (one INTEGER PRIMARY KEY CHECK (one = 1), proof TEXT, box TEXT, boss TEXT, link INTEGER, off INTEGER, at TEXT); CREATE TABLE IF NOT EXISTS entries (at INTEGER, device TEXT, ok INTEGER)');
   }
   one(q, ...a) { return this.sql.exec(q, ...a).toArray()[0]; }
   // Marks are of long random keys, so comparing them gives nothing away.
@@ -51,8 +51,31 @@ export class Team {
     return say({ token, ...this.mine({ ...u, may: JSON.parse(u.may) }) });
   }
 
+  // Admin from a device that was never activated. The password opens an envelope its own device left here (admin/app.js): what it holds is sealed, and the published data stays under two keys, not one.
+  // This account opens everything, so wrong tries are also counted from all addresses together. Devices that are activated do not pass here, so nobody can shut admin out of them.
+  async enter(request) {
+    const x = await body(request, 2000), ip = this.home(request.headers.get('cf-connecting-ip') || '-'), now = Date.now(), pair = `${ip} admin`.slice(0, 120), bad = () => say({ error: 'كلمة المرور غير صحيحة' }, 401); if (!MARK.test(x.proof)) return bad();
+    const d = this.one('SELECT * FROM door'); if (!d?.proof || d.off) return say({ error: d?.off ? 'دخول admin من جهاز جديد متوقف. شغله من صفحة «المستخدمون» على جهازك المفعل.' : 'افتح الموقع من جهازك المفعل مرة واحدة، وبعدها يشتغل الدخول من أي جهاز.' }, 403);
+    this.sql.exec('DELETE FROM misses WHERE at < ?', now - QUARTER); this.sql.exec('DELETE FROM entries WHERE at < ?', now - 60 * 864e5); const count = who => this.one('SELECT count(*) AS n FROM misses WHERE who = ?', who).n;
+    if (count(pair) >= 8 || count(ip) >= 80) return say({ error: 'محاولات كثيرة. جرّب بعد ربع ساعة' }, 429); if (this.one('SELECT count(*) AS n FROM entries WHERE ok = 0 AND at > ?', now - DAY / 4).n >= 40) return say({ error: 'محاولات كثيرة على حساب admin. ادخل من جهازك المفعل، أو جرّب بعد 6 ساعات' }, 429);
+    const device = x.device === 'phone' ? 'phone' : 'computer'; this.sql.exec('INSERT INTO misses VALUES (?, ?), (?, ?)', pair, now, ip, now); this.sql.exec('INSERT INTO entries VALUES (?, ?, 0)', now, device); const { id } = this.one('SELECT max(rowid) AS id FROM entries');
+    if (await sha(x.proof) !== d.proof) return bad();
+    this.sql.exec('UPDATE entries SET ok = 1 WHERE rowid = ?', id); this.sql.exec('DELETE FROM misses WHERE who = ?', pair); this.sql.exec('DELETE FROM misses WHERE rowid = (SELECT max(rowid) FROM misses WHERE who = ?)', ip);
+    await this.tell({ title: 'دخول جديد لحساب admin', body: `من ${device === 'phone' ? 'جوال' : 'كمبيوتر'} جديد. لو مش أنت، أوقفه من صفحة «المستخدمون».`, tag: 'door', go: 'users' }).catch(e => console.warn(e)); return say({ box: JSON.parse(d.box) });
+  }
+  async tell(m) { const all = this.sql.exec("SELECT * FROM bells WHERE who = 'admin'").toArray(); if (!all.length) return; const keys = await this.bellKeys(); await Promise.all(all.map(async b => { if (await push(keys, JSON.parse(b.sub), m, 1500, this.out) === null) this.sql.exec('DELETE FROM bells WHERE endpoint = ?', b.endpoint); })); }
+  // What an activated device of admin asks and leaves: whether the envelope fits the login as it is now.
+  async door(request) {
+    const mine = await sha(keyOf(request)), d = this.one('SELECT * FROM door'); if (request.method === 'GET') return say({ fits: !!d?.proof && d.boss === mine, link: !!d?.link, off: !!d?.off });
+    const x = await body(request, 6000), at = new Date().toISOString();
+    if (x.off === true) this.sql.exec("INSERT OR REPLACE INTO door VALUES (1, '', '', '', 0, 1, ?)", at);
+    else { if (!MARK.test(x.proof) || !sealed(x.box, 4000)) throw new Bad('بيانات الدخول غير صحيحة'); if (d?.off && x.on !== true) return this.list(); this.sql.exec('INSERT OR REPLACE INTO door VALUES (1, ?, ?, ?, ?, 0, ?)', await sha(x.proof), JSON.stringify(bare(x.box)), mine, x.link ? 1 : 0, at); }
+    return this.list();
+  }
+  doorNow() { const d = this.one('SELECT * FROM door'), day = Date.now() - DAY; return { on: !!d?.proof && !d.off, off: !!d?.off, last: this.sql.exec('SELECT at, device FROM entries WHERE ok = 1 ORDER BY at DESC LIMIT 5').toArray(), wrong: this.one('SELECT count(*) AS n FROM entries WHERE ok = 0 AND at > ?', day).n }; }
+
   // Everything below is for the admin device alone, known by a key worked out from the admin login.
-  list() { return say({ users: this.sql.exec('SELECT user, title, may, off, made, reset, seen, wrap, (SELECT count(*) FROM ins WHERE ins.user = crew.user AND until > ?) AS devices FROM crew ORDER BY user', Date.now()).toArray().map(u => ({ ...u, may: JSON.parse(u.may), wrap: JSON.parse(u.wrap), off: !!u.off })) }); }
+  list() { return say({ door: this.doorNow(), users: this.sql.exec('SELECT user, title, may, off, made, reset, seen, wrap, (SELECT count(*) FROM ins WHERE ins.user = crew.user AND until > ?) AS devices FROM crew ORDER BY user', Date.now()).toArray().map(u => ({ ...u, may: JSON.parse(u.may), wrap: JSON.parse(u.wrap), off: !!u.off })) }); }
   put(list) {
     if (!Array.isArray(list) || !list.length || list.length > 100) throw new Bad('القائمة غير صحيحة'); const at = new Date().toISOString(), titles = new Map(this.sql.exec('SELECT user, title FROM crew').toArray().map(x => [x.user, x.title]));
     for (const x of list) {
@@ -145,11 +168,13 @@ export class Team {
       if (at === '/api/team/bell') return await this.bells(request);
       if (at === '/api/team/phones') return await this.phones(request, url);
       if (at === '/api/team/login' && !get) return await this.login(request);
+      if (at === '/api/team/admin' && !get) return await this.enter(request);
       if (at === '/api/team/me' && get) { const u = await this.who(request); return u ? say(this.mine(u)) : say({ error: 'انتهى الدخول', gone: true }, 401); }
       if (at === '/api/team/out' && !get) { this.sql.exec('DELETE FROM ins WHERE mark = ?', await sha(keyOf(request))); return say({ ok: true }); }
       // Once, when the accounts are first put to use: the marks of the admin device's key and of the working devices' key.
       if (at === '/api/team/key' && !get) { const wrong = await this.helper(request); if (wrong) return say({ error: wrong }, 401); const x = await body(request, 1000); if (!MARK.test(x.boss) || !MARK.test(x.work)) throw new Bad('العلامة غير صحيحة'); this.sql.exec("INSERT OR REPLACE INTO keys VALUES ('boss', ?), ('work', ?)", x.boss, x.work); return say({ said: 'ok' }); }
       if (!await this.holds('boss', request)) return say({ error: 'هذه الخطوة لحساب admin' }, 403);
+      if (at === '/api/team/door') return await this.door(request);
       if (at === '/api/team/list' && get) return this.list();
       if (at === '/api/team/put' && !get) return await this.put((await body(request, 5e5)).users);
       if (at === '/api/team/off' && !get) { const x = await body(request, 1000); this.sql.exec('UPDATE crew SET off = ? WHERE user = ?', x.off === true ? 1 : 0, String(x.user)); if (x.off === true) this.sql.exec('DELETE FROM ins WHERE user = ?', String(x.user)); return this.list(); }

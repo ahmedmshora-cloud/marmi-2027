@@ -1,5 +1,5 @@
 // More touches of an application: the story of the day, the group that is running, the long press on a participant, and the shape of the page while its data opens.
-import { h } from './ui.js?v=20270102h';
+import { h } from './ui.js?v=20270102i';
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia('(max-width:860px)');
 
 // ---------- the story of the day: slides that turn by themselves. A touch on the left goes on, on the right goes back, and a finger that stays holds it.
