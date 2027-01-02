@@ -1,5 +1,5 @@
 // The night look. It is worked out from the site's own styles when it is asked for, rule by rule, so a page that is added or changed needs nothing here: light surfaces turn dark, dark words turn light, and the maroon and the gold stay. The sheets themselves stay white, as they are printed.
-import { h } from './ui.js?v=20270102m';
+import { h } from './ui.js?v=20270102n';
 const KEY = 'marmi-night', root = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)');
 const read = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
 
