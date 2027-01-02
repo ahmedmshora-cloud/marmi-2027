@@ -4,24 +4,26 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia(
 
 // ---------- the story of the day: slides that turn by themselves. A touch on the left goes on, on the right goes back, and a finger that stays holds it.
 const STAY = 6000;
-// The photographs, and who took them: their licences ask for the name. The bird of the first two stands under the figure and never covers it.
-const LOOKS = { hur: { front: true, by: 'تصوير: Qatari، رخصة CC BY 2.0، مع تعديل' }, jeer: { front: true, by: 'تصوير: P. Hughes، رخصة CC BY 4.0، مع تعديل' }, dune: { by: 'تصوير: Nmvriend، رخصة CC BY-SA 4.0، مع قص' } };
-const photo = n => new URL(`img/harvest-${n}.webp`, import.meta.url).href;
-const scene = ({ look, num }) => h('div', { class: 'st-scene', 'aria-hidden': 'true' }, h('img', { class: 'st-back', src: photo(look), alt: '' }), num != null && h('b', { 'data-n': String(num).length, class: /%/.test(num) ? 'st-num st-pct' : 'st-num' }, num), LOOKS[look].front && h('img', { class: 'st-front', src: photo(`${look}-front`), alt: '' }), h('i', {}));
+// Every slide is laid on the festival's own announcement: its flag and marks above, its dunes and its partners below, as they were drawn.
+const art = n => new URL(`img/ad-${n}`, import.meta.url).href, ART = ['top.webp', 'foot.webp', 'sky.webp', 'ribbon.svg'];
+const figure = x => [x.lab && h('h4', { class: 'st-lab' }, x.lab), h('b', { class: 'st-num', dir: 'ltr', 'data-n': String(x.num).length }, x.num), x.head && h('h3', { class: 'st-head' }, h('span', {}, x.head))];
+const page = x => h('section', {}, h('div', { class: 'st-page' }, h('h1', {}, x.top || 'حصاد اليوم'), x.day && h('p', { class: 'st-day' }, x.day), h('h2', {}, h('span', {}, x.title)), x.part && h('p', { class: 'st-part' }, x.part), ...x.num != null ? figure(x) : [], ...x.body.filter(Boolean)));
 export function story(slides, name) {
-  for (const { look } of slides) for (const n of LOOKS[look].front ? [look, `${look}-front`] : [look]) new Image().src = photo(n);
+  for (const n of ART) new Image().src = art(n);
   let at = 0, began = 0, left = STAY, timer = 0, held = 0;
   const bars = slides.map(() => h('i', {}, h('b', {}))), stage = h('div', { class: 'st-stage', 'aria-live': 'polite' });
-  const d = h('dialog', { class: 'story', 'aria-label': name }, h('div', { class: 'st-bars', 'aria-hidden': 'true' }, bars), h('header', {}, h('b', {}, 'حصاد اليوم'), h('button', { type: 'button', class: 'st-close', 'aria-label': 'إغلاق', onclick: () => d.close() }, '×')), stage,
+  const d = h('dialog', { class: 'story', 'aria-label': name }, h('div', { class: 'st-scene', 'aria-hidden': 'true' }, h('img', { class: 'st-sky', src: art('sky.webp'), alt: '' }), h('img', { class: 'st-foot', src: art('foot.webp'), alt: '' }), h('img', { class: 'st-sky-top', src: art('top.webp'), alt: '' })), h('div', { class: 'st-bars', 'aria-hidden': 'true' }, bars), h('header', {}, h('button', { type: 'button', class: 'st-close', 'aria-label': 'إغلاق', onclick: () => d.close() }, '×')), stage,
     h('button', { type: 'button', class: 'st-side prev', 'aria-label': 'السابق' }), h('button', { type: 'button', class: 'st-side on', 'aria-label': 'التالي' }));
   const run = () => { clearTimeout(timer); began = performance.now(); d.classList.remove('held'); if (!calm.matches) timer = setTimeout(() => go(at + 1), left); };
-  const go = n => { if (n >= slides.length) return d.close(); at = Math.max(0, n); left = STAY; bars.forEach((b, i) => { b.className = i < at ? 'done' : ''; if (i === at) { void b.offsetWidth; b.className = 'now'; } }); const x = slides[at]; d.dataset.look = x.look; stage.replaceChildren(scene(x), h('section', {}, h('div', {}, h('h2', {}, x.title), x.num != null && h('h3', { class: 'st-top' }, x.head)), h('div', { class: 'st-low' }, x.num == null && x.head && h('h3', {}, x.head), x.say && h('p', {}, x.say), ...x.body, h('cite', {}, LOOKS[x.look].by)))); run(); };
+  // A slide that holds more than the room between the flag and the dunes is drawn smaller, whole.
+  const fit = () => { const box = stage.firstChild, one = box?.firstChild; if (!one) return; d.style.setProperty('--k', 1); const room = box.clientHeight - parseFloat(getComputedStyle(box).paddingTop); for (let i = 0, k = 1; i < 4 && one.offsetHeight > room; i++) d.style.setProperty('--k', k = Math.max(.5, k * room / one.offsetHeight * .99)); };
+  const go = n => { if (n >= slides.length) return d.close(); at = Math.max(0, n); left = STAY; bars.forEach((b, i) => { b.className = i < at ? 'done' : ''; if (i === at) { void b.offsetWidth; b.className = 'now'; } }); stage.replaceChildren(page(slides[at])); fit(); run(); };
   d.addEventListener('pointerdown', e => { if (e.target.closest('.st-close')) return; held = performance.now(); clearTimeout(timer); left = Math.max(400, left - (held - began)); d.classList.add('held'); });
   const up = e => { if (!held) return; const long = performance.now() - held > 350, side = e.type === 'pointerup' && !long && e.target.closest?.('.st-side'); held = 0; if (side) go(at + (side.matches('.on') ? 1 : -1)); else run(); };
   d.addEventListener('pointerup', up); d.addEventListener('pointercancel', up);
   // The keyboard presses a side without a pointer.
   d.addEventListener('click', e => { const side = !e.detail && e.target.closest('.st-side'); if (side) go(at + (side.matches('.on') ? 1 : -1)); });
-  d.addEventListener('contextmenu', e => e.preventDefault()); d.addEventListener('close', () => { clearTimeout(timer); d.remove(); }); document.body.append(d); d.showModal(); go(0);
+  d.addEventListener('contextmenu', e => e.preventDefault()); addEventListener('resize', fit); d.addEventListener('close', () => { clearTimeout(timer); removeEventListener('resize', fit); d.remove(); }); document.body.append(d); d.showModal(); go(0); document.fonts?.ready.then(fit);
 }
 
 // ---------- the group that is running, above the bar. It opens under the finger, and never shows on the page where that group is being entered.

@@ -38,7 +38,7 @@ function translate(rules, values) {
   for (const r of rules) {
     if (r instanceof CSSMediaRule || r instanceof CSSSupportsRule) { const inner = translate(r.cssRules, values); if (inner) out += `@${r instanceof CSSMediaRule ? 'media' : 'supports'} ${r.conditionText}{${inner}}`; continue; }
     if (!r.selectorText) continue; const own = [], left = LEFT.test(r.selectorText);
-    const parts = r.style.cssText.split(/;(?![^(]*\))/).map(x => x.trim()).filter(Boolean).map(x => [x.slice(0, x.indexOf(':')).trim(), x.slice(x.indexOf(':') + 1).trim()]), full = v => v.replace(VARS, (_, k) => values[k] || _);
+    const parts = r.style.cssText.split(/;(?![^(]*\))/).map(x => x.trim()).filter(Boolean).map(x => [x.slice(0, x.indexOf(':')).trim(), x.slice(x.indexOf(':') + 1).trim()]), full = v => v.replace(VARS, (_, k) => values[k] || _).replace(/url\("(?!data:|https?:)([^"]+)"\)/g, (_, u) => `url("${new URL(u, import.meta.url)}")`);
     // Gold stays gold as a whole, with the words of its own rule.
     const under = parts.find(([k]) => /^background(-color|-image)?$/.test(k)), seen = under && full(under[1]).match(COLOUR), gold = seen && !left && seen.some(c => rgba(c)[3] > 0.6 && hsl(rgba(c))[2] > 0.6 && ground(c) === c), still = left || gold;
     for (const [k, v] of parts) { const f = which(k); if (f) own.push(`${k}:${still ? full(v) : full(v).replace(COLOUR, f)}`); }
