@@ -5,6 +5,7 @@ import { again, qatarDay, startOf } from './core.js';
 import { fold, search } from './seasons.js';
 import { codeFor, running, wordOf } from './person.js';
 import { full, has, keep, left } from './mine.js';
+import { bell } from './notice.js';
 const LONG = 8;
 export const pathOf = name => '/f/' + codeFor(name);
 // What the name won in the other years.
@@ -30,7 +31,7 @@ export function one(root, { go, get, past }) {
     return [h('section', { class: 'one' }, h('i', { class: 'shot' }), h('div', { class: 'wrap' }, h('small', {}, `مرمي ${year}`), h('h1', {}, whole(x.name)),
       h('ul', { class: 'sums' }, h('li', {}, h('b', {}, x.all), x.all === 1 ? 'مشاركة' : x.all === 2 ? 'مشاركتان' : x.all < 11 ? 'مشاركات' : 'مشاركة'), x.through > 0 && h('li', { class: 'won' }, h('b', {}, x.through), x.through === 1 ? 'متأهل' : 'متأهلة')),
       next && h('p', { class: 'next' }, h('span', {}, /اليوم|غدًا/.test(day) ? 'الدور القادم' : 'باقي على الدور القادم'), h('b', {}, day), h('small', {}, `${dayName(next.date)} ${dayText(next.date)}`, next.come && `، التواجد ${next.come}`), h('small', {}, raceTitle(next))),
-      h('div', { class: 'do' }, h('button', { class: 'gold', onclick: () => send(x, t => { ok.textContent = t; setTimeout(() => { ok.textContent = ''; }, 2500); }) }, sign('send'), 'شارك الصفحة'), has(x.name) ? h('span', { class: 'kept' }, 'محفوظ في مواعيدي') : !full() && held), ok)),
+      h('div', { class: 'do' }, h('button', { class: 'gold', onclick: () => send(x, t => { ok.textContent = t; setTimeout(() => { ok.textContent = ''; }, 2500); }) }, sign('send'), 'شارك الصفحة'), has(x.name) ? h('span', { class: 'kept' }, 'محفوظ في مواعيدي') : !full() && held), ok, has(x.name) && bell(draw))),
       h('main', { class: 'wrap person' }, part('الآن في الميدان', on.filter(r => running(r))), part('بانتظار الإعلان', on.filter(r => !running(r))), part('المواعيد القادمة', ahead), part('النتائج المعلنة', done), old && old.wins.some(w => w.year !== year) && [h('h2', { class: 'sec' }, 'السنوات السابقة'), h('div', { class: 'records' }, record(old, year))])];
   }
   function draw() {

@@ -5,10 +5,11 @@ import { title } from './stage.js';
 import { fold } from './seasons.js';
 import { order } from './core.js';
 import { alone } from './app.js';
+import { bell, sync } from './notice.js';
 const KEY = 'my-names', OLD = 'my-name', MOST = 8;
 // Several names, for a family or a team. They are written on this device and nowhere else.
 export const saved = () => { try { const x = JSON.parse(localStorage.getItem(KEY)) || [JSON.parse(localStorage.getItem(OLD))]; return Array.isArray(x) ? x.filter(m => typeof m?.name === 'string' && m.name) : []; } catch { return []; } };
-const store = all => { try { localStorage.setItem(KEY, JSON.stringify(all)); localStorage.removeItem(OLD); return true; } catch { return false; } }; // refused in a private window
+const store = all => { try { localStorage.setItem(KEY, JSON.stringify(all)); localStorage.removeItem(OLD); sync(); return true; } catch { return false; } }; // refused in a private window
 export const has = name => saved().some(m => fold(m.name) === fold(name)), full = () => saved().length >= MOST;
 let shown = ''; // the name whose turn is open on the card
 const entry = (rows, name) => ({ name, chips: [...new Set(rows.filter(e => fold(e.x.name) === fold(name)).map(e => e.x.chip).filter(Boolean))] });
@@ -38,10 +39,10 @@ export function card(rows, today, { add, remove, choose, link = () => null }) {
   if (tabs) requestAnimationFrame(() => { const b = tabs.querySelector('[aria-pressed=true]').getBoundingClientRect(), y = tabs.getBoundingClientRect(); tabs.scrollLeft += b.left + b.width / 2 - y.left - y.width / 2; });
   const by = new Map(); for (const e of next) { if (!by.has(e.r)) by.set(e.r, []); by.get(e.r).push(e.x.n); } const [first, ...rest] = [...by];
   const foot = h('p', { class: 'ends' }, mine.length < MOST && h('button', { onclick: add }, 'إضافة اسم آخر'), h('button', { onclick: () => remove(name) }, mine.length > 1 ? 'إزالة هذا الاسم' : 'إزالة')), head = [h('h2', {}, mine.length > 1 ? 'مواعيدي' : 'موعدي'), tabs, whole(name)];
-  if (!first) return h('section', { class: 'mine over' }, head, h('p', { class: 'where' }, all.length ? 'انتهت مواعيدك المعلنة. إذا تأهلت يظهر موعدك الجديد هنا.' : 'لا يوجد موعد معلن بهذا الاسم الآن.'), all.length > 0 && link(name), foot);
+  if (!first) return h('section', { class: 'mine over' }, head, h('p', { class: 'where' }, all.length ? 'انتهت مواعيدك المعلنة. إذا تأهلت يظهر موعدك الجديد هنا.' : 'لا يوجد موعد معلن بهذا الاسم الآن.'), bell(choose), all.length > 0 && link(name), foot);
   const [r, ns] = first, day = left(r.date, today);
   return h('section', { class: 'mine over' + (r.date === today ? ' now-mine' : '') }, head, h('p', { class: 'where' }, title(r), r.groups > 1 && `، المجموعة ${r.group}`, h('small', {}, places(ns))),
     h('p', { class: 'left' }, h('span', {}, /اليوم|غدًا/.test(day) ? 'دورك' : 'باقي على دورك'), h('b', {}, day)), h('p', { class: 'on' }, `${dayName(r.date)} ${dayText(r.date)}`, r.come && `، التواجد ${r.come}`),
     rest.length > 0 && h('details', { open: wide, ontoggle: e => { wide = e.currentTarget.open; } }, h('summary', {}, rest.length === 1 ? 'لك موعد آخر' : rest.length === 2 ? 'لك موعدان آخران' : `لك ${rest.length} ${rest.length < 11 ? 'مواعيد أخرى' : 'موعدًا آخر'}`), h('ol', {}, rest.map(([r, ns]) => h('li', {}, h('b', {}, `${dayName(r.date)} ${dayText(r.date)}`), h('span', {}, raceTitle(r)), h('small', {}, places(ns)))))),
-    h('a', { class: 'cal', href: '/api/calendar?name=' + encodeURIComponent(name), onclick: toCalendar }, 'أضفه إلى تقويم جوالك'), link(name), foot);
+    h('a', { class: 'cal', href: '/api/calendar?name=' + encodeURIComponent(name), onclick: toCalendar }, 'أضفه إلى تقويم جوالك'), bell(choose), link(name), foot);
 }

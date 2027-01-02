@@ -11,6 +11,7 @@ import { metals } from './art.js';
 import { phone } from './install.js';
 import { moment } from './moment.js';
 import { through } from './stage.js';
+import { opened } from './notice.js';
 import { myTurn, pull, reopen, slide, swipe, tab, turn } from './app.js';
 document.body.append(metals());
 const place = () => { const m = location.pathname.match(/^\/(\d{4})(?:\/(\d\d-\d\d))?\/?$/); return { date: m?.[2] ? `${m[1]}-${m[2]}` : null, year: m && !m[2] ? m[1] : null }; };
@@ -84,7 +85,7 @@ const busy = () => /^\/live\b/.test(location.pathname) || document.querySelector
 const renew = quiet => { clearTimeout(due); if (busy() || !document.hidden && performance.now() - still < quiet) { due = setTimeout(renew, 5000, 15000); return; } try { if (Date.now() - (sessionStorage.getItem('renewed') || 0) < 120000) return; sessionStorage.setItem('renewed', Date.now()); } catch { return; } reopen(); };
 const check = async quiet => { if (!mark || !navigator.onLine) return; const now = await edition(); if (now && now !== mark) renew(quiet); };
 setInterval(() => check(15000), 240000 + Math.random() * 120000); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(0); });
-route(); getNews(); connect(); phone(); swipe(app, go); fresh = pull(app, refresh);
+route(); getNews(); connect(); phone(); opened(path => path === location.pathname ? route() : go(path, true)); swipe(app, go); fresh = pull(app, refresh);
 // Once the first page stands, the others are brought in quietly, so that a touch of the menu opens them at once.
 const idle = window.requestIdleCallback || (f => setTimeout(f, 600)); setTimeout(() => idle(() => { if (closed) return; if (!lots.ready) getDraw(); if (!past.ready) getPast(); }), 1500);
 myTurn(app, () => { if (tab(location.pathname)) { history.pushState(null, '', '/'); route(); } lots.ask(); });

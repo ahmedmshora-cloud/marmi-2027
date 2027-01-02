@@ -4,6 +4,7 @@ import { near } from './near.js';
 import { putTitle, dropTitle, emptySeason, checkYear, groupOf } from './public/seasons.js';
 import { calendar } from './public/calendar.js';
 import { Team } from './team.js';
+import { Crowd } from './crowd.js';
 import { CODE, personOf } from './public/person.js';
 import { writes } from '../admin/crew.js';
 import { castOf, enter, close, approve, publicRace, publicDraw, waiting, order, number, summary, qatarDay, startDay, seat, repeats, Wrong } from './public/core.js';
@@ -23,6 +24,8 @@ const home = ip => ip.includes(':') ? ip.replace(/^::/, '0::').split('::')[0].sp
 
 // The working team has an object of its own, away from the crowd of the public pages (team.js).
 const TEAM = /^\/api\/(team\/|work$)/;
+// So has whoever asked to be told (crowd.js).
+const CROWD = '/api/crowd';
 const copies = near();
 // The page of one participant, with his name in the lines a message shows beside the link. While the site is closed the object gives no name, and the lines stay as they are.
 async function sheet(url, request, env) {
@@ -37,6 +40,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (TEAM.test(url.pathname)) return env.BOARD.get(env.BOARD.idFromName('team')).fetch(request);
+    if (url.pathname === CROWD) return env.BOARD.get(env.BOARD.idFromName('crowd')).fetch(request);
     if (url.pathname === '/ws' || url.pathname.startsWith('/api/')) { const board = () => env.BOARD.get(env.BOARD.idFromName('marmi')).fetch(request); return url.pathname === '/ws' ? board() : copies(request, board); }
     if (url.pathname.startsWith('/f/') && request.method === 'GET') return sheet(url, request, env);
     return env.ASSETS.fetch(request);
@@ -64,8 +68,14 @@ export class Board extends DurableObject {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
   crew() { return this.team ||= new Team(this.ctx.storage.sql, x => this.helper(x), home, { wake: at => this.ctx.storage.setAlarm(at) }); }
-  // Only the object of the team asks to be woken: for the notices of the committee's site (push.js).
-  async alarm() { await this.crew().ring(); }
+  get board() { return this.env.BOARD.get(this.env.BOARD.idFromName('marmi')); }
+  mob() { return this.many ||= new Crowd(this.ctx.storage.sql, { home, ask: p => this.board.fetch('https://marmi.live' + p).then(r => r.ok ? r.json() : null).catch(() => null), wake: at => this.ctx.storage.setAlarm(at) }); }
+  // Called from the results object alone, and never from outside.
+  async told(x) { await this.mob().told(x); }
+  // A group was closed, approved or corrected, or the draw changed. Nobody waits for it, and a failure here stops nothing.
+  spread(x = {}) { this.ctx.waitUntil(this.env.BOARD.get(this.env.BOARD.idFromName('crowd')).told(x).catch(e => console.warn(e))); }
+  // Only the objects of the team and of the crowd ask to be woken, for their notices (push.js).
+  async alarm() { if (this.sql.exec("SELECT 1 AS x FROM sqlite_master WHERE name = 'phones'").toArray().length) await this.mob().ring(); else await this.crew().ring(); }
   memo(k, make) { if (!this.kept.has(k)) { if (this.kept.size > 200) this.kept.clear(); this.kept.set(k, make()); } return this.kept.get(k); }
   // The same answer as text for a socket and as bytes for a request.
   ready(k, make) { return this.memo(k, () => { const text = JSON.stringify(make()); return { text, body: bytes(text) }; }); }
@@ -115,6 +125,7 @@ export class Board extends DurableObject {
   }
   stale() { for (const ws of this.ctx.getWebSockets()) try { ws.send('{"type":"archive"}'); } catch { /* already gone */ } }
   tell(race) {
+    if (race.pubDone) this.spread({ id: race.id, date: race.date });
     const text = JSON.stringify({ type: 'race', race: publicRace(race), day: summary(race.date, this.races(race.date), this.events(race.date).map(e => e.title)) });
     for (const ws of this.ctx.getWebSockets()) try { ws.send(text); } catch { /* already gone */ }
   }
@@ -161,6 +172,7 @@ export class Board extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url), at = url.pathname, date = url.searchParams.get('d');
     if (TEAM.test(at)) return this.crew().fetch(request);
+    if (at === CROWD) return this.mob().fetch(request);
     if (at === '/api/view') return this.copy(request, url);
     const free = at === '/ws' || request.method === 'GET' && ['/api/day', '/api/archive', '/api/draw', '/api/cast', '/api/calendar', '/api/person'].includes(at);
     if (free && !this.open && !await this.role(request)) return json({ error: 'الموقع مغلق حاليًا', closed: true }, 403);
@@ -222,7 +234,7 @@ export class Board extends DurableObject {
     } catch (e) { if (e instanceof Wrong) return json({ error: e.message }, 400); if (e instanceof SyntaxError) return json({ error: 'bad json' }, 400); throw e; }
   }
   // A new draw for one year. Results follow the bird, not its number, and a group or a bird with results is never dropped.
-  program(x) { const done = this.place(x); this.drawn = null; for (const ws of this.ctx.getWebSockets()) try { ws.send('{"type":"draw"}'); } catch { /* already gone */ } return done; }
+  program(x) { const done = this.place(x); this.drawn = null; this.spread(); for (const ws of this.ctx.getWebSockets()) try { ws.send('{"type":"draw"}'); } catch { /* already gone */ } return done; }
   place({ year, races, events = [] }) {
     if (!/^\d{4}$/.test(year) || !Array.isArray(races) || races.some(r => !r.id || !DAY.test(r.date) || !r.date.startsWith(year) || !Array.isArray(r.entries))) throw new Wrong('ملف البرنامج غير صحيح');
     return this.ctx.storage.transactionSync(() => {
