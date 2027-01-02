@@ -34,7 +34,9 @@ export function count(n, key, dec = 0, end = '') {
   const text = x => x.toLocaleString('en-US', { maximumFractionDigits: dec }) + end, e = h('span', { class: 'num' }, text(n)); if (climbed.has(key) || calm.matches) return e; e.textContent = '0' + end; let over = false;
   return seen(e, key, done => { if (over) return; if (done) { over = true; e.textContent = text(n); return; } const t0 = performance.now(); (function step(t) { const k = Math.min(1, Math.max(0, (t - t0) / 1300)), x = n * (1 - (1 - k) ** 4); e.textContent = text(k < 1 ? +x.toFixed(dec) : n); if (k < 1) requestAnimationFrame(step); })(t0); });
 }
-export const foot = () => h('footer', {}, h('div', { class: 'wrap' }, h('button', { class: 'to-phone', onclick: () => dispatchEvent(new Event('to-phone')) }, 'أضف مرمي إلى شاشة جوالك'), 'مهرجان قطر الدولي للصقور والصيد - مرمي النسخة ' + EDITION));
+// Whoever took the two photographs of the draw is named, as their licence asks. The line goes when the festival's own photographs take their place (shots/).
+const by = (who, page, kind) => h('a', { href: `https://commons.wikimedia.org/wiki/File:${page}`, rel: 'noopener', target: '_blank', lang: 'en', dir: 'ltr' }, `${who}, ${kind}`);
+export const foot = () => h('footer', {}, h('div', { class: 'wrap' }, h('button', { class: 'to-phone', onclick: () => dispatchEvent(new Event('to-phone')) }, 'أضف مرمي إلى شاشة جوالك'), 'مهرجان قطر الدولي للصقور والصيد - مرمي النسخة ' + EDITION, h('small', { class: 'by' }, 'صورتا هدد التحدي والطلع (مقصوصتان): ', by('Qatari', 'Falco_cherrug_Qatar.jpg', 'CC BY 2.0'), '، ', by('P. Hughes', 'Doha_-_Gyrfalcon_at_Falcon_hospital.jpg', 'CC BY 4.0'))));
 
 // The competitions, in one row that stays in sight while the list scrolls. The arrows show only where there is more to reach.
 export function strip(items, on, pick, label, every) {

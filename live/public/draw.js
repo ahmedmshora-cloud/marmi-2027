@@ -7,6 +7,7 @@ import { again, repeats, order, place, qatarDay } from './core.js';
 import { fold, search } from './seasons.js';
 import { badge, field, stand, stateOf } from './field.js';
 import { card, drop, full, has, keep, saved } from './mine.js';
+import { pathOf, record as won } from './one.js';
 const MOST = 60;
 const flat = s => fold(s).toLowerCase().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)), tight = s => flat(s).replace(/[\s.\-_/]/g, '');
 
@@ -40,17 +41,18 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
   }
   // Few hits are shown as tickets: the whole answer to "when is my turn" on one card.
   const hold = name => { const any = saved().length > 0; return has(name) ? h('p', { class: 'hold is' }, 'محفوظ في موعدي') : full() ? h('p', { class: 'hold is' }, 'حفظت 8 أسماء، أزل اسمًا لتضيف غيره') : h('button', { class: 'hold', onclick: () => shift(() => { if (!keep(rows, name)) return; q = ''; all = false; document.activeElement?.blur(); draw(); show('.mine'); }) }, any ? 'أضفه إلى مواعيدي' : 'احفظ موعدي'); };
+  const theirs = (name, t = 'كل المواعيد والنتائج في صفحة واحدة') => h('a', { class: 'theirs', href: pathOf(name), onclick: e => { e.preventDefault(); go(pathOf(name), true); } }, t, sign('go'));
   // The card of the news comes back to its place first, so nothing moves after the jump.
   const show = to => requestAnimationFrame(() => root.querySelector(to)?.scrollIntoView());
-  const own = () => v && view === 'draw' && card(rows, today, { add: () => ask(true), remove: n => shift(() => { drop(n); draw(); }), choose: () => shift(draw) });
-  const ticket = ({ r, x }, i, hits) => h('li', {}, h('div', { class: 'stub' }, h('small', {}, 'الترتيب'), h('b', {}, spot(x.n))), h('div', { class: 'main' }, h('strong', {}, x.name), h('span', { class: 'in' }, title(r), r.groups > 1 && h('b', {}, `المجموعة ${r.group}`)), h('span', { class: 'facts' }, facts(x))), when(r), hits.findIndex(e => fold(e.x.name) === fold(x.name)) === i && hold(x.name));
+  const own = () => v && view === 'draw' && card(rows, today, { add: () => ask(true), remove: n => shift(() => { drop(n); draw(); }), link: n => theirs(n, 'صفحتك لترسلها: كل مواعيدك ونتائجك'), choose: () => shift(draw) });
+  const ticket = ({ r, x }, i, hits) => h('li', {}, h('div', { class: 'stub' }, h('small', {}, 'الترتيب'), h('b', {}, spot(x.n))), h('div', { class: 'main' }, h('strong', {}, x.name), h('span', { class: 'in' }, title(r), r.groups > 1 && h('b', {}, `المجموعة ${r.group}`)), h('span', { class: 'facts' }, facts(x))), when(r), hits.findIndex(e => fold(e.x.name) === fold(x.name)) === i && [hold(x.name), theirs(x.name)]);
   // One name with a long list: the button stands above it.
-  const holds = hits => { const names = [...new Map(hits.map(e => [fold(e.x.name), e.x.name])).values()]; return names.length < 3 && h('div', { class: 'holds' }, names.map(n => h('section', {}, h('strong', {}, n), hold(n)))); };
+  const holds = hits => { const names = [...new Map(hits.map(e => [fold(e.x.name), e.x.name])).values()]; return names.length < 3 && h('div', { class: 'holds' }, names.map(n => h('section', {}, h('strong', {}, n), hold(n), theirs(n)))); };
   // Whoever is found, with what that name won before: the birds that reached the final of هدد التحدي and how many, the cars and the places.
   function record(hits) {
     const names = new Map(); for (const e of hits) names.set(fold(e.x.name), (names.get(fold(e.x.name)) || 0) + 1); if (!years || names.size > 3) return null;
     const cards = [...names].map(([k, n]) => [search(years, k).find(p => fold(p.name) === k), n]).filter(x => x[0]); if (!cards.length) return null;
-    return h('div', { class: 'records' }, cards.map(([p, n]) => h('section', { class: 'record' }, h('h3', {}, whole(p.name)), h('ul', {}, [...p.wins].sort((a, b) => b.year - a.year || (b.n || 0) - (a.n || 0)).map(x => h('li', { class: x.n ? 'reach' : '' }, x.n ? h('b', { class: 'num' }, x.n) : sign('champions'), h('span', {}, h('strong', {}, wonAs(x).replace(/^\d+ /, '')), h('small', {}, `${x.comp}، مرمي ${x.year}`))))))));
+    return h('div', { class: 'records' }, cards.map(([p]) => won(p)));
   }
   function results() {
     const some = rows.filter(e => !comp || e.r.comp === comp);
@@ -139,6 +141,7 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
     // The races of today as they are announced, for what the field is doing.
     now(x) { told = x; if (v && during() && document.activeElement !== root.querySelector('#lot') && stateOf(field(v, today, told)) !== at) draw(); },
     ask,
+    kept() { if (v) draw(); },
     told(days) { for (const d of days) { shownOn.set(d.date, d.shown); const b = root.querySelector(`[data-told="${d.date}"]`); if (b) b.hidden = !d.shown; } },
     show(x) { view = x; today = qatarDay(); day = ''; still = false; draw(); },
     online(x) { live = x; const s = root.querySelector('.state'); if (s) { s.className = 'state' + (x ? ' on' : ''); s.lastChild.textContent = x ? 'مباشر' : 'جارٍ الاتصال'; } },

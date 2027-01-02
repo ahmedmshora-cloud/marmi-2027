@@ -6,7 +6,7 @@ export const alone = navigator.standalone === true || matchMedia('(display-mode:
 const tick = () => { try { navigator.vibrate?.(8); } catch { /* not allowed */ } };
 // Opens the page again on the newest version. That version is fetched whole first, and until it is here the page in hand stays as it is.
 export const reopen = () => fetch(location.href, { cache: 'reload', signal: AbortSignal.timeout?.(20000) }).then(r => r.ok && r.text()).then(x => { if (!x) return false; location.reload(); return true; }).catch(() => false);
-export const tab = path => path === '/' || path === '/draw' ? 0 : /^\/(champions|v\/)/.test(path) ? 3 : /^\/stats/.test(path) ? 4 : /^\/schedule/.test(path) ? 2 : /^\/live/.test(path) ? 5 : 1;
+export const tab = path => path === '/' || path === '/draw' || path.startsWith('/f/') ? 0 : /^\/(champions|v\/)/.test(path) ? 3 : /^\/stats/.test(path) ? 4 : /^\/schedule/.test(path) ? 2 : /^\/live/.test(path) ? 5 : 1;
 
 // Changes the page inside a transition where the browser has one, and plainly where it does not. `from` and `to`: a title that travels from the card to the list.
 export function turn(change, way = 'fade', from, to) {
@@ -20,7 +20,7 @@ export function myTurn(app, ask) {
   const b = h('button', { class: 'my-turn', 'aria-label': 'متى دورك؟ ابحث عن موعدك', onclick: () => { tick(); ask(); look(); } }, sign('find'), h('span', {}, 'متى دورك؟')); let was = 0, at = '';
   // It never lies over a field, and after a few seconds it leaves the page to the reader.
   let rest = 0; const speak = () => { b.classList.remove('small'); clearTimeout(rest); rest = setTimeout(() => b.classList.add('small'), 5000); };
-  function look() { if (at !== location.pathname) { at = location.pathname; speak(); } const f = app.querySelector(':scope>div:not([hidden]) :is(.mine:not([hidden]),.find:has(#lot))')?.getBoundingClientRect(); const d = app.querySelector(':scope>div:not([hidden]) .field .do')?.getBoundingClientRect(); const o = app.querySelector(':scope>div:not([hidden]) .find .box')?.getBoundingClientRect(); b.classList.toggle('off', !!d && d.bottom > 60 && d.top < innerHeight + 60 || !!f && f.bottom > 60 && f.top < innerHeight - 80 || !!o && o.bottom > innerHeight - 160 && o.top < innerHeight - 70); }
+  function look() { if (at !== location.pathname) { at = location.pathname; speak(); } const f = app.querySelector(':scope>div:not([hidden]) :is(.mine:not([hidden]),.find:has(#lot))')?.getBoundingClientRect(); const d = app.querySelector(':scope>div:not([hidden]) :is(.field,.one) .do')?.getBoundingClientRect(); const o = app.querySelector(':scope>div:not([hidden]) .find .box')?.getBoundingClientRect(); b.classList.toggle('off', !!d && d.bottom > 60 && d.top < innerHeight + 60 || !!f && f.bottom > 60 && f.top < innerHeight - 80 || !!o && o.bottom > innerHeight - 160 && o.top < innerHeight - 70); }
   addEventListener('scroll', () => { const y = scrollY; if (Math.abs(y - was) > 12) { if (y > was && y > 120) b.classList.add('small'); else if (y < was) speak(); was = y; } look(); }, { passive: true });
   new MutationObserver(look).observe(app, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); app.append(b); look();
 }

@@ -1,0 +1,4 @@
+Photographs of the harvest of the day (harvest-*.webp), from Wikimedia Commons, cropped and made smaller; the -front files are the bird alone, cut out of the same photograph. None was taken at Marmi.
+harvest-hur, harvest-hur-front: "Falco cherrug Qatar" by Flickr user Qatari, CC BY 2.0 https://creativecommons.org/licenses/by/2.0/ https://commons.wikimedia.org/wiki/File:Falco_cherrug_Qatar.jpg
+harvest-jeer, harvest-jeer-front: "Doha - Gyrfalcon at Falcon hospital" by P. Hughes, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ https://commons.wikimedia.org/wiki/File:Doha_-_Gyrfalcon_at_Falcon_hospital.jpg
+harvest-dune: "Sunset on a Qatari dune" by Nmvriend, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ https://commons.wikimedia.org/wiki/File:Sunset_on_a_Qatari_dune.JPG ; this crop is under the same licence
