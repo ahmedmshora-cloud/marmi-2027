@@ -1,5 +1,5 @@
 // More touches of an application: the story of the day, the group that is running, the long press on a participant, and the shape of the page while its data opens.
-import { h } from './ui.js?v=20270102s';
+import { h, toast } from './ui.js?v=20270102u';
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia('(max-width:860px)');
 
 // ---------- the story of the day: slides that turn by themselves. A touch on the left goes on, on the right goes back, and a finger that stays holds it.
@@ -8,17 +8,24 @@ const STAY = 6000;
 const art = n => new URL(`img/ad-${n}`, import.meta.url).href, ART = ['top.webp', 'foot.webp', 'sky.webp', 'ribbon.svg'];
 const figure = x => [x.lab && h('h4', { class: 'st-lab' }, x.lab), h('b', { class: 'st-num', dir: 'ltr', 'data-n': String(x.num).length }, x.num), x.head && h('h3', { class: 'st-head' }, h('span', {}, x.head))];
 const page = x => h('section', {}, h('div', { class: 'st-page' }, h('h1', {}, x.top || 'حصاد اليوم'), x.day && h('p', { class: 'st-day' }, x.day), h('h2', {}, h('span', {}, x.title)), x.part && h('p', { class: 'st-part' }, x.part), ...x.num != null ? figure(x) : [], ...x.body.filter(Boolean)));
-export function story(slides, name) {
+// `send(pictures, which)`: for an account that may send the slides on, as pictures with nothing of the controls on them. Without it there is no such button.
+export function story(slides, name, send) {
   for (const n of ART) new Image().src = art(n);
   let at = 0, began = 0, left = STAY, timer = 0, held = 0;
   const bars = slides.map(() => h('i', {}, h('b', {}))), stage = h('div', { class: 'st-stage', 'aria-live': 'polite' });
-  const d = h('dialog', { class: 'story', 'aria-label': name }, h('div', { class: 'st-scene', 'aria-hidden': 'true' }, h('img', { class: 'st-sky', src: art('sky.webp'), alt: '' }), h('img', { class: 'st-foot', src: art('foot.webp'), alt: '' }), h('img', { class: 'st-sky-top', src: art('top.webp'), alt: '' })), h('div', { class: 'st-bars', 'aria-hidden': 'true' }, bars), h('header', {}, h('button', { type: 'button', class: 'st-close', 'aria-label': 'إغلاق', onclick: () => d.close() }, '×')), stage,
+  const d = h('dialog', { class: 'story', 'aria-label': name }, h('div', { class: 'st-scene', 'aria-hidden': 'true' }, h('img', { class: 'st-sky', src: art('sky.webp'), alt: '' }), h('img', { class: 'st-foot', src: art('foot.webp'), alt: '' }), h('img', { class: 'st-sky-top', src: art('top.webp'), alt: '' })), h('div', { class: 'st-bars', 'aria-hidden': 'true' }, bars), h('header', {}, send && h('button', { type: 'button', class: 'st-send', onclick: () => pick() }, 'مشاركة'), h('button', { type: 'button', class: 'st-close', 'aria-label': 'إغلاق', onclick: () => d.close() }, '×')), stage,
     h('button', { type: 'button', class: 'st-side prev', 'aria-label': 'السابق' }), h('button', { type: 'button', class: 'st-side on', 'aria-label': 'التالي' }));
+  // Which of them to send: the one on the screen, or the whole day. The slide waits until that is answered.
+  const pick = () => {
+    clearTimeout(timer); d.classList.add('held'); d.querySelector('.st-pick')?.remove(); const from = at, made = new Map(), get = i => made.get(i) || made.set(i, import('./shot.js?v=20270102u').then(m => m.shot(page(slides[i]), ART.map(art), i + 1))).get(i); get(from).catch(() => {});
+    const over = () => { box.remove(); left = STAY; run(); }, one = (text, list, cls) => h('button', { type: 'button', class: cls, onclick: async e => { const all = [...box.querySelectorAll('button')]; all.forEach(b => b.disabled = true); e.target.textContent = 'لحظة…'; try { const files = []; for (const i of list) files.push(await get(i)); await send(files, list.length > 1 ? null : slides[list[0]]); } catch { toast('ما قدرنا نجهز الصور، جرب مرة ثانية', true); } if (d.open) over(); } }, text);
+    const box = h('div', { class: 'st-pick', role: 'group', 'aria-label': 'مشاركة حصاد اليوم' }, h('b', {}, 'مشاركة حصاد اليوم'), one('الشاشة المفتوحة', [from], 'btn big'), slides.length > 1 && one(`كل شاشات اليوم (${slides.length})`, slides.map((_, i) => i), 'btn gold big'), h('button', { type: 'button', class: 'btn ghost', onclick: over }, 'رجوع')); d.append(box); box.querySelector('button').focus();
+  };
   const run = () => { clearTimeout(timer); began = performance.now(); d.classList.remove('held'); if (!calm.matches) timer = setTimeout(() => go(at + 1), left); };
   // A slide that holds more than the room between the flag and the dunes is drawn smaller, whole.
   const fit = () => { const box = stage.firstChild, one = box?.firstChild; if (!one) return; d.style.setProperty('--k', 1); const room = box.clientHeight - parseFloat(getComputedStyle(box).paddingTop); for (let i = 0, k = 1; i < 4 && one.offsetHeight > room; i++) d.style.setProperty('--k', k = Math.max(.5, k * room / one.offsetHeight * .99)); };
-  const go = n => { if (n >= slides.length) return d.close(); at = Math.max(0, n); left = STAY; bars.forEach((b, i) => { b.className = i < at ? 'done' : ''; if (i === at) { void b.offsetWidth; b.className = 'now'; } }); stage.replaceChildren(page(slides[at])); fit(); run(); };
-  d.addEventListener('pointerdown', e => { if (e.target.closest('.st-close')) return; held = performance.now(); clearTimeout(timer); left = Math.max(400, left - (held - began)); d.classList.add('held'); });
+  const go = n => { if (d.querySelector('.st-pick')) return; if (n >= slides.length) return d.close(); at = Math.max(0, n); left = STAY; bars.forEach((b, i) => { b.className = i < at ? 'done' : ''; if (i === at) { void b.offsetWidth; b.className = 'now'; } }); stage.replaceChildren(page(slides[at])); fit(); run(); };
+  d.addEventListener('pointerdown', e => { if (d.querySelector('.st-pick') || e.target.closest('.st-close,.st-send')) return; held = performance.now(); clearTimeout(timer); left = Math.max(400, left - (held - began)); d.classList.add('held'); });
   const up = e => { if (!held) return; const long = performance.now() - held > 350, side = e.type === 'pointerup' && !long && e.target.closest?.('.st-side'); held = 0; if (side) go(at + (side.matches('.on') ? 1 : -1)); else run(); };
   d.addEventListener('pointerup', up); d.addEventListener('pointercancel', up);
   // The keyboard presses a side without a pointer.

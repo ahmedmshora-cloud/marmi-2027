@@ -1,7 +1,7 @@
 // Entering with the face or the finger of the phone, in place of the password. The phone keeps a passkey for this site alone and uses it only after it has known its owner.
 // The passkey does two things: it signs, so the server knows the account (live/team.js), and it gives a secret that never leaves the phone, which opens the account's envelope. The server holds that envelope sealed and cannot read it.
-import { h, button, toast, when } from './ui.js?v=20270102s';
-import { call, shut, unshut } from './crew.js?v=20270102s';
+import { h, button, toast, when } from './ui.js?v=20270102u';
+import { call, shut, unshut } from './crew.js?v=20270102u';
 const MINE = 'marmi-pass', LATER = 'marmi-pass-later', keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { return null; } };
 const enc = new TextEncoder(), raw = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), text = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 // A passkey belongs to one address. The old address of the site has none.

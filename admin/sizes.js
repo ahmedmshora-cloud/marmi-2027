@@ -1,7 +1,7 @@
 // How many birds each group of a competition has: the draw, and the repeats that were given to it. The same rows as its printed sheet.
-import { birdOf } from './outcome.js?v=20270102s';
-import { h, button, plural, birdsText } from './ui.js?v=20270102s';
-import { sheetPages } from './sheets.js?v=20270102s';
+import { birdOf } from './outcome.js?v=20270102u';
+import { h, button, plural, birdsText } from './ui.js?v=20270102u';
+import { sheetPages } from './sheets.js?v=20270102u';
 // `groups` are the groups as the sheets show them, where a repeat is `bird@group`. With `sure`, a repeat counts once the result that gave it is approved: what an account that only looks is told.
 export function sizesOf(groups, marks, sure = false) {
   const waits = id => { const b = birdOf(id), to = +id.split('@')[1]; return !Object.entries(marks).some(([k, m]) => birdOf(k) === b && m.to === to && !m.q); };

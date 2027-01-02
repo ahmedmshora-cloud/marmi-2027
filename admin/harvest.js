@@ -1,7 +1,7 @@
 // The page of news «حصاد اليوم», for the chairman and the head of the committee: the story of a day, its figures, what each competition brought, the repeats,
 // the next day, and the report as a file. app.js gives it final results alone and it writes itself from them; nobody types any of it.
-import { h, button, plural } from './ui.js?v=20270102s';
-import { start, fit, measure, FRAME, PORTRAIT, MAROON, SAND, LINE, GREY } from './sheets.js?v=20270102s';
+import { h, button, plural } from './ui.js?v=20270102u';
+import { start, fit, measure, FRAME, PORTRAIT, MAROON, SAND, LINE, GREY } from './sheets.js?v=20270102u';
 
 // Whole photographs of real falcons, each with its author and licence (admin/img/harvest.txt). None is from Marmi, and the page says so. `w`, `h`: the shape of the picture.
 export const PHOTOS = [
@@ -38,11 +38,12 @@ export function harvestView(d, site) {
   const news = (kind, head, list, img) => h('article', { class: 'hv-news' }, h('div', { class: img ? 'hv-side' : '' }, h('div', {}, kind && h('p', { class: 'hv-kind' }, kind), h('h3', {}, head)), img), list.length > 0 && h('ul', {}, list.map(([a, b, ltr]) => h('li', {}, h('b', {}, a), b && h(ltr ? 'bdi' : 'span', ltr ? { dir: 'ltr' } : {}, b)))));
   return firm([h('div', { class: 'hv-top' }, h('h1', {}, 'حصاد اليوم'), site.strip),
     h('figure', { class: 'hv-lead' }, h('figcaption', {}, h('h2', {}, title), h('p', {}, under), h('small', {}, d.date)), pic(lead, '')),
-    ...told.map((x, i) => h('section', { class: 'hv-sec hv-race' }, h('h2', {}, x.name), h('p', { class: 'hv-kind' }, [x.part, x.late].filter(Boolean).join('، ')), came(x.sure ? 'نسبة الحضور' : 'الحضور حتى الآن', x.t, x.sure, d.birds),
+    d.off.length > 0 && h('section', { class: 'hv-sec hv-put' }, h('h2', {}, 'المنافسات المؤجلة'), d.off.map(x => news(x.date, x.title, x.races)), h('p', { class: 'hv-late' }, d.off[0].then)),
+    ...told.map((x, i) => h('section', { class: 'hv-sec hv-race' }, h('h2', {}, x.name), h('p', { class: 'hv-kind' }, [x.part, x.late, ...x.put].filter(Boolean).join('، ')), came(x.sure ? 'نسبة الحضور' : 'الحضور حتى الآن', x.t, x.sure, d.birds),
       x.groups.length > 1 && h('ul', { class: 'hv-rates' }, x.groups.map(g => rateRow(g.name, g.t))),
       h('dl', { class: 'hv-nums' }, x.parts.map(([n, t]) => h('div', { class: TONE[t] || 'k-in' }, h('dd', {}, n), h('dt', {}, t)))),
       news('', headOf(x), [...x.won.map(w => [w.name, `المركز ${PLACE[w.place]}`]), ...x.went.map(w => [w.name, w.time || w.at, !!w.time])], i === told.length - 1 && !x.went.length && !x.won.length && pic(second, 'hv-thumb')),
-      x.repeats.length > 0 && news('الإعادات', plural(x.repeats.length, 'إعادة واحدة', 'إعادتان', 'إعادات', 'إعادة') + (x.sameAgain ? `، ${x.sameAgain}` : ''), x.repeats.map(r => [r.name, x.sameAgain ? '' : r.when])))),
+      x.repeats.length > 0 && news('الإعادات', plural(x.repeats.length, 'إعادة واحدة', 'إعادتان', 'إعادات', 'إعادة') , x.repeats.map(r => [r.name, r.when])))),
     d.all.rows.length > 0 && h('section', { class: 'hv-sec hv-day' }, h('h2', {}, d.all.full ? 'حضور اليوم' : 'الحضور حتى الآن'), h('ul', { class: 'hv-rates' }, d.all.rows.map(x => rateRow([x.name, x.part].filter(Boolean).join('، '), x.n))),
       came(d.all.full ? 'اليوم كامل' : 'كل النتائج المعتمدة', d.n, true, d.birds), !d.all.full && h('p', { class: 'hv-late' }, `لم تُعتمد بعد: ${d.all.late.join('، ')}`)),
     d.next && h('section', { class: 'hv-next' }, h('h2', {}, d.next.title), h('p', {}, [d.next.date, d.next.total].filter(Boolean).join('، ')), d.next.periods.map(p => h('div', { class: 'hv-when' }, h('h3', {}, p.clock && h('b', {}, p.clock[0], h('small', {}, p.clock[1])), h('span', {}, p.name)), h('ul', {}, p.races.map(r => h('li', {}, h('b', {}, r.name), h('span', {}, r.part), h('i', {}, r.birds)))))), d.next.off && h('div', { class: 'hv-off' }, h('h3', {}, d.next.off.title), h('ul', {}, d.next.off.races.map(t => h('li', {}, t))), h('p', {}, d.next.off.then))),
@@ -70,6 +71,7 @@ export function reportPages(d) {
   table(d.all.full ? 'حضور اليوم' : 'الحضور حتى الآن', [['المسابقة', 42], ['الطيور', 11], ['الحضور', 11], ['الغياب', 11], ...out ? [['المستبعد', 11]] : [], ...wait ? [['لم يُسجل', 11]] : [], ['نسبة الحضور', 15], ['المتأهلون', 13], ['الإعادة', 11]],
     [...firm.map(x => [cell([x.name, x.part].filter(Boolean).join('، '), right), ...figures(x.t, x.went.length, x.again, {})]), ...firm.length > 1 ? [[cell(d.all.full ? 'اليوم كامل' : 'المجموع', { ...dark, ...right }), ...figures(d.n, went, again, dark)]] : []]);
   if (!d.all.full && d.all.late.length) { const t = `لم تُعتمد بعد: ${d.all.late.join('، ')}`; p.text(t, RIGHT, y + 13, { size: fit(t, W, 11.5), align: 'r', color: GREY }); y += 18; }
+  if (d.put.length) { const t = `تأجلت: ${d.put.join('، ')}`; p.text(t, RIGHT, y + 13, { size: fit(t, W, 11.5), align: 'r', color: GREY }); y += 18; }
   for (const x of d.races.filter(x => x.won.length)) table(`الفائزون، ${x.name}`, [['المركز', 14], ['الاسم', 60], ['التوقيت', 18]], x.won.map(w => [cell(PLACE[w.place], dark), cell(w.name, right), cell(w.time || '--', { ltr: true, fill: SAND, color: MAROON })]));
   for (const x of d.races.filter(x => x.went.length)) { const clock = x.went.some(w => w.time), at = x.went.some(w => w.at); table(`المتأهلون إلى ${x.next}`, [['م', 8], ['الاسم', 54], ...at ? [['المجموعة', 18]] : [], ...clock ? [['التوقيت', 18]] : []], x.went.map((w, i) => [cell(i + 1, dark), cell(w.name, right), ...at ? [cell(w.at || '--')] : [], ...clock ? [cell(w.time || '--', { ltr: true, fill: SAND, color: MAROON })] : []]), wentText(x.went.length)); }
   if (d.again.length) table('الإعادات', [['م', 8], ['الاسم', 46], ['موعد الإعادة', 46]], d.again.map((x, i) => [cell(i + 1, dark), cell(x.name, right), cell(x.when)]));
