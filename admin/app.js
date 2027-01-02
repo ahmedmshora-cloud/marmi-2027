@@ -34,7 +34,7 @@ import { harvestView, reportPages, rate } from './harvest.js?v=20270102x';
 import { dayReport } from './report.js?v=20270102x';
 import { sizesOf, sizesView, sizesDoor } from './sizes.js?v=20270102x';
 import { story, capsule, longPress, holdMenu, shrink, skeleton } from './live.js?v=20270102x';
-import { startBar, firstOrder, holdBar, barCard } from './bar.js?v=20270102x';
+import { startBar, meetBar, firstOrder, holdBar, barCard } from './bar.js?v=20270102x';
 import { startPass, passCard, passOffer, enter as byFace } from './pass.js?v=20270102x';
 import { startBell, stopBell, bellCard, bellOffer, badge } from './push.js?v=20270102x';
 import { nightButton } from './night.js?v=20270102x';
@@ -386,7 +386,7 @@ async function syncNow() {
     else if (crew && Date.now() - hubAsked > 3e5) { hubAsked = Date.now(); desk(crew.key).read('').then(() => { hub = true; if (crew.boss) leaveKey().catch(e => console.warn(e)); if (!stale && !document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input,select,textarea'))) render(); syncSoon(0); }, () => {}); }
     if (docs.git && docs.hub && !same(docs.git, docs.hub)) syncSoon();
   };
-  try { await (navigator.locks ? navigator.locks.request('marmi-sync', both) : both()); if (joined()) cloud = { at: new Date().toISOString(), bad: '' }; showViewers(); showPhones(); sayOpened(); }
+  try { await (navigator.locks ? navigator.locks.request('marmi-sync', both) : both()); if (joined()) cloud = { at: new Date().toISOString(), bad: '' }; showViewers(); showPhones(); sayOpened(); if (hub) meetBar(); }
   catch (e) { if (e instanceof Refused) cloud = { ...cloud, bad: e.message }; else { console.warn(e); syncSoon(20000); } }
   finally { busy = false; paintWork(); const s = view.querySelector('.link-state'); if (s) s.textContent = linkState(); }
 }
@@ -2683,5 +2683,5 @@ async function openSite(data) {
   hearReader(); addEventListener('online', signal); addEventListener('offline', signal); signal();
   navigator.storage?.persist?.().catch(() => {}); navigator.serviceWorker?.register(url('sw.js'), { updateViaCache: 'none' }).catch(e => console.warn(e));
   addEventListener('storage', async e => { if (e.key !== STORE && e.key !== SEALED) return; saved = latest(); if (e.key === SEALED && !lost.sealed) { await loadSealed(); setUp(); } if (!document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input'))) render(); });
-  addEventListener('popstate', onBack); root.append(h('footer', {}, versionLine())); comeBack(); if (!asBefore()) { cap = capsule(root, x => openGroup({ c: x.g.c, s: x.g.s, ns: [x.g.n] })); shrink(dock); longPress(document.body, heldRow, holdMenu); } render(); shell(root, view, { refresh: pulled, makeLink: iconLink }); startSync(); bell(); face(); if (ownBar() && crew?.key) { holdBar(dock); startBar({ key: () => crew.key, user: me.user || 'admin', keys: barKeys, name: k => SHORT[k], icon: k => icon(k === 'comps' ? 'comp' : k), put: inOrder }); } check(true);
+  addEventListener('popstate', onBack); root.append(h('footer', {}, versionLine())); comeBack(); if (!asBefore()) { cap = capsule(root, x => openGroup({ c: x.g.c, s: x.g.s, ns: [x.g.n] })); shrink(dock); longPress(document.body, heldRow, holdMenu); } render(); shell(root, view, { refresh: pulled, makeLink: iconLink }); startSync(); bell(); face(); if (ownBar() && crew?.key) { holdBar(dock); startBar({ key: () => crew.key, user: me.user || 'admin', keys: barKeys, name: k => SHORT[k], icon: k => icon(k === 'comps' ? 'comp' : k), put: inOrder, soon: () => syncSoon(0) }); } check(true);
 }

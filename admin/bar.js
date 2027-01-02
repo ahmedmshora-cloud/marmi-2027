@@ -12,13 +12,15 @@ export function ordered(keys, list) {
   keys.forEach((k, i) => { if (!out.includes(k)) out.splice(i ? out.indexOf(keys[i - 1]) + 1 : 0, 0, k); }); return out;
 }
 export const firstOrder = (user, keys) => ordered(keys, read(user)?.list);
-const send = async () => { await call('/api/team/bar', { key: deal.key(), body: { list: mine.list } }); mine.wait = false; write(); };
-export async function startBar(x) {
-  deal = x; mine = read(x.user) || { list: [], wait: false };
-  const meet = async () => { if (mine.wait) return send(); const { list } = await call('/api/team/bar', { key: deal.key() }), now = clean(list); if (mine.wait || now.join() === mine.list.join()) return; mine.list = now; write(); deal.put(ordered(deal.keys(), now)); };
-  const again = () => meet().catch(e => console.warn(e)); addEventListener('online', again); document.addEventListener('visibilitychange', () => { if (!document.hidden) again(); }); await again();
+const send = async () => { const was = mine; await call('/api/team/bar', { key: deal.key(), body: { list: was.list } }); was.wait = false; if (was === mine) write(); };
+export function startBar(x) { deal = x; mine = read(x.user) || { list: [], wait: false }; }
+// Asked beside the exchange of the work, so only once the server knows this device, and at most every minute unless a choice is waiting to leave.
+let asked = 0;
+export async function meetBar() {
+  if (!deal || !mine.wait && Date.now() - asked < 6e4) return; asked = Date.now();
+  try { if (mine.wait) return await send(); const { list } = await call('/api/team/bar', { key: deal.key() }), now = clean(list); if (mine.wait || now.join() === mine.list.join()) return; mine.list = now; write(); deal.put(ordered(deal.keys(), now)); } catch (e) { console.warn(e); }
 }
-function keepOrder(list) { mine = { list, wait: true }; write(); deal.put(ordered(deal.keys(), list)); send().catch(e => console.warn(e)); toast(list.length ? 'انحفظ ترتيبك' : 'رجع الترتيب الأساسي'); }
+function keepOrder(list) { mine = { list, wait: true }; write(); deal.put(ordered(deal.keys(), list)); deal.soon(); toast(list.length ? 'انحفظ ترتيبك' : 'رجع الترتيب الأساسي'); }
 
 // The sheet where they are put in order: by the handle under the finger, or by the two arrows.
 export function arrange() {
