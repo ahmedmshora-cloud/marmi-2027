@@ -185,9 +185,9 @@ const hand=()=>{try{return localStorage.getItem('marmi-staff-device')}catch{}};
 async function admin(){
  const a=await area();
  if(f.code.value.trim()&&!a.activate(f.code.value))return 'رمز التفعيل غير صحيح';
- if(a.activated()&&await a.login(f.pass.value))return '';
+ const had=a.activated();if(had&&await a.login(f.pass.value))return '';
  // Any other device: the password alone, by the server.
- const say=await a.anywhere(f.pass.value);if(say)code.hidden=false;return say;
+ const say=await a.anywhere(f.pass.value);if(say)code.hidden=false;return say&&had&&!/^محاولات/.test(say)?'كلمة المرور غير صحيحة، أو رابط التفعيل قديم':say;
 }
 // The icon on an iPhone has a memory of its own and no address to open a link in. An old staff account gets the field for its link there; the accounts of the team never need it.
 const icon=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
