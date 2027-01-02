@@ -1,5 +1,6 @@
 // Corrections made by the admin. The registration file stays as it came; corrections are laid over it, so both the old and the new value are always known.
 import { latin } from './ui.js?v=20270102s';
+import { NOTES, brief } from './notes.js?v=20270102s';
 
 const FALCON = ['اسم المالك', 'اسم الفريق', 'الجوال', 'رقم الهوية', 'حجل القناص', 'حجل المزرعة', 'الشريحة 1', 'الشريحة 2', 'إسم الصقر', 'ملاحظات'];
 export const FIELDS = {
@@ -56,8 +57,10 @@ export function learnOwners(comps) {
 }
 const HID = '(مخفي)';
 const quiet = (text, team) => { let s = owners ? text.replace(owners, HID) : text; if (short.has(team)) s = s.replace(short.get(team), HID); return s; };
-// What a registration column shows on the screen and in the files.
-export const visible = (r, col, value = '') => { value = String(value ?? ''); return col === TEAMOWNER ? '' : holdsOwner(r, col, value) ? r.t : /ملاحظات/.test(col) ? quiet(value, r.t) : value; };
+// What a registration column shows on the screen and in the files. The notes are for admin and the staff: for every other account only the inspection is left of them, and in a file that goes out too.
+let hushed = false; export const hushNotes = on => { hushed = on; };
+export const outside = (r, col, value = '') => NOTES.test(col) ? brief(value) : visible(r, col, value);
+export const visible = (r, col, value = '') => { value = String(value ?? ''); return col === TEAMOWNER ? '' : holdsOwner(r, col, value) ? r.t : /ملاحظات/.test(col) ? quiet(hushed ? brief(value) : value, r.t) : value; };
 // In the logs, the words of the file for the inspection are said as the page says them.
 const asCut = t => t.replace(/[يت]حتاج\s+(?:[إا]لى\s+|ل)?معاينة/, 'يحتاج قرض').replace('تمت المعاينة', 'تم القرض');
 export const inLog = (r, col, value) => !value ? 'فاضي' : holdsOwner(r, col, value) ? HID : /ملاحظات/.test(col) ? asCut(visible(r, col, value)) : visible(r, col, value);
@@ -85,8 +88,8 @@ export function applyEdits(comps, edits, swaps = {}, first = () => false) {
     const v = [...r.base]; let changed = false;
     for (const [col, x] of Object.entries(e || {})) {
       const i = c.cols.indexOf(col); if (i < 0 || r.base[i] === x.to) continue;
-      if (r.base[i] !== x.from) { if (!clash.some(z => z.k === r.k && z.col === col)) clash.push({ k: r.k, col, now: r.base[i], ...x }); continue; }
-      v[i] = x.to; changed = true;
+      if (r.base[i] !== x.from && !(hushed && NOTES.test(col) && r.base[i] && r.base[i] === brief(x.from))) { if (!clash.some(z => z.k === r.k && z.col === col)) clash.push({ k: r.k, col, now: r.base[i], ...x }); continue; }
+      v[i] = r.base[i] !== x.from ? brief(x.to) : x.to; changed = true;
     }
     const chip = c.cols.indexOf('رقم الشريحة'); if (z && !z.off && chip >= 0 && (v[chip] ?? '') === z.was && (!z.f || !z.was && first(c, r.base, v, z.c))) { v[chip] = z.c; changed = true; r.swap = z; }
     r.v = changed ? v : r.base; Object.assign(r, derive(c.kind, c.cols, r.v)); r.edited = changed;

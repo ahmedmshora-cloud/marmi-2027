@@ -2,7 +2,7 @@
 import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270102s';
 import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270102s';
 import { people, pairKey } from './kin.js?v=20270102s';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270102s';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, outside, hushNotes, inLog, derive, called, whoOf, setWho } from './records.js?v=20270102s';
 import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270102s';
 import { knownBox, calmEnter } from './known.js?v=20270102s';
 import { scan, listen, refIn, digits } from './scan.js?v=20270102s';
@@ -22,6 +22,7 @@ import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './s
 import { moveBird } from './move.js?v=20270102s';
 import { openPurse } from './purse.js?v=20270102s';
 import { financeView, leaveFinance } from './finance.js?v=20270102s';
+import { NOTES, brief, unbrief } from './notes.js?v=20270102s';
 import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts, phoneBook, withPhones, heldCuts, sureEdits, cutId, wasSure } from './veil.js?v=20270102s';
 import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270102s';
 import { teamKeys, bossKeys, keysOf, adminKeys, firm, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, keepSure, keepOwn, sureParts, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102s';
@@ -431,7 +432,7 @@ const rowsOf = doc => { const m = new Map(); for (const c of DATA.comps) for (co
 // What a section wrote comes without what it was not shown. Here, where everything is, a phone inside a note goes back in its place.
 function restored(parts) {
   const rows = new Map(DATA.comps.flatMap(c => (c.source || c.rows).map(r => [r.k, [c, r.base || r.v]]))), raw = (k, col) => { const [c, v] = rows.get(k) || []; return [parts.edits?.edits?.[k]?.[col]?.to, c && v[c.cols.indexOf(col)]]; };
-  for (const [n, p] of Object.entries(parts)) { if (/^(edits|fixes):/.test(n)) { const fix = (k, col, x) => { x.from = unveil(x.from, raw(k, col)[1]); x.to = unveil(x.to, ...raw(k, col)); }; for (const [k, e] of Object.entries(p.edits || {})) for (const [col, x] of Object.entries(e)) fix(k, col, x); for (const x of p.log || []) fix(x.k, x.col, x); } }
+  for (const [n, p] of Object.entries(parts)) { if (/^(edits|fixes):/.test(n)) { const fix = (k, col, x) => { if (NOTES.test(col)) { const [now, had] = raw(k, col); if (brief(had) === x.from) x.from = String(had ?? ''); x.to = unbrief(x.to, now ?? had); } x.from = unveil(x.from, raw(k, col)[1]); x.to = unveil(x.to, ...raw(k, col)); }; for (const [k, e] of Object.entries(p.edits || {})) for (const [col, x] of Object.entries(e)) fix(k, col, x); for (const x of p.log || []) fix(x.k, x.col, x); } }
   return parts;
 }
 // The work in parts, as this device may send it. What the sections get of the rest is made after it (`open`), because that takes a moment.
@@ -603,6 +604,7 @@ async function shareText(text) {
 // A cut counts after admin approves it. The account of a section sees its own work as it did it, and what reaches a viewing account is only what was approved.
 const waitsCut = () => !me.view && !crew?.s, allWork = () => ({ acts: saved.acts, seen: sealed.seen, edits: sealed.edits }), heldNow = () => waitsCut() ? heldCuts(allWork()) : [];
 function setUp() {
+  hushNotes(!!me.team || !!me.view);
   compose(DATA.comps, sealed.added, sealed.gone);
   for (const c of DATA.comps) byKey.set(c.name, new Map(c.rows.map(r => [r.k, r])));
   for (const c of DATA.comps) c.full.forEach(teamFirst);
@@ -848,7 +850,7 @@ const office = () => import('./office.js?v=20270102s');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
-const table = (c, rows) => { const cols = usedCols(c); return { heads: cols.map(x => x[0]), rows: rows.map(r => cols.map(([t, i]) => visible(r, t, r.v[i]))) }; };
+const table = (c, rows, say = visible) => { const cols = usedCols(c); return { heads: cols.map(x => x[0]), rows: rows.map(r => cols.map(([t, i]) => say(r, t, r.v[i]))) }; };
 const phone = matchMedia('(max-width:860px)');
 const fee = r => r.fee && h('span', { class: 'fee' }, 'رسوم');
 const compsOf = k => DATA.comps.filter(c => byKey.get(c.name).has(k));
@@ -897,7 +899,7 @@ function editRecord(row, c = comp, kept) {
   const early = () => { const x = fresh && inputs['الكشف']; if (!x) return; if (state.value) x.value = EARLY; x.disabled = !!state.value; };
   const box = (col, i) => col === 'الكشف' ? h('select', { onchange: touched }, [...new Set([...c.source.map(r => r.v[i]), ...note ? [EARLY] : []])].map(x => h('option', { selected: x === row.v[i] }, x)))
     : h('input', { value: plain(col, i), inputMode: isNumber(col) ? 'numeric' : 'text', dir: isNumber(col) ? 'ltr' : 'auto', autocomplete: 'off', ...(fresh && col === first ? { list: 'people', onchange: e => fill(e.target.value) } : {}), oninput: () => { if (note && col === NOTE) { state.value = needsLook(inputs[NOTE].value) ? '1' : ''; early(); } touched(); } });
-  const values = () => { const v = [...row.v]; if (WHO['الاسم']) setWho(c.cols, v, tidy('', inputs['الاسم'].value), tidy('', inputs['اسم الفريق'].value)); for (const [col, i] of asked.filter(([col]) => !WHO[col])) { const t = tidy(col, inputs[col].value); if (t !== tidy(col, plain(col, i))) v[i] = note && col === NOTE && t === tidy(col, lookTo(was, !!state.value)) ? lookTo(row.v[i], !!state.value) : t; } for (const [col, i] of fields) if (locked(col)) v[i] = row.v[i]; return v; };
+  const values = () => { const v = [...row.v]; if (WHO['الاسم']) setWho(c.cols, v, tidy('', inputs['الاسم'].value), tidy('', inputs['اسم الفريق'].value)); for (const [col, i] of asked.filter(([col]) => !WHO[col])) { const t = tidy(col, inputs[col].value); if (t !== tidy(col, plain(col, i))) v[i] = note && col === NOTE && t === tidy(col, lookTo(was, !!state.value)) ? lookTo(row.v[i], !!state.value) : me.team && NOTES.test(col) ? unbrief(t, row.v[i]) : t; } for (const [col, i] of fields) if (locked(col)) v[i] = row.v[i]; return v; };
   const cell = ([col, i]) => h('label', {}, col, inputs[col] = Object.assign(box(col, i), locked(col) ? { disabled: true } : {}), /الفريق$/.test(col) && h('small', {}, 'لو مكتوب، الكشوف تظهر اسم الفريق فقط'), before(col, i));
   // The parts of a participant under one name in every competition, for the search above the form and for a change of competition.
   const PART = { person: first, team: /الفريق$/, id: /الشخصي|الهوية/, p: /الجوال/, nat: 'الجنسية', chip: /^(رقم الشريحة|الشريحة 1)$/ }, partBox = k => inputs[asked.find(([col]) => PART[k] === col || PART[k].test?.(col))?.[0]];
@@ -965,7 +967,7 @@ function dataTab() {
   };
   more.onclick = () => { limit += 300; fillRows(); };
   const name = `بيانات ${nice(comp)} ${YEAR}`, o = { name: `${nice(comp)} ${YEAR}`, date: dateText(today()) }, warn = checks(comp);
-  const full = c => { const t = table(c, c.rows); return c.rows.some(r => r.fee) ? { heads: [...t.heads, 'الحالة'], rows: t.rows.map((v, i) => [...v, c.rows[i].fee ? 'رسوم' : 'معتمد']) } : t; };
+  const full = c => { const t = table(c, c.rows, outside), at = t.heads.findIndex(x => NOTES.test(x)); if (at >= 0 && t.rows.every(v => !v[at])) { t.heads.splice(at, 1); t.rows.forEach(v => v.splice(at, 1)); } return c.rows.some(r => r.fee) ? { heads: [...t.heads, 'الحالة'], rows: t.rows.map((v, i) => [...v, c.rows[i].fee ? 'رسوم' : 'معتمد']) } : t; };
   const part = c => ({ name: nice(c), title: `بيانات ${nice(c)}`, ...full(c) }), t = full(comp);
   fillRows();
   return [
