@@ -1,6 +1,7 @@
 // What makes the site feel like an application on a phone: pages that slide, a swipe from one to the next, and a list that opens from the card that was touched.
 import { h, NAV } from './ui.js';
 import { sign } from './art.js';
+import { falcon } from './falcon.js';
 const phone = matchMedia('(max-width: 700px)'), calm = matchMedia('(prefers-reduced-motion: reduce)'), root = document.documentElement;
 export const alone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const tick = () => { try { navigator.vibrate?.(8); } catch { /* not allowed */ } };
@@ -57,14 +58,14 @@ export function swipe(app, go) {
   each((k, f) => app.addEventListener(k, f, { passive: false }));
 }
 
-// A short pull downwards at the top of a page asks for the newest. The golden feathers of the edition gather round the falcon while the finger moves, and turn while the answer is on its way.
-const PULL = 74, FEATHERS = 14;
+// A short pull downwards at the top of a page asks for the newest. A falcon comes nearer while the finger moves, beats its wings while the answer is on its way, and flies off with it, as on the admin site.
+const PULL = 104;
 const inside = e => { for (; e && e !== document.body; e = e.parentElement) if (e.scrollTop > 0 || e.matches('iframe,dialog,input,textarea,nav.site,.to-phone-offer')) return true; return false; };
 export function pull(app, refresh) {
-  let s = null, busy = false; const words = h('span', { role: 'status' }), ring = h('i', {}, Array.from({ length: FEATHERS }, (_, i) => h('b', { style: `--a:${i * 360 / FEATHERS}deg;--i:${i / FEATHERS}` })));
-  const badge = h('div', { class: 'fresh' }, h('div', {}, ring, h('img', { src: '/shield.png', alt: '' })), words); app.append(badge);
+  let s = null, busy = false; const words = h('span', { role: 'status' }), bird = falcon();
+  const badge = h('div', { class: 'fresh' }, h('div', {}, bird.c), words); app.append(badge);
   const put = (y, k) => { app.style.setProperty('--down', `${y.toFixed(1)}px`); badge.style.setProperty('--k', k.toFixed(3)); };
-  const close = () => { app.classList.add('back'); put(0, 0); badge.className = 'fresh'; setTimeout(() => { if (!s && !busy) { app.classList.remove('pulled', 'back'); app.style.removeProperty('--down'); words.textContent = ''; } }, 320); };
+  const close = () => { app.classList.add('back'); put(0, 0); badge.className = 'fresh'; setTimeout(() => { if (!s && !busy) { bird.rest(); app.classList.remove('pulled', 'back'); app.style.removeProperty('--down'); words.textContent = ''; } }, 320); };
   const top = () => scrollY <= 0;
   // A page may draw itself anew under the finger, and then the touch goes on only at the element where it began. So that element is listened to as well, and each event is taken once.
   let held = null, seen = null; const once = f => e => { if (e === seen) return; seen = e; f(e); };
@@ -76,15 +77,15 @@ export function pull(app, refresh) {
   // It answers only a finger that goes down from the very top. Any other movement is left to the page and to the swipe between the pages.
   const move = once(e => {
     if (!s) return; const dx = e.touches[0].clientX - s.x, dy = e.touches[0].clientY - s.y;
-    if (!s.on) { if (e.touches.length > 1 || dy < 0 || Math.abs(dx) > Math.abs(dy) || !top()) { s = null; return; } if (!e.cancelable) { s = null; return; } e.preventDefault(); if (dy < 12) return; s.on = true; s.y += 12; app.classList.remove('back'); app.classList.add('pulled'); }
+    if (!s.on) { if (e.touches.length > 1 || dy < 0 || Math.abs(dx) > Math.abs(dy) || !top()) { s = null; return; } if (!e.cancelable) { s = null; return; } e.preventDefault(); if (dy < 12) return; s.on = true; s.y += 12; app.classList.remove('back'); app.classList.add('pulled'); bird.fly(); }
     if (e.cancelable) e.preventDefault(); if (e.touches.length > 1) { s = null; return close(); }
-    const y = Math.max(0, e.touches[0].clientY - s.y), down = 130 * (1 - Math.exp(-y / 150)); s.ready = down >= PULL; put(down, Math.min(1, down / PULL)); badge.classList.toggle('ready', s.ready); if (s.ready && !s.told) tick(); s.told = s.ready; words.textContent = s.ready ? 'اترك للتحديث' : 'اسحب للتحديث';
+    const y = Math.max(0, e.touches[0].clientY - s.y), down = (PULL + 56) * (1 - Math.exp(-y / 150)); s.ready = down >= PULL; put(down, Math.min(1, down / PULL)); badge.classList.toggle('ready', s.ready); if (s.ready && !s.told) tick(); s.told = s.ready; words.textContent = s.ready ? 'اترك للتحديث' : 'اسحب للتحديث';
   });
   const end = once(e => { free(); if (!s) return; const { on, ready } = s; s = null; if (!on) return; if (!ready || e.type === 'touchcancel') return close(); ask(); });
   async function ask() {
-    if (busy) return; busy = true; app.classList.add('pulled'); void badge.offsetWidth; app.classList.add('back'); put(PULL, 1); badge.className = 'fresh ready turn'; words.textContent = 'جارٍ التحديث'; const wait = n => new Promise(ok => setTimeout(ok, n));
+    if (busy) return; busy = true; app.classList.add('pulled'); bird.fly(); void badge.offsetWidth; app.classList.add('back'); put(PULL, 1); badge.className = 'fresh ready turn'; words.textContent = 'جارٍ التحديث'; const wait = n => new Promise(ok => setTimeout(ok, n));
     const [ok] = await Promise.all([Promise.race([refresh().then(() => true, () => false), wait(9000).then(() => false)]), wait(750)]);
-    badge.className = 'fresh ready ' + (ok ? 'done' : 'fail'); words.textContent = ok ? 'أحدث البيانات أمامك' : 'لا يوجد اتصال، حاول مرة أخرى'; tick(); await wait(ok ? 750 : 1600); busy = false; close();
+    badge.className = 'fresh ready ' + (ok ? 'done' : 'fail'); bird.glide(); words.textContent = ok ? 'أحدث البيانات أمامك' : 'لا يوجد اتصال، حاول مرة أخرى'; tick(); await wait(ok ? 750 : 1600); busy = false; close();
   }
   app.addEventListener('touchmove', move, { passive: false }); app.addEventListener('touchend', end); app.addEventListener('touchcancel', end); return ask;
 }
