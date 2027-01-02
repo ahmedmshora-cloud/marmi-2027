@@ -1,7 +1,7 @@
 // The birds of هدد التحدي that still need an inspection. The status is kept in the notes column, as the registration file has it, so a change is logged, synced and taken back like any other correction.
-import { h, fold, button, toast } from './ui.js?v=20270102v';
-import { sheetPages } from './sheets.js?v=20270102v';
-import { needsLook, wasLooked, turned, setTurned, setLook } from './notes.js?v=20270102v';
+import { h, fold, button, toast } from './ui.js?v=20270102w';
+import { sheetPages } from './sheets.js?v=20270102w';
+import { needsLook, wasLooked, turned, setTurned, setLook } from './notes.js?v=20270102w';
 export { needsLook, wasLooked, turned, setTurned, setLook };
 
 export const EARLY = 'تسجيل مبكر';

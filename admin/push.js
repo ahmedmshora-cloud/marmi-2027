@@ -1,6 +1,6 @@
 // The notices on a phone: a reminder half an hour before a period, and, for admin, results that wait. The server sends them (live/push.js); this asks the phone's permission, and leaves there the times to be told of.
-import { h, button, toast } from './ui.js?v=20270102v';
-import { call } from './crew.js?v=20270102v';
+import { h, button, toast } from './ui.js?v=20270102w';
+import { call } from './crew.js?v=20270102w';
 const LATER = 'marmi-bell-later', SENT = 'marmi-bell', IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
 const can = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window, keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { return null; } };
 const bytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), now = async () => (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription() || null;
