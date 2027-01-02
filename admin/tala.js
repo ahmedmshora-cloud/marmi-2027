@@ -1,6 +1,6 @@
 // The report of who goes through in الطلع, in the form that was approved on 2 January 2027: the table of those who go through, a summary of every
 // group, and the same results drawn. Every figure is worked out from the results it is given.
-import { Page, start, fit, measure, picture, FRAME, PORTRAIT, MAROON, INK, GREY, GRID, SAND, LINE, LIGHT } from './sheets.js?v=20270102u';
+import { Page, start, fit, measure, picture, FRAME, PORTRAIT, MAROON, INK, GREY, GRID, SAND, LINE, LIGHT } from './sheets.js?v=20270102v';
 
 const { side: SIDE, W, body: BODY } = FRAME, RIGHT = SIDE + W, LOW = PORTRAIT[1] - 48, GOLD = '#B8862D', TRACK = '#F0DFBC', CARD = '#FFFDF9', SOFT = '#7A6257', SHEET = '#8A1538';
 export const wentWord = n => n === 1 || n > 10 ? 'متأهل' : 'متأهلين';

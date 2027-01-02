@@ -1,6 +1,6 @@
 // Labels for the numbered boxes: small ones on an A4 sheet with cutting lines, thirty to a sheet, or one big plate for each sheet. The names of the boxes come with the encrypted data.
-import { plural } from './ui.js?v=20270102u';
-import { heavy, picture } from './sheets.js?v=20270102u';
+import { plural } from './ui.js?v=20270102v';
+import { heavy, picture } from './sheets.js?v=20270102v';
 
 const MM = 72 / 25.4, A4 = [595.28, 841.89], MAROON = '#7A1230', CREAM = '#F8E3B4', CUT = '#9A9A9A';
 const SMALL = { w: 66, h: 28, left: 6, top: 8.5, across: 3, down: 10 };

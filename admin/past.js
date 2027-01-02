@@ -1,6 +1,6 @@
 // The earlier years of Marmi and Katara (أرشيف البطولات): a rail of years on the first page, the winners of each, a category through the years, search, and entering a year by hand.
 // For the admin login only. What is published is in admin/past.json, sealed under a key worked out from the admin secret (tools/past.js). What admin enters is kept in the purse (admin/purse.js) as "past:<edition>", apart from the work of this year.
-import { h, ask, toast, fold as plainText } from './ui.js?v=20270102u';
+import { h, ask, toast, fold as plainText } from './ui.js?v=20270102v';
 const LIVE = { id: 'marmi-2027', t: 'مرمي', year: 2027, comps: [] }, PL = ['', 'الأول', 'الثاني', 'الثالث'], at = f => new URL(f, import.meta.url).href;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fold = s => plainText(s).replace(/\s+/g, ' ').trim(), ringOf = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, ''), copyOf = x => JSON.parse(JSON.stringify(x));
