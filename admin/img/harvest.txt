@@ -2,3 +2,10 @@ Photographs of the harvest of the day (harvest-*.webp), from Wikimedia Commons, 
 harvest-hur, harvest-hur-front: "Falco cherrug Qatar" by Flickr user Qatari, CC BY 2.0 https://creativecommons.org/licenses/by/2.0/ https://commons.wikimedia.org/wiki/File:Falco_cherrug_Qatar.jpg
 harvest-jeer, harvest-jeer-front: "Doha - Gyrfalcon at Falcon hospital" by P. Hughes, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ https://commons.wikimedia.org/wiki/File:Doha_-_Gyrfalcon_at_Falcon_hospital.jpg
 harvest-dune: "Sunset on a Qatari dune" by Nmvriend, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ https://commons.wikimedia.org/wiki/File:Sunset_on_a_Qatari_dune.JPG ; this crop is under the same licence
+
+Photographs of the page of news (falcon-*.webp), from Wikimedia Commons too, whole and only made smaller. None was taken at Marmi.
+falcon-hur and falcon-jeer: the two photographs above, whole.
+falcon-shahin: "A Peregrine Falcon Taking Off" by Hari K Patibanda, CC BY 2.0 https://creativecommons.org/licenses/by/2.0/ https://commons.wikimedia.org/wiki/File:A_Peregrine_Falcon_Taking_Off_(49463788347).jpg
+falcon-burqa: by Alha2022, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ https://commons.wikimedia.org/wiki/File:%D8%A8%D8%B1%D9%82%D8%B9_%D8%A7%D9%84%D8%B7%D9%8A%D8%B1.jpg
+falcon-saker: "A Saker Falcon trained for Falconry - Compagnie Hippogriffe" by GoatBerr, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ https://commons.wikimedia.org/wiki/File:A_Saker_Falcon_trained_for_Falconry_-_Compagnie_Hippogriffe.jpg
+falcon-sacre: "Falco cherrug cherrug qtl1" by Quartl, CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/ https://commons.wikimedia.org/wiki/File:Falco_cherrug_cherrug_qtl1.jpg
