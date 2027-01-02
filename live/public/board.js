@@ -18,10 +18,10 @@ export function board(root, { go = () => {}, logo } = {}) {
       return h('div', { class: 'turn' + (keyOf(y) === at ? ' on' : ''), 'data-k': keyOf(y) }, h('small', {}, last ? `آخر نتيجة أُعلنت، ${clock(x.at)}` : `${w ? `المركز ${PLACE[w]}` : 'متأهل'}، ${i + 1} من ${list.length}`), oneLine(nameBox('strong', x.name))[0], h('div', {}, h('span', {}, raceTitle(r)), x.t && h('span', { class: 'num' }, x.t))); }));
   }
   setInterval(() => { if (document.hidden || root.hidden) return; const all = [...root.querySelectorAll('.turns .turn')]; if (all.length < 2) return; const i = all.findIndex(x => x.classList.contains('on')), to = all[(i + 1) % all.length]; all[i]?.classList.remove('on'); to.classList.add('on'); at = to.dataset.k; }, 4000);
-  // Whoever went through without a time keeps the whole name on one line, all of a list in one size.
+  // Whoever went through keeps the whole name on one line, all of a list in one size. On a phone the time of الطلع stands under it.
   function row(r, x, names) {
     const win = x.w || r.stage === 'final' && x.place <= 3 && x.place;
-    const pass = x.q && !win && !x.t, name = pass ? nameBox('div', x.name) : x.name; if (pass) names.push(name);
+    const pass = x.q && !win && (!x.t || r.kind === 'tala'), name = pass ? nameBox('div', x.name) : x.name; if (pass) names.push(name);
     return h('li', { class: [win && 'win', pass && 'pass', fresh.has(r.id + x.n) && 'fresh'].filter(Boolean).join(' ') }, h('b', {}, win || x.place || (x.q ? '✓' : '')),
       h('span', { class: 'who' }, name, x.ring && h('small', {}, 'الحجل: ', h('span', { class: 'num' }, x.ring))),
       h('span', { class: 'end-side' }, x.t && h('span', { class: 'num' }, x.t), x.w ? [h('span', { class: 'q' }, `المركز ${PLACE[x.w]}`), r.stage === 'final' && r.done && share({ car: r.kind === 'hadad' && x.w < 3, w: x.w, names: [x.name], comp: r.comp, mark: x.t, unit: r.kind === 'dawo' && 'ثانية', year: r.date.slice(0, 4), live: true })] : x.q && h('span', { class: 'q' }, 'متأهل')));

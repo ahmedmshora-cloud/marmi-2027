@@ -1,10 +1,10 @@
 // Everything one participant or one team has in the festival, on one sheet: every bird of every competition with its place in the draw, its day, whether it took part and what it won.
 // Two sheets: the full one, and the names alone. Nothing is changed from here; the page only reads. A team stands under its own name, never its owner's.
-import { h, fold, button, pick, plural } from './ui.js?v=20270102j';
-import { chips } from './records.js?v=20270102j';
-import { needsLook } from './look.js?v=20270102j';
-import { winners, tally, through, birdOf, once, RULES } from './outcome.js?v=20270102j';
-import { start, listPages, measure, wrap, fit, FRAME, INK, MAROON, SAND, GREY, LINE } from './sheets.js?v=20270102j';
+import { h, fold, button, pick, plural } from './ui.js?v=20270102k';
+import { chips } from './records.js?v=20270102k';
+import { needsLook } from './look.js?v=20270102k';
+import { winners, tally, through, birdOf, once, RULES } from './outcome.js?v=20270102k';
+import { start, listPages, measure, wrap, fit, FRAME, INK, MAROON, SAND, GREY, LINE } from './sheets.js?v=20270102k';
 
 const PLACE = ['المركز الأول', 'المركز الثاني', 'المركز الثالث'], TO = { semi: 'تأهل لنصف النهائي', final: 'تأهل للنهائي' }, IN = { semi: 'نصف النهائي', final: 'النهائي' };
 const KINDS = ['hadad', 'tala', 'dawo', 'saluki'];
