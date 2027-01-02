@@ -1,6 +1,6 @@
 // The icons of the bar in the order each person likes. The order is kept on the device and, for the account, on the server (live/team.js), so it is the same on every phone of theirs.
-import { h, button, toast } from './ui.js?v=20270103a';
-import { call } from './crew.js?v=20270103a';
+import { h, button, toast } from './ui.js?v=20270103b';
+import { call } from './crew.js?v=20270103b';
 const KEY = 'marmi-bar-order', WORD = /^[a-z]{2,12}$/;
 // `deal`: the key of this sign-in, the account, the icons as they stand without a choice, their names and pictures, and how to put them in a new order.
 let deal = null, mine = null;
