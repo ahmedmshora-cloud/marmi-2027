@@ -1,7 +1,7 @@
 // Keeps the admin devices equal: joins what each device changed, and stores the encrypted result in a private GitHub repository.
 export const SPACE = { owner: 'ahmedmshora-cloud', repo: 'marmi-sync', file: 'admin.json' };
 
-import { moveTurn, numberOf, saidOf, regrouped, birdOf } from './outcome.js?v=20270102n';
+import { moveTurn, numberOf, saidOf, regrouped, birdOf } from './outcome.js?v=20270102q';
 
 // ---------- the draw belongs to admin
 // A page left open on an older version can still send a bird moved by a staff account. A move made after the lock is undone wherever work is joined, the latest first; older ones stay, and so do trades where results are entered.
@@ -21,8 +21,9 @@ export function onlyAdmin(doc, since = LOCKED) {
 export const LATE = 'بعد الاعتماد', AGAIN = 'إعادة';
 const note = (late, x) => { if (!late.some(z => z.slot === x.slot && z.k === x.k && z.at === x.at)) late.push({ ...x, col: LATE }); };
 // The trades one side made with a bird whose result the other side approved meanwhile go back, and every trade after that touched the same birds.
+// A trade that both sides know was joined before the approval, so it is not late: a device that lost its place and sends it again changes nothing.
 export function inTime(base, one, other, late) {
-  const old = new Set((base.shifts || []).map(x => [x.at, x.slot, x.k].join('|'))), fresh = (one.shifts || []).filter(x => x.q && x.from && x.to && /التبديل$|^تبديل الشريحة$/.test(x.why) && !old.has([x.at, x.slot, x.k].join('|'))); if (!fresh.length) return one;
+  const old = new Set([...base.shifts || [], ...other.shifts || []].map(x => [x.at, x.slot, x.k].join('|'))), fresh = (one.shifts || []).filter(x => x.q && x.from && x.to && /التبديل$|^تبديل الشريحة$/.test(x.why) && !old.has([x.at, x.slot, x.k].join('|'))); if (!fresh.length) return one;
   const out = { ...one, draws: { ...one.draws }, results: { ...one.results } }, drop = new Set();
   for (const slot of new Set(fresh.map(x => x.slot))) {
     const was = base.results[slot], now = other.results[slot], list = fresh.filter(x => x.slot === slot), pairs = []; for (let i = 0; i + 1 < list.length; i += 2) pairs.push([list[i], list[i + 1]]);

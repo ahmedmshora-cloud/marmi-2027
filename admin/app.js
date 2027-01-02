@@ -1,41 +1,41 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270102n';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270102n';
-import { people, pairKey } from './kin.js?v=20270102n';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270102n';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270102n';
-import { knownBox, calmEnter } from './known.js?v=20270102n';
-import { scan, listen, refIn, digits } from './scan.js?v=20270102n';
-import { check, renew, versionLine } from './fresh.js?v=20270102n';
-import { needsLook, wasLooked, setLook, lookView, CUT, cutIcon, EARLY, turned, setTurned } from './look.js?v=20270102n';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, overall, saidOf, runs, did, regrouped } from './outcome.js?v=20270102n';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270102n';
-import { againView, repeatsOf, countOf } from './again.js?v=20270102n';
-import { findings } from './review.js?v=20270102n';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270102n';
-import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270102n';
-import { personView } from './person.js?v=20270102n';
-import './edition.js?v=20270102n'; // <marmi-edition>, the same file as marmi.live
-import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270102n';
-import { boxesView } from './boxes.js?v=20270102n';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270102n';
-import { moveBird } from './move.js?v=20270102n';
-import { openPurse } from './purse.js?v=20270102n';
-import { financeView, leaveFinance } from './finance.js?v=20270102n';
-import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts, phoneBook, withPhones, heldCuts, sureEdits, cutId, wasSure } from './veil.js?v=20270102n';
-import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270102n';
-import { teamKeys, bossKeys, keysOf, adminKeys, firm, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102n';
-import { usersView, teamTitles } from './users.js?v=20270102n';
-import { shell, turn, between, appCard, slider } from './shell.js?v=20270102n';
-import { countUp, rings, welcome, soonCard, cheer, cheerPicture, endParty } from './touches.js?v=20270102n';
-import { talaPages, talaTables } from './tala.js?v=20270102n';
-import { harvestView, reportPages, rate } from './harvest.js?v=20270102n';
-import { sizesOf, sizesView, sizesDoor } from './sizes.js?v=20270102n';
-import { story, capsule, longPress, holdMenu, shrink, skeleton } from './live.js?v=20270102n';
-import { startPass, passCard, passOffer, enter as byFace } from './pass.js?v=20270102n';
-import { startBell, stopBell, bellCard, bellOffer, badge } from './push.js?v=20270102n';
-import { nightButton } from './night.js?v=20270102n';
-import { figures, statsView, statsSheets } from './stats.js?v=20270102n';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270102q';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270102q';
+import { people, pairKey } from './kin.js?v=20270102q';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270102q';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270102q';
+import { knownBox, calmEnter } from './known.js?v=20270102q';
+import { scan, listen, refIn, digits } from './scan.js?v=20270102q';
+import { check, renew, versionLine } from './fresh.js?v=20270102q';
+import { needsLook, wasLooked, setLook, lookView, CUT, cutIcon, EARLY, turned, setTurned } from './look.js?v=20270102q';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, overall, saidOf, runs, did, regrouped } from './outcome.js?v=20270102q';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270102q';
+import { againView, repeatsOf, countOf } from './again.js?v=20270102q';
+import { findings } from './review.js?v=20270102q';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270102q';
+import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270102q';
+import { personView } from './person.js?v=20270102q';
+import './edition.js?v=20270102q'; // <marmi-edition>, the same file as marmi.live
+import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270102q';
+import { boxesView } from './boxes.js?v=20270102q';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270102q';
+import { moveBird } from './move.js?v=20270102q';
+import { openPurse } from './purse.js?v=20270102q';
+import { financeView, leaveFinance } from './finance.js?v=20270102q';
+import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts, phoneBook, withPhones, heldCuts, sureEdits, cutId, wasSure } from './veil.js?v=20270102q';
+import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270102q';
+import { teamKeys, bossKeys, keysOf, adminKeys, firm, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, keepSure, sureParts, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102q';
+import { usersView, teamTitles } from './users.js?v=20270102q';
+import { shell, turn, between, appCard, slider } from './shell.js?v=20270102q';
+import { countUp, rings, welcome, soonCard, cheer, cheerPicture, endParty } from './touches.js?v=20270102q';
+import { talaPages, talaTables } from './tala.js?v=20270102q';
+import { harvestView, reportPages, rate } from './harvest.js?v=20270102q';
+import { sizesOf, sizesView, sizesDoor } from './sizes.js?v=20270102q';
+import { story, capsule, longPress, holdMenu, shrink, skeleton } from './live.js?v=20270102q';
+import { startPass, passCard, passOffer, enter as byFace } from './pass.js?v=20270102q';
+import { startBell, stopBell, bellCard, bellOffer, badge } from './push.js?v=20270102q';
+import { nightButton } from './night.js?v=20270102q';
+import { figures, statsView, statsSheets } from './stats.js?v=20270102q';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAY = 'marmi-stay', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -246,7 +246,7 @@ function save(change) {
   if (me.view && !system) return toast(HINT, true);
   // Read again first, so that two open tabs do not overwrite each other's draws.
   saved = latest(); const before = me.staff && !system ? structuredClone({ draws: saved.draws, results: saved.results, set: saved.set, finalists: saved.finalists, shifts: (saved.shifts || []).length }) : null;
-  change(saved); if (before) { if (me.team) onlyMine(before); if (waits()) hold(before); record(before); }
+  change(saved); if (before) { if (me.team) onlyMine(before); if (waits()) hold(before); keepShut(before); record(before); }
   kept('saved', !!store(localStorage, STORE, JSON.stringify(saved)));
   paintWork(); syncSoon();
 }
@@ -265,12 +265,17 @@ function hold(before) {
   for (const id of Object.keys({ ...before.results, ...saved.results })) {
     const a = before.results[id], b = saved.results[id]; if (same(a, b)) continue;
     if (a?.done) { saved.results[id] = a; back = true; continue; } if (!b) { saved.results[id] = a; continue; } if (b.done) { b.done = false; back = true; }
-    if (!traded) for (const k of Object.keys({ ...a?.marks, ...b.marks })) { const was = a?.marks?.[k], now = b.marks[k]; if (same(was, now)) continue; if (regrouped(was, now) && now.to && !(was.to && b.marks[`${birdOf(k)}@${was.to}`])) { const { q: _, ...m } = now; b.marks[k] = was.q ? { ...m, q: was.q } : m; continue; } if (was && !was.q) { b.marks[k] = was; back = true; } else if (now) b.marks[k] = { ...now, q }; }
+    if (!traded) for (const k of Object.keys({ ...a?.marks, ...b.marks })) { const was = a?.marks?.[k], now = b.marks[k]; if (same(was, now)) continue; if (regrouped(was, now) && now.to && (was.q || !was.to && (was.s === 'ع' || k.includes('@'))) && !(was.to && b.marks[`${birdOf(k)}@${was.to}`])) { const { q: _, ...m } = now; b.marks[k] = was.q ? { ...m, q: was.q } : m; continue; } if (was && !was.q) { b.marks[k] = was; back = true; } else if (now) b.marks[k] = { ...now, q }; }
   }
   if (back) toast(SETTLED, true);
 }
+// A group that is closed, and a competition that admin closed, stay as they were, whichever button the change came from.
+function keepShut(before) {
+  const { draws, results, set } = keepSure(saved, sureParts(before, () => 'x', DATA.draws)); if (same([draws, results, set], [saved.draws, saved.results, saved.set])) return;
+  Object.assign(saved, { draws, results, set }); toast(SETTLED, true);
+}
 // What admin approved, or recorded: no longer waiting. A group whose every bird is so is closed to the account that recorded it.
-const final1 = m => !!m && !m.q, closedFor = (keys, M) => waits() && keys.length > 0 && keys.every(k => final1(M[k])), CLOSED = 'تم اعتماد النتائج';
+const final1 = m => !!m && !m.q, closedFor = (keys, M) => me.staff && keys.length > 0 && keys.every(k => final1(M[k])), CLOSED = 'تم اعتماد النتائج';
 const SETTLED = 'هذه النتيجة اعتمدها admin. لو فيها خطأ كلمه يصححها';
 function notMine(was, now) {
   const notes = x => Object.fromEntries(Object.entries(x).map(([k, e]) => [k, Object.fromEntries(Object.entries(e).filter(([col]) => col !== 'الملاحظات'))]).filter(([, e]) => Object.keys(e).length));
@@ -405,7 +410,7 @@ async function follow() {
 }
 // One that looks at some of the sections takes their parts from the server. What admin did not approve yet is left out.
 async function followParts() {
-  const got = await desk(crew.key).read(hubSha); if (got.parts) { const x = full(whole(await openedParts(got.parts), true)); onlySure(x); if (!same(x, full(snapshot()))) await adopt(x, []); hubSha = got.sha; }
+  const got = await desk(crew.key).read(hubSha); if (got.parts) { const parts = await openedParts(got.parts), x = full(keepSure(whole(parts, true), parts)); onlySure(x); if (!same(x, full(snapshot()))) await adopt(x, []); hubSha = got.sha; }
   copyAt = new Date().toISOString(); cloud = { at: copyAt, bad: '' };
 }
 async function openedParts(parts) { const out = {}; for (const [k, x] of Object.entries(parts)) { const key = await keyOfPart(k); if (!key) continue; const y = await unshut(key, x); if (!y) throw new Refused('المحفوظ على السيرفر بكلمة مرور admin ثانية'); out[k] = await unpacked(y); } return out; }
@@ -420,7 +425,7 @@ function restored(parts) {
 // The work in parts, as this device may send it. What the sections get of the rest is made after it (`open`), because that takes a moment.
 function partsOf(doc, was) {
   const row = rowsOf(doc), of = { kind: kindOf, row };
-  if (crew.team) return parted(doc, { ...of, secret });
+  if (crew.team) return parted(doc, { ...of, secret, boss: approves(), draws: DATA.draws });
   const now = parted(doc, { ...of, secret: () => false });
   // A correction that came with its number hidden is not this device's to send back.
   for (const [n, p] of Object.entries(now)) if (n.startsWith('edits:')) for (const [k, e] of Object.entries(p.edits || {})) { for (const col of Object.keys(e)) if (same(e[col], was[`open:${n.slice(6)}`]?.edits?.[k]?.[col]) && !same(e[col], was[n]?.edits?.[k]?.[col])) delete e[col]; if (!Object.keys(e).length) delete p.edits[k]; }
@@ -428,22 +433,25 @@ function partsOf(doc, was) {
 }
 let openAt = null, hubParts = {}; // the parts as the server last had them
 const kindOf = id => DATA.comps.find(c => c.name === String(id).split('|')[0])?.kind || 'other', packed = async doc => typeof CompressionStream === 'function' ? { z: text64(await zip(doc)) } : { doc }, unpacked = async x => x.z ? unzip(raw(x.z)) : x.doc;
+const approves = () => !!crew?.boss && isBoss(); // this device holds the key of admin at the server
 async function exchange({ at, base: BASE, far }) {
   const hubs = at === 'hub';
   // What is remembered of the other side is a copy of its own: the work on the page goes on changing, and must not change it too.
   for (let i = 0; i < 12; i++) {
     const got = await far.read(hubs && docs.hub ? hubSha : ''), { sha, box } = got; if (me.team && changedWork(got)) return; let theirs = null;
-    if (hubs) { if (got.parts) { hubParts = await openedParts(got.parts); theirs = full(whole(crew.team ? restored(structuredClone(hubParts)) : hubParts, !crew.team)); } else if (sha && sha === hubSha) theirs = docs.hub; }
+    if (hubs) { if (got.parts) { hubParts = await openedParts(got.parts); theirs = full(keepSure(whole(crew.team ? restored(structuredClone(hubParts)) : hubParts, !crew.team), hubParts)); } else if (sha && sha === hubSha) theirs = docs.hub; }
     else if (box) { const x = await unseal(box); if (!x) throw new Refused(me.staff ? 'افتح الموقع من جهاز admin مرة واحدة حتى تبدأ المزامنة' : 'المحفوظ في المزامنة بكلمة مرور ثانية'); theirs = full(await unpacked(x)); }
     // The first meeting at the server starts from what this device last shared in the other place, so old values do not come back as new ones.
     const base = await readSealed(BASE) || (hubs ? docs.git : null), undo = theirs && !base && hasWork() ? await seal({ saved, sealed }) : null;
     // From here to the end of taking the other device's work in, nothing waits, so no tap is lost in between.
     if (document.querySelector('dialog[open]')) { syncSoon(3000); return; }
     saved = latest(); const mine = full(snapshot()); let { doc, clash: cross } = theirs ? join(base, mine, theirs) : { doc: mine, clash: [] }, send = null;
+    // Whatever this device holds of an approved group, only admin changes it.
+    if (hubs && theirs && !approves()) { doc = full(keepSure(doc, hubParts)); cross = cross.filter(x => !(x.path[0] === 'results' && hubParts[`sure:${kindOf(x.path[1])}`]?.sure?.[x.path[1]]?.marks[x.path[3]])); }
     if (hubs) {
-      const was = theirs ? hubParts : {}, now = partsOf(doc, was), moved = [...new Set([...Object.keys(now), ...Object.keys(was)])].filter(k => !(crew.team && k.startsWith('open:')) && !same(now[k] || {}, was[k] || {}));
+      const was = theirs ? hubParts : {}, now = partsOf(doc, was), moved = [...new Set([...Object.keys(now), ...Object.keys(was)])].filter(k => !(crew.team && k.startsWith('open:')) && !(k.startsWith('sure:') && !approves()) && !same(now[k] || {}, was[k] || {}));
       // What is not this account's work stays as the server has it: it would be refused there.
-      const off = me.team ? moved.filter(k => !mayWrite(me.may, k)) : []; if (off.length) { for (const k of off) if (was[k]) now[k] = was[k]; else delete now[k]; doc = full(whole(now, !crew.team)); cross = cross.filter(x => !off.includes(partOf(x.path))); }
+      const off = me.team ? moved.filter(k => !mayWrite(me.may, k)) : []; if (off.length) { for (const k of off) if (was[k]) now[k] = was[k]; else delete now[k]; doc = full(keepSure(whole(now, !crew.team), hubParts)); cross = cross.filter(x => !off.includes(partOf(x.path))); }
       send = moved.filter(k => !off.includes(k)).map(k => [k, now[k] || {}]);
     }
     if (theirs && !same(doc, mine)) { if (undo) store(localStorage, TRASH, JSON.stringify(undo)); await adopt(doc, cross); }
@@ -747,8 +755,19 @@ const planned = (c, s, n) => { const p = DATA.schedule?.plan[slot(c, s)]; return
 // The festival runs from its first day to its last. A day outside it, kept from a trial or a slip of the hand, is shown nowhere; what is saved stays as it is.
 const inFest = d => !DATA.schedule?.first || d >= DATA.schedule.first && d <= DATA.schedule.last, FEST = () => DATA.schedule?.first ? { min: DATA.schedule.first, max: DATA.schedule.last } : {};
 const festDay = d => { if (!d || inFest(d)) return true; toast(`أيام المهرجان من ${dateText(DATA.schedule.first)} إلى ${dateText(DATA.schedule.last)}`, true); return false; };
-const dayOf = (c, s, n) => { const id = slot(c, s), d = saved.set[id]?.days?.[n] ?? (planned(c, s, n)[0] || saved.results[id]?.on?.[n] || ''); return d && !inFest(d) ? planned(c, s, n)[0] || '' : d; };
+const dayBefore = (c, s, n) => { const id = slot(c, s), d = saved.set[id]?.days?.[n] ?? (planned(c, s, n)[0] || saved.results[id]?.on?.[n] || ''); return d && !inFest(d) ? planned(c, s, n)[0] || '' : d; };
 const periodOf = (c, s, n) => saved.set[slot(c, s)]?.periods?.[n] ?? planned(c, s, n)[1];
+// The groups that were put off, as the public site tells them: one list, at /api/day of marmi.live. The list here is the last one known, for where that cannot be read. Such a group has no day anywhere until it is given a new one: then it no longer meets its line.
+let lateList = [{ date: '2027-01-03', period: 'am', comp: 'هدد التحدي', groups: [4] }, { date: '2027-01-03', period: 'am', comp: 'الطلع', groups: [6, 7, 8, 9, 10] }];
+const readLate = async () => { if (location.hostname !== 'marmi.live' || asBefore()) return false; try { const r = await fetch('/api/day', { cache: 'no-store' }), x = r.ok && await r.json(), was = JSON.stringify(lateList); if (Array.isArray(x?.late)) lateList = x.late; return was !== JSON.stringify(lateList); } catch { return false; } };
+const lateFor = (c, s, n) => { if (s !== 'main' || !lateList.length) return null; const x = lateList.find(x => (x.comp === c.name || x.comp === nice(c)) && (x.groups || []).includes(n)); return x && dayBefore(c, s, n) === x.date && periodOf(c, s, n) === x.period ? x : null; };
+const lateOf = (c, s, n) => asBefore() ? null : lateFor(c, s, n);
+const dayOf = (c, s, n) => lateOf(c, s, n) ? '' : dayBefore(c, s, n);
+const THEN = 'على أن يتم الإعلان عن المواعيد الجديدة لاحقًا';
+// The ones of a day, or all that wait for a new day.
+const putOff = day => [...everyGroup()].map(g => ({ ...g, was: lateOf(g.c, g.s, g.n) })).filter(g => g.was && (!day || g.was.date === day)).map(g => ({ ...g, period: g.was.period }));
+const offTitle = (gone, rest = []) => new Set(gone.map(g => g.period)).size === 1 && PERIOD[gone[0].period] && !rest.some(g => g.period === gone[0].period) ? `تأجلت ${PERIOD[gone[0].period]}` : 'منافسات مؤجلة';
+const offNotes = () => { const all = putOff(); return [...new Set(all.map(g => g.was.date))].sort().map(d => { const l = all.filter(g => g.was.date === d); return h('section', { class: 'card put-off' }, h('h2', {}, offTitle(l, onDay(d))), h('p', {}, `كان موعدها ${dateText(d)}`), h('ul', {}, racesOf(l).map(x => h('li', {}, h('b', {}, x.name), x.part && ` ${x.part}`))), h('p', {}, THEN)); }); };
 const dayLine = (day, period) => [dateText(day), PERIOD[period]].filter(Boolean).join('، ');
 const groupDate = n => { const day = dayOf(comp, stage, n); return day ? dayLine(day, periodOf(comp, stage, n)) : '.......... / .......... / 2027'; };
 // The day of the whole competition when its groups all run on one day, otherwise nothing.
@@ -812,7 +831,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20270102n');
+const office = () => import('./office.js?v=20270102q');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -1215,14 +1234,15 @@ function resultsTab() {
   if (comp.kind === 'dawo' && stage === 'main' && !direct()) out[0] ||= null;
   const shut = !!saved.results[slot()]?.done, G = groups.length, at = Math.min(ui.group[slot()] ?? 0, G - 1), g = groups[at];
   const put = (k, x) => save(s => { const r = s.results[slot()] ||= { marks: {} }, m = { ...r.marks[k], ...x }; delete m.q; for (const z of Object.keys(m)) if (m[z] === '' || m[z] == null) delete m[z]; if (Object.keys(m).length) r.marks[k] = m; else delete r.marks[k]; r.at = new Date().toISOString(); (r.on ||= {})[at + 1] ??= nightDay(); });
-  const sealed1 = waits() && (shut || closedFor(g, marksOf())), some1 = waits() && g.some(k => final1(marksOf()[k])), waiting = g.filter(k => marksOf()[k]?.q), back = saved.results[slot()]?.back?.[at + 1];
+  // The committee records a group from the start of its own day, not before (the user's word, 2 January 2027).
+  const off1 = waits() && lateFor(comp, stage, at + 1), early = waits() && comp.kind === 'hadad' && (off1 || (dayOf(comp, stage, at + 1) || '') > today()), sealed1 = me.staff && (shut || closedFor(g, marksOf())), some1 = waits() && g.some(k => final1(marksOf()[k])), waiting = g.filter(k => marksOf()[k]?.q), back = saved.results[slot()]?.back?.[at + 1];
   const total = h('div', { class: 'tally' }), here = h('div', { class: 'tally small' }), outcome = h('div'), lines = h('ol', { class: 'marks' });
   const counts = t => [['المشاركون', t.all], ['الحضور', t.here], ...rule.timed || final ? [] : [['المتأهلون', t.through]], ...comp.kind === 'hadad' && !final ? [['يعاد', t.again]] : [], ['الغياب', t.away], ['المستبعد', t.out], ...t.wait ? [['بانتظار الاعتماد', t.wait]] : [], ['لم يُسجل', t.blank]].map(([x, n]) => h('div', {}, h('b', {}, n), h('span', {}, x)));
   const word = G > 1 ? `نتيجة ${d?.label || 'المجموعة'} ${at + 1}` : 'النتيجة', undo = clearedOf(comp, stage, at + 1, g);
   const later = () => { const next = nextStage(); return next && (drawOf(comp, next) || Object.keys(marksOf(comp, next)).length) ? `${STAGE[next]} له قرعة أو نتائج مسجلة. راجعه بعد التعديل لأن المتأهلين ممكن يتغيرون.` : ''; };
   // It stays in sight above the list, also while the group is still empty.
   const redo = button(`مسح ${word} وإعادة الإدخال`, async () => {
-    if (!g.some(k => marksOf()[k])) return toast(NOTHING.redo, true); if (waits() && (shut || g.some(k => marksOf()[k] && !marksOf()[k].q))) return toast(SETTLED, true);
+    if (!g.some(k => marksOf()[k])) return toast(NOTHING.redo, true); if (sealed1 || waits() && (g.some(k => marksOf()[k] && !marksOf()[k].q))) return toast(SETTLED, true);
     const M = marksOf(), keys = clearedKeys(g, M), away = keys.filter(k => !g.includes(k)).length;
     if (await ask({ title: `إعادة إدخال ${word}`, body: [`ينمسح تسجيل ${birdsText(keys.length - away)}${G > 1 ? '، وباقي المجموعات ما تتغير' : ''}. تقدر ترجعه بعدها بزر «${RESTORE}».`, away && `تنمسح معها نتيجة ${birdsText(away)} أعاد في مجموعة ثانية.`, shut && 'النتيجة معتمدة، وبتنفتح للتعديل وتحتاج اعتماد من جديد.', later()].filter(Boolean), yes: CLEAR, danger: true })) { swapGroup(at + 1, g); toast(`انمسحت ${word}، سجلها من جديد`); }
   }, 'btn ghost redo');
@@ -1270,7 +1290,7 @@ function resultsTab() {
     cheer({ ...x, note: waits() ? 'بانتظار اعتماد الإدارة' : '', share: !waits() && may('print') && (() => shareCard(x)) }); };
   const row = (k, i) => {
     const r = map.get(k), li = h('li', { 'data-k': k }), draw = () => {
-      const m = marksOf()[k] || {}, now = m.s || (m.t || m.w ? 'ح' : ''), fixed = shut || waits() && !!now && !m.q, old = !r.again && tradedWith(k);
+      const m = marksOf()[k] || {}, now = m.s || (m.t || m.w ? 'ح' : ''), fixed = shut || sealed1 || early || waits() && !!now && !m.q, old = !r.again && tradedWith(k);
       const tap = (v, t) => h('button', { type: 'button', 'data-s': v, 'aria-pressed': String(now === v), disabled: fixed, onclick: () => {
         const on = now !== v; if (on && v === 'ت' && rule.each) { const has = g.filter(x => x !== k && marksOf()[x]?.s === 'ت'), max = passCount(); if (max === 1 && has.length) { for (const x of has) put(x, { s: 'ح' }); put(k, { s: v }); lines.replaceChildren(...g.map(row)); paint(); joy(k); return; } if (max > 1 && has.length >= max) return toast(`عدد المتأهلين في المجموعة ${max}، شيل واحد أولًا`, true); }
         put(k, { s: on ? v : '', to: '', at: '', ...(on && (v === 'غ' || v === 'م') ? { w: '' } : {}) }); draw(); paint(); if (on && v === 'ت') joy(k); } }, t);
@@ -1291,10 +1311,10 @@ function resultsTab() {
   const move = n => { ui.group[slot()] = n; render(); view.querySelector('.entry')?.scrollIntoView({ block: 'start' }); };
   if (!d) out.push(h('p', { class: 'note' }, 'هذه المرحلة ما لها قرعة بعد، والأسماء بترتيب التسجيل. الأفضل تعمل القرعة قبل النتائج.'));
   else if (!d.approved) out.push(h('p', { class: 'note' }, 'القرعة غير معتمدة. لو عدتها بعد إدخال النتائج، النتائج تبقى مع الطيور لكن المجموعات تتغير.'));
-  out.push(h('section', { class: `card entry${sealed1 ? ' is-closed' : ''}` }, day && h('div', { class: 'row between' }, h('b', {}, `مجموعات ${short(day)}`), button('كل اليوم', () => { visit(easy() ? 'home' : 'enter'); ui.enter = day; render(); }, 'btn ghost small')), mates.length > 1 && strip, h('p', { class: 'when' }, dayOf(comp, stage, at + 1) ? groupDate(at + 1) : 'بدون موعد في الجدول', ' ', !sealed1 && button('تغيير الموعد', () => reschedule(comp, stage, [at + 1]), 'btn ghost small')), G > 1 && h('div', { class: 'row between pager' }, h('button', { type: 'button', class: 'btn ghost', disabled: !at, onclick: () => move(at - 1) }, 'السابقة'), h('select', { 'aria-label': 'المجموعة', onchange: e => move(+e.target.value) }, groups.map((_, i) => h('option', { value: i, selected: i === at }, `${label} ${i + 1}`))), h('button', { type: 'button', class: 'btn ghost', disabled: at === G - 1, onclick: () => move(at + 1) }, 'التالية')), G > 1 && here,
-      sealed1 && h('div', { class: 'closed', role: 'status' }, h('b', {}, CLOSED), h('span', {}, 'المجموعة مقفلة وللعرض فقط. لو فيها خطأ كلم admin.')), shut && !waits() && h('p', { class: 'note' }, 'النتيجة معتمدة ومقفلة. اضغط «فتح للتعديل» لو تحتاج تصحيح.'), ...sealed1 ? [] : waitNote({ c: comp, s: stage, n: at + 1, keys: g }, waiting, back), h('div', { class: 'row fix' }, !some1 && !sealed1 && [redo, putBack], !me.staff && !me.view && !!crew?.boss && !shut && !waiting.length && !back && doneBy(g).length > 0 && button('إرجاع للتصحيح', () => sendBack({ c: comp, s: stage, n: at + 1, keys: g, name: label1({ c: comp, s: stage, n: at + 1 }), open: true }), 'btn ghost'), ...deleteButtons(comp)), undo && !sealed1 && h('p', { class: 'note' }, `انمسحت ${word} ${when(undo.at)}، وتقدر ترجعها.`), g.length > 8 && h('div', { class: 'sift' }, seek, h('label', { class: 'check' }, only, 'الباقي فقط')), lines, none1,
-      h('div', { class: 'row' }, !shut && !sealed1 && button('الباقي حضر', () => { for (const k of g) { const m = marksOf()[k] || {}; if (!m.s && !m.t && !m.w) put(k, { s: 'ح' }); } render(); }, 'btn ghost'),
-        waits() ? '' : shut ? button('فتح للتعديل', () => { save(s => { s.results[slot()].done = false; }); render(); }, 'btn ghost') : button('اعتماد النتيجة', async () => { const M = marksOf(), t = tally(groups.flat(), M), lost = groups.flat().filter(k => M[k]?.s === 'ع' && !M[k].to).length; if (lost) return toast(`باقي ${birdsText(lost)} «يعاد» بدون موعد، حددها من صفحة «الإعادات» أولًا`, true); if (await ask({ title: 'اعتماد النتيجة', body: t.blank ? `باقي ${birdsText(t.blank)} بدون تسجيل. تعتمد النتيجة بدونهم؟` : 'تنقفل النتيجة ولا تتغير إلا لو فتحتها للتعديل.', yes: 'اعتماد' })) { save(s => { const R = s.results[slot()] ||= { marks: {} }; for (const m of Object.values(R.marks)) delete m.q; delete R.back; R.done = true; }); render(); toast('اعتمدت النتيجة'); } }, 'btn gold'), follow, button('مشاركة النتيجة نصًا', () => shareText(asText()), 'btn ghost share')),
+  out.push(h('section', { class: `card entry${sealed1 ? ' is-closed' : ''}` }, day && h('div', { class: 'row between' }, h('b', {}, `مجموعات ${short(day)}`), button('كل اليوم', () => { visit(easy() ? 'home' : 'enter'); ui.enter = day; render(); }, 'btn ghost small')), mates.length > 1 && strip, h('p', { class: 'when' }, dayOf(comp, stage, at + 1) ? groupDate(at + 1) : lateOf(comp, stage, at + 1) ? `تأجلت، كان موعدها ${dayLine(dayBefore(comp, stage, at + 1), periodOf(comp, stage, at + 1))}` : 'بدون موعد في الجدول', ' ', !sealed1 && button('تغيير الموعد', () => reschedule(comp, stage, [at + 1]), 'btn ghost small')), G > 1 && h('div', { class: 'row between pager' }, h('button', { type: 'button', class: 'btn ghost', disabled: !at, onclick: () => move(at - 1) }, 'السابقة'), h('select', { 'aria-label': 'المجموعة', onchange: e => move(+e.target.value) }, groups.map((_, i) => h('option', { value: i, selected: i === at }, `${label} ${i + 1}`))), h('button', { type: 'button', class: 'btn ghost', disabled: at === G - 1, onclick: () => move(at + 1) }, 'التالية')), G > 1 && here,
+      sealed1 && h('div', { class: 'closed', role: 'status' }, h('b', {}, CLOSED), h('span', {}, 'المجموعة مقفلة وللعرض فقط. لو فيها خطأ كلم admin.')), early && h('p', { class: 'note', role: 'status' }, off1 ? 'هذه المجموعة مؤجلة. التسجيل ينفتح في موعدها الجديد.' : `التسجيل في هذه المجموعة ينفتح يوم ${dateText(dayOf(comp, stage, at + 1))}.`), shut && !me.staff && h('p', { class: 'note' }, 'النتيجة معتمدة ومقفلة. اضغط «فتح للتعديل» لو تحتاج تصحيح.'), ...sealed1 ? [] : waitNote({ c: comp, s: stage, n: at + 1, keys: g }, waiting, back), h('div', { class: 'row fix' }, !some1 && !sealed1 && !early && [redo, putBack], !me.staff && !me.view && !!crew?.boss && !shut && !waiting.length && !back && doneBy(g).length > 0 && button('إرجاع للتصحيح', () => sendBack({ c: comp, s: stage, n: at + 1, keys: g, name: label1({ c: comp, s: stage, n: at + 1 }), open: true }), 'btn ghost'), ...deleteButtons(comp)), undo && !sealed1 && h('p', { class: 'note' }, `انمسحت ${word} ${when(undo.at)}، وتقدر ترجعها.`), g.length > 8 && h('div', { class: 'sift' }, seek, h('label', { class: 'check' }, only, 'الباقي فقط')), lines, none1,
+      h('div', { class: 'row' }, !shut && !sealed1 && !early && button('الباقي حضر', () => { for (const k of g) { const m = marksOf()[k] || {}; if (!m.s && !m.t && !m.w) put(k, { s: 'ح' }); } render(); }, 'btn ghost'),
+        waits() || me.staff && shut ? '' : shut ? button('فتح للتعديل', () => { save(s => { s.results[slot()].done = false; }); render(); }, 'btn ghost') : button('اعتماد النتيجة', async () => { const M = marksOf(), t = tally(groups.flat(), M), lost = groups.flat().filter(k => M[k]?.s === 'ع' && !M[k].to).length; if (lost) return toast(`باقي ${birdsText(lost)} «يعاد» بدون موعد، حددها من صفحة «الإعادات» أولًا`, true); if (await ask({ title: 'اعتماد النتيجة', body: t.blank ? `باقي ${birdsText(t.blank)} بدون تسجيل. تعتمد النتيجة بدونهم؟` : 'تنقفل النتيجة ولا تتغير إلا لو فتحتها للتعديل.', yes: 'اعتماد' })) { save(s => { const R = s.results[slot()] ||= { marks: {} }; for (const m of Object.values(R.marks)) delete m.q; delete R.back; R.done = true; }); render(); toast('اعتمدت النتيجة'); } }, 'btn gold'), follow, button('مشاركة النتيجة نصًا', () => shareText(asText()), 'btn ghost share')),
       G > 1 && h('div', { class: 'row between' }, h('b', {}, `كل مجموعات ${nice(comp)}`), done1), G > 1 && map1,
       rule.timed && !final && h('details', {}, h('summary', {}, 'تغيير الإعدادات'), h('div', { class: 'fields' }, h('label', {}, 'عدد المتأهلين إلى النهائي', h('input', { type: 'number', min: 1, max: 30, value: passCount(), inputMode: 'numeric', onchange: e => setSetting('through', Math.max(1, Math.min(30, Math.round(+e.target.value) || 10))) }), h('small', {}, 'الأسرع توقيتًا'))))), h('section', { class: 'card' }, h('h2', {}, G > 1 ? 'ملخص المسابقة' : 'الملخص'), total, outcome));
   const kinds = final ? ['win', 'full'] : wentReport() ? ['main', 'full'] : G > 1 ? ['main', 'groups', 'full'] : ['main', 'full'], type = kinds.includes(ui.report) ? ui.report : kinds[0], x = resultTable(type), box = h('section', { class: 'card' }, h('h2', {}, 'طباعة النتائج'), pick('نوع التقرير', kinds.map(k => [k, REPORTS[k]]), type, v => { ui.report = v; render(); view.querySelector('.reports').scrollIntoView({ block: 'start' }); }));
@@ -1314,9 +1334,11 @@ function resultsTab() {
 }
 // هدد التحدي: a participant may run any of their own birds that is ready. The two birds trade places in the draw, so none runs twice and the
 // total stays; a result already entered stays with the turn: a bird that was absent in its own turn is still free for another one, and the one it replaces takes that past turn. The draw keeps its approval, and the trade goes to the movements.
+// A bird whose result admin approved, or whose group is closed, is not traded by anyone else.
+const shutBird = (k, c = comp, s = stage) => me.staff && (!!saved.results[slot(c, s)]?.done || waits() && final1(marksOf(c, s)[k]) || closedFor((drawOf(c, s)?.groups || []).find(g => g.includes(k)) || [], marksOf(c, s)));
 function trade(k, other, why) {
   if (!may('swap')) return toast(NOTMINE, true);
-  if (waits() && (saved.results[slot()]?.done || final1(marksOf()[k]) && marksOf()[k].s !== 'غ' || tookPart(marksOf()[other]))) return toast(SETTLED, true);
+  if (shutBird(k) || shutBird(other) || waits() && tookPart(marksOf()[other])) return toast(SETTLED, true);
   const d = drawOf(), was = [k, other].map(z => placeIn(d.groups, z)), swap = z => z === k ? other : z === other ? k : z;
   save(s => {
     s.draws[slot()] = { ...structuredClone(d), groups: d.groups.map(g => g.map(swap)), edited: new Date().toISOString() };
@@ -1341,8 +1363,8 @@ const tookPart = m => !!m && m.s !== 'غ';
 function chooseBird(k, done) {
   const map = byKey.get(comp.name), r = map.get(k), label = drawOf().label, M = marksOf(), groups = drawOf().groups;
   // All his birds stand in the list, the present one first. One that took part, or has no place in the draw, is there to see and cannot be picked.
-  const others = otherBirds(k), over = z => tookPart(M[z]), gone = others.filter(over).map(z => chipText(map.get(z))), P = crowdOf(), mine = P.of.get(k), loose = comp.rows.map(x => x.k).filter(z => z !== k && P.of.get(z) === mine && !others.includes(z));
-  const list = [k, ...others, ...loose].map((z, i) => { const at = placeIn(groups, z), [g, n] = at || [], day = at && dayOf(comp, stage, g), no = z === k ? 'الطير الحالي' : !at ? 'ما دخل القرعة، راجع admin' : over(z) ? 'شارك، ما ينفع للتبديل' : ''; return { z, i, no, r: map.get(z), rank: z === k ? 0 : no ? 2 : 1, away: z !== k && M[z]?.s === 'غ', where: at ? `${label} ${g}، الترتيب ${n}${day ? ` · ${dateText(day).replace(/ \d{4}$/, '')}` : ''}` : '' }; }).sort((a, b) => a.rank - b.rank || a.i - b.i), free = list.filter(x => !x.no).length;
+  const others = otherBirds(k), over = z => tookPart(M[z]), shut1 = z => shutBird(z), gone = others.filter(over).map(z => chipText(map.get(z))), P = crowdOf(), mine = P.of.get(k), loose = comp.rows.map(x => x.k).filter(z => z !== k && P.of.get(z) === mine && !others.includes(z));
+  const list = [k, ...others, ...loose].map((z, i) => { const at = placeIn(groups, z), [g, n] = at || [], day = at && dayOf(comp, stage, g), no = z === k ? 'الطير الحالي' : !at ? 'ما دخل القرعة، راجع admin' : over(z) ? 'شارك، ما ينفع للتبديل' : shut1(z) ? 'مجموعته معتمدة، التبديل من admin فقط' : ''; return { z, i, no, r: map.get(z), rank: z === k ? 0 : no ? 2 : 1, away: z !== k && M[z]?.s === 'غ' && !shut1(z), where: at ? `${label} ${g}، الترتيب ${n}${day ? ` · ${dateText(day).replace(/ \d{4}$/, '')}` : ''}` : '' }; }).sort((a, b) => a.rank - b.rank || a.i - b.i), free = list.filter(x => !x.no).length;
   const cards = h('div', { class: 'cards' }), look = q => { const w = fold(q).trim(), hits = list.filter(x => !w || fold(`${x.r.c} ${x.r.no} ${x.where}`).includes(w));
     cards.replaceChildren(...hits.map(x => h('button', { type: 'button', class: 'record bird-pick', disabled: !!x.no, onclick: () => { d.close(); done(x.z); } }, h('b', {}, h('bdi', { dir: 'ltr' }, chipText(x.r)), ' ', sureMark(x.r, comp)), x.where && h('span', {}, x.where), h('small', {}, [x.no, x.r.b, `طلب ${x.r.no}`, x.away && 'غاب في دوره، ويقدر يشارك'].filter(Boolean).join(' · ')))), hits.length ? '' : fresh1(w) || h('p', { class: 'muted center' }, 'ما في شريحة بهذا الرقم لنفس المشارك')); };
   // A chip that is none of his registered birds: the one he brought today.
@@ -1363,11 +1385,11 @@ function twinsOf(k, v, c) {
 }
 async function newChip(k, v, c = comp) {
   const r = byKey.get(c.name).get(k), G = drawOf(c, 'main')?.groups, now = chipText(r), at = G && placeIn(G, k), say = twinsOf(k, v, c), twins = say, other = chips(r)[0], id = `${c.name}|${k}`, f = !mayNew();
-  if (f && !(mayFirst() && canFirst(id, sealed.swaps[id]))) { toast(NOTMINE, true); return false; }
+  if (f && !(mayFirst() && canFirst(id, sealed.swaps[id]))) { toast(NOTMINE, true); return false; } if (shutBird(k, c, 'main')) { toast(SETTLED, true); return false; }
   if (!await ask({ title: twins.length ? 'الشريحة مسجلة من قبل' : other ? 'شريحة جديدة' : 'إضافة شريحة', body: [`${shownName(r)}${at ? `، المجموعة ${at[0]} الترتيب ${at[1]}` : ''}.`, other ? `من ${now} إلى ${v}.` : `الشريحة ${v}.`, ...say, !other && !/^\d{15}$/.test(v) && `عدد أرقامها ${v.length}، والمعتاد 15. راجع الرقم.`, other && /^\d+$/.test(other) && other.length !== v.length && `عدد أرقامها ${v.length}، والشريحة الحالية ${other.length}. راجع الرقم.`, waits() && (f ? 'الشريحة تنضاف للطير على طول، وتظهر عند admin للمراجعة.' : 'التبديل يشتغل على طول ويظهر عند admin للمراجعة.')].filter(Boolean), yes: 'اعتماد الشريحة', danger: twins.length > 0 })) return false;
   const old = sealed.swaps[id]; await keepChip(c, k, { ...(f ? { f: 1 } : {}), c: v, was: r.swap ? r.swap.was : r.v[c.cols.indexOf('رقم الشريحة')] || '', ...(twins.length ? { twin: say.join(' ') } : {}), ...(old ? { hist: [...old.hist || [], { c: old.c, at: old.at, by: old.by }] } : {}) }, now, v); return true;
 }
-const oldChip = (c, k) => { const z = sealed.swaps[`${c.name}|${k}`]; return keepChip(c, k, { ...z, off: true }, z.c, z.was); };
+const oldChip = (c, k) => { if (shutBird(k, c, 'main')) return toast(SETTLED, true); const z = sealed.swaps[`${c.name}|${k}`]; return keepChip(c, k, { ...z, off: true }, z.c, z.was); };
 async function keepChip(c, k, x, from, to) {
   if (!mayNew() && !x.f) return toast(NOTMINE, true); const at = new Date().toISOString(), { q, ...z } = x, p = placeIn(drawOf(c, 'main')?.groups || [], k);
   await saveSealed(s => { s.swaps = { ...s.swaps, [`${c.name}|${k}`]: { ...z, at, by: me.name, ...(waits() && !z.off ? { q: 1 } : {}) } }; });
@@ -1533,7 +1555,7 @@ const otherDay = (day, strip) => h('details', { class: 'card ez-day', ontoggle: 
 const hadadOf = () => DATA.comps.find(c => c.kind === 'hadad' && inScope(c)), repeatsNow = () => { const c = hadadOf(); return c && drawOf(c, 'main') ? repeatsOf(orderOf(c, 'main'), marksOf(c, 'main')) : []; };
 function againPage() {
   const c = hadadOf(), id = c && slot(c, 'main'); if (!c || !drawOf(c, 'main')) return [h('section', { class: 'card empty' }, h('p', {}, 'الإعادات تظهر بعد قرعة هدد التحدي.'))]; const groups = orderOf(c, 'main');
-  return againView(ui.again ||= {}, { groups, marks: marksOf(c, 'main'), rows: byKey.get(c.name), numbers: g => numbers(c, g), dayOf: n => dayOf(c, 'main', n), period: n => PERIOD[periodOf(c, 'main', n)], now: workday(), dateText, dayStrip, chip: chipText, name: shownName, head: nice(c), say: t => toast(t, true), can: !me.view && may('results') && !saved.results[id]?.done,
+  return againView(ui.again ||= {}, { groups, marks: marksOf(c, 'main'), rows: byKey.get(c.name), numbers: g => numbers(c, g), dayOf: n => dayOf(c, 'main', n), period: n => PERIOD[periodOf(c, 'main', n)], now: workday(), dateText, dayStrip, chip: chipText, name: shownName, head: nice(c), say: t => toast(t, true), can: !me.view && may('results') && !saved.results[id]?.done, fixed: x => !!x.to && shutBird(x.k, c, 'main'),
     again: () => { render(); scrollTo(0, 0); }, give: (x, n) => {
       const m = marksOf(c, 'main')[x.k], M = marksOf(c, 'main'); if (!m || m.s !== (x.missed ? 'غ' : 'ع') || m.to && did(M[`${birdOf(x.k)}@${m.to}`])) return toast('الإعادة تغيرت على جهاز ثاني، راجعها.', true);
       save(s => { const r = s.results[id]; r.marks[x.k] = { ...r.marks[x.k], to: n, at: new Date().toISOString() }; r.at = new Date().toISOString(); }); if (marksOf(c, 'main')[x.k]?.to === n) toast(`انضافت إلى المجموعة ${n}`);
@@ -1648,14 +1670,14 @@ function planSheet(mark = '') {
   };
   const cols = [{ head: 'اليوم', w: 11, size: 11.5, get: r => DAYS[new Date(...r.day.split('-').map((v, i) => i === 1 ? v - 1 : +v)).getDay()] }, { head: 'التاريخ', w: 13, size: 11.5, get: r => dayMonth(r.day) }, { head: 'الفترة الصباحية\nالتواجد 5:00 فجرًا', headSize: 10.5, w: 42, size: 10.5, pad: 2, get: r => names([...r.am, ...r['']]) }, { head: 'الفترة المسائية\nالتواجد 11:00 صباحًا', headSize: 10.5, w: 34, size: 10.5, pad: 2, get: r => names(r.pm) }];
   const o = { date: dateText(today()), name: '', noun: '', cols }, rows = days.filter(([, x]) => x.am.length + x.pm.length + x[''].length).map(([day, x]) => ({ day, ...x, again: day === mark }));
-  return { o, groups: [{ title, mark: 'مواعيد البطولة', tab: title, rows, cols, kind: 'tala', o, date: o.date, foot: mark ? '' : DATA.schedule?.note || (none.length ? `بدون موعد: ${none.map(x => x.text).join('، ')}` : ''), onePage: 14 }] };
+  return { o, groups: [{ title, mark: 'مواعيد البطولة', tab: title, rows, cols, kind: 'tala', o, date: o.date, foot: mark ? '' : [none.some(x => lateOf(x.c, x.s, x.ns[0])) && `تأجلت: ${none.filter(x => lateOf(x.c, x.s, x.ns[0])).map(x => x.text).join('، ')}`, DATA.schedule?.note].filter(Boolean).join(' · ') || (none.length ? `بدون موعد: ${none.map(x => x.text).join('، ')}` : ''), onePage: 14 }] };
 }
 const withPlan = () => !!DATA.schedule && ui.withPlan !== false;
 const planCheck = () => DATA.schedule && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: withPlan(), onchange: e => { ui.withPlan = e.target.checked; render(); } }), 'إضافة جدول المهرجان');
 const openGroup = x => { go(x.c); stage = x.s; tabName = 'results'; ui.group[slot()] = x.ns[0] - 1; render(); scrollTo(0, 0); };
 function planPage() {
   const { days, none } = agenda(), now = workday(), next = days.find(([d, x]) => d >= now && x.am.length + x.pm.length + x[''].length)?.[0], changed = days.flatMap(([, x]) => [...x.am, ...x.pm, ...x['']]).filter(x => x.moved);
-  const item = x => h('li', { class: x.done ? 'ok' : '' }, x.c ? h('button', { type: 'button', class: 'link', onclick: () => openGroup(x) }, x.text) : h('span', {}, x.text), x.done && h('small', {}, 'مكتمل'), x.moved && h('small', { class: 'moved' }, `كان ${dayLine(...x.was[0])}`), x.c && h('button', { type: 'button', class: 'btn ghost small', 'aria-label': `تغيير موعد ${x.text}`, onclick: () => reschedule(x.c, x.s, x.ns) }, x.day ? 'تغيير الموعد' : 'تحديد الموعد'));
+  const item = x => h('li', { class: x.done ? 'ok' : '' }, x.c ? h('button', { type: 'button', class: 'link', onclick: () => openGroup(x) }, x.text) : h('span', {}, x.text), x.done && h('small', {}, 'مكتمل'), x.moved && h('small', { class: 'moved' }, `${x.c && lateOf(x.c, x.s, x.ns[0]) ? 'تأجلت، ' : ''}كان ${dayLine(...x.was[0])}`), x.c && h('button', { type: 'button', class: 'btn ghost small', 'aria-label': `تغيير موعد ${x.text}`, onclick: () => reschedule(x.c, x.s, x.ns) }, x.day ? 'تغيير الموعد' : 'تحديد الموعد'));
   const part = (t, list) => h('div', { class: t === PERIOD.am ? 'am' : 'pm' }, h('small', {}, t), list.length ? h('ul', {}, list.map(item)) : h('p', { class: 'muted' }, '--'));
   const { groups, o } = planSheet(), title = 'جدول المهرجان', pages = sheetPages('tala', 'names', groups, o);
   return [h('div', { class: 'head' }, h('h1', {}, 'جدول المهرجان')),
@@ -2057,7 +2079,7 @@ function easyPage() {
   const card = g => { const { t, left, state } = stateOf(g), M = marksOf(g.c, g.s), wait = g.keys.filter(k => M[k]?.q).length, shut = closedFor(g.keys, M);
     return tile(`ez-group ${state}${shut ? ' closed-group' : ''}${left ? '' : ' over'}`, icon('tick'), `نتائج ${stageWord(g.s)}المجموعة ${g.n}`, shut ? `${CLOSED} · عرض فقط` : left ? `باقي ${birdsText(left)}${list.length > 1 && g.period ? ` · ${PERIOD[g.period]}` : ''}` : wait ? 'انتهت، بانتظار اعتماد الإدارة' : 'انتهت ✓', () => openGroup({ c: g.c, s: g.s, ns: [g.n] })); };
   const look = lookLists(), mine = new Set(list.flatMap(g => g.keys)), cut = sees('look') ? look.rows.filter(x => mine.has(x.k)).length : 0, cutDone = sees('look') && look.done.some(x => mine.has(x.k));
-  return [h('div', { class: 'ez-head' }, h('small', {}, [asBefore() ? me.name : welcome(me.name), day === workday() && 'اليوم'].filter(Boolean).join(' · ')), h('h1', {}, dateText(day)), list.length > 0 && h('p', {}, list.map(g => [`${stageWord(g.s)}المجموعة ${g.n}`, PERIOD[g.period], birdsText(g.keys.length)].filter(Boolean).join(' · ')).map(t => h('span', {}, t)))), !asBefore() && soon1(),
+  return [h('div', { class: 'ez-head' }, h('small', {}, [asBefore() ? me.name : welcome(me.name), day === workday() && 'اليوم'].filter(Boolean).join(' · ')), h('h1', {}, dateText(day)), list.length > 0 && h('p', {}, list.map(g => [`${stageWord(g.s)}المجموعة ${g.n}`, PERIOD[g.period], birdsText(g.keys.length)].filter(Boolean).join(' · ')).map(t => h('span', {}, t)))), !asBefore() && soon1(), ...offNotes(),
     ...back.map(x => h('section', { class: 'note bad' }, h('p', {}, h('b', {}, `${x.name} رجعت للتصحيح: `), x.back.why), button('فتح المجموعة', () => openGroup({ c: x.c, s: x.s, ns: [x.n] }), 'btn small'))),
     h('section', { class: 'ez-list' }, sees('look') && tile(`ez-cut${cut ? '' : ' over'}`, cutIcon(50), cut || !cutDone ? 'قرض الطير' : 'انتهى القرض ✓', cut ? `باقي ${birdsText(cut)}` : cutDone ? 'كل طيور هذا اليوم مؤكدة' : 'ما في طيور للقرض في هذا اليوم', () => { ui.lookDay = day; ui.cut = ''; visit('look'); }), ...list.length ? list.map(card) : [h('p', { class: 'card muted center' }, 'ما في مجموعات في هذا اليوم.')]),
     sees('again') && (n => n > 0 && button(`الإعادات (${n} بدون موعد)`, () => visit('again'), 'btn ghost big wide'))(countOf(repeatsNow()).none),
@@ -2098,11 +2120,11 @@ function nearPeriod(at) {
   for (const p of ['am', 'pm']) { const mine = list.filter(g => g.period === p), t = startOf(day, p); if (mine.length && t > at && !(at < open && t === open && !easy())) return { at: t, title: `${PERIOD[p]} تبدأ الساعة ${DATA.schedule?.hours?.[p] || HOURS[p].replace(/^0/, '')}`, say: [mine.length === 1 ? mine[0].name : groupsText(mine.length), birdsText(mine.reduce((n, g) => n + g.keys.length, 0))].join(' · '), g: mine[0] }; }
   return null;
 }
-// The reminders of the days that are left: half an hour before each period that has something in it.
+// The reminders of the days that are left: half an hour before each period that has something in it. What was put off has no day, so it is not one of them.
 const reminders = () => [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).filter(d => d >= today()))].sort().flatMap(day => { const list = onDay(day); return ['am', 'pm'].map(p => { const mine = list.filter(g => g.period === p), at = startOf(day, p); return mine.length && at - 18e5 > Date.now() && { at: at - 18e5, title: `${PERIOD[p]} بعد 30 دقيقة`, body: [`الساعة ${DATA.schedule?.hours?.[p] || HOURS[p].replace(/^0/, '')}`, mine.length === 1 ? mine[0].name : groupsText(mine.length), birdsText(mine.reduce((n, g) => n + g.keys.length, 0))].join(' · ') }; }); }).filter(Boolean).slice(0, 80);
 const isBoss = () => !me.team && !me.staff && !me.view;
 // For every account but the two that keep the site as it was.
-const bell = () => { if (asBefore() || !crew?.key) return; navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.go && sees(e.data.go) && !document.querySelector('dialog[open]')) visit(e.data.go); }); startBell({ key: () => crew.key, list: reminders, admin: isBoss(), again: () => { if (['home', 'keep'].includes(page) && !document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input,select,textarea'))) { const y = scrollY; render(); scrollTo(0, y); } } }); };
+const bell = async () => { if (asBefore()) return; if (await readLate() && page === 'home' && !document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input,select,textarea'))) render(); if (!crew?.key) return; navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.go && sees(e.data.go) && !document.querySelector('dialog[open]')) visit(e.data.go); }); startBell({ key: () => crew.key, list: reminders, admin: isBoss(), again: () => { if (['home', 'keep'].includes(page) && !document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input,select,textarea'))) { const y = scrollY; render(); scrollTo(0, y); } } }); };
 const soon1 = () => soonCard(nearPeriod, x => openGroup({ c: x.g.c, s: x.g.s, ns: [x.g.n] }));
 // The day in a line, beside the welcome.
 function daySay(day, now, list, states) {
@@ -2134,10 +2156,6 @@ function dayOfAll(races) {
   const sure = races.filter(x => x.sure), rows = [...sure].sort((a, b) => (b.kind === 'hadad') - (a.kind === 'hadad')), full = races.length > 0 && races.every(x => x.sure && !x.late);
   return { rows, full, n: figuresOf(sure.flatMap(x => x.base)).n, late: races.filter(x => !x.sure || x.late).map(x => !x.sure ? x.name : `${x.name} ${x.late.split(' لم ')[0]}`) };
 }
-// ---------- the groups that were put off, as the public site tells them: one list, at /api/day of marmi.live. The list here is the last one known, for where that cannot be read. A group that has a new date no longer meets its line.
-let lateList = [{ date: '2027-01-03', period: 'am', comp: 'هدد التحدي', groups: [4] }, { date: '2027-01-03', period: 'am', comp: 'الطلع', groups: [6, 7, 8, 9, 10] }];
-const readLate = async () => { if (location.hostname !== 'marmi.live' || asBefore()) return; try { const r = await fetch('/api/day', { cache: 'no-store' }), x = r.ok && await r.json(); if (Array.isArray(x?.late)) lateList = x.late; } catch { /* the list that is here stays */ } };
-const isPutOff = g => g.s === 'main' && lateList.some(x => x.date === dayOf(g.c, g.s, g.n) && x.period === g.period && (x.comp === g.c.name || x.comp === nice(g.c)) && (x.groups || []).includes(g.n));
 function storySlides() {
   const now = workday(), all = [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).filter(Boolean))].sort(), sure = g => sureOf(g.c, g.s), day = all.filter(d => d <= now).reverse().find(d => onDay(d).some(g => { const M = sure(g); return g.keys.some(k => M[k]); })) || focusDay(), list = onDay(day), out = [], more = (l, n) => l.length > n + 1 ? [...l.slice(0, n), h('li', { class: 'more' }, `و${l.length - n} غيرهم`)] : l;
   if (!list.length) return out;
@@ -2157,10 +2175,10 @@ function storySlides() {
     if (!few) through1(won);
   }
   // What was put off is told without an hour. The rest of that day keeps its own.
-  const next = all.find(d => d > day), whole = next ? onDay(next) : [], gone = whole.filter(isPutOff), l = whole.filter(g => !gone.includes(g)), periods = ['am', '', 'pm'].map(p => [p, l.filter(g => (g.period || '') === p)]).filter(([, r]) => r.length), room = Math.max(1, Math.floor((gone.length ? 4 : 6) / periods.length));
-  const drawn1 = l => l.some(g => g.c.kind === 'saluki') ? `${l.reduce((n, g) => n + g.keys.length, 0)} مشاركة` : birdsOf(l.reduce((n, g) => n + g.keys.length, 0)), full = x => [x.name, x.part].filter(Boolean).join('، '), at = { top: next === now ? 'مواعيد اليوم' : next === nextDay(now) ? 'مواعيد بكرة' : 'المواعيد بعدها', day: next && dateText(next) };
-  const off = gone.length > 0 && h('div', { class: 'st-off' }, h('h3', {}, new Set(gone.map(g => g.period)).size === 1 && PERIOD[gone[0].period] && !l.some(g => g.period === gone[0].period) ? `تأجلت ${PERIOD[gone[0].period]}` : 'منافسات مؤجلة'), ...racesOf(gone).map(x => h('p', {}, full(x))), h('small', {}, 'على أن يتم الإعلان عن المواعيد الجديدة لاحقًا'));
-  if (!whole.length) return out;
+  const next = [...all, ...putOff().map(g => g.was.date)].sort().find(d => d > day), l = next ? onDay(next) : [], gone = next ? putOff(next) : [], periods = ['am', '', 'pm'].map(p => [p, l.filter(g => (g.period || '') === p)]).filter(([, r]) => r.length), room = Math.max(1, Math.floor((gone.length ? 4 : 6) / periods.length));
+  const drawn1 = l => l.some(g => g.c.kind === 'saluki') ? `${l.reduce((n, g) => n + g.keys.length, 0)} مشاركة` : birdsOf(l.reduce((n, g) => n + g.keys.length, 0)), full = x => [x.name, x.part].filter(Boolean).join('، '), at = { top: next === now ? 'مواعيد اليوم' : next === nextDay(now) ? 'مواعيد الغد' : 'المواعيد بعدها', day: next && dateText(next) };
+  const off = gone.length > 0 && h('div', { class: 'st-off' }, h('h3', {}, offTitle(gone, l)), ...racesOf(gone).map(x => h('p', {}, full(x))), h('small', {}, THEN));
+  if (!l.length && !gone.length) return out;
   if (!l.length) out.push({ ...at, title: 'تأجيل المنافسات', body: [off] });
   else if (periods.length === 1 && periods[0][0] && racesOf(l).length === 1) { const [p] = periods[0], [t, w] = clockOf(p); out.push({ ...at, title: PERIOD[p], lab: full(racesOf(l)[0]), num: t, head: `${w}، ${drawn1(l)} في القرعة`, body: [off] }); }
   else out.push({ ...at, title: `${drawn1(l)} في القرعة`, body: [...periods.map(([p, r]) => h('div', { class: 'st-when' }, h('header', {}, h('b', {}, p ? PERIOD[p] : 'بدون فترة'), p && h('span', {}, h('strong', { dir: 'ltr' }, clockOf(p)[0]), ` ${clockOf(p)[1]}`)), h('ul', {}, more(racesOf(r).map(x => h('li', {}, h('b', {}, x.name), h('small', {}, x.part), h('i', {}, x.birds))), room)))), off] });
@@ -2179,8 +2197,8 @@ function harvestOf(day) {
     const back = c.kind === 'hadad' && s === 'main' ? repeatsOf(orderOf(c, s), M).filter(x => mine.has(x.k)) : []; const repeats = back.map(x => { const d = x.to && dayOf(c, s, x.to), p = x.to && periodOf(c, s, x.to); return { name: shownName(one(x.k)), when: !x.to ? 'الموعد يتحدد لاحقًا' : [d && dayWord(d), p && PERIOD[p], `المجموعة ${x.to}`].filter(Boolean).join('، ') }; }); again.push(...repeats);
     return { ...own, kind: c.kind, name, t, went, won, again: back.length, repeats, sameAgain: repeats.length && new Set(repeats.map(x => x.when)).size === 1 ? repeats[0].when : '', next: `${next === 'semi' ? 'تصفيات' : 'نهائي'} ${nice(c)}`, chooses: !RULES[c.kind].timed && !last };
   });
-  const all = dayOfAll(races), n = all.rows.length ? all.n : figuresOf(list).n, days = harvestDays(), now = workday(), after = [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).filter(d => d > day))].sort()[0], l = after ? onDay(after) : [], sum = l.reduce((a, g) => a + g.keys.length, 0);
-  const next = l.length > 0 && { title: after === now ? 'برنامج اليوم' : after === nextDay(now) ? 'برنامج بكرة' : after === nextDay(day) ? 'برنامج اليوم التالي' : 'الموعد التالي', date: dayWord(after), total: l.some(g => g.c.kind === 'saluki') ? `${sum} مشاركة` : birdsOf(sum), periods: ['am', '', 'pm'].map(p => ({ name: p ? PERIOD[p] : 'بدون فترة', clock: p ? clockOf(p) : null, races: racesOf(l.filter(g => (g.period || '') === p)).map(x => ({ name: x.name, part: x.part, birds: x.birds })) })).filter(p => p.races.length) };
+  const all = dayOfAll(races), n = all.rows.length ? all.n : figuresOf(list).n, days = harvestDays(), now = workday(), after = [...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).concat(putOff().map(g => g.was.date)).filter(d => d > day).sort()[0], l = after ? onDay(after) : [], gone = after ? putOff(after) : [], sum = l.reduce((a, g) => a + g.keys.length, 0);
+  const next = l.length + gone.length > 0 && { off: gone.length > 0 && { title: offTitle(gone, l), races: racesOf(gone).map(x => [x.name, x.part].filter(Boolean).join('، ')), then: THEN }, title: after === now ? 'برنامج اليوم' : after === nextDay(now) ? 'برنامج الغد' : after === nextDay(day) ? 'برنامج اليوم التالي' : 'الموعد التالي', date: dayWord(after), total: !l.length ? '' : l.some(g => g.c.kind === 'saluki') ? `${sum} مشاركة` : birdsOf(sum), periods: ['am', '', 'pm'].map(p => ({ name: p ? PERIOD[p] : 'بدون فترة', clock: p ? clockOf(p) : null, races: racesOf(l.filter(g => (g.period || '') === p)).map(x => ({ name: x.name, part: x.part, birds: x.birds })) })).filter(p => p.races.length) };
   const said = d => { const x = onDay(d), t = dayOfAll(racesOf(x).map(r => ({ ...r, kind: r.l[0].c.kind, ...countedOf(r.l) }))), f = t.rows.length ? t.n : figuresOf(x).n; return [t.rows.length && `نسبة الحضور ${rateIn(f)}`, `حضر ${x.some(g => g.c.kind === 'saluki') ? f.here : birdsOf(f.here)} من ${f.all}`, racesOf(x).map(r => r.name).slice(0, 3).join(' و')].filter(Boolean).join('، '); };
   return { day, date: dateText(day), index: index(day), races, all, n, birds, again, next, past: days.filter(d => d !== day).reverse().slice(0, 6).map(d => ({ day: d, date: dayWord(d), index: index(d), say: said(d) })) };
 }
@@ -2196,7 +2214,7 @@ const storyButton = () => (sees('enter') || sees('day')) && onDay(focusDay()).le
 const HADAD = () => DATA.comps.find(c => c.kind === 'hadad');
 function sizeRows() {
   const c = HADAD(); if (!c || !drawOf(c, 'main')) return []; const groups = orderOf(c, 'main'), marks = marksOf(c, 'main'), told = me.view ? sureOf(c, 'main') : marks;
-  return sizesOf(groups, marks, !!me.view).list.map((x, i) => { const day = dayOf(c, 'main', x.n); return { ...x, day, word: dayWord(day), period: periodOf(c, 'main', x.n), done: groups[i].length > 0 && !tally(groups[i], told).blank }; });
+  return sizesOf(groups, marks, !!me.view).list.map((x, i) => { const day = dayOf(c, 'main', x.n); return { ...x, day, word: lateOf(c, 'main', x.n) ? 'تأجلت' : dayWord(day), period: periodOf(c, 'main', x.n), done: groups[i].length > 0 && !tally(groups[i], told).blank }; });
 }
 const sizesPage = () => sizesView(sizeRows(), { date: dateText(today()), year: YEAR, name: nice(HADAD()), open: sees('enter') ? n => openGroup({ c: HADAD(), s: 'main', ns: [n] }) : null, share: shareText, exportsRow, preview });
 // ---------- the group that is running today: the one that moved last, as far as this page has seen
@@ -2274,7 +2292,11 @@ function homePage() {
   const big = (x, cls, ...more) => { const [k, t] = say(x); return h('article', { class: `hm-kind ${cls}` }, h('button', { type: 'button', class: 'hm-kind-top', onclick: () => open(x.c, x.done ? 'results' : 'draw') }, h('h3', {}, nice(x.c)), h('em', { class: k }, t), h('strong', {}, x.c.rows.length), h('span', {}, ['طير', groupsIn(x)].filter(Boolean).join(' في ')), h('span', {}, spanOf(x))), ...more); };
   const family = (k, t, unit) => h('article', { class: `hm-kind hm-list ${k}` }, h('header', {}, h('h3', {}, t), h('p', {}, h('strong', {}, sumOf(k)), ` ${unit}`)), h('div', { class: 'hm-races' }, kin(k).map(line)));
   const races = h('section', { class: 'hm-kinds' }, h('h2', {}, 'المسابقات'), H && big(H, 'hadad', h('div', { class: 'hm-nats' }, h('h4', {}, 'المشاركات حسب الجنسية'), nats.map(([t, n]) => h('div', { title: `${t}: ${n} من ${h1.rows.length}` }, h('span', {}, t), h('i', {}, h('u', { style: `width:${n / nats[0][1] * 100}%` })), h('b', {}, n))))), family('dawo', 'الدعو', 'طير في 9 مسابقات'.replace('9', kin('dawo').length)), T && big(T, 'tala'), family('saluki', 'السلوقي', `سلوقي في ${kin('saluki').length} سباقات`));
+<<<<<<< HEAD
   return [hero, search, sees('past') && past.rail(), sees('sizes') && sizesDoor(sizeRows(), () => visit('sizes')), bellOffer() || passOffer(), ...drawChoice() || [], freshNote(), clearedNote(), h('div', { class: 'hm-desk' }, program, h('div', { class: 'hm-side' }, decide, ways)), track(), races];
+=======
+  return [hero, search, ...offNotes(), sees('sizes') && sizesDoor(sizeRows(), () => visit('sizes')), bellOffer() || passOffer(), ...drawChoice() || [], freshNote(), clearedNote(), h('div', { class: 'hm-desk' }, program, h('div', { class: 'hm-side' }, decide, ways)), track(), races];
+>>>>>>> origin/main
 }
 
 // ---------- keep and move tab
@@ -2388,8 +2410,8 @@ let purse = null;
 // The earlier years, for the admin login only: no other account loads the code, the look or the data.
 let past = null;
 async function openPast() {
-  if (!isBoss()) return; const css = new Promise(ok => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/past.css?v=20270102n').href, onload: ok, onerror: ok })));
-  try { const { startPast } = await import('./past.js?v=20270102n'); await css; past = startPast({ secret: vault.secret, purse: () => purse, open: () => page === 'past' ? pastAgain() : visit('past'), home: () => goHome(), again: () => { if (page === 'past') pastAgain(); } }); } catch (e) { console.warn(e); }
+  if (!isBoss()) return; const css = new Promise(ok => document.head.append(h('link', { rel: 'stylesheet', href: url('admin/past.css?v=20270102q').href, onload: ok, onerror: ok })));
+  try { const { startPast } = await import('./past.js?v=20270102q'); await css; past = startPast({ secret: vault.secret, purse: () => purse, open: () => page === 'past' ? pastAgain() : visit('past'), home: () => goHome(), again: () => { if (page === 'past') pastAgain(); } }); } catch (e) { console.warn(e); }
 }
 const pastAgain = () => { const y = scrollY; render(); scrollTo(0, y); };
 async function openMoney() {
@@ -2578,7 +2600,7 @@ async function openSite(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270102n`).href, onload: ok, onerror: no })))));
+  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270102q`).href, onload: ok, onerror: no })))));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney(); await openPast(); if (me.team) guard(shutHere, me.view ? HINT : NOTMINE); else if (me.view) guard(); if (!inScope(comp)) comp = DATA.comps.find(inScope) || comp;
