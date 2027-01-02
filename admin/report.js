@@ -1,6 +1,6 @@
 // The report of the chairman for a day, on the design the user chose (2 Jan 2027): the day as a whole with the next day's programme, then a page for each competition.
 // It is drawn from what app.js hands it, final results alone. Measures are those of the design, 1080 by 1527, brought to A4 when they are written down.
-import { Page, PORTRAIT, IMAGES, measure } from './sheets.js?v=20270102y';
+import { Page, PORTRAIT, IMAGES, measure } from './sheets.js?v=20270102z';
 IMAGES.hero = ['admin/img/report-hero.jpg', 1080 / 400];
 
 const S = PORTRAIT[0] / 1080, W = 1080, H = 1527, SIDE = 52, RIGHT = W - SIDE, ROOM = RIGHT - SIDE, LOW = H - 72, GAP = [20, 64];
