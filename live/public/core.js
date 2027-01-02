@@ -20,6 +20,8 @@ const same = (a, b) => JSON.stringify(core(a)) === JSON.stringify(core(b));
 const empty = m => !m || !m.t && !m.q && !m.w;
 // A bird that runs again is «5 مكرر»: the number it had, in the group it was moved to. It stands after the number 5 of that group, and is not one more bird of the competition.
 export const again = n => /مكرر/.test(n), seat = n => parseInt(n) + (again(n) ? 0.5 : 0);
+// The birds that run again from this day on, the nearest first. Each leaves the list when its day is over.
+export const repeats = (races, today) => races.filter(r => r.date >= today).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : order(a, b)).flatMap(r => r.rows.filter(x => again(x.n)).map(x => ({ date: r.date, period: r.period, come: r.come, comp: r.comp, group: r.group, n: x.n, name: x.name, chip: x.chip })));
 // Entered but not yet what the public sees.
 export const pending = race => race.entries.filter(e => !same(race.marks[e.k], race.pub[e.k])).map(e => e.k);
 export const waiting = race => pending(race).length + (!!race.done !== !!race.pubDone ? 1 : 0);

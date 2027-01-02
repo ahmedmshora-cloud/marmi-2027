@@ -1,9 +1,9 @@
 // The draw of the year: every group with its day, and a search in everything the draw sheet holds.
-import { bones, wonAs, count, h, foot, masthead, dayName, dayText, near, PERIOD, raceTitle, people, strip, up } from './ui.js';
+import { bones, wonAs, count, h, foot, masthead, dayName, dayText, near, nameBox, oneLine, PERIOD, raceTitle, people, strip, up } from './ui.js';
 import { sign, whole } from './art.js';
 import { turn as shift } from './app.js';
 import { atZero, countdown, hero, lines, lit, opening, title, today as now } from './stage.js';
-import { again, order, place, qatarDay } from './core.js';
+import { again, repeats, order, place, qatarDay } from './core.js';
 import { fold, search } from './seasons.js';
 import { card, drop, full, has, keep, saved } from './mine.js';
 const MOST = 60;
@@ -68,6 +68,13 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
     const races = v.races.filter(r => r.date === today).sort(order); if (!races.length || !begun()) return null;
     return h('section', { class: 'today' }, h('h2', { class: 'sec' }, 'مجموعات اليوم'), h('div', { class: 'races many' }, races.map(group)));
   }
+  // The birds that run again, with their new turn.
+  function twice() {
+    const all = repeats(v.races, today); if (!all.length) return null; const names = [], days = [...new Map(all.map(x => [x.comp + x.date + x.period + x.group, x])).values()];
+    const box = h('section', { class: 'rerun' }, h('h2', { class: 'sec' }, `إعادات ${[...new Set(all.map(x => x.comp))].join('، ')}`), h('div', {}, days.map(d => h('article', {}, h('header', {}, h('b', {}, `${dayName(d.date)} ${dayText(d.date)}`), h('span', {}, sign(d.period), PERIOD[d.period]), h('span', { class: 'of' }, `المجموعة ${d.group}`), d.come && h('small', {}, `التواجد ${d.come}`)),
+      h('ol', {}, all.filter(x => x.date === d.date && x.group === d.group && x.comp === d.comp).map(x => { const n = nameBox('strong', x.name); names.push(n); return h('li', {}, h('b', { class: 'num' }, spot(x.n)), h('div', {}, n, h('small', {}, 'الشريحة: ', h('span', { class: 'num' }, x.chip)))); }))))));
+    oneLine(...names); return box;
+  }
   const choose = (c, from) => shift(() => { comp = c; all = false; fill(); up(root); near(root); }, 'fade', from, from && (() => root.querySelector('.found h2.sec')));
   const bar = () => strip(comps(), comp, choose, 'المسابقة', 'كل المسابقات');
   // The chosen day is marked in the month, in the row of days and in the list, and stays marked when the page is redrawn.
@@ -96,14 +103,14 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
       h('p', { class: 'key' }, 'يُعلن عن موعدي نصف نهائي الطلع ونهائي الطلع بعد انتهاء التصفيات.')));
   }
   // Only the list is redrawn while typing, so the keyboard stays open.
-  function fill() { root.querySelector('.found')?.replaceChildren(...[results()].flat(3).filter(Boolean)); const m = root.querySelector('.mine'); if (m) m.hidden = !!q.trim(); const t = root.querySelector('.today'); if (t) t.hidden = !!q.trim(); for (const b of root.querySelectorAll('.chips button')) b.setAttribute('aria-pressed', String(b.value === comp)); }
+  function fill() { root.querySelector('.found')?.replaceChildren(...[results()].flat(3).filter(Boolean)); const m = root.querySelector('.mine'); if (m) m.hidden = !!q.trim(); for (const t of root.querySelectorAll('.today,.rerun')) t.hidden = !!q.trim(); for (const b of root.querySelectorAll('.chips button')) b.setAttribute('aria-pressed', String(b.value === comp)); }
   function draw() {
     const x = root.querySelector('.chips')?.scrollLeft, plan = view === 'schedule';
     root.replaceChildren(h('div', { class: 'board' }, masthead({ live, on: view, go, logo }), !v ? bones('جارٍ التحميل') : [
       hero(plan ? 'slim' : 'front', [lit(plan ? ['جدول', 'مهرجان', 'مرمي'] : ['قرعة', 'مرمي'], v.year, false), lead(plan)]),
       plan ? schedule() : h('main', { class: 'wrap' }, !v.races.length ? h('p', { class: 'none' }, 'تظهر القرعة هنا بعد إعلانها.') : [
         own(), h('div', { class: 'find over' }, h('label', { for: 'lot' }, 'ابحث عن موعدك'), h('div', { class: 'box' }, sign('find'), h('input', { id: 'lot', type: 'search', autocomplete: 'off', placeholder: 'الاسم أو الحجل أو الشريحة', value: q, oninput: e => { q = e.target.value; all = false; fill(); if (past && !years) { const ask = past; past = null; ask().then(x => { years = x.seasons; if (q.trim()) fill(); }, () => { past = ask; }); } } })), h('p', { class: 'key' }, 'يمكنك البحث أيضًا باسم الطير أو المسابقة أو المجموعة أو التاريخ، مثل: المجموعة 4، أو 2 يناير.')),
-        turn(), bar(), h('div', { class: 'found' })])], foot()));
+        twice(), turn(), bar(), h('div', { class: 'found' })])], foot()));
     if (v) fill(); if (v && plan) { mark(day || root.querySelector('.plan .on')?.dataset.day || (paged.matches && root.querySelector('.plan>li')?.dataset.day) || ''); turnTo(day); } if (x) root.querySelector('.chips') && (root.querySelector('.chips').scrollLeft = x);
   }
   // Straight to the search. A phone opens its keyboard only inside the touch itself, so until the draw arrives a field outside the screen holds it, with whatever is typed.
