@@ -73,9 +73,10 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
     const races = v.races.filter(r => r.date === today).sort(order); if (!races.length || !begun()) return null;
     return h('section', { class: 'today' }, h('h2', { class: 'sec' }, 'مجموعات اليوم'), h('div', { class: 'races many' }, races.map(group)));
   }
-  // The birds that run again, with their new turn.
+  // The birds that run again, with their new turn, until that turn begins.
+  let shown = 0;
   function twice() {
-    const all = repeats(v.races, today); if (!all.length) return null; const names = [], days = [...new Map(all.map(x => [x.comp + x.date + x.period + x.group, x])).values()];
+    const all = repeats(v.races); shown = all.length; if (!all.length) return null; const names = [], days = [...new Map(all.map(x => [x.comp + x.date + x.period + x.group, x])).values()];
     const box = h('section', { class: 'rerun' }, h('h2', { class: 'sec' }, `إعادات ${[...new Set(all.map(x => x.comp))].join('، ')}`), h('div', {}, days.map(d => h('article', {}, h('header', {}, h('b', {}, `${dayName(d.date)} ${dayText(d.date)}`), h('span', {}, sign(d.period), PERIOD[d.period]), h('span', { class: 'of' }, `المجموعة ${d.group}`), d.come && h('small', {}, `التواجد ${d.come}`)),
       h('ol', {}, all.filter(x => x.date === d.date && x.group === d.group && x.comp === d.comp).map(x => { const n = nameBox('strong', x.name); names.push(n); return h('li', {}, h('b', { class: 'num' }, spot(x.n)), h('div', {}, n, h('small', {}, 'الشريحة: ', h('span', { class: 'num' }, x.chip)))); }))))));
     oneLine(...names); return box;
@@ -126,6 +127,8 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
   }
   // At midnight in Doha the page turns to the new day by itself, but never under somebody's typing.
   setInterval(() => { const d = qatarDay(); const idle = document.activeElement !== root.querySelector('#lot'); if (d !== today && idle) { today = d; if (v) draw(); } else if (v && idle && during() && stateOf(field(v, today, told)) !== at) draw(); }, 20000);
+  // Only that part is made anew, so a search being typed beside it is left alone.
+  setInterval(() => { const old = root.querySelector('.rerun'); if (!old || repeats(v.races).length === shown) return; const now = twice(); if (!now) return old.remove(); now.hidden = old.hidden; old.replaceWith(now); }, 20000);
   atZero(() => { if (v) draw(); });
   return {
     // The newest published result, for the heading once the festival has begun.
