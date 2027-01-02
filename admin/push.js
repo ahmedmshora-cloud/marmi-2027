@@ -1,6 +1,6 @@
 // The notices on a phone: a reminder half an hour before a period, and, for admin, results that wait. The server sends them (live/push.js); this asks the phone's permission, and leaves there the times to be told of.
-import { h, button, toast } from './ui.js?v=20270102q';
-import { call } from './crew.js?v=20270102q';
+import { h, button, toast } from './ui.js?v=20270102r';
+import { call } from './crew.js?v=20270102r';
 const LATER = 'marmi-bell-later', SENT = 'marmi-bell', IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
 const can = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window, keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { return null; } };
 const bytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), now = async () => (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription() || null;
@@ -21,7 +21,7 @@ async function turnOn() {
   await tell(sub, true); on = true; deal.again(); toast('اشتغلت الإشعارات على هذا الجهاز');
 }
 export async function stopBell() { on = false; keep(SENT, null); const sub = can() && await now().catch(() => null); if (!sub) return; const end = sub.endpoint; await sub.unsubscribe().catch(() => {}); if (deal) await call('/api/team/bell', { key: deal.key(), body: { off: end } }).catch(() => {}); }
-const what = () => deal?.admin ? 'تذكير قبل كل فترة بنصف ساعة، وتنبيه لما توصل نتائج بانتظار اعتمادك.' : 'تذكير قبل كل فترة منافسات بنصف ساعة.';
+const what = () => deal?.admin ? 'تذكير قبل كل فترة بنصف ساعة، وتنبيه لما توصل نتائج بانتظار اعتمادك أو يتأجل موعد أو يتحدد موعد جديد.' : 'تذكير قبل كل فترة منافسات بنصف ساعة.';
 export function bellCard() {
   if (!deal) return null; const no = can() && Notification.permission === 'denied';
   return h('section', { class: 'card bell' }, h('h2', {}, 'الإشعارات'), h('p', {}, !can() ? IOS ? 'الإشعارات على الآيفون تشتغل من التطبيق فقط: أضف الموقع لشاشتك الرئيسية، افتحه من الأيقونة، وارجع لهذه الصفحة.' : 'المتصفح هذا ما يدعم الإشعارات.' : no ? 'الإشعارات مقفلة من إعدادات الجوال لهذا التطبيق. افتحها من هناك وارجع هنا.' : what()),

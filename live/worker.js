@@ -4,6 +4,7 @@ import { near } from './near.js';
 import { putTitle, dropTitle, emptySeason, checkYear, groupOf } from './public/seasons.js';
 import { calendar } from './public/calendar.js';
 import { Team } from './team.js';
+import { moved } from './moved.js';
 import { Crowd } from './crowd.js';
 import { CODE, personOf } from './public/person.js';
 import { writes } from '../admin/crew.js';
@@ -72,6 +73,8 @@ export class Board extends DurableObject {
   mob() { return this.many ||= new Crowd(this.ctx.storage.sql, { home, ask: p => this.board.fetch('https://marmi.live' + p).then(r => r.ok ? r.json() : null).catch(() => null), wake: at => this.ctx.storage.setAlarm(at) }); }
   // Called from the results object alone, and never from outside.
   async told(x) { await this.mob().told(x); }
+  // Called from the results object too.
+  async news(list) { await this.crew().news(list); }
   // A group was closed, approved or corrected, or the draw changed. Nobody waits for it, and a failure here stops nothing.
   spread(x = {}) { this.ctx.waitUntil(this.env.BOARD.get(this.env.BOARD.idFromName('crowd')).told(x).catch(e => console.warn(e))); }
   // Only the objects of the team and of the crowd ask to be woken, for their notices (push.js).
@@ -234,7 +237,8 @@ export class Board extends DurableObject {
     } catch (e) { if (e instanceof Wrong) return json({ error: e.message }, 400); if (e instanceof SyntaxError) return json({ error: 'bad json' }, 400); throw e; }
   }
   // A new draw for one year. Results follow the bird, not its number, and a group or a bird with results is never dropped.
-  program(x) { const done = this.place(x); this.drawn = null; this.spread(); for (const ws of this.ctx.getWebSockets()) try { ws.send('{"type":"draw"}'); } catch { /* already gone */ } return done; }
+  // Admin is told of every group that was put off, or that has a new day (moved.js). Nobody waits for it, and a failure here stops nothing.
+  program(x) { const all = () => this.sql.exec('SELECT doc FROM races WHERE date LIKE ?', `${/^\d{4}$/.test(x.year) ? x.year : ''}-%`).toArray().map(y => JSON.parse(y.doc)), before = all(), done = this.place(x), news = moved(before, all(), qatarDay()); if (news.length) this.ctx.waitUntil(this.env.BOARD.get(this.env.BOARD.idFromName('team')).news(news).catch(e => console.warn(e))); this.drawn = null; this.spread(); for (const ws of this.ctx.getWebSockets()) try { ws.send('{"type":"draw"}'); } catch { /* already gone */ } return done; }
   place({ year, races, events = [] }) {
     if (!/^\d{4}$/.test(year) || !Array.isArray(races) || races.some(r => !r.id || !DAY.test(r.date) || !r.date.startsWith(year) || !Array.isArray(r.entries))) throw new Wrong('ملف البرنامج غير صحيح');
     return this.ctx.storage.transactionSync(() => {
