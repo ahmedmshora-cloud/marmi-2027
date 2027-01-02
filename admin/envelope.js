@@ -1,6 +1,6 @@
 // Envelopes, one for each group, or for several groups of الطلع that run together: what is inside, the competition, the group and the day it takes part. The society's envelope already carries its logo, falcon and address, so only the text is printed, in the empty part between them.
-import { h } from './ui.js?v=20270102x';
-import { heavy, measure, fit, IMAGES, MAROON, INK, LINE } from './sheets.js?v=20270102x';
+import { h } from './ui.js?v=20270102y';
+import { heavy, measure, fit, IMAGES, MAROON, INK, LINE } from './sheets.js?v=20270102y';
 
 const MM = 72 / 25.4, GOLD = '#A87B32';
 export const SIZES = { a4: ['A4', 210, 297], c4: ['C4', 229, 324], c5: ['C5', 162, 229], own: ['مقاس آخر'] };
