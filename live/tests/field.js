@@ -15,4 +15,6 @@ const day = { date: d, races: [{ id: 'h2', done: true }, { id: 't1', done: true 
 assert.equal(stateOf(field(v, d, { ...day, date: '2027-01-03' }, at('11:30'))), before);
 f = field(v, d, { date: d, races: [{ id: 'h3', done: true }] }, at('12:00')); assert.equal(f.on, null, 'a group that is announced is no longer on'); assert.equal(f.next.date, '2027-01-03');
 f = field(v, d, null, at('19:00')); assert.deepEqual(states(f), ['wait', 'wait']); f = field(v, '2027-01-04', null, Date.parse('2027-01-04T12:00:00+03:00')); assert.equal(f.on.list[0].t, 'الصقار الواعد'); assert.equal(f.next, null);
+// A day that was put off whole is passed over: the next one is the first day with something on it.
+f = field({ ...v, races: v.races.map(r => r.date === '2027-01-03' ? { ...r, off: true } : r) }, d, null, at('19:00')); assert.equal(f.next.date, '2027-01-04');
 console.log('field ok');

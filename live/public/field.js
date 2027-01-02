@@ -15,7 +15,7 @@ function periods(v, date, told) {
 export function field(v, date, day, now = Date.now()) {
   const told = new Map((day?.date === date ? day.races : []).map(r => [r.id, r])), today = periods(v, date, told);
   today.forEach((x, i) => { x.to = Math.min(x.from + HOURS[x.period] * 36e5, today[i + 1]?.from ?? Infinity); x.over = x.list.every(y => y.over); x.state = x.over ? 'told' : now < x.from ? 'soon' : now < x.to ? 'on' : 'wait'; });
-  const on = today.find(x => x.state === 'on') || null, later = [...new Set([...v.races, ...v.events].map(x => x.date))].filter(d => d > date).sort()[0];
+  const on = today.find(x => x.state === 'on') || null, later = [...new Set([...v.races.filter(r => !r.off), ...v.events].map(x => x.date))].filter(d => d > date).sort()[0];
   return { today, on, next: today.find(x => x.state === 'soon') || (later ? periods(v, later, new Map())[0] || null : null) };
 }
 // What tells one state from another, so that the page is drawn anew only when something changed.
