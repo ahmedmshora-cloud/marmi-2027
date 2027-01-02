@@ -1,7 +1,7 @@
 // Entering with the face or the finger of the phone, in place of the password. The phone keeps a passkey for this site alone and uses it only after it has known its owner.
 // The passkey does two things: it signs, so the server knows the account (live/team.js), and it gives a secret that never leaves the phone, which opens the account's envelope. The server holds that envelope sealed and cannot read it.
-import { h, button, toast, when } from './ui.js?v=20270102i';
-import { call, shut, unshut } from './crew.js?v=20270102i';
+import { h, button, toast, when } from './ui.js?v=20270102j';
+import { call, shut, unshut } from './crew.js?v=20270102j';
 const MINE = 'marmi-pass', LATER = 'marmi-pass-later', keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { return null; } };
 const enc = new TextEncoder(), raw = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), text = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 // A passkey belongs to one address. The old address of the site has none.
@@ -44,7 +44,7 @@ const WHAT = 'تفتح الموقع بنظرة أو لمسة بدل كلمة ا�
 export function passCard() {
   if (!deal || !HERE() || !list || !able && !list.length) return null;
   return h('section', { class: 'card bell pass-card' }, h('h2', {}, `الدخول بـ${NAME}`), h('p', {}, on() ? `شغال على هذا الجهاز. المرة الجاية اضغط «دخول بـ${NAME}» في صفحة الدخول.` : WHAT), !on() && able && h('div', { class: 'row', 'data-free': '' }, button(`تفعيل ${NAME}`, turnOn, 'btn gold big')),
-    list.length > 0 && h('ul', { class: 'log crew', 'data-free': '' }, list.map(p => h('li', {}, h('div', {}, h('b', {}, `${p.device === 'phone' ? 'جوال' : 'كمبيوتر'}${p.id === keep(MINE) ? ' (هذا الجهاز)' : ''}`), h('small', {}, p.seen ? `آخر دخول ${when(p.seen)}` : `تفعل ${when(p.made)}`)), button('إيقاف', turnOff(p.id), 'btn ghost small')))));
+    list.length > 0 && h('ul', { class: 'log crew', 'data-free': '' }, list.map(p => h('li', {}, h('div', {}, h('b', {}, `${p.device === 'phone' ? 'جوال' : 'كمبيوتر'}${p.id === keep(MINE) ? ' (هذا الجهاز)' : ''}`), h('br'), h('small', {}, p.seen ? `آخر دخول ${when(p.seen)}` : `تفعل ${when(p.made)}`)), button('إيقاف', turnOff(p.id), 'btn ghost small')))));
 }
 // Offered once on the first page; the page of saving always has it.
 export function passOffer() {
