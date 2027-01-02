@@ -30,7 +30,7 @@ const wire = ticker(app.appendChild(document.createElement('aside'))), getNews =
 let closed = false, latest = '', now = null, before = null;
 // The heading of the draw lists who went through today, and until today has somebody, those of the last day that had.
 async function hall(x) {
-  if (x) now = x; if (!now) return; if (through(now).length) return lots.hall(now); const d = now.days.filter(y => y.shown && y.date < now.date).at(-1)?.date; if (!d) return lots.hall(null);
+  if (x) now = x; if (!now) return; lots.now(now); if (through(now).length) return lots.hall(now); const d = now.days.filter(y => y.shown && y.date < now.date).at(-1)?.date; if (!d) return lots.hall(null);
   if (before?.date !== d) try { before = await get(`/api/day?d=${d}`); } catch { return; } lots.hall(through(now).length ? now : before);
 }
 function newest(races) { const x = races.flatMap(r => r.rows.map(x => ({ at: x.at, name: x.name, t: x.t, where: raceTitle(r) }))).sort((a, b) => a.at < b.at ? 1 : -1)[0]; if (x && x.at >= latest) { latest = x.at; lots.last(x); } }

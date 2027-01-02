@@ -3,7 +3,8 @@ import { h, dayName, dayText, PERIOD, EDITION, oneLine, nameBox } from './ui.js'
 import './edition.js';
 import { sign } from './art.js';
 import { order, startOf } from './core.js';
-export const hero = (cls, inside, sun) => h('div', { class: 'hero ' + cls }, h('div', { class: 'sun' + (sun ? '' : ' feathers') }, sun || h('marmi-edition', { n: EDITION })), h('i', { class: 'heaven' }), h('i', { class: 'dunes' }), h('div', { class: 'wrap' }, inside));
+// `shot`: a photograph over the whole heading. The pictures are in shots/, named once in board.css, and a new one takes a new name.
+export const hero = (cls, inside, sun, shot) => h('div', { class: 'hero ' + cls }, h('div', { class: 'sun' + (sun ? '' : ' feathers') }, sun || h('marmi-edition', { n: EDITION })), shot ? h('i', { class: 'shot' }) : [h('i', { class: 'heaven' }), h('i', { class: 'dunes' })], h('div', { class: 'wrap' }, inside));
 // The sky of the heading follows the hour in Doha, wherever the visitor is: the sun rises over the dunes, stands behind the medal at noon, and leaves the evening to the crescent and the stars.
 export const skyAt = (now = new Date()) => { const x = (now.getUTCHours() + 3) % 24; return x >= 5 && x < 11 ? 'morning' : x >= 11 && x < 16 ? 'noon' : 'evening'; };
 const sky = () => { const x = skyAt(), r = document.documentElement; if (r.dataset.sky !== x) r.dataset.sky = x; }; sky(); setInterval(sky, 20000); document.addEventListener('visibilitychange', sky);
@@ -58,12 +59,13 @@ function hall(day, no, go) {
   oneLine(...names); return box;
 }
 // Once the festival has begun: which day it is, what is on, the last result, and what comes next.
-export function today(v, date, last, go, day) {
+export function today(v, date, last, go, day, now) {
   const days = [...new Set([...v.races, ...v.events].map(x => x.date))].sort(), first = days[0], end = days.at(-1), at = d => Math.round((new Date(d) - new Date(first)) / 864e5) + 1, all = at(end), on = ['am', 'pm'].map(p => [p, lines(v, date, p)]).filter(x => x[1].length), next = days.find(d => d > date);
   if (date > end) return h('div', { class: 'now-on' }, h('p', { class: 'lead' }, `اختُتم مهرجان مرمي ${v.year}. مبروك لكل الأبطال.`), h('a', { class: 'pill', href: '/champions', onclick: e => { e.preventDefault(); go('/champions', true); } }, 'شاهد الأبطال', sign('go')));
-  const part = ([p, xs]) => h('div', { class: 'part' }, h('h3', {}, sign(p), PERIOD[p], xs[0].come && h('small', {}, `التواجد ${xs[0].come}`)), h('ul', {}, xs.map(x => h('li', {}, h('b', {}, x.t), ' ', x.g && h('span', {}, x.g)))));
+  const part = ([p, xs]) => h('div', { class: 'part' }, h('h3', {}, sign(p), PERIOD[p], xs[0].come && h('small', {}, `التواجد ${xs[0].come}`)), h('ul', {}, xs.map(x => h('li', {}, h('b', {}, x.t), ' ', x.g && h('span', {}, x.g), said(p, x.t)))));
+  const said = (p, t) => { const x = now?.f.today.find(x => x.period === p), y = x?.list.find(y => y.t === t); return y && now.badge(x, y); };
   return h('div', { class: 'now-on' }, h('div', { class: 'day-no' }, h('p', {}, 'اليوم ', h('b', {}, at(date)), ` من ${all}`), h('span', {}, `${dayName(date)} ${dayText(date)}`), h('i', { class: 'road' }, h('i', { style: `width:${at(date) / all * 100}%` }))),
-    h('div', { class: 'cards' }, through(day).length > 0 && hall(day, at(day.date), go), h('section', { class: 'on-now' }, h('h2', {}, 'مسابقات اليوم'), on.length ? on.map(part) : h('p', {}, 'لا توجد مسابقات اليوم.')),
+    now?.stand, h('div', { class: 'cards' }, through(day).length > 0 && hall(day, at(day.date), go), h('section', { class: 'on-now' }, h('h2', {}, 'مسابقات اليوم'), on.length ? on.map(part) : h('p', {}, 'لا توجد مسابقات اليوم.')),
       !through(day).length && h('section', {}, h('h2', {}, 'آخر نتيجة'), last ? h('a', { href: '/results', onclick: e => { e.preventDefault(); go('/results', true); } }, h('strong', {}, last.name), h('span', {}, last.where), last.t && h('b', { class: 'num' }, last.t)) : h('p', {}, 'تظهر هنا لحظة إعلانها.')),
       next && h('section', {}, h('h2', {}, `القادم، ${dayName(next)} ${dayText(next)}`), h('ul', {}, ['am', 'pm'].flatMap(p => lines(v, next, p)).map(x => h('li', {}, h('b', {}, x.t), ' ', x.g && h('span', {}, x.g)))))));
 }

@@ -1,1 +1,1 @@
-{ "name": "marmi-live", "private": true, "type": "module", "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy", "test": "node tests/core.js && node tests/near.js && node tests/live.js" }, "devDependencies": { "wrangler": "4.177.0" } }
+{ "name": "marmi-live", "private": true, "type": "module", "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy", "test": "node tests/core.js && node tests/near.js && node tests/field.js && node tests/live.js" }, "devDependencies": { "wrangler": "4.177.0" } }
