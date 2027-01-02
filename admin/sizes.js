@@ -36,7 +36,7 @@ function told(r, open) {
 // Only the groups that are left. One that is over leaves the page at once.
 export function sizesView(rows, { date, year, name, open, share, exportsRow, preview }) {
   const s = sizesSheet(rows, date, year, name);
-  const tile = r => h('button', { type: 'button', 'data-free': '', 'data-n': r.n, class: `sz${r.again ? ' plus' : ''}`, onclick: () => told(r, open) }, h('span', {}, 'مج ', h('b', {}, r.n)), h('strong', {}, r.all), r.again > 0 && h('em', {}, `${r.again} إعادة`));
+  const tile = r => h('button', { type: 'button', 'data-free': '', 'data-n': r.n, class: `sz${r.again ? ' plus' : ''}`, onclick: () => told(r, open) }, h('span', {}, 'مجموعة ', h('b', {}, r.n)), h('strong', {}, r.all), r.again > 0 && h('em', {}, `${r.again} إعادة`));
   return [h('div', { class: 'head' }, h('h1', {}, 'أعداد المجموعات'), s.left.length > 0 && button('إرسال الأعداد واتساب', () => share(sizesText(s, date, year, name)), 'btn wa')),
     h('div', { class: 'sz-list' }, s.left.map(tile)),
     ...s.left.length ? [h('section', { class: 'card' }, h('h2', {}, 'تقرير المجموعات المتبقية'), h('p', { class: 'muted' }, 'يتحدث بعد تسجيل نتائج كل مجموعة وإضافة الإعادات.'), exportsRow('tala', 'names', s.groups, s.o, s.pages, s.name)), ...preview(s.pages)] : [h('section', { class: 'card empty' }, h('p', {}, 'انتهت كل المجموعات.'))]];
