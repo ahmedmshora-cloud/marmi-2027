@@ -1,41 +1,41 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270102o';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270102o';
-import { people, pairKey } from './kin.js?v=20270102o';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270102o';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270102o';
-import { knownBox, calmEnter } from './known.js?v=20270102o';
-import { scan, listen, refIn, digits } from './scan.js?v=20270102o';
-import { check, renew, versionLine } from './fresh.js?v=20270102o';
-import { needsLook, wasLooked, setLook, lookView, CUT, cutIcon, EARLY, turned, setTurned } from './look.js?v=20270102o';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, overall, saidOf, runs, did, regrouped } from './outcome.js?v=20270102o';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270102o';
-import { againView, repeatsOf, countOf } from './again.js?v=20270102o';
-import { findings } from './review.js?v=20270102o';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270102o';
-import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270102o';
-import { personView } from './person.js?v=20270102o';
-import './edition.js?v=20270102o'; // <marmi-edition>, the same file as marmi.live
-import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270102o';
-import { boxesView } from './boxes.js?v=20270102o';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270102o';
-import { moveBird } from './move.js?v=20270102o';
-import { openPurse } from './purse.js?v=20270102o';
-import { financeView, leaveFinance } from './finance.js?v=20270102o';
-import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts, phoneBook, withPhones, heldCuts, sureEdits, cutId, wasSure } from './veil.js?v=20270102o';
-import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270102o';
-import { teamKeys, bossKeys, keysOf, adminKeys, firm, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102o';
-import { usersView, teamTitles } from './users.js?v=20270102o';
-import { shell, turn, between, appCard, slider } from './shell.js?v=20270102o';
-import { countUp, rings, welcome, soonCard, cheer, cheerPicture, endParty } from './touches.js?v=20270102o';
-import { talaPages, talaTables } from './tala.js?v=20270102o';
-import { harvestView, reportPages, rate } from './harvest.js?v=20270102o';
-import { sizesOf, sizesView, sizesDoor } from './sizes.js?v=20270102o';
-import { story, capsule, longPress, holdMenu, shrink, skeleton } from './live.js?v=20270102o';
-import { startPass, passCard, passOffer, enter as byFace } from './pass.js?v=20270102o';
-import { startBell, stopBell, bellCard, bellOffer, badge } from './push.js?v=20270102o';
-import { nightButton } from './night.js?v=20270102o';
-import { figures, statsView, statsSheets } from './stats.js?v=20270102o';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270102p';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270102p';
+import { people, pairKey } from './kin.js?v=20270102p';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270102p';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270102p';
+import { knownBox, calmEnter } from './known.js?v=20270102p';
+import { scan, listen, refIn, digits } from './scan.js?v=20270102p';
+import { check, renew, versionLine } from './fresh.js?v=20270102p';
+import { needsLook, wasLooked, setLook, lookView, CUT, cutIcon, EARLY, turned, setTurned } from './look.js?v=20270102p';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, overall, saidOf, runs, did, regrouped } from './outcome.js?v=20270102p';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270102p';
+import { againView, repeatsOf, countOf } from './again.js?v=20270102p';
+import { findings } from './review.js?v=20270102p';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270102p';
+import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270102p';
+import { personView } from './person.js?v=20270102p';
+import './edition.js?v=20270102p'; // <marmi-edition>, the same file as marmi.live
+import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270102p';
+import { boxesView } from './boxes.js?v=20270102p';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270102p';
+import { moveBird } from './move.js?v=20270102p';
+import { openPurse } from './purse.js?v=20270102p';
+import { financeView, leaveFinance } from './finance.js?v=20270102p';
+import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts, phoneBook, withPhones, heldCuts, sureEdits, cutId, wasSure } from './veil.js?v=20270102p';
+import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270102p';
+import { teamKeys, bossKeys, keysOf, adminKeys, firm, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102p';
+import { usersView, teamTitles } from './users.js?v=20270102p';
+import { shell, turn, between, appCard, slider } from './shell.js?v=20270102p';
+import { countUp, rings, welcome, soonCard, cheer, cheerPicture, endParty } from './touches.js?v=20270102p';
+import { talaPages, talaTables } from './tala.js?v=20270102p';
+import { harvestView, reportPages, rate } from './harvest.js?v=20270102p';
+import { sizesOf, sizesView, sizesDoor } from './sizes.js?v=20270102p';
+import { story, capsule, longPress, holdMenu, shrink, skeleton } from './live.js?v=20270102p';
+import { startPass, passCard, passOffer, enter as byFace } from './pass.js?v=20270102p';
+import { startBell, stopBell, bellCard, bellOffer, badge } from './push.js?v=20270102p';
+import { nightButton } from './night.js?v=20270102p';
+import { figures, statsView, statsSheets } from './stats.js?v=20270102p';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAY = 'marmi-stay', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -747,8 +747,18 @@ const planned = (c, s, n) => { const p = DATA.schedule?.plan[slot(c, s)]; return
 // The festival runs from its first day to its last. A day outside it, kept from a trial or a slip of the hand, is shown nowhere; what is saved stays as it is.
 const inFest = d => !DATA.schedule?.first || d >= DATA.schedule.first && d <= DATA.schedule.last, FEST = () => DATA.schedule?.first ? { min: DATA.schedule.first, max: DATA.schedule.last } : {};
 const festDay = d => { if (!d || inFest(d)) return true; toast(`أيام المهرجان من ${dateText(DATA.schedule.first)} إلى ${dateText(DATA.schedule.last)}`, true); return false; };
-const dayOf = (c, s, n) => { const id = slot(c, s), d = saved.set[id]?.days?.[n] ?? (planned(c, s, n)[0] || saved.results[id]?.on?.[n] || ''); return d && !inFest(d) ? planned(c, s, n)[0] || '' : d; };
+const dayBefore = (c, s, n) => { const id = slot(c, s), d = saved.set[id]?.days?.[n] ?? (planned(c, s, n)[0] || saved.results[id]?.on?.[n] || ''); return d && !inFest(d) ? planned(c, s, n)[0] || '' : d; };
 const periodOf = (c, s, n) => saved.set[slot(c, s)]?.periods?.[n] ?? planned(c, s, n)[1];
+// The groups that were put off, as the public site tells them: one list, at /api/day of marmi.live. The list here is the last one known, for where that cannot be read. Such a group has no day anywhere until it is given a new one: then it no longer meets its line.
+let lateList = [{ date: '2027-01-03', period: 'am', comp: 'هدد التحدي', groups: [4] }, { date: '2027-01-03', period: 'am', comp: 'الطلع', groups: [6, 7, 8, 9, 10] }];
+const readLate = async () => { if (location.hostname !== 'marmi.live' || asBefore()) return false; try { const r = await fetch('/api/day', { cache: 'no-store' }), x = r.ok && await r.json(), was = JSON.stringify(lateList); if (Array.isArray(x?.late)) lateList = x.late; return was !== JSON.stringify(lateList); } catch { return false; } };
+const lateOf = (c, s, n) => { if (s !== 'main' || !lateList.length || asBefore()) return null; const x = lateList.find(x => (x.comp === c.name || x.comp === nice(c)) && (x.groups || []).includes(n)); return x && dayBefore(c, s, n) === x.date && periodOf(c, s, n) === x.period ? x : null; };
+const dayOf = (c, s, n) => lateOf(c, s, n) ? '' : dayBefore(c, s, n);
+const THEN = 'على أن يتم الإعلان عن المواعيد الجديدة لاحقًا';
+// The ones of a day, or all that wait for a new day.
+const putOff = day => [...everyGroup()].map(g => ({ ...g, was: lateOf(g.c, g.s, g.n) })).filter(g => g.was && (!day || g.was.date === day)).map(g => ({ ...g, period: g.was.period }));
+const offTitle = (gone, rest = []) => new Set(gone.map(g => g.period)).size === 1 && PERIOD[gone[0].period] && !rest.some(g => g.period === gone[0].period) ? `تأجلت ${PERIOD[gone[0].period]}` : 'منافسات مؤجلة';
+const offNotes = () => { const all = putOff(); return [...new Set(all.map(g => g.was.date))].sort().map(d => { const l = all.filter(g => g.was.date === d); return h('section', { class: 'card put-off' }, h('h2', {}, offTitle(l, onDay(d))), h('p', {}, `كان موعدها ${dateText(d)}`), h('ul', {}, racesOf(l).map(x => h('li', {}, h('b', {}, x.name), x.part && ` ${x.part}`))), h('p', {}, THEN)); }); };
 const dayLine = (day, period) => [dateText(day), PERIOD[period]].filter(Boolean).join('، ');
 const groupDate = n => { const day = dayOf(comp, stage, n); return day ? dayLine(day, periodOf(comp, stage, n)) : '.......... / .......... / 2027'; };
 // The day of the whole competition when its groups all run on one day, otherwise nothing.
@@ -812,7 +822,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20270102o');
+const office = () => import('./office.js?v=20270102p');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -1291,7 +1301,7 @@ function resultsTab() {
   const move = n => { ui.group[slot()] = n; render(); view.querySelector('.entry')?.scrollIntoView({ block: 'start' }); };
   if (!d) out.push(h('p', { class: 'note' }, 'هذه المرحلة ما لها قرعة بعد، والأسماء بترتيب التسجيل. الأفضل تعمل القرعة قبل النتائج.'));
   else if (!d.approved) out.push(h('p', { class: 'note' }, 'القرعة غير معتمدة. لو عدتها بعد إدخال النتائج، النتائج تبقى مع الطيور لكن المجموعات تتغير.'));
-  out.push(h('section', { class: `card entry${sealed1 ? ' is-closed' : ''}` }, day && h('div', { class: 'row between' }, h('b', {}, `مجموعات ${short(day)}`), button('كل اليوم', () => { visit(easy() ? 'home' : 'enter'); ui.enter = day; render(); }, 'btn ghost small')), mates.length > 1 && strip, h('p', { class: 'when' }, dayOf(comp, stage, at + 1) ? groupDate(at + 1) : 'بدون موعد في الجدول', ' ', !sealed1 && button('تغيير الموعد', () => reschedule(comp, stage, [at + 1]), 'btn ghost small')), G > 1 && h('div', { class: 'row between pager' }, h('button', { type: 'button', class: 'btn ghost', disabled: !at, onclick: () => move(at - 1) }, 'السابقة'), h('select', { 'aria-label': 'المجموعة', onchange: e => move(+e.target.value) }, groups.map((_, i) => h('option', { value: i, selected: i === at }, `${label} ${i + 1}`))), h('button', { type: 'button', class: 'btn ghost', disabled: at === G - 1, onclick: () => move(at + 1) }, 'التالية')), G > 1 && here,
+  out.push(h('section', { class: `card entry${sealed1 ? ' is-closed' : ''}` }, day && h('div', { class: 'row between' }, h('b', {}, `مجموعات ${short(day)}`), button('كل اليوم', () => { visit(easy() ? 'home' : 'enter'); ui.enter = day; render(); }, 'btn ghost small')), mates.length > 1 && strip, h('p', { class: 'when' }, dayOf(comp, stage, at + 1) ? groupDate(at + 1) : lateOf(comp, stage, at + 1) ? `تأجلت، كان موعدها ${dayLine(dayBefore(comp, stage, at + 1), periodOf(comp, stage, at + 1))}` : 'بدون موعد في الجدول', ' ', !sealed1 && button('تغيير الموعد', () => reschedule(comp, stage, [at + 1]), 'btn ghost small')), G > 1 && h('div', { class: 'row between pager' }, h('button', { type: 'button', class: 'btn ghost', disabled: !at, onclick: () => move(at - 1) }, 'السابقة'), h('select', { 'aria-label': 'المجموعة', onchange: e => move(+e.target.value) }, groups.map((_, i) => h('option', { value: i, selected: i === at }, `${label} ${i + 1}`))), h('button', { type: 'button', class: 'btn ghost', disabled: at === G - 1, onclick: () => move(at + 1) }, 'التالية')), G > 1 && here,
       sealed1 && h('div', { class: 'closed', role: 'status' }, h('b', {}, CLOSED), h('span', {}, 'المجموعة مقفلة وللعرض فقط. لو فيها خطأ كلم admin.')), shut && !waits() && h('p', { class: 'note' }, 'النتيجة معتمدة ومقفلة. اضغط «فتح للتعديل» لو تحتاج تصحيح.'), ...sealed1 ? [] : waitNote({ c: comp, s: stage, n: at + 1, keys: g }, waiting, back), h('div', { class: 'row fix' }, !some1 && !sealed1 && [redo, putBack], !me.staff && !me.view && !!crew?.boss && !shut && !waiting.length && !back && doneBy(g).length > 0 && button('إرجاع للتصحيح', () => sendBack({ c: comp, s: stage, n: at + 1, keys: g, name: label1({ c: comp, s: stage, n: at + 1 }), open: true }), 'btn ghost'), ...deleteButtons(comp)), undo && !sealed1 && h('p', { class: 'note' }, `انمسحت ${word} ${when(undo.at)}، وتقدر ترجعها.`), g.length > 8 && h('div', { class: 'sift' }, seek, h('label', { class: 'check' }, only, 'الباقي فقط')), lines, none1,
       h('div', { class: 'row' }, !shut && !sealed1 && button('الباقي حضر', () => { for (const k of g) { const m = marksOf()[k] || {}; if (!m.s && !m.t && !m.w) put(k, { s: 'ح' }); } render(); }, 'btn ghost'),
         waits() ? '' : shut ? button('فتح للتعديل', () => { save(s => { s.results[slot()].done = false; }); render(); }, 'btn ghost') : button('اعتماد النتيجة', async () => { const M = marksOf(), t = tally(groups.flat(), M), lost = groups.flat().filter(k => M[k]?.s === 'ع' && !M[k].to).length; if (lost) return toast(`باقي ${birdsText(lost)} «يعاد» بدون موعد، حددها من صفحة «الإعادات» أولًا`, true); if (await ask({ title: 'اعتماد النتيجة', body: t.blank ? `باقي ${birdsText(t.blank)} بدون تسجيل. تعتمد النتيجة بدونهم؟` : 'تنقفل النتيجة ولا تتغير إلا لو فتحتها للتعديل.', yes: 'اعتماد' })) { save(s => { const R = s.results[slot()] ||= { marks: {} }; for (const m of Object.values(R.marks)) delete m.q; delete R.back; R.done = true; }); render(); toast('اعتمدت النتيجة'); } }, 'btn gold'), follow, button('مشاركة النتيجة نصًا', () => shareText(asText()), 'btn ghost share')),
@@ -1648,14 +1658,14 @@ function planSheet(mark = '') {
   };
   const cols = [{ head: 'اليوم', w: 11, size: 11.5, get: r => DAYS[new Date(...r.day.split('-').map((v, i) => i === 1 ? v - 1 : +v)).getDay()] }, { head: 'التاريخ', w: 13, size: 11.5, get: r => dayMonth(r.day) }, { head: 'الفترة الصباحية\nالتواجد 5:00 فجرًا', headSize: 10.5, w: 42, size: 10.5, pad: 2, get: r => names([...r.am, ...r['']]) }, { head: 'الفترة المسائية\nالتواجد 11:00 صباحًا', headSize: 10.5, w: 34, size: 10.5, pad: 2, get: r => names(r.pm) }];
   const o = { date: dateText(today()), name: '', noun: '', cols }, rows = days.filter(([, x]) => x.am.length + x.pm.length + x[''].length).map(([day, x]) => ({ day, ...x, again: day === mark }));
-  return { o, groups: [{ title, mark: 'مواعيد البطولة', tab: title, rows, cols, kind: 'tala', o, date: o.date, foot: mark ? '' : DATA.schedule?.note || (none.length ? `بدون موعد: ${none.map(x => x.text).join('، ')}` : ''), onePage: 14 }] };
+  return { o, groups: [{ title, mark: 'مواعيد البطولة', tab: title, rows, cols, kind: 'tala', o, date: o.date, foot: mark ? '' : [none.some(x => lateOf(x.c, x.s, x.ns[0])) && `تأجلت: ${none.filter(x => lateOf(x.c, x.s, x.ns[0])).map(x => x.text).join('، ')}`, DATA.schedule?.note].filter(Boolean).join(' · ') || (none.length ? `بدون موعد: ${none.map(x => x.text).join('، ')}` : ''), onePage: 14 }] };
 }
 const withPlan = () => !!DATA.schedule && ui.withPlan !== false;
 const planCheck = () => DATA.schedule && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: withPlan(), onchange: e => { ui.withPlan = e.target.checked; render(); } }), 'إضافة جدول المهرجان');
 const openGroup = x => { go(x.c); stage = x.s; tabName = 'results'; ui.group[slot()] = x.ns[0] - 1; render(); scrollTo(0, 0); };
 function planPage() {
   const { days, none } = agenda(), now = workday(), next = days.find(([d, x]) => d >= now && x.am.length + x.pm.length + x[''].length)?.[0], changed = days.flatMap(([, x]) => [...x.am, ...x.pm, ...x['']]).filter(x => x.moved);
-  const item = x => h('li', { class: x.done ? 'ok' : '' }, x.c ? h('button', { type: 'button', class: 'link', onclick: () => openGroup(x) }, x.text) : h('span', {}, x.text), x.done && h('small', {}, 'مكتمل'), x.moved && h('small', { class: 'moved' }, `كان ${dayLine(...x.was[0])}`), x.c && h('button', { type: 'button', class: 'btn ghost small', 'aria-label': `تغيير موعد ${x.text}`, onclick: () => reschedule(x.c, x.s, x.ns) }, x.day ? 'تغيير الموعد' : 'تحديد الموعد'));
+  const item = x => h('li', { class: x.done ? 'ok' : '' }, x.c ? h('button', { type: 'button', class: 'link', onclick: () => openGroup(x) }, x.text) : h('span', {}, x.text), x.done && h('small', {}, 'مكتمل'), x.moved && h('small', { class: 'moved' }, `${x.c && lateOf(x.c, x.s, x.ns[0]) ? 'تأجلت، ' : ''}كان ${dayLine(...x.was[0])}`), x.c && h('button', { type: 'button', class: 'btn ghost small', 'aria-label': `تغيير موعد ${x.text}`, onclick: () => reschedule(x.c, x.s, x.ns) }, x.day ? 'تغيير الموعد' : 'تحديد الموعد'));
   const part = (t, list) => h('div', { class: t === PERIOD.am ? 'am' : 'pm' }, h('small', {}, t), list.length ? h('ul', {}, list.map(item)) : h('p', { class: 'muted' }, '--'));
   const { groups, o } = planSheet(), title = 'جدول المهرجان', pages = sheetPages('tala', 'names', groups, o);
   return [h('div', { class: 'head' }, h('h1', {}, 'جدول المهرجان')),
@@ -2057,7 +2067,7 @@ function easyPage() {
   const card = g => { const { t, left, state } = stateOf(g), M = marksOf(g.c, g.s), wait = g.keys.filter(k => M[k]?.q).length, shut = closedFor(g.keys, M);
     return tile(`ez-group ${state}${shut ? ' closed-group' : ''}${left ? '' : ' over'}`, icon('tick'), `نتائج ${stageWord(g.s)}المجموعة ${g.n}`, shut ? `${CLOSED} · عرض فقط` : left ? `باقي ${birdsText(left)}${list.length > 1 && g.period ? ` · ${PERIOD[g.period]}` : ''}` : wait ? 'انتهت، بانتظار اعتماد الإدارة' : 'انتهت ✓', () => openGroup({ c: g.c, s: g.s, ns: [g.n] })); };
   const look = lookLists(), mine = new Set(list.flatMap(g => g.keys)), cut = sees('look') ? look.rows.filter(x => mine.has(x.k)).length : 0, cutDone = sees('look') && look.done.some(x => mine.has(x.k));
-  return [h('div', { class: 'ez-head' }, h('small', {}, [asBefore() ? me.name : welcome(me.name), day === workday() && 'اليوم'].filter(Boolean).join(' · ')), h('h1', {}, dateText(day)), list.length > 0 && h('p', {}, list.map(g => [`${stageWord(g.s)}المجموعة ${g.n}`, PERIOD[g.period], birdsText(g.keys.length)].filter(Boolean).join(' · ')).map(t => h('span', {}, t)))), !asBefore() && soon1(),
+  return [h('div', { class: 'ez-head' }, h('small', {}, [asBefore() ? me.name : welcome(me.name), day === workday() && 'اليوم'].filter(Boolean).join(' · ')), h('h1', {}, dateText(day)), list.length > 0 && h('p', {}, list.map(g => [`${stageWord(g.s)}المجموعة ${g.n}`, PERIOD[g.period], birdsText(g.keys.length)].filter(Boolean).join(' · ')).map(t => h('span', {}, t)))), !asBefore() && soon1(), ...offNotes(),
     ...back.map(x => h('section', { class: 'note bad' }, h('p', {}, h('b', {}, `${x.name} رجعت للتصحيح: `), x.back.why), button('فتح المجموعة', () => openGroup({ c: x.c, s: x.s, ns: [x.n] }), 'btn small'))),
     h('section', { class: 'ez-list' }, sees('look') && tile(`ez-cut${cut ? '' : ' over'}`, cutIcon(50), cut || !cutDone ? 'قرض الطير' : 'انتهى القرض ✓', cut ? `باقي ${birdsText(cut)}` : cutDone ? 'كل طيور هذا اليوم مؤكدة' : 'ما في طيور للقرض في هذا اليوم', () => { ui.lookDay = day; ui.cut = ''; visit('look'); }), ...list.length ? list.map(card) : [h('p', { class: 'card muted center' }, 'ما في مجموعات في هذا اليوم.')]),
     sees('again') && (n => n > 0 && button(`الإعادات (${n} بدون موعد)`, () => visit('again'), 'btn ghost big wide'))(countOf(repeatsNow()).none),
@@ -2094,15 +2104,15 @@ const countdown = (zero, left) => {
 const HOURS = { am: '05:00', pm: '11:00' }, startOf = (day, p) => Date.parse(`${day}T${DATA.schedule?.hours?.[p] || HOURS[p]}:00+03:00`);
 // The period of today that is about to begin. While the page counts to the opening of the festival itself, that count is enough.
 function nearPeriod(at) {
-  const day = today(), list = onDay(day).filter(g => !isPutOff(g)), open = DATA.schedule?.first ? opening() : 0;
+  const day = today(), list = onDay(day), open = DATA.schedule?.first ? opening() : 0;
   for (const p of ['am', 'pm']) { const mine = list.filter(g => g.period === p), t = startOf(day, p); if (mine.length && t > at && !(at < open && t === open && !easy())) return { at: t, title: `${PERIOD[p]} تبدأ الساعة ${DATA.schedule?.hours?.[p] || HOURS[p].replace(/^0/, '')}`, say: [mine.length === 1 ? mine[0].name : groupsText(mine.length), birdsText(mine.reduce((n, g) => n + g.keys.length, 0))].join(' · '), g: mine[0] }; }
   return null;
 }
-// The reminders of the days that are left: half an hour before each period that has something in it. What was put off is not one of them.
-const reminders = () => [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).filter(d => d >= today()))].sort().flatMap(day => { const list = onDay(day).filter(g => !isPutOff(g)); return ['am', 'pm'].map(p => { const mine = list.filter(g => g.period === p), at = startOf(day, p); return mine.length && at - 18e5 > Date.now() && { at: at - 18e5, title: `${PERIOD[p]} بعد 30 دقيقة`, body: [`الساعة ${DATA.schedule?.hours?.[p] || HOURS[p].replace(/^0/, '')}`, mine.length === 1 ? mine[0].name : groupsText(mine.length), birdsText(mine.reduce((n, g) => n + g.keys.length, 0))].join(' · ') }; }); }).filter(Boolean).slice(0, 80);
+// The reminders of the days that are left: half an hour before each period that has something in it. What was put off has no day, so it is not one of them.
+const reminders = () => [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).filter(d => d >= today()))].sort().flatMap(day => { const list = onDay(day); return ['am', 'pm'].map(p => { const mine = list.filter(g => g.period === p), at = startOf(day, p); return mine.length && at - 18e5 > Date.now() && { at: at - 18e5, title: `${PERIOD[p]} بعد 30 دقيقة`, body: [`الساعة ${DATA.schedule?.hours?.[p] || HOURS[p].replace(/^0/, '')}`, mine.length === 1 ? mine[0].name : groupsText(mine.length), birdsText(mine.reduce((n, g) => n + g.keys.length, 0))].join(' · ') }; }); }).filter(Boolean).slice(0, 80);
 const isBoss = () => !me.team && !me.staff && !me.view;
 // For every account but the two that keep the site as it was.
-const bell = async () => { if (asBefore() || !crew?.key) return; await readLate(); navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.go && sees(e.data.go) && !document.querySelector('dialog[open]')) visit(e.data.go); }); startBell({ key: () => crew.key, list: reminders, admin: isBoss(), again: () => { if (['home', 'keep'].includes(page) && !document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input,select,textarea'))) { const y = scrollY; render(); scrollTo(0, y); } } }); };
+const bell = async () => { if (asBefore()) return; if (await readLate() && page === 'home' && !document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input,select,textarea'))) render(); if (!crew?.key) return; navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.go && sees(e.data.go) && !document.querySelector('dialog[open]')) visit(e.data.go); }); startBell({ key: () => crew.key, list: reminders, admin: isBoss(), again: () => { if (['home', 'keep'].includes(page) && !document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input,select,textarea'))) { const y = scrollY; render(); scrollTo(0, y); } } }); };
 const soon1 = () => soonCard(nearPeriod, x => openGroup({ c: x.g.c, s: x.g.s, ns: [x.g.n] }));
 // The day in a line, beside the welcome.
 function daySay(day, now, list, states) {
@@ -2134,10 +2144,6 @@ function dayOfAll(races) {
   const sure = races.filter(x => x.sure), rows = [...sure].sort((a, b) => (b.kind === 'hadad') - (a.kind === 'hadad')), full = races.length > 0 && races.every(x => x.sure && !x.late);
   return { rows, full, n: figuresOf(sure.flatMap(x => x.base)).n, late: races.filter(x => !x.sure || x.late).map(x => !x.sure ? x.name : `${x.name} ${x.late.split(' لم ')[0]}`) };
 }
-// ---------- the groups that were put off, as the public site tells them: one list, at /api/day of marmi.live. The list here is the last one known, for where that cannot be read. A group that has a new date no longer meets its line.
-let lateList = [{ date: '2027-01-03', period: 'am', comp: 'هدد التحدي', groups: [4] }, { date: '2027-01-03', period: 'am', comp: 'الطلع', groups: [6, 7, 8, 9, 10] }];
-const readLate = async () => { if (location.hostname !== 'marmi.live' || asBefore()) return; try { const r = await fetch('/api/day', { cache: 'no-store' }), x = r.ok && await r.json(); if (Array.isArray(x?.late)) lateList = x.late; } catch { /* the list that is here stays */ } };
-const isPutOff = g => g.s === 'main' && lateList.some(x => x.date === dayOf(g.c, g.s, g.n) && x.period === g.period && (x.comp === g.c.name || x.comp === nice(g.c)) && (x.groups || []).includes(g.n));
 function storySlides() {
   const now = workday(), all = [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).filter(Boolean))].sort(), sure = g => sureOf(g.c, g.s), day = all.filter(d => d <= now).reverse().find(d => onDay(d).some(g => { const M = sure(g); return g.keys.some(k => M[k]); })) || focusDay(), list = onDay(day), out = [], more = (l, n) => l.length > n + 1 ? [...l.slice(0, n), h('li', { class: 'more' }, `و${l.length - n} غيرهم`)] : l;
   if (!list.length) return out;
@@ -2157,10 +2163,10 @@ function storySlides() {
     if (!few) through1(won);
   }
   // What was put off is told without an hour. The rest of that day keeps its own.
-  const next = all.find(d => d > day), whole = next ? onDay(next) : [], gone = whole.filter(isPutOff), l = whole.filter(g => !gone.includes(g)), periods = ['am', '', 'pm'].map(p => [p, l.filter(g => (g.period || '') === p)]).filter(([, r]) => r.length), room = Math.max(1, Math.floor((gone.length ? 4 : 6) / periods.length));
-  const drawn1 = l => l.some(g => g.c.kind === 'saluki') ? `${l.reduce((n, g) => n + g.keys.length, 0)} مشاركة` : birdsOf(l.reduce((n, g) => n + g.keys.length, 0)), full = x => [x.name, x.part].filter(Boolean).join('، '), at = { top: next === now ? 'مواعيد اليوم' : next === nextDay(now) ? 'مواعيد بكرة' : 'المواعيد بعدها', day: next && dateText(next) };
-  const off = gone.length > 0 && h('div', { class: 'st-off' }, h('h3', {}, new Set(gone.map(g => g.period)).size === 1 && PERIOD[gone[0].period] && !l.some(g => g.period === gone[0].period) ? `تأجلت ${PERIOD[gone[0].period]}` : 'منافسات مؤجلة'), ...racesOf(gone).map(x => h('p', {}, full(x))), h('small', {}, 'على أن يتم الإعلان عن المواعيد الجديدة لاحقًا'));
-  if (!whole.length) return out;
+  const next = [...all, ...putOff().map(g => g.was.date)].sort().find(d => d > day), l = next ? onDay(next) : [], gone = next ? putOff(next) : [], periods = ['am', '', 'pm'].map(p => [p, l.filter(g => (g.period || '') === p)]).filter(([, r]) => r.length), room = Math.max(1, Math.floor((gone.length ? 4 : 6) / periods.length));
+  const drawn1 = l => l.some(g => g.c.kind === 'saluki') ? `${l.reduce((n, g) => n + g.keys.length, 0)} مشاركة` : birdsOf(l.reduce((n, g) => n + g.keys.length, 0)), full = x => [x.name, x.part].filter(Boolean).join('، '), at = { top: next === now ? 'مواعيد اليوم' : next === nextDay(now) ? 'مواعيد الغد' : 'المواعيد بعدها', day: next && dateText(next) };
+  const off = gone.length > 0 && h('div', { class: 'st-off' }, h('h3', {}, offTitle(gone, l)), ...racesOf(gone).map(x => h('p', {}, full(x))), h('small', {}, THEN));
+  if (!l.length && !gone.length) return out;
   if (!l.length) out.push({ ...at, title: 'تأجيل المنافسات', body: [off] });
   else if (periods.length === 1 && periods[0][0] && racesOf(l).length === 1) { const [p] = periods[0], [t, w] = clockOf(p); out.push({ ...at, title: PERIOD[p], lab: full(racesOf(l)[0]), num: t, head: `${w}، ${drawn1(l)} في القرعة`, body: [off] }); }
   else out.push({ ...at, title: `${drawn1(l)} في القرعة`, body: [...periods.map(([p, r]) => h('div', { class: 'st-when' }, h('header', {}, h('b', {}, p ? PERIOD[p] : 'بدون فترة'), p && h('span', {}, h('strong', { dir: 'ltr' }, clockOf(p)[0]), ` ${clockOf(p)[1]}`)), h('ul', {}, more(racesOf(r).map(x => h('li', {}, h('b', {}, x.name), h('small', {}, x.part), h('i', {}, x.birds))), room)))), off] });
@@ -2179,8 +2185,8 @@ function harvestOf(day) {
     const back = c.kind === 'hadad' && s === 'main' ? repeatsOf(orderOf(c, s), M).filter(x => mine.has(x.k)) : []; const repeats = back.map(x => { const d = x.to && dayOf(c, s, x.to), p = x.to && periodOf(c, s, x.to); return { name: shownName(one(x.k)), when: !x.to ? 'الموعد يتحدد لاحقًا' : [d && dayWord(d), p && PERIOD[p], `المجموعة ${x.to}`].filter(Boolean).join('، ') }; }); again.push(...repeats);
     return { ...own, kind: c.kind, name, t, went, won, again: back.length, repeats, sameAgain: repeats.length && new Set(repeats.map(x => x.when)).size === 1 ? repeats[0].when : '', next: `${next === 'semi' ? 'تصفيات' : 'نهائي'} ${nice(c)}`, chooses: !RULES[c.kind].timed && !last };
   });
-  const all = dayOfAll(races), n = all.rows.length ? all.n : figuresOf(list).n, days = harvestDays(), now = workday(), after = [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).filter(d => d > day))].sort()[0], l = after ? onDay(after) : [], sum = l.reduce((a, g) => a + g.keys.length, 0);
-  const next = l.length > 0 && { title: after === now ? 'برنامج اليوم' : after === nextDay(now) ? 'برنامج بكرة' : after === nextDay(day) ? 'برنامج اليوم التالي' : 'الموعد التالي', date: dayWord(after), total: l.some(g => g.c.kind === 'saluki') ? `${sum} مشاركة` : birdsOf(sum), periods: ['am', '', 'pm'].map(p => ({ name: p ? PERIOD[p] : 'بدون فترة', clock: p ? clockOf(p) : null, races: racesOf(l.filter(g => (g.period || '') === p)).map(x => ({ name: x.name, part: x.part, birds: x.birds })) })).filter(p => p.races.length) };
+  const all = dayOfAll(races), n = all.rows.length ? all.n : figuresOf(list).n, days = harvestDays(), now = workday(), after = [...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).concat(putOff().map(g => g.was.date)).filter(d => d > day).sort()[0], l = after ? onDay(after) : [], gone = after ? putOff(after) : [], sum = l.reduce((a, g) => a + g.keys.length, 0);
+  const next = l.length + gone.length > 0 && { off: gone.length > 0 && { title: offTitle(gone, l), races: racesOf(gone).map(x => [x.name, x.part].filter(Boolean).join('، ')), then: THEN }, title: after === now ? 'برنامج اليوم' : after === nextDay(now) ? 'برنامج الغد' : after === nextDay(day) ? 'برنامج اليوم التالي' : 'الموعد التالي', date: dayWord(after), total: !l.length ? '' : l.some(g => g.c.kind === 'saluki') ? `${sum} مشاركة` : birdsOf(sum), periods: ['am', '', 'pm'].map(p => ({ name: p ? PERIOD[p] : 'بدون فترة', clock: p ? clockOf(p) : null, races: racesOf(l.filter(g => (g.period || '') === p)).map(x => ({ name: x.name, part: x.part, birds: x.birds })) })).filter(p => p.races.length) };
   const said = d => { const x = onDay(d), t = dayOfAll(racesOf(x).map(r => ({ ...r, kind: r.l[0].c.kind, ...countedOf(r.l) }))), f = t.rows.length ? t.n : figuresOf(x).n; return [t.rows.length && `نسبة الحضور ${rateIn(f)}`, `حضر ${x.some(g => g.c.kind === 'saluki') ? f.here : birdsOf(f.here)} من ${f.all}`, racesOf(x).map(r => r.name).slice(0, 3).join(' و')].filter(Boolean).join('، '); };
   return { day, date: dateText(day), index: index(day), races, all, n, birds, again, next, past: days.filter(d => d !== day).reverse().slice(0, 6).map(d => ({ day: d, date: dayWord(d), index: index(d), say: said(d) })) };
 }
@@ -2196,7 +2202,7 @@ const storyButton = () => (sees('enter') || sees('day')) && onDay(focusDay()).le
 const HADAD = () => DATA.comps.find(c => c.kind === 'hadad');
 function sizeRows() {
   const c = HADAD(); if (!c || !drawOf(c, 'main')) return []; const groups = orderOf(c, 'main'), marks = marksOf(c, 'main'), told = me.view ? sureOf(c, 'main') : marks;
-  return sizesOf(groups, marks, !!me.view).list.map((x, i) => { const day = dayOf(c, 'main', x.n); return { ...x, day, word: dayWord(day), period: periodOf(c, 'main', x.n), done: groups[i].length > 0 && !tally(groups[i], told).blank }; });
+  return sizesOf(groups, marks, !!me.view).list.map((x, i) => { const day = dayOf(c, 'main', x.n); return { ...x, day, word: lateOf(c, 'main', x.n) ? 'تأجلت' : dayWord(day), period: periodOf(c, 'main', x.n), done: groups[i].length > 0 && !tally(groups[i], told).blank }; });
 }
 const sizesPage = () => sizesView(sizeRows(), { date: dateText(today()), year: YEAR, name: nice(HADAD()), open: sees('enter') ? n => openGroup({ c: HADAD(), s: 'main', ns: [n] }) : null, share: shareText, exportsRow, preview });
 // ---------- the group that is running today: the one that moved last, as far as this page has seen
@@ -2274,7 +2280,7 @@ function homePage() {
   const big = (x, cls, ...more) => { const [k, t] = say(x); return h('article', { class: `hm-kind ${cls}` }, h('button', { type: 'button', class: 'hm-kind-top', onclick: () => open(x.c, x.done ? 'results' : 'draw') }, h('h3', {}, nice(x.c)), h('em', { class: k }, t), h('strong', {}, x.c.rows.length), h('span', {}, ['طير', groupsIn(x)].filter(Boolean).join(' في ')), h('span', {}, spanOf(x))), ...more); };
   const family = (k, t, unit) => h('article', { class: `hm-kind hm-list ${k}` }, h('header', {}, h('h3', {}, t), h('p', {}, h('strong', {}, sumOf(k)), ` ${unit}`)), h('div', { class: 'hm-races' }, kin(k).map(line)));
   const races = h('section', { class: 'hm-kinds' }, h('h2', {}, 'المسابقات'), H && big(H, 'hadad', h('div', { class: 'hm-nats' }, h('h4', {}, 'المشاركات حسب الجنسية'), nats.map(([t, n]) => h('div', { title: `${t}: ${n} من ${h1.rows.length}` }, h('span', {}, t), h('i', {}, h('u', { style: `width:${n / nats[0][1] * 100}%` })), h('b', {}, n))))), family('dawo', 'الدعو', 'طير في 9 مسابقات'.replace('9', kin('dawo').length)), T && big(T, 'tala'), family('saluki', 'السلوقي', `سلوقي في ${kin('saluki').length} سباقات`));
-  return [hero, search, sees('sizes') && sizesDoor(sizeRows(), () => visit('sizes')), bellOffer() || passOffer(), ...drawChoice() || [], freshNote(), clearedNote(), h('div', { class: 'hm-desk' }, program, h('div', { class: 'hm-side' }, decide, ways)), track(), races];
+  return [hero, search, ...offNotes(), sees('sizes') && sizesDoor(sizeRows(), () => visit('sizes')), bellOffer() || passOffer(), ...drawChoice() || [], freshNote(), clearedNote(), h('div', { class: 'hm-desk' }, program, h('div', { class: 'hm-side' }, decide, ways)), track(), races];
 }
 
 // ---------- keep and move tab
@@ -2570,7 +2576,7 @@ async function openSite(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270102o`).href, onload: ok, onerror: no })))));
+  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270102p`).href, onload: ok, onerror: no })))));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney(); if (me.team) guard(shutHere, me.view ? HINT : NOTMINE); else if (me.view) guard(); if (!inScope(comp)) comp = DATA.comps.find(inScope) || comp;

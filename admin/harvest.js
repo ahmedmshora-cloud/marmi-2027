@@ -1,7 +1,7 @@
 // The page of news «حصاد اليوم», for the chairman and the head of the committee: the story of a day, its figures, what each competition brought, the repeats,
 // the next day, and the report as a file. app.js gives it final results alone and it writes itself from them; nobody types any of it.
-import { h, button, plural } from './ui.js?v=20270102o';
-import { start, fit, measure, FRAME, PORTRAIT, MAROON, SAND, LINE, GREY } from './sheets.js?v=20270102o';
+import { h, button, plural } from './ui.js?v=20270102p';
+import { start, fit, measure, FRAME, PORTRAIT, MAROON, SAND, LINE, GREY } from './sheets.js?v=20270102p';
 
 // Whole photographs of real falcons, each with its author and licence (admin/img/harvest.txt). None is from Marmi, and the page says so. `w`, `h`: the shape of the picture.
 export const PHOTOS = [
@@ -45,7 +45,7 @@ export function harvestView(d, site) {
       x.repeats.length > 0 && news('الإعادات', plural(x.repeats.length, 'إعادة واحدة', 'إعادتان', 'إعادات', 'إعادة') + (x.sameAgain ? `، ${x.sameAgain}` : ''), x.repeats.map(r => [r.name, x.sameAgain ? '' : r.when])))),
     d.all.rows.length > 0 && h('section', { class: 'hv-sec hv-day' }, h('h2', {}, d.all.full ? 'حضور اليوم' : 'الحضور حتى الآن'), h('ul', { class: 'hv-rates' }, d.all.rows.map(x => rateRow([x.name, x.part].filter(Boolean).join('، '), x.n))),
       came(d.all.full ? 'اليوم كامل' : 'كل النتائج المعتمدة', d.n, true, d.birds), !d.all.full && h('p', { class: 'hv-late' }, `لم تُعتمد بعد: ${d.all.late.join('، ')}`)),
-    d.next && h('section', { class: 'hv-next' }, h('h2', {}, d.next.title), h('p', {}, `${d.next.date}، ${d.next.total}`), d.next.periods.map(p => h('div', { class: 'hv-when' }, h('h3', {}, p.clock && h('b', {}, p.clock[0], h('small', {}, p.clock[1])), h('span', {}, p.name)), h('ul', {}, p.races.map(r => h('li', {}, h('b', {}, r.name), h('span', {}, r.part), h('i', {}, r.birds))))))),
+    d.next && h('section', { class: 'hv-next' }, h('h2', {}, d.next.title), h('p', {}, [d.next.date, d.next.total].filter(Boolean).join('، ')), d.next.periods.map(p => h('div', { class: 'hv-when' }, h('h3', {}, p.clock && h('b', {}, p.clock[0], h('small', {}, p.clock[1])), h('span', {}, p.name)), h('ul', {}, p.races.map(r => h('li', {}, h('b', {}, r.name), h('span', {}, r.part), h('i', {}, r.birds)))))), d.next.off && h('div', { class: 'hv-off' }, h('h3', {}, d.next.off.title), h('ul', {}, d.next.off.races.map(t => h('li', {}, t))), h('p', {}, d.next.off.then))),
     site.pdf && h('section', { class: 'hv-sec' }, h('h2', {}, 'تقرير رئيس المهرجان'), h('p', {}, d.date), h('div', { class: 'hv-file' }, button('تنزيل التقرير PDF', site.pdf, 'btn big'), button('إرسال لواتساب', site.whats, 'btn ghost big'))),
     d.past.length > 0 && h('section', { class: 'hv-sec' }, h('h2', {}, 'الأيام السابقة'), d.past.map(p => h('button', { type: 'button', class: 'hv-old', 'data-free': '', onclick: () => site.turn(p.day) }, pic(photoOf(p.index), ''), h('span', {}, h('b', {}, p.date), h('span', {}, p.say))))),
     h('p', { class: 'hv-by' }, 'الصور للتعبير وليست من مرمي. تصوير: ', [...used, d.next && DUNE].filter(Boolean).map((x, i) => [i ? '، ' : '', h('bdi', {}, `${x.by}, ${x.lic}`)]), '.')]);
@@ -73,7 +73,7 @@ export function reportPages(d) {
   for (const x of d.races.filter(x => x.won.length)) table(`الفائزون، ${x.name}`, [['المركز', 14], ['الاسم', 60], ['التوقيت', 18]], x.won.map(w => [cell(PLACE[w.place], dark), cell(w.name, right), cell(w.time || '--', { ltr: true, fill: SAND, color: MAROON })]));
   for (const x of d.races.filter(x => x.went.length)) { const clock = x.went.some(w => w.time), at = x.went.some(w => w.at); table(`المتأهلون إلى ${x.next}`, [['م', 8], ['الاسم', 54], ...at ? [['المجموعة', 18]] : [], ...clock ? [['التوقيت', 18]] : []], x.went.map((w, i) => [cell(i + 1, dark), cell(w.name, right), ...at ? [cell(w.at || '--')] : [], ...clock ? [cell(w.time || '--', { ltr: true, fill: SAND, color: MAROON })] : []]), wentText(x.went.length)); }
   if (d.again.length) table('الإعادات', [['م', 8], ['الاسم', 46], ['موعد الإعادة', 46]], d.again.map((x, i) => [cell(i + 1, dark), cell(x.name, right), cell(x.when)]));
-  if (d.next) table(d.next.title, [['الفترة', 32], ['المسابقة', 58], ['العدد', 12]], d.next.periods.flatMap(q => q.races.map(r => [cell([q.name, q.clock && q.clock.join(' ')].filter(Boolean).join('، '), { fill: SAND }), cell([r.name, r.part].filter(Boolean).join('، '), right), cell(r.birds)])), `${d.next.date}، ${d.next.total}`);
+  if (d.next) table(d.next.title, [['الفترة', 32], ['المسابقة', 58], ['العدد', 12]], d.next.periods.flatMap(q => q.races.map(r => [cell([q.name, q.clock && q.clock.join(' ')].filter(Boolean).join('، '), { fill: SAND }), cell([r.name, r.part].filter(Boolean).join('، '), right), cell(r.birds)])).concat((d.next.off ? d.next.off.races : []).map(t => [cell('تأجلت', { fill: SAND }), cell(t, right), cell('--')])), [d.next.date, d.next.total].filter(Boolean).join('، '));
   if (pages.length > 1) pages.forEach((q, i) => q.text(`صفحة ${i + 1} من ${pages.length}`, SIDE, PORTRAIT[1] - 21, { size: 10.5, bold: false, align: 'l' }));
   return pages;
 }
