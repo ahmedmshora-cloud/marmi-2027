@@ -24,7 +24,7 @@ import { openPurse } from './purse.js?v=20270102s';
 import { financeView, leaveFinance } from './finance.js?v=20270102s';
 import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts, phoneBook, withPhones, heldCuts, sureEdits, cutId, wasSure } from './veil.js?v=20270102s';
 import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270102s';
-import { teamKeys, bossKeys, keysOf, adminKeys, firm, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, keepSure, sureParts, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102s';
+import { teamKeys, bossKeys, keysOf, adminKeys, firm, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, keepSure, keepOwn, sureParts, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102s';
 import { usersView, teamTitles } from './users.js?v=20270102s';
 import { shell, turn, between, appCard, slider } from './shell.js?v=20270102s';
 import { countUp, rings, welcome, soonCard, cheer, cheerPicture, endParty } from './touches.js?v=20270102s';
@@ -264,7 +264,7 @@ function hold(before) {
   const q = { by: me.name, at: new Date().toISOString() }, traded = (saved.shifts || []).length > before.shifts; let back = false;
   for (const id of Object.keys({ ...before.results, ...saved.results })) {
     const a = before.results[id], b = saved.results[id]; if (same(a, b)) continue;
-    if (a?.done) { saved.results[id] = a; back = true; continue; } if (!b) { saved.results[id] = a; continue; } if (b.done) { b.done = false; back = true; }
+    if (a?.done && (before.draws[id] || DATA.draws[id])?.groups?.length < 2) { saved.results[id] = a; back = true; continue; } if (!b) { saved.results[id] = a; continue; } if (b.done) { b.done = false; back = true; }
     if (!traded) for (const k of Object.keys({ ...a?.marks, ...b.marks })) { const was = a?.marks?.[k], now = b.marks[k]; if (same(was, now)) continue; if (regrouped(was, now) && now.to && (was.q || !was.to && (was.s === 'ع' || k.includes('@'))) && !(was.to && b.marks[`${birdOf(k)}@${was.to}`])) { const { q: _, ...m } = now; b.marks[k] = was.q ? { ...m, q: was.q } : m; continue; } if (was && !was.q) { b.marks[k] = was; back = true; } else if (now) b.marks[k] = { ...now, q }; }
   }
   if (back) toast(SETTLED, true);
@@ -275,7 +275,19 @@ function keepShut(before) {
   Object.assign(saved, { draws, results, set }); toast(SETTLED, true);
 }
 // What admin approved, or recorded: no longer waiting. A group whose every bird is so is closed to the account that recorded it.
-const final1 = m => !!m && !m.q, closedFor = (keys, M) => me.staff && keys.length > 0 && keys.every(k => final1(M[k])), CLOSED = 'تم اعتماد النتائج';
+const final1 = m => !!m && !m.q, CLOSED = 'تم اعتماد النتائج';
+// Admin is told on every phone when an approved result is opened. Without internet it waits here and goes with the next exchange.
+const OPENED = 'marmi-admin-opened';
+function tellOpened(name) { const l = JSON.parse(store(localStorage, OPENED) || '[]'); store(localStorage, OPENED, JSON.stringify([...l, { name, at: Date.now(), device: matchMedia('(pointer: coarse)').matches ? 'phone' : 'computer' }].slice(-20))); sayOpened(); }
+async function sayOpened() { const l = JSON.parse(store(localStorage, OPENED) || '[]'); if (!l.length || !approves() || !navigator.onLine) return; store(localStorage, OPENED, null); for (const x of l) try { await call('/api/team/opened', { key: crew.boss, body: x }); } catch (e) { console.warn(e); if (e.status !== 400) store(localStorage, OPENED, JSON.stringify([...JSON.parse(store(localStorage, OPENED) || '[]'), x])); } }
+// Group `n` is closed: every bird of it has an approved result. That holds for admin too, until the group is opened with its button; for everyone else it stays closed meanwhile. A stage of one group is closed by its own approval.
+const aloneOf = (c, s) => (drawOf(c, s)?.groups || []).length < 2, doneOf = (c, s) => aloneOf(c, s) && !!saved.results[slot(c, s)]?.done, openOf = (c, s, n) => !!saved.results[slot(c, s)]?.gate?.[n]?.open;
+function closedAt(c, s, n) {
+  if (me.view) return false; const g = drawOf(c, s)?.groups?.[n - 1] || [], M = marksOf(c, s), full = g.length > 0 && g.every(k => final1(M[k])), open = openOf(c, s, n);
+  return me.staff ? doneOf(c, s) || full || open : aloneOf(c, s) ? doneOf(c, s) : full && !open;
+}
+// What admin does to a group is stamped, so that no other device of admin undoes it.
+function stamp(r, n, open = !!r.gate?.[n]?.open) { if (!me.staff && !me.view) r.gate = { ...r.gate, [n]: { at: new Date().toISOString(), ...(open ? { open: true } : {}) } }; }
 const SETTLED = 'هذه النتيجة اعتمدها admin. لو فيها خطأ كلمه يصححها';
 function notMine(was, now) {
   const notes = x => Object.fromEntries(Object.entries(x).map(([k, e]) => [k, Object.fromEntries(Object.entries(e).filter(([col]) => col !== 'الملاحظات'))]).filter(([, e]) => Object.keys(e).length));
@@ -371,7 +383,7 @@ async function syncNow() {
     else if (crew && Date.now() - hubAsked > 3e5) { hubAsked = Date.now(); desk(crew.key).read('').then(() => { hub = true; if (crew.boss) leaveKey().catch(e => console.warn(e)); if (!stale && !document.querySelector('dialog[open]') && !view.contains(document.activeElement?.closest('input,select,textarea'))) render(); syncSoon(0); }, () => {}); }
     if (docs.git && docs.hub && !same(docs.git, docs.hub)) syncSoon();
   };
-  try { await (navigator.locks ? navigator.locks.request('marmi-sync', both) : both()); if (joined()) cloud = { at: new Date().toISOString(), bad: '' }; showViewers(); showPhones(); }
+  try { await (navigator.locks ? navigator.locks.request('marmi-sync', both) : both()); if (joined()) cloud = { at: new Date().toISOString(), bad: '' }; showViewers(); showPhones(); sayOpened(); }
   catch (e) { if (e instanceof Refused) cloud = { ...cloud, bad: e.message }; else { console.warn(e); syncSoon(20000); } }
   finally { busy = false; paintWork(); const s = view.querySelector('.link-state'); if (s) s.textContent = linkState(); }
 }
@@ -448,6 +460,7 @@ async function exchange({ at, base: BASE, far }) {
     saved = latest(); const mine = full(snapshot()); let { doc, clash: cross } = theirs ? join(base, mine, theirs) : { doc: mine, clash: [] }, send = null;
     // Whatever this device holds of an approved group, only admin changes it.
     if (hubs && theirs && !approves()) { doc = full(keepSure(doc, hubParts)); cross = cross.filter(x => !(x.path[0] === 'results' && hubParts[`sure:${kindOf(x.path[1])}`]?.sure?.[x.path[1]]?.marks[x.path[3]])); }
+    else if (hubs && theirs) doc = full(keepOwn(doc, hubParts));
     if (hubs) {
       const was = theirs ? hubParts : {}, now = partsOf(doc, was), moved = [...new Set([...Object.keys(now), ...Object.keys(was)])].filter(k => !(crew.team && k.startsWith('open:')) && !(k.startsWith('sure:') && !approves()) && !same(now[k] || {}, was[k] || {}));
       // What is not this account's work stays as the server has it: it would be refused there.
@@ -1203,7 +1216,7 @@ function clearedKeys(g, marks) {
 function swapGroup(n, g, back) {
   save(s => {
     const r = s.results[slot()] ||= { marks: {} }, keys = clearedKeys(g, r.marks), old = { at: new Date().toISOString(), group: g.filter(k => !k.includes('@')), marks: Object.fromEntries(keys.map(k => [k, r.marks[k]])), on: r.on?.[n] };
-    for (const k of keys) delete r.marks[k];
+    for (const k of keys) delete r.marks[k]; for (const z of new Set([n, ...keys.map(k => +k.split('@')[1]).filter(Boolean)])) stamp(r, z);
     if (r.on) delete r.on[n];
     if (back) { Object.assign(r.marks, back.marks); if (back.on) (r.on ||= {})[n] = back.on; }
     r.undo ||= {}; if (keys.length) r.undo[n] = old; else delete r.undo[n];
@@ -1228,16 +1241,16 @@ function fixButtons(list) {
     d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
   }, `btn ghost ${kind}${some.length ? '' : ' idle'}`);
   const at = x => clearedOf(x.c, x.s, x.n, x.keys);
-  return h('div', { class: 'row fix' }, one('مسح نتيجة وإعادة الإدخال', 'redo', 'أي نتيجة تنمسح؟', list.filter(x => stateOf(x).state), x => `مسجل ${birdsText(x.keys.length - stateOf(x).left)}`), one(RESTORE, 'restore', 'أي نتيجة ترجع؟', list.filter(at), x => `انمسحت ${when(at(x).at)}`));
+  return h('div', { class: 'row fix' }, one('مسح نتيجة وإعادة الإدخال', 'redo', 'أي نتيجة تنمسح؟', list.filter(x => stateOf(x).state && !closedAt(x.c, x.s, x.n)), x => `مسجل ${birdsText(x.keys.length - stateOf(x).left)}`), one(RESTORE, 'restore', 'أي نتيجة ترجع؟', list.filter(x => at(x) && !closedAt(x.c, x.s, x.n)), x => `انمسحت ${when(at(x).at)}`));
 }
 function resultsTab() {
   const rule = RULES[comp.kind], groups = orderOf(), final = isFinal(), d = drawOf(), out = [stageBar()], map = byKey.get(comp.name);
   if (!groups.flat().length) return [...out, noPool()];
   if (comp.kind === 'dawo' && stage === 'main' && !direct()) out[0] ||= null;
-  const shut = !!saved.results[slot()]?.done, G = groups.length, at = Math.min(ui.group[slot()] ?? 0, G - 1), g = groups[at];
-  const put = (k, x) => save(s => { const r = s.results[slot()] ||= { marks: {} }, m = { ...r.marks[k], ...x }; delete m.q; for (const z of Object.keys(m)) if (m[z] === '' || m[z] == null) delete m[z]; if (Object.keys(m).length) r.marks[k] = m; else delete r.marks[k]; r.at = new Date().toISOString(); (r.on ||= {})[at + 1] ??= nightDay(); });
+  const shut = doneOf(comp, stage), G = groups.length, at = Math.min(ui.group[slot()] ?? 0, G - 1), g = groups[at];
+  const put = (k, x) => save(s => { const r = s.results[slot()] ||= { marks: {} }, m = { ...r.marks[k], ...x }; delete m.q; for (const z of Object.keys(m)) if (m[z] === '' || m[z] == null) delete m[z]; if (Object.keys(m).length) r.marks[k] = m; else delete r.marks[k]; r.at = new Date().toISOString(); stamp(r, at + 1); (r.on ||= {})[at + 1] ??= nightDay(); });
   // The committee records a group from the start of its own day, not before (the user's word, 2 January 2027).
-  const off1 = waits() && lateFor(comp, stage, at + 1), early = waits() && comp.kind === 'hadad' && (off1 || (dayOf(comp, stage, at + 1) || '') > today()), sealed1 = me.staff && (shut || closedFor(g, marksOf())), some1 = waits() && g.some(k => final1(marksOf()[k])), waiting = g.filter(k => marksOf()[k]?.q), back = saved.results[slot()]?.back?.[at + 1];
+  const off1 = waits() && lateFor(comp, stage, at + 1), early = waits() && comp.kind === 'hadad' && (off1 || (dayOf(comp, stage, at + 1) || '') > today()), sealed1 = closedAt(comp, stage, at + 1), opened = !me.staff && !me.view && openOf(comp, stage, at + 1), some1 = waits() && g.some(k => final1(marksOf()[k])), waiting = g.filter(k => marksOf()[k]?.q), back = saved.results[slot()]?.back?.[at + 1];
   const total = h('div', { class: 'tally' }), here = h('div', { class: 'tally small' }), outcome = h('div'), lines = h('ol', { class: 'marks' });
   const counts = t => [['المشاركون', t.all], ['الحضور', t.here], ...rule.timed || final ? [] : [['المتأهلون', t.through]], ...comp.kind === 'hadad' && !final ? [['يعاد', t.again]] : [], ['الغياب', t.away], ['المستبعد', t.out], ...t.wait ? [['بانتظار الاعتماد', t.wait]] : [], ['لم يُسجل', t.blank]].map(([x, n]) => h('div', {}, h('b', {}, n), h('span', {}, x)));
   const word = G > 1 ? `نتيجة ${d?.label || 'المجموعة'} ${at + 1}` : 'النتيجة', undo = clearedOf(comp, stage, at + 1, g);
@@ -1253,6 +1266,13 @@ function resultsTab() {
     const over = clearedKeys(g, marksOf()).length, body = [over && 'النتيجة القديمة ترجع وتحل محل المسجل الحين، وتقدر تبدل بينهم مرة ثانية.', undo.lost && `ما ترجع نتيجة ${birdsText(undo.lost)} لأن مكانهم تغير بعد المسح.`, shut && 'النتيجة معتمدة، وبتنفتح للتعديل وتحتاج اعتماد من جديد.'].filter(Boolean);
     if (!body.length || await ask({ title: RESTORE, body, yes: 'ترجيع' })) { swapGroup(at + 1, g, undo); toast(`رجعت ${word}`); }
   }, `btn ghost restore${undo ? '' : ' idle'}`);
+  // A closed result is opened by admin alone, and for admin alone.
+  const unlock = async () => { if (!await ask({ title: 'فتح النتيجة المعتمدة', body: [`تنفتح ${word} لك وحدك للتعديل، وتبقى مقفولة عند باقي الحسابات.`, 'بعد التعديل اضغط «اعتماد النتيجة» لتنقفل من جديد.', later()].filter(Boolean), yes: 'فتح' })) return; save(s => { const R = s.results[slot()]; if (G < 2) R.done = false; stamp(R, at + 1, true); R.at = new Date().toISOString(); }); tellOpened(label1({ c: comp, s: stage, n: at + 1 })); render(); };
+  const relock = async () => {
+    const M = marksOf(), base = g.filter(k => !k.includes('@')), n = base.filter(k => !M[k]).length; if (G > 1 && n) return toast(`باقي ${birdsText(n)} بدون تسجيل`, true);
+    if (G < 2 && n && !await ask({ title: 'اعتماد النتيجة', body: `باقي ${birdsText(n)} بدون تسجيل. تعتمد النتيجة بدونهم؟`, yes: 'اعتماد' })) return;
+    save(s => { const R = s.results[slot()]; for (const k of base) if (R.marks[k]?.q) { R.marks[k] = { ...R.marks[k] }; delete R.marks[k].q; } if (R.back) { R.back = { ...R.back }; delete R.back[at + 1]; } if (G < 2) R.done = true; stamp(R, at + 1, false); R.at = new Date().toISOString(); }); render(); toast('اعتمدت النتيجة وانقفلت');
+  };
   // Every group at a glance: finished, started or still empty.
   const day = dayOf(comp, stage, at + 1), mates = day ? onDay(day) : [], strip = h('div', { class: 'strip', role: 'group', 'aria-label': 'مجموعات هذا اليوم' }), here1 = x => x.c === comp && x.s === stage && x.n === at + 1;
   const paintStrip = () => { if (mates.length < 2) return; strip.replaceChildren(...mates.map(x => { const { left, state } = stateOf(x); return h('button', { type: 'button', class: state, 'aria-current': String(here1(x)), 'aria-label': `${x.name}، ${left ? `باقي ${left}` : 'انتهت'}`, onclick: () => { openGroup({ c: x.c, s: x.s, ns: [x.n] }); } }, x.name); })); requestAnimationFrame(() => { const on = strip.querySelector('[aria-current=true]'); if (on) strip.scrollLeft += on.getBoundingClientRect().right - strip.getBoundingClientRect().right + 8; }); };
@@ -1292,7 +1312,7 @@ function resultsTab() {
     cheer({ ...x, note: waits() ? 'بانتظار اعتماد الإدارة' : '', share: !waits() && may('print') && (() => shareCard(x)) }); };
   const row = (k, i) => {
     const r = map.get(k), li = h('li', { 'data-k': k }), draw = () => {
-      const m = marksOf()[k] || {}, now = m.s || (m.t || m.w ? 'ح' : ''), fixed = shut || sealed1 || early || waits() && !!now && !m.q, old = !r.again && tradedWith(k);
+      const m = marksOf()[k] || {}, now = m.s || (m.t || m.w ? 'ح' : ''), fixed = (shut || sealed1) && !(r.again && !shut && !final1(marksOf()[k])) || early || waits() && !!now && !m.q, old = !r.again && tradedWith(k);
       const tap = (v, t) => h('button', { type: 'button', 'data-s': v, 'aria-pressed': String(now === v), disabled: fixed, onclick: () => {
         const on = now !== v; if (on && v === 'ت' && rule.each) { const has = g.filter(x => x !== k && marksOf()[x]?.s === 'ت'), max = passCount(); if (max === 1 && has.length) { for (const x of has) put(x, { s: 'ح' }); put(k, { s: v }); lines.replaceChildren(...g.map(row)); paint(); joy(k); return; } if (max > 1 && has.length >= max) return toast(`عدد المتأهلين في المجموعة ${max}، شيل واحد أولًا`, true); }
         put(k, { s: on ? v : '', to: '', at: '', ...(on && (v === 'غ' || v === 'م') ? { w: '' } : {}) }); draw(); paint(); if (on && v === 'ت') joy(k); } }, t);
@@ -1314,9 +1334,10 @@ function resultsTab() {
   if (!d) out.push(h('p', { class: 'note' }, 'هذه المرحلة ما لها قرعة بعد، والأسماء بترتيب التسجيل. الأفضل تعمل القرعة قبل النتائج.'));
   else if (!d.approved) out.push(h('p', { class: 'note' }, 'القرعة غير معتمدة. لو عدتها بعد إدخال النتائج، النتائج تبقى مع الطيور لكن المجموعات تتغير.'));
   out.push(h('section', { class: `card entry${sealed1 ? ' is-closed' : ''}` }, day && h('div', { class: 'row between' }, h('b', {}, `مجموعات ${short(day)}`), button('كل اليوم', () => { visit(easy() ? 'home' : 'enter'); ui.enter = day; render(); }, 'btn ghost small')), mates.length > 1 && strip, h('p', { class: 'when' }, dayOf(comp, stage, at + 1) ? groupDate(at + 1) : lateOf(comp, stage, at + 1) ? `تأجلت، كان موعدها ${dayLine(dayBefore(comp, stage, at + 1), periodOf(comp, stage, at + 1))}` : 'بدون موعد في الجدول', ' ', !sealed1 && button('تغيير الموعد', () => reschedule(comp, stage, [at + 1]), 'btn ghost small')), G > 1 && h('div', { class: 'row between pager' }, h('button', { type: 'button', class: 'btn ghost', disabled: !at, onclick: () => move(at - 1) }, 'السابقة'), h('select', { 'aria-label': 'المجموعة', onchange: e => move(+e.target.value) }, groups.map((_, i) => h('option', { value: i, selected: i === at }, `${label} ${i + 1}`))), h('button', { type: 'button', class: 'btn ghost', disabled: at === G - 1, onclick: () => move(at + 1) }, 'التالية')), G > 1 && here,
-      sealed1 && h('div', { class: 'closed', role: 'status' }, h('b', {}, CLOSED), h('span', {}, 'المجموعة مقفلة وللعرض فقط. لو فيها خطأ كلم admin.')), early && h('p', { class: 'note', role: 'status' }, off1 ? 'هذه المجموعة مؤجلة. التسجيل ينفتح في موعدها الجديد.' : `التسجيل في هذه المجموعة ينفتح يوم ${dateText(dayOf(comp, stage, at + 1))}.`), shut && !me.staff && h('p', { class: 'note' }, 'النتيجة معتمدة ومقفلة. اضغط «فتح للتعديل» لو تحتاج تصحيح.'), ...sealed1 ? [] : waitNote({ c: comp, s: stage, n: at + 1, keys: g }, waiting, back), h('div', { class: 'row fix' }, !some1 && !sealed1 && !early && [redo, putBack], !me.staff && !me.view && !!crew?.boss && !shut && !waiting.length && !back && doneBy(g).length > 0 && button('إرجاع للتصحيح', () => sendBack({ c: comp, s: stage, n: at + 1, keys: g, name: label1({ c: comp, s: stage, n: at + 1 }), open: true }), 'btn ghost'), ...deleteButtons(comp)), undo && !sealed1 && h('p', { class: 'note' }, `انمسحت ${word} ${when(undo.at)}، وتقدر ترجعها.`), g.length > 8 && h('div', { class: 'sift' }, seek, h('label', { class: 'check' }, only, 'الباقي فقط')), lines, none1,
+      sealed1 && h('div', { class: 'closed', role: 'status' }, h('b', {}, CLOSED), h('span', {}, me.staff ? 'المجموعة مقفلة وللعرض فقط. لو فيها خطأ كلم admin.' : 'النتيجة مقفلة عند الكل، وعندك أيضًا.'), !me.staff && button('فتح النتيجة المعتمدة', unlock, 'btn ghost')),
+      opened && h('div', { class: 'note wait-bar', role: 'status' }, h('p', {}, 'النتيجة مفتوحة لك وحدك، وباقي الحسابات مقفولة عندهم. بعد التعديل اعتمدها لتنقفل من جديد.'), h('div', { class: 'row' }, button('اعتماد النتيجة', relock, 'btn gold small'))), early && h('p', { class: 'note', role: 'status' }, off1 ? 'هذه المجموعة مؤجلة. التسجيل ينفتح في موعدها الجديد.' : `التسجيل في هذه المجموعة ينفتح يوم ${dateText(dayOf(comp, stage, at + 1))}.`), ...sealed1 && !waiting.length || opened ? [] : waitNote({ c: comp, s: stage, n: at + 1, keys: g }, waiting, back), h('div', { class: 'row fix' }, !some1 && !sealed1 && !early && [redo, putBack], !me.staff && !me.view && !!crew?.boss && !sealed1 && !waiting.length && !back && doneBy(g).length > 0 && button('إرجاع للتصحيح', () => sendBack({ c: comp, s: stage, n: at + 1, keys: g, name: label1({ c: comp, s: stage, n: at + 1 }), open: true }), 'btn ghost'), ...deleteButtons(comp)), undo && !sealed1 && h('p', { class: 'note' }, `انمسحت ${word} ${when(undo.at)}، وتقدر ترجعها.`), g.length > 8 && h('div', { class: 'sift' }, seek, h('label', { class: 'check' }, only, 'الباقي فقط')), lines, none1,
       h('div', { class: 'row' }, !shut && !sealed1 && !early && button('الباقي حضر', () => { for (const k of g) { const m = marksOf()[k] || {}; if (!m.s && !m.t && !m.w) put(k, { s: 'ح' }); } render(); }, 'btn ghost'),
-        waits() || me.staff && shut ? '' : shut ? button('فتح للتعديل', () => { save(s => { s.results[slot()].done = false; }); render(); }, 'btn ghost') : button('اعتماد النتيجة', async () => { const M = marksOf(), t = tally(groups.flat(), M), lost = groups.flat().filter(k => M[k]?.s === 'ع' && !M[k].to).length; if (lost) return toast(`باقي ${birdsText(lost)} «يعاد» بدون موعد، حددها من صفحة «الإعادات» أولًا`, true); if (await ask({ title: 'اعتماد النتيجة', body: t.blank ? `باقي ${birdsText(t.blank)} بدون تسجيل. تعتمد النتيجة بدونهم؟` : 'تنقفل النتيجة ولا تتغير إلا لو فتحتها للتعديل.', yes: 'اعتماد' })) { save(s => { const R = s.results[slot()] ||= { marks: {} }; for (const m of Object.values(R.marks)) delete m.q; delete R.back; R.done = true; }); render(); toast('اعتمدت النتيجة'); } }, 'btn gold'), follow, button('مشاركة النتيجة نصًا', () => shareText(asText()), 'btn ghost share')),
+        me.staff || shut || opened || G > 1 ? '' : button('اعتماد النتيجة', async () => { const M = marksOf(), t = tally(groups.flat(), M), lost = groups.flat().filter(k => M[k]?.s === 'ع' && !M[k].to).length; if (lost) return toast(`باقي ${birdsText(lost)} «يعاد» بدون موعد، حددها من صفحة «الإعادات» أولًا`, true); if (await ask({ title: 'اعتماد النتيجة', body: t.blank ? `باقي ${birdsText(t.blank)} بدون تسجيل. تعتمد النتيجة بدونهم؟` : 'تنقفل النتيجة عند الكل، ولا تتغير إلا لو فتحتها أنت بزر «فتح النتيجة المعتمدة».', yes: 'اعتماد' })) { save(s => { const R = s.results[slot()] ||= { marks: {} }; for (const m of Object.values(R.marks)) delete m.q; delete R.back; R.done = true; stamp(R, 1, false); }); render(); toast('اعتمدت النتيجة'); } }, 'btn gold'), follow, button('مشاركة النتيجة نصًا', () => shareText(asText()), 'btn ghost share')),
       G > 1 && h('div', { class: 'row between' }, h('b', {}, `كل مجموعات ${nice(comp)}`), done1), G > 1 && map1,
       rule.timed && !final && h('details', {}, h('summary', {}, 'تغيير الإعدادات'), h('div', { class: 'fields' }, h('label', {}, 'عدد المتأهلين إلى النهائي', h('input', { type: 'number', min: 1, max: 30, value: passCount(), inputMode: 'numeric', onchange: e => setSetting('through', Math.max(1, Math.min(30, Math.round(+e.target.value) || 10))) }), h('small', {}, 'الأسرع توقيتًا'))))), h('section', { class: 'card' }, h('h2', {}, G > 1 ? 'ملخص المسابقة' : 'الملخص'), total, outcome));
   const kinds = final ? ['win', 'full'] : wentReport() ? ['main', 'full'] : G > 1 ? ['main', 'groups', 'full'] : ['main', 'full'], type = kinds.includes(ui.report) ? ui.report : kinds[0], x = resultTable(type), box = h('section', { class: 'card' }, h('h2', {}, 'طباعة النتائج'), pick('نوع التقرير', kinds.map(k => [k, REPORTS[k]]), type, v => { ui.report = v; render(); view.querySelector('.reports').scrollIntoView({ block: 'start' }); }));
@@ -1337,7 +1358,7 @@ function resultsTab() {
 // هدد التحدي: a participant may run any of their own birds that is ready. The two birds trade places in the draw, so none runs twice and the
 // total stays; a result already entered stays with the turn: a bird that was absent in its own turn is still free for another one, and the one it replaces takes that past turn. The draw keeps its approval, and the trade goes to the movements.
 // A bird whose result admin approved, or whose group is closed, is not traded by anyone else.
-const shutBird = (k, c = comp, s = stage) => me.staff && (!!saved.results[slot(c, s)]?.done || waits() && final1(marksOf(c, s)[k]) || closedFor((drawOf(c, s)?.groups || []).find(g => g.includes(k)) || [], marksOf(c, s)));
+const shutBird = (k, c = comp, s = stage) => waits() && final1(marksOf(c, s)[k]) || closedAt(c, s, (drawOf(c, s)?.groups || []).findIndex(g => g.includes(k)) + 1);
 function trade(k, other, why) {
   if (!may('swap')) return toast(NOTMINE, true);
   if (shutBird(k) || shutBird(other) || waits() && tookPart(marksOf()[other])) return toast(SETTLED, true);
@@ -1417,7 +1438,7 @@ async function approveCuts(list) { const at = new Date().toISOString(), y = scro
 const lateNews = () => (saved.acts || []).filter(x => x.col === LATE).map(x => { const c = DATA.comps.find(z => z.name === x.slot.split('|')[0]), r = c && byKey.get(c.name).get(birdOf(x.k)), st = x.slot.split('|')[1] || 'main'; return { ...x, c, r, id: `late|${x.at}|${x.k}`, place: r && placeIn(drawOf(c, st)?.groups || [], birdOf(x.k)) }; }).filter(x => x.r && !sealed.seen[x.id]).sort((a, b) => a.at < b.at ? 1 : -1);
 // The groups given to repeats, the newest word on each bird.
 const againNews = () => { const seen = new Set(); return [...saved.acts || []].filter(x => x.col === AGAIN).sort((a, b) => a.at < b.at ? 1 : -1).filter(x => !seen.has(x.slot + x.k) && seen.add(x.slot + x.k)).map(x => { const c = DATA.comps.find(z => z.name === x.slot), r = c && byKey.get(c.name).get(birdOf(x.k)), to = c && marksOf(c, 'main')[x.k]?.to; return { ...x, c, r, n: to, id: `again|${x.at}|${x.k}` }; }).filter(x => x.r && x.n && !sealed.seen[x.id]); };
-const inGroup = (x, fn) => save(s => { const r = s.results[slot(x.c, x.s)]; if (!r) return; fn(r); r.at = new Date().toISOString(); });
+const inGroup = (x, fn) => save(s => { const r = s.results[slot(x.c, x.s)]; if (!r) return; fn(r); stamp(r, x.n, false); r.at = new Date().toISOString(); });
 // Only the results that were on the screen are approved: one that changed in the meantime goes on waiting.
 function approveGroup(x) {
   inGroup(x, r => { for (const k of x.wait) if (same(r.marks[k], x.M[k])) { r.marks[k] = { ...r.marks[k] }; delete r.marks[k].q; } if (r.back) { r.back = { ...r.back }; delete r.back[x.n]; } }); render(); toast(`اعتمدت نتائج ${x.name}`);
@@ -1433,7 +1454,7 @@ function sendBack(x) {
 }
 function waitNote(x, wait, back) {
   const g = { ...x, M: marksOf(x.c, x.s), wait, back, name: `${label1(x)}` }, n = wait.length;
-  if (me.view || !n && !back && !waits() || saved.results[slot(x.c, x.s)]?.done) return []; if (me.staff && !waits()) return n ? [h('p', { class: 'note' }, `${marksText(n)} بانتظار اعتماد admin.`)] : [];
+  if (me.view || !n && !back && !waits() || doneOf(x.c, x.s)) return []; if (me.staff && !waits()) return n ? [h('p', { class: 'note' }, `${marksText(n)} بانتظار اعتماد admin.`)] : [];
   if (!me.staff) return n ? [h('div', { class: 'note wait-bar' }, h('p', {}, `${marksText(n)} بانتظار اعتمادك.`, back && ` رجعت للتصحيح: ${back.why}`), h('div', { class: 'row' }, button('اعتماد نتائج المجموعة', () => approveGroup(g), 'btn gold small'), !back && button('إرجاع للتصحيح', () => sendBack(g), 'btn ghost small')))] : [];
   return [back ? h('div', { class: 'note bad', role: 'status' }, h('p', {}, `رجعها admin للتصحيح: ${back.why}`), button('صححتها، إرسال للمراجعة', () => { inGroup(g, r => { r.back = { ...r.back }; delete r.back[x.n]; }); render(); toast('وصلت لـ admin للمراجعة'); }, 'btn small')) : h('p', { class: 'note' }, 'اللي تسجله يوصل لـ admin على طول، ويصير رسمي بعد ما يعتمده.')];
 }
@@ -1446,12 +1467,14 @@ function approvePage() {
       h('p', { class: 'muted' }, [`${marksText(x.wait.length)} للمراجعة`, `حضور ${t.here}`, `غياب ${t.away}`, t.again && `يعاد ${t.again}`, t.out && `مستبعد ${t.out}`, left && `باقي ${left} ما تسجلوا`].filter(Boolean).join(' · ')),
       h('details', { open: list.length + sent.length < 4 }, h('summary', {}, 'النتائج المسجلة'), h('ol', { class: 'look-over' }, x.wait.map(k => { const r = map.get(k), m = x.M[k]; return h('li', { 'data-s': m.s || 'ح' }, h('i', {}, nums[g.indexOf(k)]), h('span', {}, h('b', {}, r.n), h('bdi', { dir: 'ltr' }, x.c.kind === 'hadad' ? chipText(r) : r.r || chipText(r))), h('em', {}, marked1(m))); }))),
       h('div', { class: 'row' }, button('اعتماد', () => approveGroup(x), 'btn gold'), button('تعديل', () => see(x), 'btn ghost'), !x.back && button('إرجاع للتصحيح', () => sendBack(x), 'btn ghost'))); };
+  const opens = [...everyGroup()].filter(g => openOf(g.c, g.s, g.n)).map(g => ({ ...g, at: saved.results[slot(g.c, g.s)].gate[g.n].at }));
   const bird = x => h('li', {}, h('div', { class: 'row between' }, h('b', {}, x.r.n), h('small', {}, `${x.by} · ${when(x.at)}`)), h('p', { class: 'chip-move' }, h('bdi', { dir: 'ltr' }, x.from), h('span', {}, 'صار'), h('bdi', { dir: 'ltr' }, x.to)), h('p', { class: 'muted' }, [nice(x.c), x.place && `المجموعة ${x.place[0]} الترتيب ${x.place[1]}`, x.first ? 'أضافتها اللجنة لطير بدون شريحة' : x.fresh ? 'شريحة غير مسجلة من قبل' : x.gone && `الطير السابق أخذ مكانه في المجموعة ${x.gone[0]} الترتيب ${x.gone[1]}`].filter(Boolean).join(' · ')), x.twin && h('p', { class: 'note bad' }, `انتبه: ${x.twin}`),
     h('div', { class: 'row' }, button('موافق', async () => { const at = new Date().toISOString(); await saveSealed(s => { if (x.swap) { const { q, f, ...z } = s.swaps[x.swap]; s.swaps = { ...s.swaps, [x.swap]: { ...z, at, ok: at } }; } else s.seen = { ...s.seen, [x.id]: { at } }; }); render(); toast('تمت المراجعة'); }, 'btn gold small'),
       button(x.first ? 'إلغاء الشريحة' : 'إرجاع الشريحة السابقة', async () => {
         if (!await ask({ title: x.first ? 'إلغاء الشريحة' : 'إرجاع الشريحة السابقة', body: [x.first ? `${x.r.n}: يرجع بدون شريحة، واللجنة تقدر تضيف الصحيحة.` : `${x.r.n}: ترجع ${x.from} بدل ${x.to}.`], yes: x.first ? 'إلغاء الشريحة' : 'إرجاع' })) return;
         if (x.swap) await oldChip(x.c, x.k); else { const ok = during(x.c, 'main', () => { const o = tradedWith(x.k); if (!o) return false; trade(x.k, o, UNTRADE); return true; }); if (!ok) return toast('الطيرين تحركوا أو تسجلت لهم نتيجة بعد التبديل. راجع المجموعة بنفسك.', true); } render(); toast(x.first ? 'انلغت الشريحة' : 'رجعت الشريحة السابقة'); }, 'btn ghost small')));
-  return [h('div', { class: 'head' }, h('h1', {}, 'اعتماد النتائج')), !n && !birds.length && !sent.length && !looks.length && !late.length && !turns1.length && h('section', { class: 'card empty' }, h('p', {}, 'ما في شيء بانتظار اعتمادك.')),
+  return [h('div', { class: 'head' }, h('h1', {}, 'اعتماد النتائج')), !n && !birds.length && !sent.length && !looks.length && !late.length && !turns1.length && !opens.length && h('section', { class: 'card empty' }, h('p', {}, 'ما في شيء بانتظار اعتمادك.')),
+    opens.length > 0 && h('section', { class: 'card opened-news' }, h('h2', {}, 'نتائج معتمدة مفتوحة الآن'), h('p', { class: 'muted' }, 'مفتوحة لك وحدك. اعتمدها بعد التعديل لتنقفل من جديد.'), h('ul', { class: 'log' }, opens.map(x => h('li', {}, h('div', { class: 'row between' }, h('b', {}, label1(x)), h('small', {}, when(x.at))), h('div', { class: 'row' }, button('فتح المجموعة', () => see(x), 'btn small')))))),
     late.length > 0 && h('section', { class: 'card late-news' }, h('h2', {}, `وصلت بعد الاعتماد (${late.length})`), h('p', { class: 'muted' }, 'النتيجة المعتمدة ما تغيرت. لو التعديل صحيح، افتح المجموعة وصححها.'), h('ul', { class: 'log' }, late.map(x => h('li', {}, h('div', { class: 'row between' }, h('b', {}, x.r.n), h('small', {}, `${x.by} · ${when(x.at)}`)), h('p', {}, x.from ? `المعتمد: ${x.from}. اللي وصل: ${x.to || 'مسح النتيجة'}.` : x.to), h('p', { class: 'muted' }, h('bdi', { dir: 'ltr' }, chipText(x.r)), x.place && ` · المجموعة ${x.place[0]} الترتيب ${x.place[1]}`), x.place && button('فتح المجموعة', () => openGroup({ c: x.c, s: x.slot.split('|')[1] || 'main', ns: [x.place[0]] }), 'btn ghost small')))), button('تمام، شفتها', async () => { const at = new Date().toISOString(); await saveSealed(s => { s.seen = { ...s.seen, ...Object.fromEntries(late.map(x => [x.id, { at }])) }; }); render(); }, 'btn small')),
     turns1.length > 0 && h('section', { class: 'card again-news' }, h('h2', {}, `مواعيد الإعادات (${turns1.length})`), h('ul', { class: 'log' }, turns1.map(x => h('li', {}, h('div', { class: 'row between' }, h('b', {}, x.r.n), h('small', {}, `${x.by} · ${when(x.at)}`)), h('p', {}, `يعاد في المجموعة ${x.n}${dayOf(x.c, 'main', x.n) ? ` · ${dateText(dayOf(x.c, 'main', x.n))}` : ''}`), h('p', { class: 'muted' }, h('bdi', { dir: 'ltr' }, chipText(x.r)))))), h('div', { class: 'row' }, button('تمام، شفتها', async () => { const at = new Date().toISOString(); await saveSealed(s => { s.seen = { ...s.seen, ...Object.fromEntries(turns1.map(x => [x.id, { at }])) }; }); render(); }, 'btn small'), button('فتح الإعادات', () => visit('again'), 'btn ghost small'))),
     cuts.length > 0 && h('section', { class: 'card cut-wait' }, h('h2', {}, `قرض الطير بانتظار اعتمادك (${cuts.length})`), h('p', { class: 'muted' }, 'بعد اعتمادك يصير الطير مؤكد وينحسب عند كل الحسابات.'), h('ul', { class: 'log birds-changed' }, cuts.map(x => h('li', { 'data-k': x.k }, h('div', { class: 'row between' }, h('b', {}, x.r.n), h('small', {}, `${x.by} · ${when(x.at)}`)), h('p', { class: 'muted' }, h('bdi', { dir: 'ltr' }, chipText(x.r)), x.place && ` · المجموعة ${x.place[0]} الترتيب ${x.place[1]}`), h('div', { class: 'row' }, button('اعتماد القرض', () => approveCuts([x]), 'btn gold small'))))), cuts.length > 1 && button(`اعتماد الكل (${cuts.length})`, () => approveCuts(cuts), 'btn gold')),
@@ -1557,7 +1580,7 @@ const otherDay = (day, strip) => h('details', { class: 'card ez-day', ontoggle: 
 const hadadOf = () => DATA.comps.find(c => c.kind === 'hadad' && inScope(c)), repeatsNow = () => { const c = hadadOf(); return c && drawOf(c, 'main') ? repeatsOf(orderOf(c, 'main'), marksOf(c, 'main')) : []; };
 function againPage() {
   const c = hadadOf(), id = c && slot(c, 'main'); if (!c || !drawOf(c, 'main')) return [h('section', { class: 'card empty' }, h('p', {}, 'الإعادات تظهر بعد قرعة هدد التحدي.'))]; const groups = orderOf(c, 'main');
-  return againView(ui.again ||= {}, { groups, marks: marksOf(c, 'main'), rows: byKey.get(c.name), numbers: g => numbers(c, g), dayOf: n => dayOf(c, 'main', n), period: n => PERIOD[periodOf(c, 'main', n)], now: workday(), dateText, dayStrip, chip: chipText, name: shownName, head: nice(c), say: t => toast(t, true), can: !me.view && may('results') && !saved.results[id]?.done, fixed: x => !!x.to && shutBird(x.k, c, 'main'),
+  return againView(ui.again ||= {}, { groups, marks: marksOf(c, 'main'), rows: byKey.get(c.name), numbers: g => numbers(c, g), dayOf: n => dayOf(c, 'main', n), period: n => PERIOD[periodOf(c, 'main', n)], now: workday(), dateText, dayStrip, chip: chipText, name: shownName, head: nice(c), say: t => toast(t, true), can: !me.view && may('results'), fixed: x => !!x.to && me.staff && shutBird(x.k, c, 'main'),
     again: () => { render(); scrollTo(0, 0); }, give: (x, n) => {
       const m = marksOf(c, 'main')[x.k], M = marksOf(c, 'main'); if (!m || m.s !== (x.missed ? 'غ' : 'ع') || m.to && did(M[`${birdOf(x.k)}@${m.to}`])) return toast('الإعادة تغيرت على جهاز ثاني، راجعها.', true);
       save(s => { const r = s.results[id]; r.marks[x.k] = { ...r.marks[x.k], to: n, at: new Date().toISOString() }; r.at = new Date().toISOString(); }); if (marksOf(c, 'main')[x.k]?.to === n) toast(`انضافت إلى المجموعة ${n}`);
@@ -2078,7 +2101,7 @@ function enterPage() {
 function easyPage() {
   const day = ui.enter ||= focusDay(), list = onDay(day), days = [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).filter(Boolean).concat(day))].sort(), back = waitingGroups().filter(x => x.back), turn = d => { ui.enter = d; render(); scrollTo(0, 0); }, old = overdue().filter(([d]) => d !== day);
   const tile = (cls, pic, t, say, act) => h('button', { type: 'button', class: `ez-tile ${cls}`, onclick: act }, pic, h('strong', {}, t), h('span', { class: 'ez-state' }, say));
-  const card = g => { const { t, left, state } = stateOf(g), M = marksOf(g.c, g.s), wait = g.keys.filter(k => M[k]?.q).length, shut = closedFor(g.keys, M);
+  const card = g => { const { t, left, state } = stateOf(g), M = marksOf(g.c, g.s), wait = g.keys.filter(k => M[k]?.q).length, shut = me.staff && closedAt(g.c, g.s, g.n);
     return tile(`ez-group ${state}${shut ? ' closed-group' : ''}${left ? '' : ' over'}`, icon('tick'), `نتائج ${stageWord(g.s)}المجموعة ${g.n}`, shut ? `${CLOSED} · عرض فقط` : left ? `باقي ${birdsText(left)}${list.length > 1 && g.period ? ` · ${PERIOD[g.period]}` : ''}` : wait ? 'انتهت، بانتظار اعتماد الإدارة' : 'انتهت ✓', () => openGroup({ c: g.c, s: g.s, ns: [g.n] })); };
   const look = lookLists(), mine = new Set(list.flatMap(g => g.keys)), cut = sees('look') ? look.rows.filter(x => mine.has(x.k)).length : 0, cutDone = sees('look') && look.done.some(x => mine.has(x.k));
   return [h('div', { class: 'ez-head' }, h('small', {}, [asBefore() ? me.name : welcome(me.name), day === workday() && 'اليوم'].filter(Boolean).join(' · ')), h('h1', {}, dateText(day)), list.length > 0 && h('p', {}, list.map(g => [`${stageWord(g.s)}المجموعة ${g.n}`, PERIOD[g.period], birdsText(g.keys.length)].filter(Boolean).join(' · ')).map(t => h('span', {}, t)))), !asBefore() && soon1(), ...offNotes(),
@@ -2353,12 +2376,14 @@ async function deleteResults(names, whole) {
   save(s => { dropResults(s, names); if (whole) s.wiped = { ...s.wiped, results: new Date().toISOString() }; });
   store(localStorage, BIN + '-note', null); ui.group = {}; render(); toast(whole ? 'انحذفت كل النتائج' : 'انحذفت النتائج');
 }
+// Approved results are not deleted either, until they are opened one by one.
+const SHUT1 = 'فيها نتائج معتمدة ومقفولة. افتحها أولًا بزر «فتح النتيجة المعتمدة»', closedIn = c => stagesOf(c).some(s => (drawOf(c, s)?.groups || []).some((_, i) => closedAt(c, s, i + 1)));
 function askDelete(only) {
-  const all = withResults(), list = only ? all.filter(x => x.c === only) : all; if (!list.length) return toast(only ? `ما في نتائج مسجلة في ${nice(only)}` : 'ما في نتائج مسجلة', true);
+  const all = withResults(), any = only ? all.filter(x => x.c === only) : all, list = any.filter(x => !closedIn(x.c)), kept = any.filter(x => !list.includes(x)); if (kept.length && !list.length) return toast(SHUT1, true); if (!list.length) return toast(only ? `ما في نتائج مسجلة في ${nice(only)}` : 'ما في نتائج مسجلة', true);
   const boxes = list.map(x => [x, h('input', { type: 'checkbox', checked: true, onchange: () => paint() })]), every = h('input', { type: 'checkbox', checked: true, onchange: () => { for (const [, i] of boxes) i.checked = every.checked; paint(); } }), say = h('p', { class: 'note' }), ok = h('button', { type: 'button', class: 'btn danger' });
   const chosen = () => boxes.filter(([, i]) => i.checked).map(([x]) => x), line = x => [x.n ? marksText(x.n) : 'بدون نتائج', x.rounds && 'معها قرعات الأدوار التالية', x.shut && 'فيها نتيجة معتمدة'].filter(Boolean).join('، ');
   const paint = () => { const on = chosen(), n = on.reduce((n, x) => n + x.n, 0); every.checked = on.length === boxes.length; every.indeterminate = on.length > 0 && on.length < boxes.length; ok.disabled = !on.length; ok.textContent = on.length ? `حذف ${n ? marksText(n) : 'المختار'}` : 'اختر مسابقة';
-    say.textContent = `تنحذف من ${link ? 'كل الأجهزة المربوطة' : 'هذا الجهاز'}، ومعها قرعات نصف النهائي والنهائي الطالعة منها. القرعة الأساسية واعتمادها وتعديلات البيانات والفرق كلها تبقى.`; };
+    say.textContent = `تنحذف من ${link ? 'كل الأجهزة المربوطة' : 'هذا الجهاز'}، ومعها قرعات نصف النهائي والنهائي الطالعة منها. القرعة الأساسية واعتمادها وتعديلات البيانات والفرق كلها تبقى.${kept.length ? ` وما تنحذف ${kept.map(x => nice(x.c)).join('، ')}، لأن فيها نتائج معتمدة ومقفولة.` : ''}`; };
   const d = h('dialog', { class: 'ask bin' }, h('h2', {}, only ? `حذف نتائج ${nice(only)}` : 'حذف النتائج'), boxes.length > 1 && h('label', { class: 'check every' }, every, h('b', {}, 'كل المسابقات')),
     boxes.length > 1 ? h('div', { class: 'picks' }, boxes.map(([x, i]) => h('label', { class: 'check' }, i, h('span', {}, h('b', {}, nice(x.c)), h('small', { class: 'block' }, line(x)))))) : h('p', {}, `${nice(list[0].c)}: ${line(list[0])}`), say, h('p', { class: 'muted' }, 'تقدر ترجعها بعدها بزر «ترجيع النتائج المحذوفة».'),
     h('div', { class: 'row end' }, ok, h('button', { type: 'button', class: 'btn ghost', autofocus: true, onclick: () => d.close() }, 'إلغاء')));
@@ -2397,7 +2422,7 @@ function trials() {
   const [a, A] = box(true, `النتائج (${marks})`, rounds ? 'ومعها قرعات نصف النهائي والنهائي، لأنها طالعة من هذه النتائج' : 'كل المسجل في تبويب النتائج'), [b, B] = box(true, 'تعديلات البيانات', data), [c, C] = box(false, `القرعات غير المعتمدة (${loose.length})`, `${names(loose)}. ترجع للقرعة المنشورة`);
   const hasA = marks > 0 || Object.keys(saved.results).length > 0 || rounds > 0, hasB = !!data, hasC = loose.length > 0, old = !!store(localStorage, TRASH);
   const wipe = async () => {
-    const x = hasA && a.checked, y = hasB && b.checked, z = hasC && c.checked; if (!x && !y && !z) throw new Error('اختر وش تمسح أولًا');
+    const x = hasA && a.checked, y = hasB && b.checked, z = hasC && c.checked; if (!x && !y && !z) throw new Error('اختر وش تمسح أولًا'); if (x && DATA.comps.some(closedIn)) throw new Error(SHUT1);
     if (!await ask({ title: 'مسح التجارب', body: [`ينمسح من ${joined() ? 'كل أجهزتك المربوطة' : 'هذا الجهاز'}: ${[x && 'النتائج', y && 'تعديلات البيانات', z && 'القرعات غير المعتمدة'].filter(Boolean).join('، ')}.`, kept.length ? `تبقى القرعة المعتمدة: ${names(kept)}.` : 'ما في قرعة معتمدة على هذا الجهاز.', 'البيانات المنشورة على الموقع ما تتغير.'], yes: 'مسح', danger: true })) return;
     if (!store(localStorage, TRASH, JSON.stringify(await seal({ saved, sealed })))) throw new Error('المتصفح رفض حفظ نسخة للتراجع، فما مسحت شيء');
     if (y) await saveSealed(() => { sealed = { ...none(), teams: sealed.teams, boxes: sealed.boxes, whys: sealed.whys }; });

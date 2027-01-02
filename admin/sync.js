@@ -70,7 +70,7 @@ function lists(base = [], mine = [], theirs = [], path, clash) {
   return out;
 }
 // Values that only make sense whole: a draw, the marks of one bird, one corrected field.
-const whole = p => p[0] === 'draws' && p.length === 2 || p[0] === 'results' && (p[2] === 'marks' && p.length === 4 || p[2] === 'undo' && p.length === 4) || p[0] === 'edits' && p.length === 3 || ['gone', 'boxes', 'whys', 'swaps', 'seen'].includes(p[0]) && p.length === 2;
+const whole = p => p[0] === 'draws' && p.length === 2 || p[0] === 'results' && (p[2] === 'marks' && p.length === 4 || p[2] === 'undo' && p.length === 4 || p[2] === 'gate' && p.length === 4) || p[0] === 'edits' && p.length === 3 || ['gone', 'boxes', 'whys', 'swaps', 'seen'].includes(p[0]) && p.length === 2;
 function three(base, mine, theirs, path, clash) {
   // What admin approved or wrote comes before a first chip of the committee (`f`). That one is never taken out, only marked off: missing on a side, it was not known there.
   if (path[0] === 'swaps' && path.length === 2) { const one = mine || theirs; if (!mine || !theirs) { if (one?.f) return one; } else if (!mine.f !== !theirs.f && !same(base, mine.f ? theirs : mine)) return mine.f ? theirs : mine; }
@@ -92,6 +92,7 @@ function three(base, mine, theirs, path, clash) {
   // The name of a box or the reason of a move is a small thing: the newest one stays, without asking.
   if (['boxes', 'whys', 'swaps', 'seen'].includes(path[0])) return stampOf(theirs) > stampOf(mine) ? theirs : mine;
   if (path[0] === 'wiped' || path[0] === 'results' && path[2] === 'at') return mine > theirs ? mine : theirs;
+  if (path[0] === 'results' && path[2] === 'gate') return (theirs.at || '') > (mine.at || '') ? theirs : mine;
   if (path[0] === 'results' && path[2] === 'done') return false;
   if (path[0] === 'results' && path[2] !== 'marks') return mine;
   // A result that waits for admin gives way to one that admin approved or corrected.
