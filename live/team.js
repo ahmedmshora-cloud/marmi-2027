@@ -140,8 +140,8 @@ export class Team {
     // The lock that counts: a part that is not this account's work is refused here, whatever its page was made to send.
     if (u && names.some(k => !mayWrite(u.may, k))) return say({ error: 'هذا الشغل مش من صلاحيات حسابك' }, 403);
     const now = this.one('SELECT sha, parts FROM work ORDER BY n DESC LIMIT 1'); if ((now?.sha || '') !== (x.was || '')) return say({ error: 'changed' }, 409);
-    // What admin approved (`sure`) is taken from admin alone. A page of admin from before it knew that part changes the work without it, so the old one goes and the next page of admin makes it again.
-    const has = now ? JSON.parse(now.parts) : {}; if (!boss || x.v !== 2) { names = names.filter(k => !k.startsWith('sure:')); if (!names.length) return say({ sha: now?.sha || '' }); if (boss) for (const k of names.filter(k => /^(race|swaps|set):/.test(k))) delete has[`sure:${k.split(':')[1]}`]; }
+    // What admin approved (`sure`) is taken from admin alone. A page of admin from before it knew that part, or the button that opens a closed group, leaves it as it is.
+    const has = now ? JSON.parse(now.parts) : {}; if (!boss || x.v !== 3) { names = names.filter(k => !k.startsWith('sure:')); if (!names.length) return say({ sha: now?.sha || '' }); }
     const text = JSON.stringify({ ...has, ...Object.fromEntries(names.map(k => [k, bare(x.parts[k])])) }); if (text.length > 1.9e6) throw new Bad('النسخة أكبر من المسموح');
     const id = crypto.randomUUID(); this.sql.exec('INSERT INTO work (sha, at, by, parts) VALUES (?, ?, ?, ?)', id, new Date().toISOString(), u ? u.title : boss ? 'admin' : 'device', text); this.sql.exec('DELETE FROM work WHERE n <= (SELECT max(n) FROM work) - ?', KEPT);
     if (names.some(k => k.startsWith('race:'))) try { await this.noteWork(u, boss); } catch (e) { console.warn(e); }
@@ -211,6 +211,8 @@ export class Team {
       if (at === '/api/team/key' && !get) { const wrong = await this.helper(request); if (wrong) return say({ error: wrong }, 401); const x = await body(request, 1000); if (!MARK.test(x.boss) || !MARK.test(x.work)) throw new Bad('العلامة غير صحيحة'); this.sql.exec("INSERT OR REPLACE INTO keys VALUES ('boss', ?), ('work', ?)", x.boss, x.work); return say({ said: 'ok' }); }
       if (!await this.holds('boss', request)) return say({ error: 'هذه الخطوة لحساب admin' }, 403);
       if (at === '/api/team/door') return await this.door(request);
+      // An approved result that was opened: every phone of admin is told which, when and from what device.
+      if (at === '/api/team/opened' && !get) { const x = await body(request, 2000), t = typeof x.name === 'string' ? x.name.replace(/[^\p{L}\p{N} ،-]/gu, '').slice(0, 80) : '', when = Number.isFinite(x.at) && Math.abs(Date.now() - x.at) < 7 * DAY ? x.at : Date.now(); if (!t) throw new Bad('بدون اسم'); await this.tell({ title: 'انفتحت نتيجة معتمدة', body: `${t}، ${new Date(when).toLocaleString('ar-EG-u-nu-latn', { timeZone: 'Asia/Qatar', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}، من ${x.device === 'phone' ? 'جوال' : 'كمبيوتر'}. لو مش أنت، راجع صفحة «المستخدمون».`, tag: `open-${when}`, go: 'approve' }); return say({ ok: true }); }
       if (at === '/api/team/list' && get) return this.list();
       if (at === '/api/team/put' && !get) return await this.put((await body(request, 5e5)).users);
       if (at === '/api/team/off' && !get) { const x = await body(request, 1000); this.sql.exec('UPDATE crew SET off = ? WHERE user = ?', x.off === true ? 1 : 0, String(x.user)); if (x.off === true) this.sql.exec('DELETE FROM ins WHERE user = ?', String(x.user)); return this.list(); }
