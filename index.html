@@ -82,7 +82,7 @@ td{font-size:18px}td:nth-child(2){font-size:20px;font-weight:700;line-height:1.4
 (()=>{try{if(!(navigator.standalone||matchMedia('(display-mode: standalone)').matches)||sessionStorage.getItem('marmi-opened')||matchMedia('(prefers-reduced-motion: reduce)').matches)return;sessionStorage.setItem('marmi-opened','1')}catch{return}
 // The emblem of the eighteenth edition: its feathers light one by one. It stands beside the page, not in it, so the page opens behind it. A touch takes it away.
 const o=document.createElement('div'),r=o.attachShadow({mode:'open'}),m=document.createElement('script');o.className='opens';o.setAttribute('aria-hidden','true');r.innerHTML='<style>:host{position:fixed;inset:0;z-index:99;display:grid;place-content:center;justify-items:center;gap:26px;font-family:Tajawal,Tahoma,sans-serif;text-align:center;background:radial-gradient(circle at 50% 44%,#a3274f,#5c0e27 46%,#33040f);animation:go .45s 2.35s ease both}marmi-edition{width:min(74vw,310px)}p{margin:0;color:#ffdf9c;font-size:34px;font-weight:900;line-height:1.3;animation:up .5s 1.5s cubic-bezier(.2,.9,.3,1) both}span{display:block;font-size:21px;font-weight:700;color:#f0d8c2}@keyframes go{to{opacity:0;transform:scale(1.12);visibility:hidden}}@keyframes up{from{opacity:0;transform:translateY(16px)}}</style><marmi-edition n="18" pace="2.9"></marmi-edition><p>النسخة 18<span>مهرجان مرمي 2027</span></p>';
-m.type='module';m.src='admin/edition.js?v=20270102n';document.head.append(m);o.onclick=()=>o.remove();document.documentElement.append(o);setTimeout(()=>o.remove(),2850)})();
+m.type='module';m.src='admin/edition.js?v=20270102o';document.head.append(m);o.onclick=()=>o.remove();document.documentElement.append(o);setTimeout(()=>o.remove(),2850)})();
 </script>
 <form id="login"><div><h1>مهرجان قطر الدولي للصقور والصيد</h1><div class="fest">مرمي 2027</div></div>
  <label>اسم المستخدم<input name="user" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" required></label>
@@ -144,7 +144,7 @@ $('all').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else{const i=+b.dataset.r;if($('q').value.trim()){const q=$('q').value;go(i);$('q').value=q;draw();scrollTo(0,0);return}open1.has(i)?open1.delete(i):open1.add(i);back=`[data-r="${i}"]`}
  drawAll();const f=$('all').querySelector(back);f.focus({preventScroll:true});if('r' in f.dataset){const y=f.getBoundingClientRect().top;if(y<0)scrollBy(0,y-8)}});
 async function drawStats(){$('ttl').textContent='الإحصائيات';$('when').hidden=true;$('cnt').textContent=stats.total;$('unit').textContent='مشاركة';$('groups').hidden=$('one').hidden=$('all').hidden=true;
- const m=await import('./admin/stats.js?v=20270102n').catch(()=>null);if(cur===-2)$('stats').replaceChildren(m?m.statsView(stats,{note:'آخر تحديث '+stats.at}):'تعذر عرض الإحصائيات، تأكد من الإنترنت وجرب مرة ثانية')}
+ const m=await import('./admin/stats.js?v=20270102o').catch(()=>null);if(cur===-2)$('stats').replaceChildren(m?m.statsView(stats,{note:'آخر تحديث '+stats.at}):'تعذر عرض الإحصائيات، تأكد من الإنترنت وجرب مرة ثانية')}
 function draw(){$('stats').hidden=cur!==-2;document.querySelector('.bar').hidden=cur===-2;if(cur===-2)return drawStats();if(cur<0)return drawAll();$('all').hidden=true;$('one').hidden=false;$('unit').textContent='مشارك';const [c,rows]=D[cur];$('ttl').textContent=c;const drawn=!!rows[0]?.[9],bird=drawn&&named(c);$('last').textContent=bird?'اسم الطير':last(c);$('sort').hidden=!bird;const day=!drawn&&D[cur][2]?.[0];$('when').hidden=!day;$('when').innerHTML=whenText(day);$('third').textContent=third(c);$('third').hidden=c===HADAD;$('q').placeholder='ابحث بالاسم أو '+(c===HADAD?'':third(c)+' أو ')+'الشريحة أو '+(c===HADAD?'الطلب':last(c));$('cnt').textContent=rows.length;const q=norm($('q').value.trim()),own=byRef(q);
  const one=D[cur][2]?.length===1;$('groups').hidden=!drawn||one;if(drawn)$('groups').innerHTML=[0,...new Set(rows.map(r=>r[9]))].map(g=>`<button type="button" data-g="${g}" aria-pressed="${g===grp}" ${g?`aria-label="المجموعة ${g}"`:''}>${g||'كل المجموعات'}</button>`).join('');
  const list=matching(rows,q,own).filter(r=>q||!grp||r[9]===grp);$('shown').innerHTML=q?list.length+' نتيجة'+own.filter(i=>i!==cur).map(i=>` · موجود أيضاً في <button type="button" data-i="${i}">${esc(D[i][0])}</button>`).join(''):'';
@@ -159,7 +159,7 @@ const find=()=>{grp=0;const own=byRef(norm($('q').value.trim()));if(cur>=0&&own.
 $('q').addEventListener('input',find);
 $('shown').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)go(+b.dataset.i)});
 // The barcode of a request form, from a barcode reader on any part of the page or from the camera.
-import('./admin/scan.js?v=20270102n').then(m=>{
+import('./admin/scan.js?v=20270102o').then(m=>{
  const show=t=>{const q=$('q'),n=m.refIn(t,n=>byRef(n).length);q.value=n;find();q.focus();q.select();if(!byRef(n).length)$('shown').textContent=`المرجع ${n} غير موجود في طلبات مرمي 2027`};
  m.listen(show);$('scan').onclick=async()=>{const t=await m.scan();if(t)show(t)}}).catch(()=>{$('scan').hidden=true});
 addEventListener('hashchange',()=>{const i=place();if((i!==-1||location.hash==='#all')&&i!==cur)go(i)});
@@ -179,7 +179,7 @@ async function open(secret){
 document.getElementById('out').onclick=()=>{try{sessionStorage.removeItem('marmi');sessionStorage.removeItem('marmi-admin')}catch{}location.reload()};
 const saved=()=>{try{return sessionStorage.getItem('marmi')}catch{}};
 // The admin login opens its own encrypted file (admin/data.json) with the password plus the key saved on an activated device.
-const code=document.getElementById('code'),area=()=>import('./admin/app.js?v=20270102n');
+const code=document.getElementById('code'),area=()=>import('./admin/app.js?v=20270102o');
 // A staff account opens only on a device that was given the staff link.
 const hand=()=>{try{return localStorage.getItem('marmi-staff-device')}catch{}};
 async function admin(){
@@ -204,8 +204,8 @@ f.addEventListener('submit',async e=>{e.preventDefault();b.disabled=true;m.textC
  if(icon&&seen!==null&&!hand())code.hidden=false;
  m.textContent=seen===null?'تعذر الدخول، تأكد من الإنترنت وجرب مرة ثانية':'اسم المستخدم أو كلمة المرور غير صحيحة.'+(hand()?'':' حساب الموظف يحتاج فتح رابط التفعيل على هذا الجهاز أول مرة.');b.disabled=false}});
 // The phone that was given the entry by face or finger offers it here, under the password.
-try{if(localStorage.getItem('marmi-pass'))import('./admin/pass.js?v=20270102n').then(p=>{if(!p.waiting())return;const w=document.getElementById('face');w.textContent=p.doorName;w.hidden=false;p.ready();area().catch(()=>{});w.onclick=async()=>{b.disabled=w.disabled=true;m.textContent='جاري الدخول...';m.textContent=await area().then(a=>a.faceLogin()).catch(x=>{console.error(x);return 'تعذر الدخول، تأكد من الإنترنت وجرب مرة ثانية'});b.disabled=w.disabled=false;if(!p.waiting())w.hidden=true}}).catch(e=>console.warn(e))}catch{}
-import('./admin/fresh.js?v=20270102n').then(m=>{document.getElementById('ver').append(m.versionLine());return m.start(()=>f.isConnected&&!f.pass.value)}).catch(e=>console.warn(e));
+try{if(localStorage.getItem('marmi-pass'))import('./admin/pass.js?v=20270102o').then(p=>{if(!p.waiting())return;const w=document.getElementById('face');w.textContent=p.doorName;w.hidden=false;p.ready();area().catch(()=>{});w.onclick=async()=>{b.disabled=w.disabled=true;m.textContent='جاري الدخول...';m.textContent=await area().then(a=>a.faceLogin()).catch(x=>{console.error(x);return 'تعذر الدخول، تأكد من الإنترنت وجرب مرة ثانية'});b.disabled=w.disabled=false;if(!p.waiting())w.hidden=true}}).catch(e=>console.warn(e))}catch{}
+import('./admin/fresh.js?v=20270102o').then(m=>{document.getElementById('ver').append(m.versionLine());return m.start(()=>f.isConnected&&!f.pass.value)}).catch(e=>console.warn(e));
 // The activation link may be opened in a tab that already shows the site.
 addEventListener('hashchange',()=>{if(/^#(admin|staff)=/.test(location.hash))location.reload()});
 const link=location.hash.match(/^#admin=([\w-]{22})(?:\.([\w-]+))?$/);
