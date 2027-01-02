@@ -1,5 +1,5 @@
 // Excel and Word versions of the same sheets, in the approved format.
-import { chartPictures, LINE, HEAD, headPicture, factsOf, fit, isWhole, headSize, sectionPicture, BADGE, BADGE_NO, special, totalOf, countText, AGAIN, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, wrap } from './sheets.js?v=20270102i';
+import { chartPictures, LINE, HEAD, headPicture, factsOf, fit, isWhole, headSize, sectionPicture, BADGE, BADGE_NO, special, totalOf, countText, AGAIN, HADAD, GREEN, LIGHT, sheetColumns, resultRows, resultSecond, COMMITTEE, wrap } from './sheets.js?v=20270102j';
 const RED = '8A1538', SAND = 'F7EBD6', ZEB = 'FCF8F1', GRID = 'CDBA94', INK = '26161B', GREY = '5B3A30';
 const chipText = s => String(s ?? '');
 
@@ -77,6 +77,8 @@ const dark = (ws, r, c, look) => Object.assign(ws.getCell(r, c), { fill: fill(lo
 // The first column has room for the group above it; the widest column gives the difference.
 const firstWide = (ws, badge) => { const more = badge && badge.n !== '' ? 10.8 - ws[0] : 0; if (more <= 0) return ws; const wide = ws.indexOf(Math.max(...ws)); return ws.map((w, i) => i === 0 ? w + more : i === wide ? w - more : w); };
 const headings = (kind, o) => special(kind, o) ? [['المتأهلون', 'section', 27], ['الإعادات', 'green', 27], ['ملاحظات', 'sand', 27]] : [...resultRows(o) ? [[resultRows(o).head, 'section', 25]] : [], ['ملاحظات اللجنة', 'section', 25]];
+// The drawings that stand under a table.
+const picturesOf = async g => g.pictures ? g.pictures() : g.chart ? chartPictures(g.chart) : [];
 export async function sheetsXlsx(ExcelJS, kind, type, groups, o, plans) {
   const b = await book(ExcelJS);
   for (const [gi, g] of groups.entries()) {
@@ -119,7 +121,7 @@ export async function sheetsXlsx(ExcelJS, kind, type, groups, o, plans) {
     } else { ws.getCell(r, 1).value = g.foot ?? countText(o.noun, g); ws.getCell(r, 1).font = font(11); ws.getCell(r, 1).alignment = { horizontal: 'right', readingOrder: 'rtl' }; }
     // The day's chart stands under the table, or on pages of its own when the table fills one.
     const apart = plans[gi].some(p => p.chart); let more = report ? 1 : 0;
-    for (const x of g.chart ? await chartPictures(g.chart) : []) {
+    for (const x of await picturesOf(g)) {
       if (apart) { ws.getRow(r).addPageBreak(); more++; } r += 2;
       const wide = widths.reduce((a, w) => a + w * 7 + 5, 0), high = wide * x.h / x.w, lines = Math.ceil(high * .75 / 20);
       for (let i = 0; i < lines; i++) ws.getRow(r + i).height = 20;
@@ -203,7 +205,7 @@ function hadadDocx(k, title, info) {
 }
 export async function sheetsDocx(D, kind, type, groups, o, plans) {
   const art = new Map(), charts = new Map();
-  for (const g of groups) if (g.chart) charts.set(g, await chartPictures(g.chart));
+  for (const g of groups) if (g.chart || g.pictures) charts.set(g, await picturesOf(g));
   const infos = groups.map(g => infoOf(g.o ? g.kind : kind, type, g, g.o || o));
   for (const [i, g] of groups.entries()) for (const t of type === 'taf' && special(kind, o) ? [g.title, reportTitle(g.title)] : [g.title]) art.set(headKey(t, infos[i]), await headPicture(t, infos[i]));
   if (type === 'taf') for (const [t, look, h] of headings(kind, o)) art.set(`${t}|${look}`, await sectionPicture(t, look, h));

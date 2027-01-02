@@ -43,6 +43,8 @@ class Page {
   constructor([w, h]) { this.w = w; this.h = h; this.ops = []; }
   rect(x, y, w, h, fill, stroke, r = 0) { this.ops.push({ t: 'rect', x, y, w, h, fill, stroke, r: Math.min(r, w / 2, h / 2) }); }
   line(x1, y1, x2, y2, color, width) { this.ops.push({ t: 'line', x1, y1, x2, y2, color, width }); }
+  // A shape of any form, in the page's own points: `round` gives a line round ends.
+  path(d, o) { this.ops.push({ t: 'path', d, ...o }); }
   image(id, x, y, w, h) { this.ops.push({ t: 'img', id, x, y, w, h }); }
   text(s, x, y, o = {}) { if (s) this.ops.push({ t: 'txt', s: String(s), x, y, size: 11, bold: true, color: INK, align: 'c', ...o }); }
   // Every cell is a tile of its own, with a little room around it. Text is centred in it and wraps at its set size.
@@ -449,6 +451,7 @@ export function toSvg(p) {
   const out = p.ops.map(o => {
     if (o.t === 'rect') return `<rect x="${f(o.x)}" y="${f(o.y)}" width="${f(o.w)}" height="${f(o.h)}" fill="${o.fill || 'none'}"${o.stroke ? ` stroke="${o.stroke}" stroke-width=".7"` : ''}${o.r ? ` rx="${f(o.r)}"` : ''}/>`;
     if (o.t === 'line') return `<path d="M${f(o.x1)} ${f(o.y1)}L${f(o.x2)} ${f(o.y2)}" stroke="${o.color}" stroke-width="${o.width}"${o.dash ? ` stroke-dasharray="${o.dash.join(' ')}"` : ''}/>`;
+    if (o.t === 'path') return `<path d="${o.d}" fill="${o.fill || 'none'}"${o.stroke ? ` stroke="${o.stroke}" stroke-width="${o.width}"${o.round ? ' stroke-linecap="round"' : ''}` : ''}/>`;
     if (o.t === 'img') return `<image href="${IMAGES[o.id][0]}" x="${f(o.x)}" y="${f(o.y)}" width="${f(o.w)}" height="${f(o.h)}" preserveAspectRatio="none"/>`;
     const dir = o.ltr ? 'ltr' : 'rtl', anchor = o.align === 'c' ? 'middle' : (o.align === 'r') === (dir === 'rtl') ? 'start' : 'end';
     return `<text x="${f(o.x)}" y="${f(o.y)}" font-size="${o.size}" font-weight="${o.heavy ? 900 : o.bold ? 700 : 400}" fill="${o.color}" direction="${dir}" text-anchor="${anchor}">${esc(o.s)}</text>`;
@@ -467,6 +470,7 @@ export async function picture(p, w, h, k = 2.6, type = 'image/png') {
       if (!['section', 'green', 'sand'].includes(o.id)) c.drawImage(i, o.x, o.y, o.w, o.h);
       else { const n = i.naturalWidth, e = cap * s; c.drawImage(i, 0, 0, e, i.naturalHeight, o.x, o.y, cap, o.h); c.drawImage(i, e, 0, n - 2 * e, i.naturalHeight, o.x + cap - .2, o.y, o.w - 2 * cap + .4, o.h); c.drawImage(i, n - e, 0, e, i.naturalHeight, o.x + o.w - cap, o.y, cap, o.h); }
     } else if (o.t === 'rect') { c.beginPath(); c.roundRect(o.x, o.y, o.w, o.h, o.r || 0); if (o.fill) { c.fillStyle = o.fill; c.fill(); } if (o.stroke) { c.strokeStyle = o.stroke; c.lineWidth = .7; c.stroke(); } }
+    else if (o.t === 'path') { const d = new Path2D(o.d); c.save(); c.translate(o.dx || 0, 0); if (o.fill) { c.fillStyle = o.fill; c.fill(d); } if (o.stroke) { c.strokeStyle = o.stroke; c.lineWidth = o.width; c.lineCap = o.round ? 'round' : 'butt'; c.stroke(d); } c.restore(); }
     else if (o.t === 'line') { c.strokeStyle = o.color; c.lineWidth = o.width; c.beginPath(); c.moveTo(o.x1, o.y1); c.lineTo(o.x2, o.y2); c.stroke(); }
     else if (o.t === 'txt') { c.font = `${o.heavy ? 900 : o.bold ? 700 : 400} ${o.size}px Tajawal`; c.fillStyle = o.color; c.direction = o.ltr ? 'ltr' : 'rtl'; c.textAlign = o.align === 'r' ? 'right' : o.align === 'l' ? 'left' : 'center'; c.fillText(o.s, o.x, o.y); }
   }
@@ -507,6 +511,7 @@ export async function toPdf(pages, { PDFLib, fontkit, title }) {
       if (o.t === 'rect' && o.r) { // pdf-lib draws a path from its top left corner, downwards
         const { w, h, r } = o, k = r * .4477; page.drawSvgPath(`M${r} 0H${w - r}C${w - k} 0 ${w} ${k} ${w} ${r}V${h - r}C${w} ${h - k} ${w - k} ${h} ${w - r} ${h}H${r}C${k} ${h} 0 ${h - k} 0 ${h - r}V${r}C0 ${k} ${k} 0 ${r} 0Z`, { x: o.x, y: Y(o.y), ...(o.fill ? { color: col(o.fill) } : {}), ...(o.stroke ? { borderColor: col(o.stroke), borderWidth: .7 } : {}) });
       } else if (o.t === 'rect') page.drawRectangle({ x: o.x, y: Y(o.y + o.h), width: o.w, height: o.h, ...(o.fill ? { color: col(o.fill) } : { opacity: 0 }), ...(o.stroke ? { borderColor: col(o.stroke), borderWidth: .6 } : {}) });
+      else if (o.t === 'path') page.drawSvgPath(o.d, { x: 0, y: p.h, ...(o.fill ? { color: col(o.fill) } : {}), ...(o.stroke ? { borderColor: col(o.stroke), borderWidth: o.width, borderLineCap: o.round ? 1 : 0 } : {}) });
       else if (o.t === 'line') page.drawLine({ start: { x: o.x1, y: Y(o.y1) }, end: { x: o.x2, y: Y(o.y2) }, color: col(o.color), thickness: o.width, ...(o.dash ? { dashArray: o.dash } : {}) });
       else if (o.t === 'img') page[IMAGES[o.id][2] ? 'drawPage' : 'drawImage'](img[o.id], { x: o.x, y: Y(o.y + o.h), width: o.w, height: o.h });
       else {
