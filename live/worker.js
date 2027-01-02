@@ -5,7 +5,7 @@ import { putTitle, dropTitle, emptySeason, checkYear, groupOf } from './public/s
 import { calendar } from './public/calendar.js';
 import { Team } from './team.js';
 import { writes } from '../admin/crew.js';
-import { castOf, enter, close, approve, publicRace, publicDraw, waiting, order, number, summary, qatarDay, startDay, Wrong } from './public/core.js';
+import { castOf, enter, close, approve, publicRace, publicDraw, waiting, order, number, summary, qatarDay, startDay, seat, Wrong } from './public/core.js';
 
 const JSON_HEAD = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }, given = x => new Response(x.body, { headers: JSON_HEAD });
 const json = (x, status = 200, headers = {}) => new Response(JSON.stringify(x), { status, headers: { ...JSON_HEAD, ...headers } });
@@ -96,7 +96,7 @@ export class Board extends DurableObject {
       // Until the final has its winners, everyone who reached it, group by group as each one closes.
       if (!s.cars?.length && !s.qualifiers?.length) {
         const all = this.hadad(y).map(publicRace).filter(r => r.stage !== 'final' && r.done && r.rows.some(x => x.q)).sort((a, b) => a.group - b.group);
-        if (all.length) { s.through = all.map(r => ({ group: r.group, date: r.date, rows: r.rows.filter(x => x.q).sort((a, b) => a.n - b.n).map(x => ({ n: x.n, no: x.no, name: x.name })) })); s.last = this.draw().events.find(e => e.date.startsWith(y) && /نهائي هدد/.test(e.title))?.date || ''; }
+        if (all.length) { s.through = all.map(r => ({ group: r.group, date: r.date, rows: r.rows.filter(x => x.q).sort((a, b) => seat(a.n) - seat(b.n)).map(x => ({ n: x.n, no: x.no, name: x.name })) })); s.last = this.draw().events.find(e => e.date.startsWith(y) && /نهائي هدد/.test(e.title))?.date || ''; }
       }
       return s;
     }) };

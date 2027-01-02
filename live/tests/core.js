@@ -14,4 +14,6 @@ assert.equal(startDay([{ date: '2027-01-01' }, { date: '2027-01-03' }], '2027-01
 r = race('hadad', 5); for (const k of ['k3', 'k1']) enter(r, { k, q: true }, now); assert.equal(number(r, 4), false); assert.ok(!publicRace(r).rows.some(x => x.no)); close(r, true, now); assert.equal(number(r, 4), true); assert.equal(number(r, 4), false);
 const nos = () => Object.fromEntries(publicRace(r).rows.map(x => [x.n, x.no])); assert.deepEqual(nos(), { 2: 5, 4: 6 }); enter(r, { k: 'k1', q: false }, now); enter(r, { k: 'k0', q: true }, now); number(r, 9); assert.deepEqual(nos(), { 1: 10, 4: 6 }); enter(r, { k: 'k1', q: true }, now); number(r, 9); assert.deepEqual(nos(), { 1: 10, 2: 5, 4: 6 });
 r = race('hadad', 2, 'final'); enter(r, { k: 'k0', w: 1 }, now); close(r, true, now); assert.equal(number(r, 0), false);
+// A bird that runs again keeps its old number with «مكرر», and stands after that number.
+r = race('hadad', 6); r.entries.push({ k: 'again', n: '2 مكرر', name: 'طير الإعادة' }); for (const k of ['again', 'k4', 'k1']) enter(r, { k, q: true }, now); close(r, true, now); assert.equal(number(r, 0), true); assert.deepEqual(publicRace(r).rows.map(x => [x.n, x.no]), [[2, 1], ['2 مكرر', 2], [5, 3]]);
 console.log('core ok');

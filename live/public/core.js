@@ -18,6 +18,8 @@ export const value = t => t.includes(':') ? t.split(':').reduce((n, x, i) => n +
 const core = m => m ? { t: m.t || '', q: !!m.q, w: m.w || 0 } : null;
 const same = (a, b) => JSON.stringify(core(a)) === JSON.stringify(core(b));
 const empty = m => !m || !m.t && !m.q && !m.w;
+// A bird that runs again is «5 مكرر»: the number it had, in the group it was moved to. It stands after the number 5 of that group, and is not one more bird of the competition.
+export const again = n => /مكرر/.test(n), seat = n => parseInt(n) + (again(n) ? 0.5 : 0);
 // Entered but not yet what the public sees.
 export const pending = race => race.entries.filter(e => !same(race.marks[e.k], race.pub[e.k])).map(e => e.k);
 export const waiting = race => pending(race).length + (!!race.done !== !!race.pubDone ? 1 : 0);
@@ -46,7 +48,7 @@ export function approve(race, at) { for (const k of pending(race)) show(race, k,
 // a correction later takes the next number, and the number of a cancelled one is left empty, so that no card already sent becomes wrong. `last`: the highest number given in the other groups. Says whether a number was given.
 export function number(race, last) {
   if (race.kind !== 'hadad' || isFinal(race) || !race.pubDone) return false; const no = race.no ||= {}; let top = Math.max(last, ...Object.values(no)), any = false;
-  for (const e of race.entries.filter(e => race.pub[e.k]?.q && !no[e.k]).sort((a, b) => parseInt(a.n) - parseInt(b.n))) { no[e.k] = ++top; any = true; }
+  for (const e of race.entries.filter(e => race.pub[e.k]?.q && !no[e.k]).sort((a, b) => seat(a.n) - seat(b.n))) { no[e.k] = ++top; any = true; }
   return any;
 }
 
@@ -55,11 +57,11 @@ export function publicRace(race) {
   const kind = KINDS[race.kind], final = isFinal(race);
   let rows = race.entries.filter(e => race.pub[e.k]).map(e => { const m = race.pub[e.k]; return { n: e.n, name: e.name, ring: e.ring || '', t: m.t, q: m.q, w: m.w, at: m.at, ...(m.q && race.pubDone && race.no?.[e.k] && { no: race.no[e.k] }) }; });
   if (kind.timed) {
-    rows = rows.filter(r => r.t).sort((a, b) => value(a.t) - value(b.t) || a.n - b.n);
+    rows = rows.filter(r => r.t).sort((a, b) => value(a.t) - value(b.t) || seat(a.n) - seat(b.n));
     rows.forEach((r, i) => { r.place = i && value(rows[i - 1].t) === value(r.t) ? rows[i - 1].place : i + 1; });
     // Who goes through is known only when everybody has run. A tie on the last place takes them all.
     if (race.pubDone && !final) for (const r of rows) r.q = r.place <= kind.through;
-  } else rows.sort((a, b) => (a.w || 9) - (b.w || 9) || b.q - a.q || a.n - b.n);
+  } else rows.sort((a, b) => (a.w || 9) - (b.w || 9) || b.q - a.q || seat(a.n) - seat(b.n));
   return { id: race.id, date: race.date, period: race.period, come: race.come || '', comp: race.comp, kind: race.kind, group: race.group, groups: race.groups, stage: race.stage, count: race.entries.length, done: !!race.pubDone, at: race.at || '', rows };
 }
 // The draw: who takes part, where and when. Everything of the draw sheet, and no results.
