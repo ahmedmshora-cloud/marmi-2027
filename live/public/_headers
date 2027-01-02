@@ -23,3 +23,7 @@
 /card/qualified-*
   ! Cache-Control
   Cache-Control: public, max-age=2592000, immutable
+
+/shots/*
+  ! Cache-Control
+  Cache-Control: public, max-age=2592000, immutable

@@ -1,38 +1,38 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270102h';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270102h';
-import { people, pairKey } from './kin.js?v=20270102h';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270102h';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270102h';
-import { knownBox, calmEnter } from './known.js?v=20270102h';
-import { scan, listen, refIn, digits } from './scan.js?v=20270102h';
-import { check, renew, versionLine } from './fresh.js?v=20270102h';
-import { needsLook, wasLooked, setLook, lookView, CUT, cutIcon, EARLY, turned, setTurned } from './look.js?v=20270102h';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, overall, saidOf, runs, did, regrouped } from './outcome.js?v=20270102h';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270102h';
-import { againView, repeatsOf, countOf } from './again.js?v=20270102h';
-import { findings } from './review.js?v=20270102h';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270102h';
-import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270102h';
-import { personView } from './person.js?v=20270102h';
-import './edition.js?v=20270102h'; // <marmi-edition>, the same file as marmi.live
-import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270102h';
-import { boxesView } from './boxes.js?v=20270102h';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270102h';
-import { moveBird } from './move.js?v=20270102h';
-import { openPurse } from './purse.js?v=20270102h';
-import { financeView, leaveFinance } from './finance.js?v=20270102h';
-import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts, phoneBook, withPhones, heldCuts, sureEdits, cutId, wasSure } from './veil.js?v=20270102h';
-import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270102h';
-import { teamKeys, bossKeys, keysOf, adminKeys, firm, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102h';
-import { usersView, teamTitles } from './users.js?v=20270102h';
-import { shell, turn, between, appCard, slider } from './shell.js?v=20270102h';
-import { countUp, rings, welcome, soonCard, cheer, cheerPicture, endParty } from './touches.js?v=20270102h';
-import { sizesOf, sizesView, sizesDoor } from './sizes.js?v=20270102h';
-import { story, capsule, longPress, holdMenu, shrink, skeleton } from './live.js?v=20270102h';
-import { startBell, stopBell, bellCard, bellOffer, badge } from './push.js?v=20270102h';
-import { nightButton } from './night.js?v=20270102h';
-import { figures, statsView, statsSheets } from './stats.js?v=20270102h';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270102i';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270102i';
+import { people, pairKey } from './kin.js?v=20270102i';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270102i';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270102i';
+import { knownBox, calmEnter } from './known.js?v=20270102i';
+import { scan, listen, refIn, digits } from './scan.js?v=20270102i';
+import { check, renew, versionLine } from './fresh.js?v=20270102i';
+import { needsLook, wasLooked, setLook, lookView, CUT, cutIcon, EARLY, turned, setTurned } from './look.js?v=20270102i';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, overall, saidOf, runs, did, regrouped } from './outcome.js?v=20270102i';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270102i';
+import { againView, repeatsOf, countOf } from './again.js?v=20270102i';
+import { findings } from './review.js?v=20270102i';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270102i';
+import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270102i';
+import { personView } from './person.js?v=20270102i';
+import './edition.js?v=20270102i'; // <marmi-edition>, the same file as marmi.live
+import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270102i';
+import { boxesView } from './boxes.js?v=20270102i';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270102i';
+import { moveBird } from './move.js?v=20270102i';
+import { openPurse } from './purse.js?v=20270102i';
+import { financeView, leaveFinance } from './finance.js?v=20270102i';
+import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts, phoneBook, withPhones, heldCuts, sureEdits, cutId, wasSure } from './veil.js?v=20270102i';
+import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270102i';
+import { teamKeys, bossKeys, keysOf, adminKeys, firm, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102i';
+import { usersView, teamTitles } from './users.js?v=20270102i';
+import { shell, turn, between, appCard, slider } from './shell.js?v=20270102i';
+import { countUp, rings, welcome, soonCard, cheer, cheerPicture, endParty } from './touches.js?v=20270102i';
+import { sizesOf, sizesView, sizesDoor } from './sizes.js?v=20270102i';
+import { story, capsule, longPress, holdMenu, shrink, skeleton } from './live.js?v=20270102i';
+import { startBell, stopBell, bellCard, bellOffer, badge } from './push.js?v=20270102i';
+import { nightButton } from './night.js?v=20270102i';
+import { figures, statsView, statsSheets } from './stats.js?v=20270102i';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAY = 'marmi-stay', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -127,6 +127,8 @@ export async function viewLogin(user, password) {
 const easy = () => !!me.team && !me.view && me.may.every(x => ['p:enter', 'p:names', 'p:look', 'look', 'results', 'wait', 'swap', 'print', 'hadad', 'tala', 'saluki', 'dawo'].includes(x)) && me.may.includes('results') && ['hadad', 'tala', 'saluki', 'dawo'].filter(x => me.may.includes(x)).length === 1;
 // The two accounts of the committee of هدد التحدي work with the site as they know it: the later touches are for every account but these.
 const asBefore = () => ['marmi01', 'marmi02'].includes(me.user);
+// What an account that only looks keeps of the results: the approved ones, also from a copy an older device left.
+const onlySure = x => { x.results = Object.fromEntries(Object.entries(x.results || {}).map(([k, r]) => [k, approved(r, asBefore())])); return x; };
 const waits = () => !!me.team && me.may.includes('wait');
 const may = x => !me.team || me.may.includes(x);
 // An account can be given some of the sections only. It does not see the others, and nothing it does reaches them.
@@ -384,14 +386,14 @@ async function follow() {
     if (crew?.s) { await followParts(); return; }
     if (book.key && all) { const first = !book.sha; if (await newPhones().catch(e => { if (e instanceof Gone) throw e; console.warn(e); return false; })) { if (first && !store(sessionStorage, 'marmi-tel')) { store(sessionStorage, 'marmi-tel', '1'); return location.reload(); } copy = ''; } }
     const x = await lastCopy(copy);
-    if (x.box) { const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw(x.box.iv) }, shared, raw(x.box.box)), doc = full(withPhones(nameless(await unzip(plain)), book.map)), news = !same(doc, full(snapshot())); if (news) await adopt(doc, []); copy = x.sha; }
+    if (x.box) { const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw(x.box.iv) }, shared, raw(x.box.box)), doc = onlySure(full(withPhones(nameless(await unzip(plain)), book.map))), news = !same(doc, full(snapshot())); if (news) await adopt(doc, []); copy = x.sha; }
     copyAt = x.at || ''; cloud = { at: new Date().toISOString(), bad: '' };
   } catch (e) { console.warn(e); cloud = { ...cloud, bad: 'تعذر جلب آخر تحديث، ونجرب مرة ثانية تلقائيًا' }; }
   finally { following = false; paintWork(); const s = view.querySelector('.link-state'); if (s) s.textContent = linkState(); }
 }
 // One that looks at some of the sections takes their parts from the server. What admin did not approve yet is left out.
 async function followParts() {
-  const got = await desk(crew.key).read(hubSha); if (got.parts) { const x = full(whole(await openedParts(got.parts), true)); x.results = Object.fromEntries(Object.entries(x.results).map(([k, r]) => [k, approved(r)])); if (!same(x, full(snapshot()))) await adopt(x, []); hubSha = got.sha; }
+  const got = await desk(crew.key).read(hubSha); if (got.parts) { const x = full(whole(await openedParts(got.parts), true)); onlySure(x); if (!same(x, full(snapshot()))) await adopt(x, []); hubSha = got.sha; }
   copyAt = new Date().toISOString(); cloud = { at: copyAt, bad: '' };
 }
 async function openedParts(parts) { const out = {}; for (const [k, x] of Object.entries(parts)) { const key = await keyOfPart(k); if (!key) continue; const y = await unshut(key, x); if (!y) throw new Refused('المحفوظ على السيرفر بكلمة مرور admin ثانية'); out[k] = await unpacked(y); } return out; }
@@ -798,7 +800,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20270102h');
+const office = () => import('./office.js?v=20270102i');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -2151,7 +2153,7 @@ function homePage() {
     h('div', { class: 'hm-hero-say' }, h('p', {}, 'مهرجان قطر الدولي للصقور والصيد'), soon ? [h('h1', { class: 'ct-title' }, 'العد التنازلي للانطلاق'), countdown(zero, left)] : h('h1', { class: 'ct-in' }, lead[2] && h('span', {}, lead[2]), lead[0] !== '' && h('b', {}, lead[0]), h('span', {}, lead[1]))),
     list.length > 0 && h('div', { class: 'hm-ticket' }, h('div', { class: 'hm-ticket-day' }, h('small', {}, day === now ? 'اليوم' : left > 0 ? 'يوم الافتتاح' : 'الموعد القادم'), h('strong', {}, +day.slice(8)), h('span', {}, dateText(day).split(' ')[0]), h('span', {}, dateText(day).split(' ').slice(2).join(' '))),
       h('div', { class: 'hm-ticket-what' }, h('h2', {}, names.slice(0, 3).join('، ') + (names.length > 3 ? ` و${names.length - 3} غيرها` : '')), h('p', {}, [`${list.length === 1 && list[0].name.includes('المجموعة') ? `المجموعة ${list[0].n}` : groupsText(list.length)}`, birdsText(birdsNow), sessions].filter(Boolean).join('، ')),
-        some && h('span', { class: 'meter' }, h('i', { style: `width:${birdsNow ? doneNow / birdsNow * 100 : 0}%` })), h('div', { class: 'row' }, ...(l => left > 0 ? l.reverse() : l)([['enter', !open1 ? 'مراجعة النتائج' : some ? 'متابعة رصد النتائج' : 'رصد النتائج', () => visit('enter')], ['sheets', left > 0 ? 'طباعة كشوف الافتتاح' : 'طباعة كشوف اليوم', () => document.querySelector('#sheets')?.scrollIntoView({ behavior: 'smooth', block: 'center' })]]).map(([, t, f], i) => button(t, f, i ? 'btn glass' : 'btn cream big')))))),
+        some && h('span', { class: 'meter' }, h('i', { style: `width:${birdsNow ? doneNow / birdsNow * 100 : 0}%` })), h('div', { class: 'row' }, ...(l => left > 0 ? l.reverse() : l)([['enter', !open1 || me.view && !asBefore() ? 'مراجعة النتائج' : some ? 'متابعة رصد النتائج' : 'رصد النتائج', () => visit('enter')], ['sheets', left > 0 ? 'طباعة كشوف الافتتاح' : 'طباعة كشوف اليوم', () => document.querySelector('#sheets')?.scrollIntoView({ behavior: 'smooth', block: 'center' })]]).map(([, t, f], i) => button(t, f, i ? 'btn glass' : 'btn cream big')))))),
     h('dl', { class: 'hm-figures' }, [['مشاركة', info.reduce((n, x) => n + x.c.rows.length, 0)], ['مشارك وفريق', owners], ['مسابقة', DATA.comps.length], fees ? ['عليها رسوم', fees] : ['يوم منافسات', agenda().days.filter(([, x]) => [...x.am, ...x.pm].some(e => e.c)).length]].map(([t, v]) => h('div', {}, h('dt', {}, t), h('dd', {}, v.toLocaleString('en'))))));
   const search = h('section', { class: 'hm-seek' }, h('div', { class: 'row find' }, h('label', { class: 'field' }, h('span', { class: 'sr' }, 'بحث في كل المسابقات'), h('input', { type: 'search', value: ui.find || '', placeholder: matchMedia('(max-width:860px)').matches ? asBefore() ? 'اسم أو جوال أو شريحة' : 'اسم أو جوال أو المجموعة 10' : 'ابحث بالاسم أو الجوال أو الشريحة أو الحجل', 'aria-label': 'بحث في كل المسابقات', oninput: e => { ui.find = e.target.value; look(ui.find); } })), h('button', { type: 'button', class: 'btn big', onclick: e => scanInto(all, e.target.closest('.find').querySelector('input')) }, h('span', { class: 'scan-long' }, 'مسح '), 'الباركود')), found);
   // ---------- today's sheets, what waits for a decision, and the ways to the other pages
@@ -2471,7 +2473,7 @@ async function openSite(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270102h`).href, onload: ok, onerror: no })))));
+  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270102i`).href, onload: ok, onerror: no })))));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney(); if (me.team) guard(shutHere, me.view ? HINT : NOTMINE); else if (me.view) guard(); if (!inScope(comp)) comp = DATA.comps.find(inScope) || comp;
