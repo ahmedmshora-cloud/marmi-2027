@@ -1,5 +1,5 @@
 // The touches of an application: figures that count to their value, a ring for every group, the welcome, the countdown to a period, and the joy of a bird that goes through.
-import { h, toast } from './ui.js?v=20270102r';
+import { h, toast } from './ui.js?v=20270102s';
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---------- figures. The page holds the true figure all along; what runs is only painted over it.
