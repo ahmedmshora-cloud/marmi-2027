@@ -50,15 +50,27 @@ export function mayWrite(may, part) {
 }
 // ---------- what admin approved is closed to everyone else (the user's rule, 2 January 2027)
 // It is kept once more in a part of its own (`sure`), which the server takes from admin alone. Every device lays it over the work it reads, so whatever another device sent (an old page, one that was asleep for a day), the results, the birds of a closed group, their chips and its date stay as admin approved them.
-// A group is closed once every bird of it has an approved result.
+// A group is closed once every bird of it has an approved result, for admin too (the user's word, the same day): only a button of admin opens it, for admin alone, and its approval closes it again. `gate` in the results says when admin last touched a group, and if it is `open`. A device of admin that changes a closed group without that button changes nothing either.
 const SURE = 'sure:', settled = m => !!m && !m.q, pick = (x, k) => x?.[k] ?? null;
 export function sureParts(doc, kind, draws = {}) {
   const out = {}; for (const [id, r] of Object.entries(doc.results || {})) {
-    const all = r?.marks || {}, d = doc.draws?.[id] || draws[id], shut = new Set((d?.groups || []).flatMap((g, i) => g.length && g.every(k => settled(all[k])) ? [i + 1] : [])); if (!shut.size && !r?.done) continue;
-    const turn = k => +k.split('@')[1] || (d?.groups || []).findIndex(g => g.includes(k)) + 1, marks = Object.fromEntries(Object.entries(all).filter(([k, m]) => settled(m) && (r.done || shut.has(turn(k))))), x = { marks, groups: {}, seats: {}, swaps: {}, days: {}, periods: {}, ...(r.done ? { done: true } : {}) };
+    const all = r?.marks || {}, d = doc.draws?.[id] || draws[id], one = (d?.groups || []).length <= 1, done = one && !!r?.done, gate = r?.gate || {}, shut = new Set((d?.groups || []).flatMap((g, i) => g.length && (gate[i + 1]?.open || g.every(k => settled(all[k]))) ? [i + 1] : [])); if (!shut.size && !done) continue;
+    const turn = k => +k.split('@')[1] || (d?.groups || []).findIndex(g => g.includes(k)) + 1, marks = Object.fromEntries(Object.entries(all).filter(([k, m]) => settled(m) && (done || shut.has(turn(k))))), x = { marks, gate: Object.fromEntries([...shut].filter(n => gate[n]).map(n => [n, gate[n]])), groups: {}, seats: {}, swaps: {}, days: {}, periods: {}, ...(done ? { done: true } : {}) };
     (d?.groups || []).forEach((g, i) => { if (!shut.has(i + 1)) return; x.groups[i] = g; if (d.seats?.[i + 1]) x.seats[i] = d.seats[i + 1]; for (const k of ['days', 'periods']) x[k][i + 1] = pick(doc.set?.[id]?.[k], i + 1); for (const k of g) { const z = doc.swaps?.[`${id}|${k}`]; if (z) x.swaps[k] = z; } });
     (out[`${SURE}${kind(id)}`] ||= { sure: {}, wiped: doc.wiped || {} }).sure[id] = x;
   } return structuredClone(out);
+}
+const gateAt = (g, n) => g?.[n]?.at || '';
+// For a device of admin: a closed group stays as the server has it, unless it was opened or approved here since.
+export function keepOwn(doc, parts) {
+  const out = { ...doc, results: { ...doc.results } };
+  for (const [n, p] of Object.entries(parts || {})) { if (!n.startsWith(SURE) || !p?.sure || (doc.wiped?.results || '') > (p.wiped?.results || '')) continue;
+    for (const [id, x] of Object.entries(p.sure)) { const r = out.results[id]; if (!r) continue; const marks = { ...r.marks }, base = Object.values(x.groups).flat();
+      const free = t => gateAt(r.gate, t) > gateAt(x.gate, t) || !!r.gate?.[t]?.open && gateAt(r.gate, t) === gateAt(x.gate, t), turn = k => +k.split('@')[1] || +(Object.entries(x.groups).find(([, g]) => g.includes(k))?.[0] ?? -1) + 1;
+      for (const k of new Set([...base, ...Object.keys(x.marks)])) { const t = turn(k), m = x.marks[k], now = marks[k]; if (!t || free(t) || m && now && !now.q && now.s === m.s && now.t === m.t && now.w === m.w && now.to) continue; if (m) marks[k] = structuredClone(m); else delete marks[k]; }
+      out.results[id] = { ...r, marks };
+    }
+  } return out;
 }
 export function keepSure(doc, parts) {
   const out = { ...doc, draws: { ...doc.draws }, results: { ...doc.results }, set: { ...doc.set }, swaps: { ...doc.swaps } }, as = (x, y) => JSON.stringify(x) === JSON.stringify(y);
@@ -66,7 +78,7 @@ export function keepSure(doc, parts) {
     for (const [id, x] of Object.entries(structuredClone(p.sure))) {
       const r = { ...out.results[id], marks: { ...out.results[id]?.marks } }, d = out.draws[id], keys = new Set(Object.values(x.groups).flat());
       // A bird that runs again and has no group yet may still be given one.
-      for (const [k, m] of Object.entries(x.marks)) { const now = r.marks[k]; r.marks[k] = !m.to && now?.to && now.s === m.s && (m.s === 'ع' || m.s === 'غ' && k.includes('@')) ? { ...m, to: now.to, at: now.at } : m; } if (x.done) r.done = true; out.results[id] = r;
+      for (const [k, m] of Object.entries(x.marks)) { const now = r.marks[k]; r.marks[k] = !m.to && now?.to && now.s === m.s && (m.s === 'ع' || m.s === 'غ' && k.includes('@')) ? { ...m, to: now.to, at: now.at } : m; } if (x.done) r.done = true; for (const k of keys) if (!x.marks[k]) delete r.marks[k]; if (x.gate && Object.keys(x.gate).length) r.gate = { ...r.gate, ...x.gate }; out.results[id] = r;
       if (d && Object.entries(x.groups).some(([i, g]) => !as(d.groups[i], g))) { const left = Object.keys(x.groups).flatMap(i => (d.groups[i] || []).filter(k => !keys.has(k))), G = d.groups.map((g, i) => x.groups[i] || g.map(k => keys.has(k) ? left.shift() : k).filter(Boolean)); if (left.length) G.at(-1).push(...left); out.draws[id] = { ...d, groups: G }; }
       if (out.draws[id]) for (const i of Object.keys(x.groups)) { const e = out.draws[id], was = e.seats?.[+i + 1]; if (as(was, x.seats[i])) continue; const seats = { ...e.seats }; if (x.seats[i]) seats[+i + 1] = x.seats[i]; else delete seats[+i + 1]; out.draws[id] = { ...e, seats }; }
       for (const part of ['days', 'periods']) for (const [i, v] of Object.entries(x[part])) if (pick(out.set[id]?.[part], i) !== v) { const l = { ...out.set[id]?.[part] }; if (v === null) delete l[i]; else l[i] = v; out.set[id] = { ...out.set[id], [part]: l }; }
@@ -146,5 +158,5 @@ export async function call(path, { key, body, method = body ? 'POST' : 'GET', he
 export const desk = key => ({
   read: have => call(`/api/work?have=${encodeURIComponent(have || '')}`, { key }),
   // Only the parts that changed are sent.
-  async write(parts, was) { try { return (await call('/api/work', { key, body: { v: 2, was: was || '', parts } })).sha; } catch (e) { if (e.status === 409) return false; throw e; } },
+  async write(parts, was) { try { return (await call('/api/work', { key, body: { v: 3, was: was || '', parts } })).sha; } catch (e) { if (e.status === 409) return false; throw e; } },
 });
