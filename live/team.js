@@ -27,7 +27,7 @@ export class Team {
   // `wake` asks to be woken at a time; `out` is the way to the push services.
   constructor(sql, helper, home, { wake = () => {}, out, site = 'https://marmi.live' } = {}) {
     this.site = site; this.sql = sql; this.helper = helper; this.home = home; this.wake = wake; this.out = out;
-    sql.exec('CREATE TABLE IF NOT EXISTS crew (user TEXT PRIMARY KEY, title TEXT UNIQUE, may TEXT, proof TEXT, box TEXT, wrap TEXT, off INTEGER DEFAULT 0, made TEXT, reset TEXT, seen TEXT); CREATE TABLE IF NOT EXISTS ins (mark TEXT PRIMARY KEY, user TEXT, until INTEGER, at TEXT, device TEXT); CREATE TABLE IF NOT EXISTS misses (who TEXT, at INTEGER); CREATE TABLE IF NOT EXISTS keys (k TEXT PRIMARY KEY, v TEXT); CREATE TABLE IF NOT EXISTS work (n INTEGER PRIMARY KEY AUTOINCREMENT, sha TEXT, at TEXT, by TEXT, parts TEXT); CREATE TABLE IF NOT EXISTS bells (endpoint TEXT PRIMARY KEY, mark TEXT, who TEXT, sub TEXT, list TEXT, at TEXT); CREATE TABLE IF NOT EXISTS door (one INTEGER PRIMARY KEY CHECK (one = 1), proof TEXT, box TEXT, boss TEXT, link INTEGER, off INTEGER, at TEXT); CREATE TABLE IF NOT EXISTS entries (at INTEGER, device TEXT, ok INTEGER); CREATE TABLE IF NOT EXISTS passes (id TEXT PRIMARY KEY, user TEXT, pub TEXT, alg INTEGER, box TEXT, boss TEXT, device TEXT, made TEXT, seen TEXT); CREATE TABLE IF NOT EXISTS asks (c TEXT PRIMARY KEY, at INTEGER)');
+    sql.exec('CREATE TABLE IF NOT EXISTS crew (user TEXT PRIMARY KEY, title TEXT UNIQUE, may TEXT, proof TEXT, box TEXT, wrap TEXT, off INTEGER DEFAULT 0, made TEXT, reset TEXT, seen TEXT); CREATE TABLE IF NOT EXISTS ins (mark TEXT PRIMARY KEY, user TEXT, until INTEGER, at TEXT, device TEXT); CREATE TABLE IF NOT EXISTS misses (who TEXT, at INTEGER); CREATE TABLE IF NOT EXISTS keys (k TEXT PRIMARY KEY, v TEXT); CREATE TABLE IF NOT EXISTS work (n INTEGER PRIMARY KEY AUTOINCREMENT, sha TEXT, at TEXT, by TEXT, parts TEXT); CREATE TABLE IF NOT EXISTS bells (endpoint TEXT PRIMARY KEY, mark TEXT, who TEXT, sub TEXT, list TEXT, at TEXT); CREATE TABLE IF NOT EXISTS door (one INTEGER PRIMARY KEY CHECK (one = 1), proof TEXT, box TEXT, boss TEXT, link INTEGER, off INTEGER, at TEXT); CREATE TABLE IF NOT EXISTS entries (at INTEGER, device TEXT, ok INTEGER); CREATE TABLE IF NOT EXISTS passes (id TEXT PRIMARY KEY, user TEXT, pub TEXT, alg INTEGER, box TEXT, boss TEXT, device TEXT, made TEXT, seen TEXT); CREATE TABLE IF NOT EXISTS asks (c TEXT PRIMARY KEY, at INTEGER); CREATE TABLE IF NOT EXISTS bars (user TEXT PRIMARY KEY, list TEXT)');
   }
   one(q, ...a) { return this.sql.exec(q, ...a).toArray()[0]; }
   // Marks are of long random keys, so comparing them gives nothing away.
@@ -82,6 +82,12 @@ export class Team {
     if (at.endsWith('/off')) { this.sql.exec('DELETE FROM passes WHERE id = ? AND user = ?', String(x.id), user); return list(); }
     if (!PASSKEY.test(x.id) || !B64.test(x.pub || '') || ![-7, -257].includes(x.alg) || !B64.test(x.client || '') || !sealed(x.box, 4000)) throw new Bad('بيانات البصمة غير صحيحة'); if (!this.answered(x.client, 'webauthn.create')) throw new Bad('انتهت المهلة. جرب مرة ثانية'); await this.passKey(x).catch(() => { throw new Bad('بيانات البصمة غير صحيحة'); }); if (this.one('SELECT 1 AS x FROM passes WHERE id = ?', x.id)) throw new Bad('البصمة مفعلة من قبل');
     this.sql.exec('INSERT INTO passes VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)', x.id, user, x.pub, x.alg, JSON.stringify(bare(x.box)), mark, x.device === 'phone' ? 'phone' : 'computer', new Date().toISOString()); this.sql.exec('DELETE FROM passes WHERE user = ? AND id NOT IN (SELECT id FROM passes WHERE user = ? ORDER BY made DESC LIMIT 10)', user, user); return list();
+  }
+  // The order an account gave the icons of its bar. An empty one is the order of the site.
+  async bar(request) {
+    const u = await this.who(request), user = u ? u.user : await this.holds('boss', request) ? 'admin' : ''; if (!user) return say({ error: 'انتهى الدخول', gone: true }, 401); if (AS_BEFORE.includes(user)) return say({ error: 'غير متاح لهذا الحساب' }, 403);
+    if (request.method === 'POST') { const { list } = await body(request, 2000); if (!Array.isArray(list) || list.length > 40 || !list.every(k => typeof k === 'string' && /^[a-z]{2,12}$/.test(k))) throw new Bad('الترتيب غير صحيح'); this.sql.exec('INSERT OR REPLACE INTO bars VALUES (?, ?)', user, JSON.stringify(list)); }
+    return say({ list: JSON.parse(this.one('SELECT list FROM bars WHERE user = ?', user)?.list || '[]') });
   }
   passKey({ pub, alg }) { return crypto.subtle.importKey('spki', un64(pub), alg === -7 ? { name: 'ECDSA', namedCurve: 'P-256' } : { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']); }
   async passIn(request) {
@@ -206,6 +212,7 @@ export class Team {
       if (at === '/api/team/pass/ask' && !get) return await this.passAsk(request);
       if (at === '/api/team/pass/in' && !get) return await this.passIn(request);
       if (at === '/api/team/pass' && get || ['/api/team/pass/add', '/api/team/pass/off'].includes(at) && !get) return await this.passes(request, at);
+      if (at === '/api/team/bar') return await this.bar(request);
       if (at === '/api/team/me' && get) { const u = await this.who(request); return u ? say(this.mine(u)) : say({ error: 'انتهى الدخول', gone: true }, 401); }
       if (at === '/api/team/out' && !get) { this.sql.exec('DELETE FROM ins WHERE mark = ?', await sha(keyOf(request))); return say({ ok: true }); }
       // Once, when the accounts are first put to use: the marks of the admin device's key and of the working devices' key.
