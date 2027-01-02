@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readTime, enter, approve, close, publicRace, waiting, startDay, number, repeats } from '../public/core.js';
+import { readTime, enter, approve, close, publicRace, waiting, startDay, number, repeats, delays, startOf, publicDraw } from '../public/core.js';
 const race = (kind, n, stage = 'first') => ({ id: 'x', date: '2027-01-02', period: 'am', comp: 'تجربة', kind, group: 1, groups: 1, stage, entries: Array.from({ length: n }, (_, i) => ({ k: 'k' + i, n: i + 1, name: 'متسابق ' + i, ring: 'R' + i })), marks: {}, pub: {} });
 assert.equal(readTime('19525', 's'), '19.525'); assert.equal(readTime('٣٤١٠', 'm'), '00:34:10'); assert.equal(readTime('19.5', 's'), '19.500'); assert.equal(readTime('007500', 'm'), null); assert.equal(readTime('abc', 's'), null); assert.equal(readTime('', 's'), '');
 const now = { direct: true, at: '1' }, later = { direct: false, at: '2' };
@@ -16,5 +16,7 @@ const nos = () => Object.fromEntries(publicRace(r).rows.map(x => [x.n, x.no])); 
 r = race('hadad', 2, 'final'); enter(r, { k: 'k0', w: 1 }, now); close(r, true, now); assert.equal(number(r, 0), false);
 // A bird that runs again keeps its old number with «مكرر», and stands after that number.
 r = race('hadad', 6); r.entries.push({ k: 'again', n: '2 مكرر', name: 'طير الإعادة' }); for (const k of ['again', 'k4', 'k1']) enter(r, { k, q: true }, now); close(r, true, now); assert.equal(number(r, 0), true); assert.deepEqual(publicRace(r).rows.map(x => [x.n, x.no]), [[2, 1], ['2 مكرر', 2], [5, 3]]);
+{ const r = (date, period, comp, group, off) => ({ id: comp + group, date, period, come: 'الساعة 5 فجرا', comp, group, groups: 25, off, entries: [{ n: 1, name: 'x' }] }), all = [r('2027-01-03', 'am', 'الطلع', 7, true), r('2027-01-03', 'am', 'هدد التحدي', 4, true), r('2027-01-03', 'am', 'الطلع', 6, true), r('2027-01-03', 'pm', 'هدد التحدي', 5)];
+  assert.deepEqual(delays(all).map(x => [x.comp, x.groups]), [['هدد التحدي', [4]], ['الطلع', [6, 7]]]); assert.ok(startOf(all[0]) > new Date('2100-01-01')); assert.deepEqual(publicDraw(all).map(x => [x.come, !!x.off]), [['', true], ['', true], ['', true], ['الساعة 5 فجرا', false]], 'a group that was put off has no hour'); }
 { const one = (date, period, group, n) => ({ date, period, comp: 'هدد التحدي', group, rows: [{ n, name: 'x', chip: '1' }, { n: 4, name: 'y', chip: '2' }] }); const all = [one('2027-01-05', 'pm', 9, '18 مكرر'), one('2027-01-05', 'am', 8, '1 مكرر'), one('2027-01-04', 'am', 7, '3 مكرر')], at = t => repeats(all, new Date(t + '+03:00')).map(x => x.n); assert.deepEqual(at('2027-01-04T20:00'), ['1 مكرر', '18 مكرر']); assert.deepEqual(at('2027-01-05T04:59'), ['1 مكرر', '18 مكرر']); assert.deepEqual(at('2027-01-05T05:00'), ['18 مكرر'], 'the morning has begun'); assert.deepEqual(at('2027-01-05T11:00'), []); }
 console.log('core ok');

@@ -21,7 +21,9 @@ const empty = m => !m || !m.t && !m.q && !m.w;
 // A bird that runs again is «5 مكرر»: the number it had, in the group it was moved to. It stands after the number 5 of that group, and is not one more bird of the competition.
 export const again = n => /مكرر/.test(n), seat = n => parseInt(n) + (again(n) ? 0.5 : 0);
 // The birds that run again from this day on, the nearest first. Each leaves the list when its day is over.
-export const repeats = (races, now = Date.now()) => races.filter(r => startOf(r) > now).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : order(a, b)).flatMap(r => r.rows.filter(x => again(x.n)).map(x => ({ at: +startOf(r), date: r.date, period: r.period, come: r.come, comp: r.comp, group: r.group, n: x.n, name: x.name, chip: x.chip })));
+// The groups that were put off, one line for each competition and period.
+export const delays = races => { const m = new Map(); for (const r of races.filter(r => r.off).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : order(a, b))) { const k = [r.date, r.period, r.comp].join('|'); if (!m.has(k)) m.set(k, { date: r.date, period: r.period, comp: r.comp, groups: [] }); if (r.groups > 1) m.get(k).groups.push(r.group); } return [...m.values()]; };
+export const repeats = (races, now = Date.now()) => races.filter(r => !r.off && startOf(r) > now).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : order(a, b)).flatMap(r => r.rows.filter(x => again(x.n)).map(x => ({ at: +startOf(r), date: r.date, period: r.period, come: r.come, comp: r.comp, group: r.group, n: x.n, name: x.name, chip: x.chip })));
 // Entered but not yet what the public sees.
 export const pending = race => race.entries.filter(e => !same(race.marks[e.k], race.pub[e.k])).map(e => e.k);
 export const waiting = race => pending(race).length + (!!race.done !== !!race.pubDone ? 1 : 0);
@@ -64,10 +66,10 @@ export function publicRace(race) {
     // Who goes through is known only when everybody has run. A tie on the last place takes them all.
     if (race.pubDone && !final) for (const r of rows) r.q = r.place <= kind.through;
   } else rows.sort((a, b) => (a.w || 9) - (b.w || 9) || b.q - a.q || seat(a.n) - seat(b.n));
-  return { id: race.id, date: race.date, period: race.period, come: race.come || '', comp: race.comp, kind: race.kind, group: race.group, groups: race.groups, stage: race.stage, count: race.entries.length, done: !!race.pubDone, at: race.at || '', rows };
+  return { id: race.id, date: race.date, period: race.period, come: race.off ? '' : race.come || '', ...(race.off && { off: true }), comp: race.comp, kind: race.kind, group: race.group, groups: race.groups, stage: race.stage, count: race.entries.length, done: !!race.pubDone, at: race.at || '', rows };
 }
 // The draw: who takes part, where and when. Everything of the draw sheet, and no results.
-export const publicDraw = races => races.filter(r => r.entries.length).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : order(a, b)).map(r => ({ id: r.id, date: r.date, period: r.period, come: r.come || '', comp: r.comp, group: r.group, groups: r.groups, stage: r.stage, rows: r.entries.map(e => ({ n: e.n, name: e.name, ring: e.ring || '', chip: e.chip || '', ...(e.bird && { bird: e.bird }) })) }));
+export const publicDraw = races => races.filter(r => r.entries.length).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : order(a, b)).map(r => ({ id: r.id, date: r.date, period: r.period, come: r.off ? '' : r.come || '', ...(r.off && { off: true }), comp: r.comp, group: r.group, groups: r.groups, stage: r.stage, rows: r.entries.map(e => ({ n: e.n, name: e.name, ring: e.ring || '', chip: e.chip || '', ...(e.bird && { bird: e.bird }) })) }));
 // The order the festival announces its winners in, for the results, the champions and the draw. A competition not named here goes to the end of its family.
 const LINE = [[/^هدد/], [/طلع/], [/^دعو/, 'قرناس حر', 'فرخ حر', 'قرناس شاهين', 'قرناس جير', 'فرخ جير', 'فرخ جير شاهين', 'قرناس جير شاهين', 'فرخ حر إنتاج محلي', 'فرخ إنتاج محلي - كل الفئات'], [/دولي/, 'حر', 'الجير والقرموشة', 'جير شاهين وجير تبع', 'قرناس شاهين'], [/نخبة/], [/صقار/, 'تبع', 'قرموشة'], [/سلوقي/, 'ذكور', 'إناث', 'العربي'], [/مزاين/, 'الحر الوحش الأبيض والأشقر', 'الحر الوحش الأسود والأدهم']];
 export const place = comp => { const f = LINE.findIndex(([is]) => is.test(comp)), name = comp.replace(/^(الدعو الدولي|الصقار الواعد|سباق السلوقي|المزاين|دعو) /, '').replace(/^(فرخ|قرناس) الجير/, '$1 جير'), at = f < 0 ? -1 : LINE[f].indexOf(name); return (f < 0 ? LINE.length : f) * 100 + (at < 0 ? 99 : at); };
@@ -76,7 +78,8 @@ export const summary = (date, races, events = []) => ({ date, comps: [...new Set
 // The day in Qatar, whatever the clock of the device.
 export const qatarDay = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Qatar' }).format(now);
 // When a group or an event begins: the hour its people are asked to be there, in Doha.
-export function startOf(x) { const m = (x.come || '').match(/(\d{1,2})(?::(\d\d))?/), n = m ? +m[1] % 12 + (/مساء|عصر|ظهر/.test(x.come) ? 12 : 0) : x.period === 'am' ? 5 : 11; return new Date(`${x.date}T${String(n).padStart(2, '0')}:${m?.[2] || '00'}:00+03:00`); }
+// A group that was put off begins at no known hour, so it is ahead of everything.
+export function startOf(x) { if (x.off) return new Date(864e13); const m = (x.come || '').match(/(\d{1,2})(?::(\d\d))?/), n = m ? +m[1] % 12 + (/مساء|عصر|ظهر/.test(x.come) ? 12 : 0) : x.period === 'am' ? 5 : 11; return new Date(`${x.date}T${String(n).padStart(2, '0')}:${m?.[2] || '00'}:00+03:00`); }
 // Today when it has a programme, otherwise the next day that has one, otherwise the last.
 export const startDay = (days, today) => (days.find(d => d.date >= today) || days.at(-1))?.date || today;
 // What the broadcast link of the committee head points to. Only YouTube is played inside the page. Instagram, TikTok and the rest open in their own app.
