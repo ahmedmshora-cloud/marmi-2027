@@ -1,6 +1,6 @@
 // The code on the card of a winner. It holds no name: only the year and a mark made of the competition and the place, so what it opens is always what the site itself says.
 import { fold } from './seasons.js';
-const mark = s => { let n = 2166136261; for (const b of new TextEncoder().encode(s)) n = Math.imul(n ^ b, 16777619) >>> 0; return n.toString(36).padStart(7, '0'); };
+export const mark = s => { let n = 2166136261; for (const b of new TextEncoder().encode(s)) n = Math.imul(n ^ b, 16777619) >>> 0; return n.toString(36).padStart(7, '0'); };
 export const HADAD = 'هدد التحدي', codeOf = ({ year, comp, car, w }) => String(year).slice(2) + mark(`${year}|${fold(comp)}|${car ? 'car' : w}`), linkOf = x => `https://marmi.live/v/${codeOf(x)}`;
 // Everyone the site records under a code: one winner, or more when a place is shared.
 export function proven(seasons, code) {

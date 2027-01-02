@@ -4,6 +4,7 @@ import { near } from './near.js';
 import { putTitle, dropTitle, emptySeason, checkYear, groupOf } from './public/seasons.js';
 import { calendar } from './public/calendar.js';
 import { Team } from './team.js';
+import { CODE, personOf } from './public/person.js';
 import { writes } from '../admin/crew.js';
 import { castOf, enter, close, approve, publicRace, publicDraw, waiting, order, number, summary, qatarDay, startDay, seat, repeats, Wrong } from './public/core.js';
 
@@ -23,12 +24,21 @@ const home = ip => ip.includes(':') ? ip.replace(/^::/, '0::').split('::')[0].sp
 // The working team has an object of its own, away from the crowd of the public pages (team.js).
 const TEAM = /^\/api\/(team\/|work$)/;
 const copies = near();
+// The page of one participant, with his name in the lines a message shows beside the link. While the site is closed the object gives no name, and the lines stay as they are.
+async function sheet(url, request, env) {
+  const code = url.pathname.match(/^\/f\/([0-9a-z]{7})\/?$/)?.[1], page = await env.ASSETS.fetch(new Request(new URL('/', url), { headers: request.headers })); if (!code || page.status !== 200) return page;
+  const x = await env.BOARD.get(env.BOARD.idFromName('marmi')).fetch(`https://marmi.live/api/person?c=${code}`).then(r => r.ok ? r.json() : null).catch(() => null); if (!x?.name) return page;
+  const title = `${x.name} في مرمي ${x.races[0].date.slice(0, 4)}`, about = 'المواعيد والترتيب والنتائج لحظة إعلانها', put = (k, v) => ({ element(e) { e.setAttribute(k, v); } });
+  const own = new Response(page.body, page); own.headers.delete('etag');
+  return new HTMLRewriter().on('title', { element(e) { e.setInnerContent(title); } }).on('meta[property="og:title"]', put('content', title)).on('meta[property="og:description"],meta[name=description]', put('content', about)).on('meta[property="og:url"]', put('content', `https://marmi.live/f/${code}`)).transform(own);
+}
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (TEAM.test(url.pathname)) return env.BOARD.get(env.BOARD.idFromName('team')).fetch(request);
     if (url.pathname === '/ws' || url.pathname.startsWith('/api/')) { const board = () => env.BOARD.get(env.BOARD.idFromName('marmi')).fetch(request); return url.pathname === '/ws' ? board() : copies(request, board); }
+    if (url.pathname.startsWith('/f/') && request.method === 'GET') return sheet(url, request, env);
     return env.ASSETS.fetch(request);
   },
 };
@@ -81,6 +91,8 @@ export class Board extends DurableObject {
   }
   // The draw of the newest year. Kept in memory until a new one arrives, since every visitor asks for the same.
   draw() { const year = this.years()[0] || ''; return { year, events: this.sql.exec('SELECT date, period, title FROM events WHERE date LIKE ? ORDER BY date', `${year}-%`).toArray(), races: publicDraw(this.sql.exec('SELECT doc FROM races WHERE date LIKE ?', `${year}-%`).toArray().map(x => JSON.parse(x.doc))) }; }
+  // One participant, out of what the public sees of the year.
+  person(code) { const d = this.memo('turns all', () => { const x = this.draw(); return { races: x.races, told: new Map(this.sql.exec('SELECT doc FROM races WHERE date LIKE ?', `${x.year}-%`).toArray().map(y => publicRace(JSON.parse(y.doc))).map(r => [r.id, r])) }; }); return personOf(d.races, d.told, code); }
   // Both carry their mark. It also goes out with every day, so a page that slept through a change learns of it when it wakes.
   get lots() { return this.drawn ||= marked(this.draw()); }
   get past() { return this.memo('archive', () => marked(this.archive())); }
@@ -150,7 +162,7 @@ export class Board extends DurableObject {
     const url = new URL(request.url), at = url.pathname, date = url.searchParams.get('d');
     if (TEAM.test(at)) return this.crew().fetch(request);
     if (at === '/api/view') return this.copy(request, url);
-    const free = at === '/ws' || request.method === 'GET' && ['/api/day', '/api/archive', '/api/draw', '/api/cast', '/api/calendar'].includes(at);
+    const free = at === '/ws' || request.method === 'GET' && ['/api/day', '/api/archive', '/api/draw', '/api/cast', '/api/calendar', '/api/person'].includes(at);
     if (free && !this.open && !await this.role(request)) return json({ error: 'الموقع مغلق حاليًا', closed: true }, 403);
     if (at === '/ws') {
       if (request.headers.get('upgrade') !== 'websocket') return new Response('websocket only', { status: 426 });
@@ -161,6 +173,7 @@ export class Board extends DurableObject {
     if (at === '/api/archive' && request.method === 'GET') return given(this.past);
     if (at === '/api/draw' && request.method === 'GET') return given(this.lots);
     if (at === '/api/cast' && request.method === 'GET') return given(this.ready('cast', () => this.cast));
+    if (at === '/api/person' && request.method === 'GET') { const c = url.searchParams.get('c') || ''; return CODE.test(c) ? given(this.ready('person ' + c, () => this.person(c) || {})) : json({}); }
     if (at === '/api/calendar' && request.method === 'GET') { const text = calendar(this.memo('turns', () => this.draw().races), (url.searchParams.get('name') || '').slice(0, 120)); return text ? new Response(text, { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'inline; filename="marmi.ics"', 'cache-control': 'no-store' } }) : json({ error: 'لا يوجد موعد قادم بهذا الاسم' }, 404); }
     try {
       if (request.method !== 'GET' && !(request.headers.get('content-type') || '').startsWith('application/json')) return json({ error: 'json only' }, 415);

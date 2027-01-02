@@ -3,6 +3,7 @@ import { board } from './board.js';
 import { archive } from './archive.js';
 import { drawing } from './draw.js';
 import { casting } from './cast.js';
+import { one } from './one.js';
 import { ticker } from './ticker.js';
 import { qatarDay } from './core.js';
 import { h, raceTitle } from './ui.js';
@@ -13,7 +14,7 @@ import { through } from './stage.js';
 import { myTurn, pull, reopen, slide, swipe, tab, turn } from './app.js';
 document.body.append(metals());
 const place = () => { const m = location.pathname.match(/^\/(\d{4})(?:\/(\d\d-\d\d))?\/?$/); return { date: m?.[2] ? `${m[1]}-${m[2]}` : null, year: m && !m[2] ? m[1] : null }; };
-const app = document.getElementById('app'), rooms = ['live', 'past', 'draw', 'cast'].map(() => app.appendChild(document.createElement('div')));
+const app = document.getElementById('app'), rooms = ['live', 'past', 'draw', 'cast', 'one'].map(() => app.appendChild(document.createElement('div')));
 // `turn`: a link of the main menu, which also changes the page being shown.
 // The button of the home page also asks for the newest, as the pull does.
 let fresh = () => {};
@@ -22,7 +23,8 @@ const go = (path, page, first, from = tab(location.pathname)) => {
   if (!page) return history.pushState(null, '', path); if (path === location.pathname && scrollY > 0) return scrollTo({ top: 0, behavior: 'smooth' });
   const way = slide(from, tab(path)); history.pushState(null, '', path); turn(() => { first?.(); route(); scrollTo({ top: 0, behavior: 'instant' }); }, way);
 };
-const page = board(rooms[0], { go }), past = archive(rooms[1], { go }), lots = drawing(rooms[2], { go, past: () => get('/api/archive') }), air = casting(rooms[3], { go });
+const page = board(rooms[0], { go }), past = archive(rooms[1], { go }), lots = drawing(rooms[2], { go, past: () => get('/api/archive') }), air = casting(rooms[3], { go }), him = one(rooms[4], { go, get: path => get(path), past: () => get('/api/archive') });
+addEventListener('kept', () => lots.kept());
 // Closed to the public: nothing but a notice, and a slow look whether it has opened.
 const shut = app.appendChild(h('div', { class: 'shut', hidden: true }, h('img', { src: '/marmi.png', alt: 'مرمي، مهرجان قطر الدولي للصقور والصيد' }), h('h1', {}, 'قريبًا'), h('p', {}, 'قرعة مرمي 2027 ونتائجه لحظة إعلانها.'), h('a', { href: '/entry' }, 'دخول اللجنة')));
 const trial = app.insertBefore(h('p', { class: 'trial', hidden: true }, 'تجربة خاصة: الموقع مغلق ولا يراه الجمهور. ', h('a', { href: '/entry' }, 'شاشة الإدخال')), app.firstChild);
@@ -47,7 +49,8 @@ const getDraw = () => sure('/api/draw', lots, x => { held.draw = x.mark; lots.ta
 const held = {}, waits = {}, later = k => { clearTimeout(waits[k]); waits[k] = setTimeout(k === 'draw' ? getDraw : getPast, 1500 + Math.random() * 3000); };
 function level({ marks }) { if (marks) for (const [k, room] of [['draw', lots], ['archive', past]]) if (room.ready && marks[k] !== held[k]) later(k); }
 function route() {
-  if (closed) return; const m = location.pathname.match(/^\/(champions|stats)(?:\/(\d{4}))?\/?$/) || location.pathname.match(/^\/(v)\/([0-9a-z]{9})\/?$/); const lot = location.pathname.match(/^\/(draw|schedule)?\/?$/); const tv = /^\/live\/?$/.test(location.pathname); rooms[0].hidden = !!m || !!lot || tv; rooms[3].hidden = !tv; if (!tv) air.hide(); if (!air.ready) getCast(); rooms[1].hidden = !m; rooms[2].hidden = !lot;
+  if (closed) return; const f = location.pathname.match(/^\/f\/([0-9a-z]{7})\/?$/); rooms[4].hidden = !f; if (f) { for (const r of rooms.slice(0, 4)) r.hidden = true; air.hide(); return him.show(f[1]); }
+  const m = location.pathname.match(/^\/(champions|stats)(?:\/(\d{4}))?\/?$/) || location.pathname.match(/^\/(v)\/([0-9a-z]{9})\/?$/); const lot = location.pathname.match(/^\/(draw|schedule)?\/?$/); const tv = /^\/live\/?$/.test(location.pathname); rooms[0].hidden = !!m || !!lot || tv; rooms[3].hidden = !tv; if (!tv) air.hide(); if (!air.ready) getCast(); rooms[1].hidden = !m; rooms[2].hidden = !lot;
   if (tv) { if (!lots.ready) getDraw(); return air.show(); }
   if (lot) { lots.show(lot[1] === 'schedule' ? 'schedule' : 'draw'); if (!lots.ready) getDraw(); return; }
   if (m) { if (!past.ready) getPast(); past.show(m[1] === 'v' ? 'proof' : m[1], m[2]); } else { want = place(); page.whole(!!want.year); load().catch(() => {}); }
@@ -58,9 +61,9 @@ async function load() { const n = ++asked, m = await get('/api/day' + query()); 
 page.load = (date, year) => { want = { date, year }; load().catch(() => {}); };
 function connect() {
   clearTimeout(poll); clearInterval(beat); const asks = query(), s = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws${asks}`);
-  s.onopen = () => { wait = 1000; setTimeout(check, 5000 + Math.random() * 40000, 15000); if (asks || closed) getNews(); if (air.ready) getCast(); for (const x of [page, past, lots, air]) x.online(true); beat = setInterval(() => { s.send('ping'); clearTimeout(dead); dead = setTimeout(() => s.close(), 10000); }, 40000); };
-  s.onmessage = e => { if (e.data === 'pong') return clearTimeout(dead); const m = JSON.parse(e.data); if (m.type === 'cast') return air.take(m); if (m.type === 'archive') { if (past.ready) later('archive'); return; } if (m.type === 'race') { wire.race(m); if (now?.date === m.race.date) { now.races = [...now.races.filter(r => r.id !== m.race.id), m.race]; hall(); } lots.told([m.day]); newest([m.race]); moment.race(m.race); } if (m.type === 'draw') { setTimeout(getNews, 1500 + Math.random() * 3000); if (lots.ready) later('draw'); return; } if (m.type === 'day') { level(m); lots.told(m.days); } if (m.type === 'day' && !asks) { hall(m); wire.take(m); newest(m.races); moment.day(m.races); } if (m.type === 'day' && want.date && m.date !== want.date) return; if (m.type === 'day') trial.hidden = m.open; page.take(m); };
-  s.onclose = () => { if (s !== ws) return; clearInterval(beat); clearTimeout(dead); for (const x of [page, past, lots, air]) x.online(false); setTimeout(() => { if (ws.readyState !== 1) { load().catch(() => {}); getNews(); } }, Math.random() * 4000); poll = setTimeout(connect, (closed ? 60000 : wait) * (0.5 + Math.random())); wait = Math.min(wait * 2, 30000); };
+  s.onopen = () => { wait = 1000; setTimeout(check, 5000 + Math.random() * 40000, 15000); if (asks || closed) getNews(); if (air.ready) getCast(); for (const x of [page, past, lots, air, him]) x.online(true); beat = setInterval(() => { s.send('ping'); clearTimeout(dead); dead = setTimeout(() => s.close(), 10000); }, 40000); };
+  s.onmessage = e => { if (e.data === 'pong') return clearTimeout(dead); const m = JSON.parse(e.data); if (m.type === 'cast') return air.take(m); if (m.type === 'archive') { if (past.ready) later('archive'); return; } if (m.type === 'race') { wire.race(m); him.race(m.race); if (now?.date === m.race.date) { now.races = [...now.races.filter(r => r.id !== m.race.id), m.race]; hall(); } lots.told([m.day]); newest([m.race]); moment.race(m.race); } if (m.type === 'draw') { him.changed(); setTimeout(getNews, 1500 + Math.random() * 3000); if (lots.ready) later('draw'); return; } if (m.type === 'day') { level(m); lots.told(m.days); } if (m.type === 'day' && !asks) { hall(m); wire.take(m); newest(m.races); moment.day(m.races); } if (m.type === 'day' && want.date && m.date !== want.date) return; if (m.type === 'day') trial.hidden = m.open; page.take(m); };
+  s.onclose = () => { if (s !== ws) return; clearInterval(beat); clearTimeout(dead); for (const x of [page, past, lots, air, him]) x.online(false); setTimeout(() => { if (ws.readyState !== 1) { load().catch(() => {}); getNews(); } }, Math.random() * 4000); poll = setTimeout(connect, (closed ? 60000 : wait) * (0.5 + Math.random())); wait = Math.min(wait * 2, 30000); };
 }
 addEventListener('popstate', route);
 // A new day in Doha: the line turns over by itself.
@@ -73,7 +76,7 @@ const edition = () => fetch('/version.txt', { cache: 'no-store' }).then(r => r.t
 async function refresh() {
   if (performance.now() - last < 10000 && navigator.onLine) return; const [x, now] = await Promise.all([get('/api/day'), edition()]); last = performance.now(); if (mark && now && now !== mark && await reopen()) return new Promise(() => {});
   if (closed) return; wire.take(x); newest(x.races); if (ws.readyState > 1) { wait = 1000; connect(); }
-  await (!rooms[0].hidden ? load() : !rooms[1].hidden ? getPast() : !rooms[2].hidden ? getDraw() : getCast());
+  await (!rooms[4].hidden ? him.again() : !rooms[0].hidden ? load() : !rooms[1].hidden ? getPast() : !rooms[2].hidden ? getDraw() : getCast());
 }
 // A new version of the site comes by itself to a page left open. It waits for a quiet moment, so nobody loses what he is typing, reading or watching, and comes at once to a page looked at again after being away.
 let still = performance.now(), due = 0; for (const x of ['touchstart', 'pointerdown', 'keydown', 'scroll']) addEventListener(x, () => { still = performance.now(); }, { passive: true, capture: true });

@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { codeFor } from '../public/person.js';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const port = 8799, at = `http://localhost:${port}`, dir = mkdtempSync('/tmp/marmi-live-');
 const server = spawn('npx', ['wrangler', 'dev', '--port', port, '--persist-to', dir, '--var', 'ENTRY_CODE:entry-test', '--var', 'HEAD_CODE:head-test', '--var', 'DATA_KEY:data-test-key-long-enough-1'], { detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
@@ -27,7 +28,8 @@ try {
   for (const p of ['/api/open', '/api/reset', '/api/mode', '/api/approve']) assert.equal((await send(p, { open: true, year: '2027', direct: true, id: 'd' })).status, 403, p);
   assert.equal((await fetch(at + '/api/day', { headers: { authorization: 'Bearer data-test-key-long-enough-1' } })).status, 403);
   // Closed: no name leaves the server without a code, by any road.
-  for (const p of ['/api/day', '/api/day?d=2027-01-02', '/api/archive', '/api/draw', '/api/calendar?name=x', '/api/desk', '/ws']) { const r = await fetch(at + p); assert.ok([401, 403].includes(r.status), p); assert.ok(!(await r.text()).includes('متسابق')); }
+  for (const p of ['/api/day', '/api/day?d=2027-01-02', '/api/archive', '/api/draw', '/api/calendar?name=x', '/api/person?c=' + codeFor('متسابق تجريبي h1'), '/api/desk', '/ws']) { const r = await fetch(at + p); assert.ok([401, 403].includes(r.status), p); assert.ok(!(await r.text()).includes('متسابق')); }
+  assert.ok(!(await (await fetch(at + '/f/' + codeFor('متسابق تجريبي h1'))).text()).includes('متسابق'));
   assert.equal((await post('/api/open', { open: true }, clerk)).status, 403); assert.equal((await post('/api/reset', { year: '2027' }, clerk)).status, 403);
   assert.equal((await fetch(at + '/api/day?d=2027-01-02', { headers: { cookie: clerk } })).status, 200);
   assert.equal((await post('/api/mode', { direct: false }, clerk)).status, 403); assert.equal((await post('/api/enter', { id: 'd', k: 'd0', t: '1' }, clerk.replace('entry', 'head'))).status, 401);
@@ -159,6 +161,10 @@ try {
     await o.goto(at + '/'); await o.locator('.hero.shown .field.on').getByText('الآن في الميدان').waitFor(); assert.match(await o.locator('.field').innerText(), /هدد التحدي[\s\S]*المجموعة 3 من 25/); assert.equal(await o.locator('.at-on').count(), 1); assert.equal(await o.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     await o.getByRole('button', { name: 'أسماء المشاركين' }).click(); await o.locator('.today .race[data-id=h][open] li').first().waitFor(); await o.getByRole('button', { name: 'ابحث عن موعدك', exact: true }).click(); await o.waitForFunction(() => document.activeElement?.id === 'lot');
     done = true; await o.reload(); await o.locator('.at-told').first().waitFor({ state: 'attached' }); assert.equal(await o.locator('.field.on').count(), 0); await c.close(); }
+  // One participant on one address: found from the search, with his name in what a message shows beside the link, and a result reaches the page by itself.
+  { const o = await open('/', phone), name = 'متسابق تجريبي h5'; await o.locator('#lot').fill(name); const a = o.locator('.tickets .theirs').first(), path = await a.getAttribute('href'); assert.match(path, /^\/f\/[0-9a-z]{7}$/); await a.click(); await o.waitForURL('**' + path); await o.locator('.one h1', { hasText: name }).waitFor(); assert.equal(await o.locator('.sums b').first().innerText(), '1');
+    const r = await fetch(at + path), page = await r.text(); assert.match(page, new RegExp(`<title>${name} في مرمي 2027</title>`)); assert.match(page, new RegExp(`og:title" content="${name} في`)); assert.match(r.headers.get('content-security-policy'), /object-src 'none'/); assert.match(page, /http-equiv="Content-Security-Policy"/); assert.equal((await fetch(at + '/f/0000000')).status, 200);
+    await o.getByRole('button', { name: 'احفظه في مواعيدي' }).click(); await o.locator('.one .kept').waitFor(); await o.goBack(); await o.locator('#lot').fill(''); await o.locator('.mine .theirs').waitFor(); await o.goto(at + '/f/0000000'); await o.getByRole('heading', { name: 'لا توجد صفحة بهذا الرابط' }).waitFor(); assert.equal(await o.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0); await o.close(); }
   // The sealed copy for the viewing accounts of the admin site: anyone reads it, only the committee's key replaces it, and only its mark is kept here.
   { const post0 = 'ab'.repeat(32), mark = createHash('sha256').update(post0).digest('hex'), V = at + '/api/view', read = async (have = '') => (await fetch(`${V}?have=${have}`)).json(), leave = (key, x) => fetch(V, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` }, body: JSON.stringify(x) }), one = { sha: 's1', was: '', box: { iv: 'aa', box: 'bb' } };
     assert.deepEqual(await read(), { sha: '' }); assert.equal((await leave(post0, one)).status, 401, 'nothing is taken before a mark is set'); assert.equal((await post('/api/view/key', { hash: mark })).status, 401); assert.equal((await post('/api/view/key', { hash: mark }, clerk)).status, 403); assert.equal((await post('/api/view/key', { hash: mark }, head)).status, 200);
