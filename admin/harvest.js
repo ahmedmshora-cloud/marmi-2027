@@ -1,7 +1,7 @@
 // The page of news «حصاد اليوم», for the chairman and the head of the committee: the story of a day, its figures, what each competition brought, the repeats,
 // the next day, and the report as a file. app.js gives it final results alone and it writes itself from them; nobody types any of it.
-import { h, button, plural } from './ui.js?v=20270102z';
-import { start, fit, measure, FRAME, PORTRAIT, MAROON, SAND, LINE, GREY } from './sheets.js?v=20270102z';
+import { h, button, plural } from './ui.js?v=20270103a';
+import { start, fit, measure, FRAME, PORTRAIT, MAROON, SAND, LINE, GREY } from './sheets.js?v=20270103a';
 
 // Whole photographs of real falcons, each with its author and licence (admin/img/harvest.txt). None is from Marmi, and the page says so. `w`, `h`: the shape of the picture.
 export const PHOTOS = [
