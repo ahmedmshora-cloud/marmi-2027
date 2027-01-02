@@ -1,4 +1,5 @@
 // The public page: one day at a time, and every published result as it arrives.
+import { off, SOON } from './late.js';
 import { h, bones, dayName, dayText, PERIOD, raceTitle, clock, people, foot, masthead, oneLine, nameBox } from './ui.js';
 import { order } from './core.js';
 import { podium, sign } from './art.js';
@@ -36,16 +37,16 @@ export function board(root, { go = () => {}, logo } = {}) {
     // A final that is over opens with its cups.
     const top = r.done && r.stage === 'final' ? r.rows.filter(x => (x.w || x.place) <= 3 && (x.w || x.place)).slice(0, 3) : [], list = r.rows.filter(x => !top.includes(x));
     const all = open.has(r.id) || list.length <= SHORT + 2, rows = all ? list : list.slice(0, SHORT), names = [], lines = rows.map(x => row(r, x, names)); oneLine(...names);
-    return h('section', { class: 'race', 'data-group': r.kind === 'hadad' && r.stage !== 'final' && r.group }, h('header', {}, h('h3', {}, raceTitle(r)), h('span', { class: 'tag ' + (r.done ? 'end' : r.rows.length ? 'go' : '') }, r.done ? 'انتهت' : r.rows.length ? 'جارية الآن' : people(r.count))),
+    return h('section', { class: 'race', 'data-group': r.kind === 'hadad' && r.stage !== 'final' && r.group }, h('header', {}, h('h3', {}, raceTitle(r)), h('span', { class: 'tag ' + (r.off ? 'put-off' : r.done ? 'end' : r.rows.length ? 'go' : '') }, r.off ? 'مؤجلة' : r.done ? 'انتهت' : r.rows.length ? 'جارية الآن' : people(r.count))),
       top.length > 0 && podium(top.map(x => ({ w: x.w || x.place, name: x.name, ring: x.ring, v: x.t })), r.kind === 'dawo' && 's', { cars: r.kind === 'hadad', comp: r.comp, year: r.date.slice(0, 4), live: true }),
-      r.rows.length ? rows.length > 0 && h('ol', {}, lines) : h('p', { class: 'none' }, r.done ? 'لا يوجد متأهلون في هذه المجموعة' : 'لم تُعلن نتائج بعد'), cards(r),
+      r.rows.length ? rows.length > 0 && h('ol', {}, lines) : h('p', { class: 'none' }, r.off ? 'تأجلت، ' + SOON : r.done ? 'لا يوجد متأهلون في هذه المجموعة' : 'لم تُعلن نتائج بعد'), cards(r),
       !all && h('button', { class: 'more', onclick: () => { open.add(r.id); draw(); } }, `عرض كل النتائج (${r.rows.length})`));
   }
   function day() {
     const n = newest(), list = [...v.races].sort(order), parts = ['am', 'pm'].map(p => [p, list.filter(r => r.period === p), v.events.filter(e => e.period === p)]).filter(x => x[1].length || x[2].length);
     return [hero('slim show', [lit(['نتائج', dayName(v.date)], dayText(v.date)),
       turns() || h('div', { class: 'latest', 'aria-live': 'polite' }, h('p', { class: 'wait' }, h('i'), v.date > v.today ? 'تظهر النتائج هنا لحظة إعلانها' : v.date === v.today ? 'بانتظار أول نتيجة' : 'لم تُعلن نتائج لهذا اليوم')),
-      !n && parts.length > 0 && h('ul', { class: 'bill' }, parts.flatMap(([p]) => lines(v, v.date, p).map(x => h('li', {}, sign(p), h('b', {}, x.t), ' ', x.g))))]),
+      !n && parts.length > 0 && h('ul', { class: 'bill' }, parts.flatMap(([p]) => lines(v, v.date, p).map(x => h('li', {}, sign(p), h('b', {}, x.t), ' ', x.g, off(x)))))]),
     h('nav', { class: 'days', 'aria-label': 'أيام المهرجان' }, h('ol', { class: 'wrap' }, v.days.map(d => h('li', {}, h('button', { 'aria-current': d.date === v.date && 'date', onclick: () => pick(d.date) }, dayName(d.date), h('b', {}, dayText(d.date))))))),
     h('main', { class: 'wrap' }, h('div', { class: 'bar' }, h('h2', {}, 'نتائج اليوم حسب المسابقة'), h('button', { class: 'link', onclick: () => { year = true; go(`/${v.year}`); draw(); } }, 'كل النتائج')),
       parts.length ? parts.map(([p, races, events]) => [h('div', { class: 'period' }, sign(p), PERIOD[p]), events.length > 0 && h('p', { class: 'soon' }, events.map(e => h('b', {}, e.title))), h('div', { class: 'races' }, races.map(card))]) : h('p', { class: 'none' }, 'لا توجد مسابقات في هذا اليوم.'))];

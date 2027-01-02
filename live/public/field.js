@@ -6,7 +6,7 @@ const HOURS = { am: 6, pm: 7 }, FINAL = /نهائي|نخبة|مزاين/;
 // The periods of one day, each with its competitions. `told`: the races of that day as the public sees them.
 function periods(v, date, told) {
   return ['am', 'pm'].map(p => {
-    const by = new Map(), mine = v.races.filter(r => r.date === date && r.period === p).sort(order), shows = v.events.filter(e => e.date === date && e.period === p);
+    const by = new Map(), mine = v.races.filter(r => !r.off && r.date === date && r.period === p).sort(order), shows = v.events.filter(e => e.date === date && e.period === p);
     for (const r of mine) { const k = title(r); if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
     const over = rs => rs.every(r => told.get(r.id)?.done), list = [...[...by].map(([t, rs]) => ({ t, g: groups(rs), of: rs.length === 1 && rs[0].groups > 1 ? rs[0].groups : 0, n: rs.reduce((n, r) => n + r.rows.filter(x => !again(x.n)).length, 0), come: rs[0].come, final: rs[0].stage === 'final', over: over(rs), rs })), ...shows.map(e => ({ t: e.title, g: '', n: 0, final: FINAL.test(e.title), over: false, rs: [] }))];
     return list.length && { date, period: p, list, come: mine[0]?.come || '', from: +startOf(mine[0] || { ...shows[0], come: '' }) };
@@ -16,7 +16,7 @@ export function field(v, date, day, now = Date.now()) {
   const told = new Map((day?.date === date ? day.races : []).map(r => [r.id, r])), today = periods(v, date, told);
   today.forEach((x, i) => { x.to = Math.min(x.from + HOURS[x.period] * 36e5, today[i + 1]?.from ?? Infinity); x.over = x.list.every(y => y.over); x.state = x.over ? 'told' : now < x.from ? 'soon' : now < x.to ? 'on' : 'wait'; });
   const on = today.find(x => x.state === 'on') || null, later = [...new Set([...v.races, ...v.events].map(x => x.date))].filter(d => d > date).sort()[0];
-  return { today, on, next: today.find(x => x.state === 'soon') || (later ? periods(v, later, new Map())[0] : null) };
+  return { today, on, next: today.find(x => x.state === 'soon') || (later ? periods(v, later, new Map())[0] || null : null) };
 }
 // What tells one state from another, so that the page is drawn anew only when something changed.
 export const stateOf = f => f.today.map(x => x.state + x.list.map(y => +y.over).join('')).join() + (f.next?.from || '');

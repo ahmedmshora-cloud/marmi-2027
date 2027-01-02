@@ -62,7 +62,7 @@ export class Crowd {
   // The results object says that something may have changed: a group (`id`, `date`) or the draw. It is looked at once the committee has paused, as the public sees it then.
   async told({ id, date }) { if (!this.size) return; this.sql.exec('INSERT OR REPLACE INTO looks VALUES (?, ?)', id ? `race ${date} ${id}` : 'draw', Date.now() + CALM); await this.plan(); }
   // The hours of the year at which somebody has to be told, out of the draw: the evening before each day, and an hour before each period's groups.
-  times(draw, now) { const t = new Map(); for (const r of draw.races) { t.set(`eve ${r.date}`, evening(r.date)); const s = +startOf(r); t.set(`day ${r.date} ${s}`, s - HOUR); } this.write('times', [...t].filter(([k, at]) => at > now - HOUR && !this.one('SELECT 1 AS x FROM said WHERE k = ?', k)).sort((a, b) => a[1] - b[1])); }
+  times(draw, now) { const t = new Map(); for (const r of draw.races) if (!r.off) { t.set(`eve ${r.date}`, evening(r.date)); const s = +startOf(r); t.set(`day ${r.date} ${s}`, s - HOUR); } this.write('times', [...t].filter(([k, at]) => at > now - HOUR && !this.one('SELECT 1 AS x FROM said WHERE k = ?', k)).sort((a, b) => a[1] - b[1])); }
   async plan() {
     if (!this.size) return; const at = [this.one('SELECT min(due) AS t FROM mail').t, this.one('SELECT min(due) AS t FROM looks').t, this.note('times')?.[0]?.[1]].filter(Boolean); if (at.length) await this.wake(Math.max(Date.now() + 1000, Math.min(...at)));
   }
@@ -74,7 +74,7 @@ export class Crowd {
   }
   mail(endpoint, m, mine, tag, until) { const codes = new Set(mine.map(x => x.code)); this.sql.exec('INSERT INTO mail (endpoint, text, due, until) VALUES (?, ?, ?, ?)', endpoint, JSON.stringify({ title: cut(m.title, 90), body: cut(m.body, 420), tag, go: codes.size === 1 ? `/f/${[...codes][0]}` : '/' }), Date.now(), until); }
   first(k, v = '') { const had = this.one('SELECT v FROM said WHERE k = ?', k); if (had?.v === v) return false; this.sql.exec('INSERT OR REPLACE INTO said VALUES (?, ?, ?)', k, v, Date.now()); return true; }
-  repeats(draw, now, quiet) { const fresh = draw.races.map(r => ({ ...r, rows: r.rows.filter(x => again(x.n)) })).filter(r => r.rows.length && startOf(r) > now).map(r => ({ ...r, rows: r.rows.filter(x => this.first(`again ${r.id} ${parseInt(x.n)} ${codeFor(x.name)}`, `${r.date} ${r.period}`)) })).filter(r => r.rows.length); if (!quiet) for (const [e, mine] of this.followers('again', fresh)) this.mail(e, words.again(mine), mine, 'again', Math.max(...mine.map(m => +startOf(m.r)))); }
+  repeats(draw, now, quiet) { const fresh = draw.races.map(r => ({ ...r, rows: r.rows.filter(x => again(x.n)) })).filter(r => r.rows.length && !r.off && startOf(r) > now).map(r => ({ ...r, rows: r.rows.filter(x => this.first(`again ${r.id} ${parseInt(x.n)} ${codeFor(x.name)}`, `${r.date} ${r.period}`)) })).filter(r => r.rows.length); if (!quiet) for (const [e, mine] of this.followers('again', fresh)) this.mail(e, words.again(mine), mine, 'again', Math.max(...mine.map(m => +startOf(m.r)))); }
   async result(id, date, now) {
     const day = await this.ask(`/api/day?d=${date}`); if (!day) return false; const r = day.races.find(x => x.id === id); if (!r?.done) return true; const draw = await this.ask('/api/draw'), lot = draw?.races.find(x => x.id === id); if (!lot) return !!draw;
     for (const [e, mine] of this.followers('result', [lot])) {
@@ -93,7 +93,7 @@ export class Crowd {
       if (!draw) { for (const k of looks) this.sql.exec('UPDATE looks SET due = ? WHERE k = ?', now + 600e3, k); this.write('times', (this.note('times') || []).filter(x => x[1] > now - HOUR).map(([k, t]) => [k, Math.max(t, t <= now + 1500 ? now + 600e3 : 0)]).sort((a, b) => a[1] - b[1])); return this.plan(); }
       for (const k of looks) { this.sql.exec('DELETE FROM looks WHERE k = ?', k); const [kind, date, ...id] = k.split(' '); if (kind === 'draw') this.repeats(draw, now); else if (!await this.result(id.join(' '), date, now)) this.sql.exec('INSERT OR IGNORE INTO looks VALUES (?, ?)', k, now + 600e3); }
       for (const [k] of due) {
-        const [kind, date, start] = k.split(' '), races = draw.races.filter(r => r.date === date && (kind === 'eve' ? startOf(r) > now : +startOf(r) === +start)); if (!races.length || !this.first(k)) continue;
+        const [kind, date, start] = k.split(' '), races = draw.races.filter(r => !r.off && r.date === date && (kind === 'eve' ? startOf(r) > now : +startOf(r) === +start)); if (!races.length || !this.first(k)) continue;
         for (const [e, mine] of this.followers(kind, races)) this.mail(e, words[kind](mine), mine, `${kind}-${date}`, Math.min(...mine.map(m => +startOf(m.r))));
       }
       this.times(draw, now);
