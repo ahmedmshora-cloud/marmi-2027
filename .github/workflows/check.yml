@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [parts.js, app.js, touches.js, bell.js, site.js laptop, site.js phone, draws.js, teams.js laptop, teams.js phone, clear.js laptop, clear.js phone, send.js laptop, send.js phone, pages.js, finance.js laptop, finance.js phone, twin.js laptop, twin.js phone, person.js laptop, person.js phone, view.js laptop, view.js phone, team.js laptop, team.js phone, team.js laptop again, team.js phone again, team.js laptop door, team.js phone door]
+        run: [parts.js, app.js, touches.js, bell.js, site.js laptop, site.js phone, draws.js, teams.js laptop, teams.js phone, clear.js laptop, clear.js phone, send.js laptop, send.js phone, pages.js, finance.js laptop, finance.js phone, twin.js laptop, twin.js phone, person.js laptop, person.js phone, view.js laptop, view.js phone, team.js laptop, team.js phone, team.js laptop again, team.js phone again, team.js laptop door, team.js phone door, team.js laptop face, team.js phone face, sizes.js laptop, sizes.js phone]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

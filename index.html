@@ -73,7 +73,7 @@ td{font-size:18px}td:nth-child(2){font-size:20px;font-weight:700;line-height:1.4
 .tw{display:inline-block}@media(prefers-reduced-motion:no-preference){.tw{animation:tw .62s calc(80ms + var(--i)*95ms) cubic-bezier(.16,1,.3,1) backwards}@keyframes tw{from{opacity:0;transform:translateY(75%) scale(.94);color:#f3d995}55%{color:#f3d995}}#login h1,.fest{animation:tw2 .8s cubic-bezier(.16,1,.3,1) backwards}.fest{animation-delay:.18s}@keyframes tw2{from{opacity:0;transform:translateY(26px)}}.big{animation:tw2 .7s .3s cubic-bezier(.16,1,.3,1) backwards}}
 #login>div{text-align:center}.fest{font-size:25px;font-weight:700;margin-top:6px}#login h1{font-size:29px;line-height:1.3;color:light-dark(var(--mar),var(--ink))}#login label:not([hidden]){display:grid;gap:4px;font-weight:700}
 #out{font:inherit;font-size:17px;font-weight:700;min-height:44px;padding:4px 18px;border:1px solid #ffffff80;border-radius:10px;background:#ffffff1f;color:#fff;cursor:pointer}.out{text-align:end;padding:12px 0 6px}
-#login button{font:inherit;font-size:20px;font-weight:700;min-height:54px;border:0;border-radius:10px;background:var(--mar);color:#fff;cursor:pointer}#login button:disabled{opacity:.6}#msg{margin:0;min-height:1.5em}
+#login button{font:inherit;font-size:20px;font-weight:700;min-height:54px;border:0;border-radius:10px;background:var(--mar);color:#fff;cursor:pointer}#login button:disabled{opacity:.6}#login #face{background:#fff;color:var(--mar);border:2px solid var(--mar)}#login #face[hidden]{display:none}#msg{margin:0;min-height:1.5em}
 </style>
 </head>
 <body>
@@ -88,7 +88,7 @@ m.type='module';m.src='admin/edition.js?v=20270102i';document.head.append(m);o.o
  <label>اسم المستخدم<input name="user" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" required></label>
  <label>كلمة المرور<input name="pass" type="password" autocomplete="current-password" dir="ltr" required></label>
  <label id="code" hidden>رابط أو رمز التفعيل<input name="code" autocomplete="off" autocapitalize="none" spellcheck="false" dir="ltr"></label>
- <button>دخول</button><p id="msg" role="alert"></p></form>
+ <button>دخول</button><p id="msg" role="alert"></p><button type="button" id="face" hidden></button></form>
 <header class="locked" hidden><div class="wrap">
  <div class="out"><button type="button" id="out">تسجيل الخروج</button></div>
  <div class="top"><div><h1 id="ttl">كشوف المشاركين</h1><div class="when" id="when" hidden></div><div class="sub">مهرجان مرمي 2027 · آخر تحديث 02-01-2027</div></div><div class="big"><b id="cnt">0</b><span id="unit">مشارك</span></div></div>
@@ -203,6 +203,8 @@ f.addEventListener('submit',async e=>{e.preventDefault();b.disabled=true;m.textC
  const seen=await area().then(a=>a.viewLogin(f.user.value,f.pass.value)).catch(x=>{console.error(x);return null});if(seen)return;
  if(icon&&seen!==null&&!hand())code.hidden=false;
  m.textContent=seen===null?'تعذر الدخول، تأكد من الإنترنت وجرب مرة ثانية':'اسم المستخدم أو كلمة المرور غير صحيحة.'+(hand()?'':' حساب الموظف يحتاج فتح رابط التفعيل على هذا الجهاز أول مرة.');b.disabled=false}});
+// The phone that was given the entry by face or finger offers it here, under the password.
+try{if(localStorage.getItem('marmi-pass'))import('./admin/pass.js?v=20270102i').then(p=>{if(!p.waiting())return;const w=document.getElementById('face');w.textContent=p.doorName;w.hidden=false;p.ready();area().catch(()=>{});w.onclick=async()=>{b.disabled=w.disabled=true;m.textContent='جاري الدخول...';m.textContent=await area().then(a=>a.faceLogin()).catch(x=>{console.error(x);return 'تعذر الدخول، تأكد من الإنترنت وجرب مرة ثانية'});b.disabled=w.disabled=false;if(!p.waiting())w.hidden=true}}).catch(e=>console.warn(e))}catch{}
 import('./admin/fresh.js?v=20270102i').then(m=>{document.getElementById('ver').append(m.versionLine());return m.start(()=>f.isConnected&&!f.pass.value)}).catch(e=>console.warn(e));
 // The activation link may be opened in a tab that already shows the site.
 addEventListener('hashchange',()=>{if(/^#(admin|staff)=/.test(location.hash))location.reload()});
