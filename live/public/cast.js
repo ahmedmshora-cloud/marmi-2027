@@ -1,4 +1,5 @@
 // The page of the broadcast.
+import { off } from './late.js';
 import { h, foot, masthead, dayName, dayText, PERIOD } from './ui.js';
 import { sign } from './art.js';
 import { countdown, hero, lines, lit, opening } from './stage.js';
@@ -8,7 +9,7 @@ export function casting(root, { go = () => {}, logo } = {}) {
   // What the broadcast will show: the programme of today, or of the next day that has one.
   function next() {
     if (!plan) return null; const day = qatarDay(), days = [...new Set([...plan.races, ...plan.events].map(x => x.date))].sort(), d = days.find(x => x >= day); if (!d) return null;
-    return h('section', { class: 'next' }, h('h2', {}, d === day ? 'برنامج اليوم' : 'البرنامج القادم'), h('p', {}, `${dayName(d)} ${dayText(d)}`), ['am', 'pm'].map(p => [p, lines(plan, d, p)]).filter(x => x[1].length).map(([p, xs]) => h('div', { class: 'part' }, h('h3', {}, sign(p), PERIOD[p], xs[0].come && h('small', {}, `التواجد ${xs[0].come}`)), h('ul', {}, xs.map(x => h('li', {}, h('b', {}, x.t), ' ', x.g && h('span', {}, x.g)))))));
+    return h('section', { class: 'next' }, h('h2', {}, d === day ? 'برنامج اليوم' : 'البرنامج القادم'), h('p', {}, `${dayName(d)} ${dayText(d)}`), ['am', 'pm'].map(p => [p, lines(plan, d, p)]).filter(x => x[1].length).map(([p, xs]) => h('div', { class: 'part' }, h('h3', {}, sign(p), PERIOD[p], xs.some(x => x.come) && h('small', {}, `التواجد ${xs.find(x => x.come).come}`)), h('ul', {}, xs.map(x => h('li', {}, h('b', {}, x.t), ' ', x.g && h('span', {}, x.g), off(x)))))));
   }
   function body() {
     const c = v.on && castOf(v.link); if (!c) { const to = plan && opening(plan), wait = to && to > Date.now(); return h('div', { class: 'cast off' }, h('div', { class: 'screen' }, h('img', { src: '/shield.png', alt: '' }), h('h2', {}, 'البث لم يبدأ'), h('p', {}, 'يظهر البث هنا أول ما يبدأ.'), wait && countdown(to, true)), next()); }

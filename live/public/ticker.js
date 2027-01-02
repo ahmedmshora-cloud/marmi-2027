@@ -1,6 +1,7 @@
 // The news of the public pages: a moving line at the foot of a wide screen, and on a phone a card under the heading that turns from one item to the next. Today's winners first, then who takes part today. It writes itself from the draw and the results, and turns over at midnight in Doha.
 import { h, dayName, dayText, PERIOD, people } from './ui.js';
 import { order, isFinal } from './core.js';
+import { lateText } from './late.js';
 const PLACE = ['', 'الأول', 'الثاني', 'الثالث'], SPEED = 58, TURN = 5500, phone = matchMedia('(max-width: 700px)');
 const name = r => r.comp + (r.stage === 'final' ? ' (النهائي)' : r.stage === 'semi' ? ' (نصف النهائي)' : '');
 const span = rs => { const g = rs.map(r => r.group).sort((a, b) => a - b); return rs[0].groups > 1 ? g.length === 1 ? `، المجموعة ${g[0]}` : `، المجموعات ${g[0]} إلى ${g.at(-1)}` : ''; };
@@ -11,7 +12,7 @@ const HEAD = { '2027-01-01': n => `مفاجآت من العيار الثقيل: 
 // What the line says for one day: [tag, text, kind].
 export function news(v) {
   const now = v.date === v.today, out = [], days = Math.round((new Date(v.date) - new Date(v.today)) / 864e5); if (days < 0) return out;
-  const first = v.days[0]?.date;
+  const first = v.days[0]?.date; for (const x of v.late || []) out.push(['تنويه', lateText(x), 'win']);
   if (days > 0 && v.date === first) out.push(['قريبًا', `${days === 1 ? 'غدًا انطلاق' : days === 2 ? 'باقي يومان على انطلاق' : `باقي ${days} ${days <= 10 ? 'أيام' : 'يومًا'} على انطلاق`} مرمي ${v.year}، ${dayName(first)} ${dayText(first)}`, 'soon']);
   const races = [...v.races].sort(order);
   const through = races.filter(r => r.kind === 'hadad').flatMap(r => r.rows).filter(x => x.q).length; if (HEAD[v.date] && through > 2 && through < 11) out.push(['حصاد اليوم', HEAD[v.date](through), 'win']);
@@ -20,7 +21,7 @@ export function news(v) {
     if (w) out.push([`المركز ${PLACE[w]}`, `${x.name}، ${name(r)}${x.t ? `، ${x.t}` : ''}`, 'win']); else if (x.q) out.push(['متأهل', `${x.name}، ${name(r)}${span([r])}`, 'win']);
   }
   for (const x of v.twice || []) if (x.at > Date.now()) out.push(['إعادة', `${x.name}، ${x.comp}، الشريحة ${x.chip}، ${dayName(x.date)} ${dayText(x.date)}، ${PERIOD[x.period]}، المجموعة ${x.group}`, 'win']);
-  const by = new Map(); for (const r of races) { const k = r.period + r.comp + r.stage; if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
+  const by = new Map(); for (const r of races) if (!r.off) { const k = r.period + r.comp + r.stage; if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
   const tag = now ? 'اليوم' : days === 1 ? 'غدًا' : `${dayName(v.date)} ${dayText(v.date)}`;
   for (const rs of by.values()) out.push([tag, `${name(rs[0])}${span(rs)}، ${PERIOD[rs[0].period]}${rs[0].come ? `، التواجد ${rs[0].come}` : ''}، ${people(rs.reduce((n, r) => n + r.count, 0))}`, 'part']);
   for (const e of v.events) out.push([tag, `${e.title}، ${PERIOD[e.period]}`, 'part']);

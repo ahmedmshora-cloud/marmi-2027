@@ -3,6 +3,7 @@ import { bones, wonAs, count, h, foot, masthead, dayName, dayText, near, nameBox
 import { sign, whole } from './art.js';
 import { turn as shift } from './app.js';
 import { atZero, countdown, hero, lines, lit, opening, title, today as now } from './stage.js';
+import { notes, off, was } from './late.js';
 import { again, repeats, order, place, qatarDay } from './core.js';
 import { fold, search } from './seasons.js';
 import { badge, field, stand, stateOf } from './field.js';
@@ -29,7 +30,7 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
   let years = null, v = null, rows = [], q = '', comp = '', live = false, early = null, all = false, view = 'draw', today = qatarDay(), last = null, best = null, day = '', still = false, told = null, at = ''; const open = new Set();
   const facts = x => [x.ring && ['الحجل', h('span', { class: 'num' }, x.ring)], x.chip && ['الشريحة', h('span', { class: 'num' }, x.chip)], x.bird && ['اسم الطير', x.bird]].filter(Boolean).map(([t, y]) => h('small', {}, t + ': ', y));
   const spot = n => again(n) ? [parseInt(n), h('small', { class: 'twice' }, 'مكرر')] : n, line = x => h('li', {}, h('b', {}, spot(x.n)), h('span', { class: 'who' }, x.name, h('span', { class: 'facts' }, facts(x))));
-  const when = r => h('span', { class: 'when' }, h('b', {}, `${dayName(r.date)} ${dayText(r.date)}`), h('small', {}, sign(r.period), PERIOD[r.period] + (r.come ? `، التواجد ${r.come}` : '')));
+  const when = r => r.off ? h('span', { class: 'when' }, off(r), h('small', {}, was(r))) : h('span', { class: 'when' }, h('b', {}, `${dayName(r.date)} ${dayText(r.date)}`), h('small', {}, sign(r.period), PERIOD[r.period] + (r.come ? `، التواجد ${r.come}` : '')));
   // A group is closed until it is pressed, except when it is the whole competition.
   const group = (r, alone) => { const d = h('details', { 'data-id': r.id, class: 'race lot' + (r.groups > 1 ? '' : ' whole'), open: open.has(r.id) || alone === true }, h('summary', {}, r.groups > 1 && h('span', { class: 'g' }, h('small', {}, 'المجموعة'), h('b', {}, r.group)), h('h3', {}, comp ? title(r) : raceTitle(r)), when(r), h('small', { class: 'tag' }, people(r.rows.length)), sign('open'))); const fill = () => { if (d.open && !d.querySelector('ol')) d.append(h('ol', {}, r.rows.map(line))); }; fill(); d.addEventListener('toggle', () => { d.open ? open.add(r.id) : open.delete(r.id); fill(); }); return d; };
   // All competitions: one card each, with its days and how many take part.
@@ -107,7 +108,7 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
     const month = m => { const n = new Date(+m.slice(0, 4), +m.slice(5), 0).getDate(), skip = new Date(m + '-01T12:00:00Z').getUTCDay(); return h('section', { class: 'month' }, h('h2', {}, `${dayText(m + '-01').slice(2)} ${m.slice(0, 4)}`), h('div', { class: 'grid' }, ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'].map(x => h('small', {}, x)), Array.from({ length: skip }, () => h('span')), Array.from({ length: n }, (_, i) => cell(`${m}-${String(i + 1).padStart(2, '0')}`))), h('p', { class: 'tell' }, h('span', {}, h('i', { class: 'am' }), 'صباحية'), h('span', {}, h('i', { class: 'pm' }), 'مسائية'), h('span', {}, h('i', { class: 'star' }), 'نهائي'))); };
     return h('main', { class: 'wrap when-all' }, h('aside', {}, months.map(month), h('p', { class: 'come' }, ['am', 'pm'].filter(come).map(p => h('span', {}, sign(p), `تواجد ${PERIOD[p]}: `, h('b', {}, come(p)))))),
       h('div', { class: 'days-of' }, h('div', { class: 'jump', role: 'group', 'aria-label': 'أيام المهرجان' }, days.map(d => h('button', { 'data-day': d, class: d === today && 'now-day', onclick: () => pick(d) }, dayName(d), h('b', {}, dayText(d))))), h('ol', { class: 'plan', onscroll: e => { const plan = e.currentTarget; if (still || !paged.matches || !plan.clientWidth) return; const d = plan.children[near(plan)].dataset.day; if (d !== day) mark(d, true); } }, days.map(d => h('li', { 'data-day': d, class: [d === today ? 'on' : d < today && 'past', big(d) && 'final'].filter(Boolean).join(' ') }, h('div', { class: 'date' }, h('b', {}, +d.slice(8)), h('span', {}, dayName(d)), d === today && h('em', {}, 'اليوم')),
-        h('div', { class: 'parts' }, both(d).map(([p, xs]) => h('div', { class: 'part ' + p }, h('h3', {}, sign(p), PERIOD[p]), h('ul', {}, xs.map(x => h('li', { class: x.final && 'final' }, x.final && sign('champions'), h('b', {}, x.t), ' ', x.g && h('small', {}, x.g)))))), h('button', { class: 'told', 'data-told': d, hidden: !shownOn.get(d), onclick: () => go(`/${d.slice(0, 4)}/${d.slice(5)}`, true) }, sign('live'), 'شاهد النتائج المعلنة'))))),
+        h('div', { class: 'parts' }, both(d).map(([p, xs]) => h('div', { class: 'part ' + p }, h('h3', {}, sign(p), PERIOD[p]), h('ul', {}, xs.map(x => h('li', { class: x.final && 'final' }, x.final && sign('champions'), h('b', {}, x.t), ' ', x.g && h('small', {}, x.g), off(x)))))), h('button', { class: 'told', 'data-told': d, hidden: !shownOn.get(d), onclick: () => go(`/${d.slice(0, 4)}/${d.slice(5)}`, true) }, sign('live'), 'شاهد النتائج المعلنة'))))),
       h('p', { class: 'key' }, 'يُعلن عن موعدي نصف نهائي الطلع ونهائي الطلع بعد انتهاء التصفيات.')));
   }
   // Only the list is redrawn while typing, so the keyboard stays open.
@@ -115,6 +116,7 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
   function draw() {
     const x = root.querySelector('.chips')?.scrollLeft, plan = view === 'schedule';
     root.replaceChildren(h('div', { class: 'board' }, masthead({ live, on: view, go, logo }), !v ? bones('جارٍ التحميل') : [
+      notes(v.races),
       hero(plan ? 'slim' : during() ? 'front shown' : 'front', [lit(plan ? ['جدول', 'مهرجان', 'مرمي'] : ['قرعة', 'مرمي'], v.year, false), lead(plan)], null, during()),
       plan ? schedule() : h('main', { class: 'wrap' }, !v.races.length ? h('p', { class: 'none' }, 'تظهر القرعة هنا بعد إعلانها.') : [
         own(), h('div', { class: 'find over' }, h('label', { for: 'lot' }, 'ابحث عن موعدك'), h('div', { class: 'box' }, sign('find'), h('input', { id: 'lot', type: 'search', autocomplete: 'off', placeholder: 'الاسم أو الحجل أو الشريحة', value: q, oninput: e => { q = e.target.value; all = false; fill(); if (past && !years) { const ask = past; past = null; ask().then(x => { years = x.seasons; if (q.trim()) fill(); }, () => { past = ask; }); } } })), h('p', { class: 'key' }, 'يمكنك البحث أيضًا باسم الطير أو المسابقة أو المجموعة أو التاريخ، مثل: المجموعة 4، أو 2 يناير.')),
