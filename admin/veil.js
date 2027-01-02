@@ -1,6 +1,6 @@
 // What the accounts that only look receive: the same data without phones, personal numbers, how the draw was made, and the work of the staff.
 // The hiding happens before anything is sealed for them, here on the working devices and in tools/encrypt.js, so what is hidden never reaches their device. Their key opens this copy only: the key the working devices share is not in it and cannot be worked out from it.
-import { NOTES, brief } from './notes.js?v=20270102s';
+import { NOTES, brief } from './notes.js?v=20270102t';
 const enc = new TextEncoder(), hexOf = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const mac = async (key, text) => crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), enc.encode(text));
 // From the shared key of the working devices: what the viewers open, what stands for a hidden number, and what lets a working device send the copy.
