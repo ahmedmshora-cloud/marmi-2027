@@ -1,5 +1,5 @@
 // More touches of an application: the story of the day, the group that is running, the long press on a participant, and the shape of the page while its data opens.
-import { h, toast } from './ui.js?v=20270102y';
+import { h, toast } from './ui.js?v=20270102z';
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia('(max-width:860px)');
 
 // ---------- the story of the day: slides that turn by themselves. A touch on the left goes on, on the right goes back, and a finger that stays holds it.
@@ -17,7 +17,7 @@ export function story(slides, name, send) {
     h('button', { type: 'button', class: 'st-side prev', 'aria-label': 'السابق' }), h('button', { type: 'button', class: 'st-side on', 'aria-label': 'التالي' }));
   // Which of them to send: the one on the screen, or the whole day. The slide waits until that is answered.
   const pick = () => {
-    clearTimeout(timer); d.classList.add('held'); d.querySelector('.st-pick')?.remove(); const from = at, made = new Map(), get = i => made.get(i) || made.set(i, import('./shot.js?v=20270102y').then(m => m.shot(page(slides[i]), ART.map(art), i + 1))).get(i); get(from).catch(() => {});
+    clearTimeout(timer); d.classList.add('held'); d.querySelector('.st-pick')?.remove(); const from = at, made = new Map(), get = i => made.get(i) || made.set(i, import('./shot.js?v=20270102z').then(m => m.shot(page(slides[i]), ART.map(art), i + 1))).get(i); get(from).catch(() => {});
     const over = () => { box.remove(); left = STAY; run(); }, one = (text, list, cls) => h('button', { type: 'button', class: cls, onclick: async e => { const all = [...box.querySelectorAll('button')]; all.forEach(b => b.disabled = true); e.target.textContent = 'لحظة…'; try { const files = []; for (const i of list) files.push(await get(i)); await send(files, list.length > 1 ? null : slides[list[0]]); } catch { toast('ما قدرنا نجهز الصور، جرب مرة ثانية', true); } if (d.open) over(); } }, text);
     const box = h('div', { class: 'st-pick', role: 'group', 'aria-label': 'مشاركة حصاد اليوم' }, h('b', {}, 'مشاركة حصاد اليوم'), one('الشاشة المفتوحة', [from], 'btn big'), slides.length > 1 && one(`كل شاشات اليوم (${slides.length})`, slides.map((_, i) => i), 'btn gold big'), h('button', { type: 'button', class: 'btn ghost', onclick: over }, 'رجوع')); d.append(box); box.querySelector('button').focus();
   };
