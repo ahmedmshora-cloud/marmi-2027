@@ -77,7 +77,7 @@ export class Board extends DurableObject {
   view(date) {
     const today = qatarDay(), years = this.years(), year = date?.slice(0, 4) || (years.includes(today.slice(0, 4)) ? today.slice(0, 4) : years[0] || today.slice(0, 4)), days = this.days(year);
     const day = DAY.test(date || '') ? date : startDay(days, today);
-    return { type: 'day', marks: { draw: this.lots.mark, archive: this.past.mark }, open: this.open, today, years, year, days, date: day, races: this.races(day).map(publicRace), events: this.events(day), twice: repeats(this.memo('turns', () => this.draw().races), today) };
+    return { type: 'day', marks: { draw: this.lots.mark, archive: this.past.mark }, open: this.open, today, years, year, days, date: day, races: this.races(day).map(publicRace), events: this.events(day), twice: repeats(this.memo('turns', () => this.draw().races)) };
   }
   // The draw of the newest year. Kept in memory until a new one arrives, since every visitor asks for the same.
   draw() { const year = this.years()[0] || ''; return { year, events: this.sql.exec('SELECT date, period, title FROM events WHERE date LIKE ? ORDER BY date', `${year}-%`).toArray(), races: publicDraw(this.sql.exec('SELECT doc FROM races WHERE date LIKE ?', `${year}-%`).toArray().map(x => JSON.parse(x.doc))) }; }
