@@ -773,7 +773,7 @@ const periodOf = (c, s, n) => saved.set[slot(c, s)]?.periods?.[n] ?? planned(c, 
 // The groups that were put off, as the public site tells them: one list, at /api/day of marmi.live. The list here is the last one known, for where that cannot be read. Such a group has no day anywhere until it is given a new one: then it no longer meets its line.
 let lateList = [{ date: '2027-01-02', period: 'pm', comp: 'هدد التحدي', groups: [3] }, { date: '2027-01-03', period: 'am', comp: 'هدد التحدي', groups: [4] }, { date: '2027-01-03', period: 'am', comp: 'الطلع', groups: [6, 7, 8, 9, 10] }];
 const readLate = async () => { if (location.hostname !== 'marmi.live' || asBefore()) return false; try { const r = await fetch('/api/day', { cache: 'no-store' }), x = r.ok && await r.json(), was = JSON.stringify(lateList); if (Array.isArray(x?.late)) lateList = x.late; return was !== JSON.stringify(lateList); } catch { return false; } };
-const lateFor = (c, s, n) => { if (s !== 'main' || !lateList.length) return null; const x = lateList.find(x => (x.comp === c.name || x.comp === nice(c)) && (x.groups || []).includes(n)); return x && dayBefore(c, s, n) === x.date && periodOf(c, s, n) === x.period ? x : null; };
+const lateFor = (c, s, n) => { if (s !== 'main' || !lateList.length) return null; return lateList.find(x => (x.comp === c.name || x.comp === nice(c)) && (x.groups || []).includes(n) && dayBefore(c, s, n) === x.date && periodOf(c, s, n) === x.period) || null; };
 const lateOf = (c, s, n) => asBefore() ? null : lateFor(c, s, n);
 const dayOf = (c, s, n) => lateOf(c, s, n) ? '' : dayBefore(c, s, n);
 const THEN = 'على أن يتم الإعلان عن المواعيد الجديدة لاحقًا';
