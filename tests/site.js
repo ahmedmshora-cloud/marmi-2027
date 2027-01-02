@@ -15,6 +15,8 @@ setTimeout(() => { console.log('FAILED: took too long'); process.exit(2); }, 170
   const b = await chromium.launch(), cloud = { box: null, sha: 0 };
   const device = async (o = {}) => {
     const cx = await b.newContext({ ...(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1366, height: 800 } }), acceptDownloads: true, serviceWorkers: 'block', timezoneId: 'Asia/Qatar', permissions: ['clipboard-read', 'clipboard-write'], ...o });
+    // No made-up password is ever tried on the real server.
+    await cx.route('https://marmi.live/api/**', r => r.abort());
     // The private store the devices exchange through.
     await cx.route('https://api.github.com/**', async r => { const q = r.request(); if (q.method() === 'GET') return cloud.box ? r.fulfill({ json: { sha: `s${cloud.sha}`, content: cloud.box } }) : r.fulfill({ status: /contents/.test(q.url()) ? 404 : 200, json: {} }); const x = q.postDataJSON(); if ((x.sha || 's0') !== `s${cloud.sha}`) return r.fulfill({ status: 409, json: {} }); cloud.box = x.content; cloud.sha++; return r.fulfill({ json: { content: { sha: `s${cloud.sha}` } } }); });
     const p = await cx.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', e => ok(`no error in the page: ${e.message}`, false)); return p;
