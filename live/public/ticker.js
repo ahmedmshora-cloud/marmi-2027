@@ -52,8 +52,8 @@ export function ticker(root) {
     all[at]?.classList.remove('on'); all[then].classList.add('on');
   }, TURN);
   // Pages are drawn anew with every update, and the card goes back to its place under the heading before the screen is painted.
-  // On the page of the draw the search comes first, whole on the first screen of any phone, and the news follows it.
-  const app = root.parentNode, put = () => { const top = phone.matches && app.querySelector(':scope>div:not([hidden]) :is(.find:has(#lot),.hero:not(:has(~main #lot)))'); if (top) { if (top.nextElementSibling !== root) top.after(root); } else if (root.parentNode !== app) app.append(root); };
+  // On the page of the draw the heading is a photograph as tall as the screen, so the news stands above it, where everybody sees it at once.
+  const app = root.parentNode, put = () => { const top = phone.matches && app.querySelector(':scope>div:not([hidden]) .hero'), first = top && top.classList.contains('front'); if (top) { if ((first ? top.previousElementSibling : top.nextElementSibling) !== root) top[first ? 'before' : 'after'](root); } else if (root.parentNode !== app) app.append(root); };
   new MutationObserver(put).observe(app, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); phone.addEventListener('change', () => { put(); if (v) write(true); }); put();
   let wide = innerWidth; addEventListener('resize', () => { if (innerWidth !== wide) { wide = innerWidth; if (v) write(true); } });
   return {
