@@ -1,6 +1,6 @@
 // One slide of «حصاد اليوم» as a picture, 1080 by 1920, drawn on a canvas from the slide as the page lays it out. A canvas and not a copy of the markup,
 // because a phone refuses to give back a picture that was made from markup.
-import { h } from './ui.js?v=20270102t';
+import { h } from './ui.js?v=20270102u';
 const SIZE = [360, 640], K = 3, pictures = new Map();
 const load = src => pictures.get(src) || pictures.set(src, new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { pictures.delete(src); no(new Error('no picture')); }; i.src = src; })).get(src);
 const num = v => parseFloat(v) || 0, clear = c => /^(transparent|rgba\(.*, 0\))$/.test(c);
