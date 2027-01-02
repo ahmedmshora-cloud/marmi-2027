@@ -1,8 +1,8 @@
 // «المستخدمون»: admin adds the people of the team, gives each his work, and resets or stops an account. Every password is made here, shown once, and kept nowhere.
-import { h, toast, ask, button, when, plural } from './ui.js?v=20270102g';
-import { MENUS, ONLY, KINDS, FIRST, writes, deep, narrow, sees, call, newPassword, keysOf, shut, unshut } from './crew.js?v=20270102g';
+import { h, toast, ask, button, when, plural } from './ui.js?v=20270102h';
+import { MENUS, ONLY, KINDS, FIRST, writes, deep, narrow, sees, call, newPassword, keysOf, shut, unshut } from './crew.js?v=20270102h';
 
-let users = null, bad = '', fresh = [], asking = false;
+let users = null, door = null, bad = '', fresh = [], asking = false;
 const people = n => plural(n, 'مستخدم واحد', 'مستخدمين', 'مستخدمين', 'مستخدم');
 export const teamTitles = () => (users || []).map(u => u.title);
 const workText = may => { const edits = MENUS.filter(x => x[2] && may.includes(x[2])).map(x => x[1]), n = MENUS.filter(x => may.includes(`p:${x[0]}`)).length, only = ONLY.filter(([k]) => may.includes(k)).map(x => x[1]); return [edits.length ? `يعدل: ${edits.join('، ')}` : 'عرض فقط', `${plural(n, 'قائمة واحدة', 'قائمتين', 'قوائم', 'قائمة')} مفتوحة`, may.includes('print') ? '' : 'بدون طباعة', sees(may) ? 'يشوف أرقام الجوالات' : '', may.includes('wait') ? 'نتائجه يعتمدها admin' : '', may.includes('swap') ? 'يبدل بين الطيور المسجلة' : '', only.length ? `${only.join(' و')} فقط` : ''].filter(Boolean).join(' · '); };
@@ -13,7 +13,7 @@ const message = x => `حسابك في موقع إدارة مرمي 2027\nالا�
 
 // `o`: key and safe of admin, envelope(may, user) → what an account of that work receives, again() draws the page, share(text), sheet(list).
 export function usersView(o) {
-  const load = async () => { if (asking) return; asking = true; try { users = (await call('/api/team/list', { key: o.key })).users; bad = ''; o.ready(); } catch (e) { bad = e.status === 403 ? 'حسابات الفريق غير مفعلة على السيرفر بعد.' : e.message; } asking = false; o.again(); };
+  const load = async () => { if (asking) return; asking = true; try { ({ users, door } = await call('/api/team/list', { key: o.key })); bad = ''; o.ready(); } catch (e) { bad = e.status === 403 ? 'حسابات الفريق غير مفعلة على السيرفر بعد.' : e.message; } asking = false; o.again(); };
   const put = async list => { users = (await call('/api/team/put', { key: o.key, body: { users: list } })).users; };
   const made = async (user, title, may, isNew) => { const password = newPassword(), k = await keysOf(user, password); return { show: { user, title, may, password }, send: { user, title, may, ...(isNew ? { fresh: true } : {}), proof: k.proof, box: await shut(k.wrap, await o.envelope(may, user)), wrap: await shut(o.safe, k.wrap) } }; };
   const picks = may => {
@@ -58,10 +58,16 @@ export function usersView(o) {
     if (!u.off && !await ask({ title: `إيقاف حساب ${u.title}`, body: 'يطلع من كل الأجهزة وما يقدر يدخل لين تشغله. شغله المسجل يبقى.', yes: 'إيقاف', danger: true })) return;
     users = (await call('/api/team/off', { key: o.key, body: { user: u.user, off: !u.off } })).users; fresh = fresh.filter(y => y.user !== u.user); toast(u.off ? 'رجع الحساب يشتغل' : 'توقف الحساب'); o.again();
   }
+  const turn = async on => {
+    if (!on && !await ask({ title: 'إيقاف دخول admin من أي جهاز', body: ['الأجهزة المفعلة تبقى شغالة مثل ما هي.', 'أي جهاز جديد يحتاج رابط تفعيل لين تشغله من هنا.'], yes: 'إيقاف', danger: true })) return;
+    ({ users, door } = await o.door(on)); toast(on ? 'تشغل الدخول من أي جهاز' : 'توقف الدخول من جهاز جديد'); o.again();
+  };
+  const doorCard = () => door && h('section', { class: 'card door' }, h('div', { class: 'row between' }, h('h2', {}, 'دخول admin من أي جهاز'), button(door.on ? 'إيقاف' : 'تشغيل', () => turn(!door.on), 'btn ghost small')), h('p', {}, door.on ? 'شغال: اسم المستخدم admin وكلمة المرور، بدون رابط تفعيل.' : 'متوقف: الجهاز الجديد يحتاج رابط تفعيل.'),
+    door.last.length > 0 && h('p', { class: 'muted' }, `آخر دخول من جهاز جديد: ${door.last.map(x => `${x.device === 'phone' ? 'جوال' : 'كمبيوتر'} ${when(new Date(x.at).toISOString())}`).join('، ')}`), door.wrong > 0 && h('p', { class: 'note' }, `محاولات بكلمة مرور غلط خلال آخر 24 ساعة: ${door.wrong}`));
   if (!users && !bad) load();
   const on = (users || []).filter(u => !u.off), now = on.filter(u => seenText(u) === 'متصل الآن');
   return [h('div', { class: 'head' }, h('h1', {}, 'المستخدمون'), users && h('div', { class: 'row' }, button('إضافة مستخدمين', add, 'btn gold'))),
-    bad && h('section', { class: 'card empty' }, h('p', {}, bad), h('div', { class: 'row' }, button('جرب مرة ثانية', load, 'btn ghost'))), !users && !bad && h('section', { class: 'card empty' }, h('p', {}, 'جاري تحميل الحسابات...')),
+    bad && h('section', { class: 'card empty' }, h('p', {}, bad), h('div', { class: 'row' }, button('جرب مرة ثانية', load, 'btn ghost'))), !users && !bad && h('section', { class: 'card empty' }, h('p', {}, 'جاري تحميل الحسابات...')), users && doorCard(),
     fresh.length > 0 && h('section', { class: 'card made' }, h('h2', {}, `بيانات الدخول الجديدة (${fresh.length})`), h('p', { class: 'note' }, 'كلمات المرور تظهر الآن فقط. أرسلها أو نزلها قبل ما تقفل الصفحة، ولو ضاعت اعمل كلمة مرور جديدة.'),
       h('div', { class: 'row' }, button('تنزيل إكسل', () => o.sheet(fresh.map(x => [x.title, workText(x.may), x.user, x.password])), 'btn gold'), button('تم، إخفاء كلمات المرور', () => { fresh = []; o.again(); }, 'btn ghost')),
       h('ul', { class: 'log crew' }, fresh.map(x => h('li', {}, h('div', {}, h('b', {}, x.title), h('p', { class: 'pass' }, h('bdi', { dir: 'ltr' }, x.user), h('bdi', { dir: 'ltr' }, x.password))), button('إرسال', () => o.share(message(x)), 'btn small'))))),

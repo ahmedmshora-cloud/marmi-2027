@@ -103,6 +103,10 @@ export async function keysOf(user, password) {
   const root = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(`marmi-team-v1\n${user}`), iterations: 600000 }, k, 256));
   return { proof: await mac(root, 'proof'), wrap: await mac(root, 'wrap') };
 }
+// The same for admin itself, whose password is taken with every sign it has. What its envelope holds is the key of an activated device, so a new device needs the password alone.
+export const adminKeys = password => keysOf('admin', hexOf(enc.encode(String(password).trim().toLowerCase())));
+// Shorter than this, the password stands for too little to be all there is.
+export const firm = password => String(password).trim().length >= 8;
 
 // ---------- the server
 const HOST = 'https://marmi.live';
