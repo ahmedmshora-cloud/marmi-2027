@@ -48,12 +48,39 @@ export function mayWrite(may, part) {
   if (!kind) return what === 'edits' ? any('data') : what === 'teams' || what === 'boxes' ? any(what) : what === 'acts' && deep(may);
   return what === 'open' ? deep(may) : covers(may, kind) && (what === 'race' ? any('results') : what === 'set' ? any('results', 'plan') : what === 'edits' ? any('data', 'look') : what === 'fixes' || what === 'swaps' ? any('data') : what === 'acts' && writes(may));
 }
+// ---------- what admin approved is closed to everyone else (the user's rule, 2 January 2027)
+// It is kept once more in a part of its own (`sure`), which the server takes from admin alone. Every device lays it over the work it reads, so whatever another device sent (an old page, one that was asleep for a day), the results, the birds of a closed group, their chips and its date stay as admin approved them.
+// A group is closed once every bird of it has an approved result.
+const SURE = 'sure:', settled = m => !!m && !m.q, pick = (x, k) => x?.[k] ?? null;
+export function sureParts(doc, kind, draws = {}) {
+  const out = {}; for (const [id, r] of Object.entries(doc.results || {})) {
+    const all = r?.marks || {}, d = doc.draws?.[id] || draws[id], shut = new Set((d?.groups || []).flatMap((g, i) => g.length && g.every(k => settled(all[k])) ? [i + 1] : [])); if (!shut.size && !r?.done) continue;
+    const turn = k => +k.split('@')[1] || (d?.groups || []).findIndex(g => g.includes(k)) + 1, marks = Object.fromEntries(Object.entries(all).filter(([k, m]) => settled(m) && (r.done || shut.has(turn(k))))), x = { marks, groups: {}, seats: {}, swaps: {}, days: {}, periods: {}, ...(r.done ? { done: true } : {}) };
+    (d?.groups || []).forEach((g, i) => { if (!shut.has(i + 1)) return; x.groups[i] = g; if (d.seats?.[i + 1]) x.seats[i] = d.seats[i + 1]; for (const k of ['days', 'periods']) x[k][i + 1] = pick(doc.set?.[id]?.[k], i + 1); for (const k of g) { const z = doc.swaps?.[`${id}|${k}`]; if (z) x.swaps[k] = z; } });
+    (out[`${SURE}${kind(id)}`] ||= { sure: {}, wiped: doc.wiped || {} }).sure[id] = x;
+  } return structuredClone(out);
+}
+export function keepSure(doc, parts) {
+  const out = { ...doc, draws: { ...doc.draws }, results: { ...doc.results }, set: { ...doc.set }, swaps: { ...doc.swaps } }, as = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  for (const [n, p] of Object.entries(parts || {})) { if (!n.startsWith(SURE) || !p?.sure) continue; out.wiped = structuredClone(p.wiped);
+    for (const [id, x] of Object.entries(structuredClone(p.sure))) {
+      const r = { ...out.results[id], marks: { ...out.results[id]?.marks } }, d = out.draws[id], keys = new Set(Object.values(x.groups).flat());
+      // A bird that runs again and has no group yet may still be given one.
+      for (const [k, m] of Object.entries(x.marks)) { const now = r.marks[k]; r.marks[k] = !m.to && now?.to && now.s === m.s && (m.s === 'ع' || m.s === 'غ' && k.includes('@')) ? { ...m, to: now.to, at: now.at } : m; } if (x.done) r.done = true; out.results[id] = r;
+      if (d && Object.entries(x.groups).some(([i, g]) => !as(d.groups[i], g))) { const left = Object.keys(x.groups).flatMap(i => (d.groups[i] || []).filter(k => !keys.has(k))), G = d.groups.map((g, i) => x.groups[i] || g.map(k => keys.has(k) ? left.shift() : k).filter(Boolean)); if (left.length) G.at(-1).push(...left); out.draws[id] = { ...d, groups: G }; }
+      if (out.draws[id]) for (const i of Object.keys(x.groups)) { const e = out.draws[id], was = e.seats?.[+i + 1]; if (as(was, x.seats[i])) continue; const seats = { ...e.seats }; if (x.seats[i]) seats[+i + 1] = x.seats[i]; else delete seats[+i + 1]; out.draws[id] = { ...e, seats }; }
+      for (const part of ['days', 'periods']) for (const [i, v] of Object.entries(x[part])) if (pick(out.set[id]?.[part], i) !== v) { const l = { ...out.set[id]?.[part] }; if (v === null) delete l[i]; else l[i] = v; out.set[id] = { ...out.set[id], [part]: l }; }
+      for (const k of keys) { const at = `${id}|${k}`; if (x.swaps[k]) out.swaps[at] = x.swaps[k]; else if (doc.draws?.[id] || out.swaps[at]) delete out.swaps[at]; }
+    }
+  } return out;
+}
 const BY_SLOT = ['draws', 'results', 'finalists'], REST = ['added', 'gone', 'moves', 'kin', 'wiped', 'whys', 'seen'], split = (x, f) => { const a = {}, b = {}; for (const [k, v] of Object.entries(x || {})) (f(k) ? a : b)[k] = v; return [a, b]; }, filled = x => Object.keys(x).length > 0;
 // How a draw was made is not the work of a section: it stays with the devices that hold everything.
 const NOTES = /^(ال)?ملاحظات$/;
 const OUTCOME = ['groups', 'label', 'seats', 'at', 'approved', 'edited', 'passed', 'run', 'official'], MADE = ['groups', 'spread'], REMADE = /قرعة/;
 // `of`: kind(slot) and row(key of a participant) give the section, secret(column, ...values) says what a section does not get.
-export function parted(doc, { kind, row, secret }) {
+// `boss`: this is admin, whose work carries what it approved (`draws` are the published ones).
+export function parted(doc, { kind, row, secret, boss, draws }) {
   const out = { edits: { edits: {}, log: [] }, teams: { teams: doc.teams }, boxes: { boxes: doc.boxes }, base: { ...Object.fromEntries(REST.map(k => [k, doc[k]])), how: {}, ways: {}, shifts: [] } }, at = (n, k, list) => (out[n] ||= {})[k] ||= list ? [] : {};
   for (const k of BY_SLOT) for (const [id, v] of Object.entries(doc[k] || {})) { const [x, how] = k === 'draws' ? split(v, y => OUTCOME.includes(y)) : [v, {}]; at(`race:${kind(id)}`, k)[id] = x; if (filled(how)) out.base.how[id] = how; }
   for (const [id, v] of Object.entries(doc.set || {})) { const [ways, x] = split(v, y => MADE.includes(y)); at(`set:${kind(id)}`, 'set')[id] = x; if (filled(ways)) out.base.ways[id] = ways; }
@@ -61,7 +88,7 @@ export function parted(doc, { kind, row, secret }) {
   for (const x of doc.shifts || []) (x.k && !REMADE.test(x.why || '') ? at(`race:${kind(x.slot)}`, 'shifts', 1) : out.base.shifts).push(x);
   for (const x of doc.acts || []) at(x.slot ? `acts:${kind(x.slot)}` : 'acts', 'acts', 1).push(x);
   const home = (k, col, ...v) => { const s = row(k); return s && !secret(col, ...v) ? `${NOTES.test(col) ? 'edits' : 'fixes'}:${s}` : 'edits'; }; for (const k of SECTIONS) { at(`swaps:${k}`, 'swaps'); at(`fixes:${k}`, 'edits'); }
-  for (const [k, e] of Object.entries(doc.edits || {})) for (const [col, x] of Object.entries(e)) (at(home(k, col, x.from, x.to), 'edits')[k] ||= {})[col] = x; for (const x of doc.log || []) at(home(x.k, x.col, x.from, x.to), 'log', 1).push(x); return out;
+  for (const [k, e] of Object.entries(doc.edits || {})) for (const [col, x] of Object.entries(e)) (at(home(k, col, x.from, x.to), 'edits')[k] ||= {})[col] = x; for (const x of doc.log || []) at(home(x.k, x.col, x.from, x.to), 'log', 1).push(x); return boss ? { ...out, ...sureParts(doc, kind, draws) } : out;
 }
 // What a section may not write is not taken from the parts it writes either: a new chip or a corrected field put there by hand is left out. Parts from before that division (no `fixes` yet) are taken as they are.
 function allowed(parts) {
@@ -77,7 +104,7 @@ export function folded(now, was) {
 // Put together again. A device that holds everything has no use for the parts made for the sections.
 export function whole(given, some = false) {
   const parts = allowed(given);
-  const LISTS = ['shifts', 'log', 'acts', 'moves'], out = { draws: {}, results: {}, finalists: {}, set: {}, swaps: {}, edits: {}, shifts: [], log: [], acts: [] }, names = Object.keys(parts).filter(n => some || !n.startsWith('open:')).sort((a, b) => b.startsWith('open:') - a.startsWith('open:')), { how = {}, ways = {} } = parts.base || {};
+  const LISTS = ['shifts', 'log', 'acts', 'moves'], out = { draws: {}, results: {}, finalists: {}, set: {}, swaps: {}, edits: {}, shifts: [], log: [], acts: [] }, names = Object.keys(parts).filter(n => !n.startsWith(SURE) && (some || !n.startsWith('open:'))).sort((a, b) => b.startsWith('open:') - a.startsWith('open:')), { how = {}, ways = {} } = parts.base || {};
   for (const n of names) for (const [k, v] of Object.entries(parts[n])) {
     if (k === 'how' || k === 'ways' || v === undefined) continue; if (LISTS.includes(k)) { (out[k] ||= []).push(...v); continue; }
     // The same field corrected in two places: the newest stays.
@@ -119,5 +146,5 @@ export async function call(path, { key, body, method = body ? 'POST' : 'GET', he
 export const desk = key => ({
   read: have => call(`/api/work?have=${encodeURIComponent(have || '')}`, { key }),
   // Only the parts that changed are sent.
-  async write(parts, was) { try { return (await call('/api/work', { key, body: { was: was || '', parts } })).sha; } catch (e) { if (e.status === 409) return false; throw e; } },
+  async write(parts, was) { try { return (await call('/api/work', { key, body: { v: 2, was: was || '', parts } })).sha; } catch (e) { if (e.status === 409) return false; throw e; } },
 });

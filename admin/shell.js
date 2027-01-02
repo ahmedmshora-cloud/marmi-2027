@@ -1,6 +1,6 @@
 // What makes the committee's site feel like the public one on a phone: pages that slide, a swipe to the page beside, a pull that brings the newest, and the steps for putting it on the home screen.
 // It only presses the buttons the site already drew (the dock and the tabs of a competition), so an account that lacks a page lacks it here too.
-import { h, button } from './ui.js?v=20270102p';
+import { h, button } from './ui.js?v=20270102q';
 const phone = matchMedia('(max-width:860px)'), calm = matchMedia('(prefers-reduced-motion: reduce)'), page = document.documentElement;
 const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || /Mac/.test(UA) && navigator.maxTouchPoints > 1, DROID = /Android/.test(UA), OFFER = 'marmi-app-offer';
 export const alone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
