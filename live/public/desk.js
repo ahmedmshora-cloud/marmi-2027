@@ -1,7 +1,7 @@
 // The entry screen, made for a phone: pick the day, pick the group, type the result.
 import { h, dayName, dayText, PERIOD, raceTitle } from './ui.js';
 import { past } from './past.js';
-import { KINDS, isFinal, pending, waiting } from './core.js';
+import { again, KINDS, isFinal, pending, waiting } from './core.js';
 const PLACE = ['', 'الأول', 'الثاني', 'الثالث'];
 
 export function desk(root, call) {
@@ -29,7 +29,7 @@ export function desk(root, call) {
     const field = kind.clock && h('input', { id, inputMode: 'decimal', autocomplete: 'off', value: m.t || '', placeholder: kind.clock === 's' ? '00.000' : '00:00:00', 'aria-label': `توقيت ${e.name}` });
     const save = () => { const t = field.value; if (t !== (m.t || '')) send('/api/enter', { id: r.id, k: e.k, t }, id); };
     if (field) { if (typed.has(id)) field.value = typed.get(id); field.addEventListener('input', () => typed.set(id, field.value)); field.addEventListener('keydown', x => { if (x.key === 'Enter') { x.preventDefault(); save(); } }); }
-    return h('li', { class: 'person' }, h('b', {}, e.n), h('p', {}, e.name, e.ring && h('small', {}, 'الحجل: ', h('span', { class: 'num' }, e.ring))),
+    return h('li', { class: 'person' }, h('b', {}, parseInt(e.n) || e.n, again(e.n) && h('small', { class: 'twice' }, 'مكرر')), h('p', {}, e.name, e.ring && h('small', {}, 'الحجل: ', h('span', { class: 'num' }, e.ring))),
       h('div', { class: 'acts' }, field, field && h('button', { class: 'btn', onclick: save }, 'حفظ'),
         !kind.timed && !final && h('button', { class: 'btn' + (m.q ? ' on' : '') + (field ? '' : ' wide'), 'aria-pressed': String(!!m.q), onclick: () => send('/api/enter', { id: r.id, k: e.k, q: !m.q }) }, 'متأهل'),
         !kind.timed && final && [1, 2, 3].map(w => h('button', { class: 'btn wide' + (m.w === w ? ' on' : ''), onclick: () => send('/api/enter', { id: r.id, k: e.k, w: m.w === w ? 0 : w }) }, PLACE[w]))),

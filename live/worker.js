@@ -5,7 +5,7 @@ import { putTitle, dropTitle, emptySeason, checkYear, groupOf } from './public/s
 import { calendar } from './public/calendar.js';
 import { Team } from './team.js';
 import { writes } from '../admin/crew.js';
-import { castOf, enter, close, approve, publicRace, publicDraw, waiting, order, number, summary, qatarDay, startDay, Wrong } from './public/core.js';
+import { castOf, enter, close, approve, publicRace, publicDraw, waiting, order, number, summary, qatarDay, startDay, seat, repeats, Wrong } from './public/core.js';
 
 const JSON_HEAD = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }, given = x => new Response(x.body, { headers: JSON_HEAD });
 const json = (x, status = 200, headers = {}) => new Response(JSON.stringify(x), { status, headers: { ...JSON_HEAD, ...headers } });
@@ -77,7 +77,7 @@ export class Board extends DurableObject {
   view(date) {
     const today = qatarDay(), years = this.years(), year = date?.slice(0, 4) || (years.includes(today.slice(0, 4)) ? today.slice(0, 4) : years[0] || today.slice(0, 4)), days = this.days(year);
     const day = DAY.test(date || '') ? date : startDay(days, today);
-    return { type: 'day', marks: { draw: this.lots.mark, archive: this.past.mark }, open: this.open, today, years, year, days, date: day, races: this.races(day).map(publicRace), events: this.events(day) };
+    return { type: 'day', marks: { draw: this.lots.mark, archive: this.past.mark }, open: this.open, today, years, year, days, date: day, races: this.races(day).map(publicRace), events: this.events(day), twice: repeats(this.memo('turns', () => this.draw().races), today) };
   }
   // The draw of the newest year. Kept in memory until a new one arrives, since every visitor asks for the same.
   draw() { const year = this.years()[0] || ''; return { year, events: this.sql.exec('SELECT date, period, title FROM events WHERE date LIKE ? ORDER BY date', `${year}-%`).toArray(), races: publicDraw(this.sql.exec('SELECT doc FROM races WHERE date LIKE ?', `${year}-%`).toArray().map(x => JSON.parse(x.doc))) }; }
@@ -96,7 +96,7 @@ export class Board extends DurableObject {
       // Until the final has its winners, everyone who reached it, group by group as each one closes.
       if (!s.cars?.length && !s.qualifiers?.length) {
         const all = this.hadad(y).map(publicRace).filter(r => r.stage !== 'final' && r.done && r.rows.some(x => x.q)).sort((a, b) => a.group - b.group);
-        if (all.length) { s.through = all.map(r => ({ group: r.group, date: r.date, rows: r.rows.filter(x => x.q).sort((a, b) => a.n - b.n).map(x => ({ n: x.n, no: x.no, name: x.name })) })); s.last = this.draw().events.find(e => e.date.startsWith(y) && /نهائي هدد/.test(e.title))?.date || ''; }
+        if (all.length) { s.through = all.map(r => ({ group: r.group, date: r.date, rows: r.rows.filter(x => x.q).sort((a, b) => seat(a.n) - seat(b.n)).map(x => ({ n: x.n, no: x.no, name: x.name })) })); s.last = this.draw().events.find(e => e.date.startsWith(y) && /نهائي هدد/.test(e.title))?.date || ''; }
       }
       return s;
     }) };

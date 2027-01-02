@@ -1,9 +1,9 @@
 // The draw of the year: every group with its day, and a search in everything the draw sheet holds.
-import { bones, wonAs, count, h, foot, masthead, dayName, dayText, near, PERIOD, raceTitle, people, strip, up } from './ui.js';
+import { bones, wonAs, count, h, foot, masthead, dayName, dayText, near, nameBox, oneLine, PERIOD, raceTitle, people, strip, up } from './ui.js';
 import { sign, whole } from './art.js';
 import { turn as shift } from './app.js';
 import { atZero, countdown, hero, lines, lit, opening, title, today as now } from './stage.js';
-import { order, place, qatarDay } from './core.js';
+import { again, repeats, order, place, qatarDay } from './core.js';
 import { fold, search } from './seasons.js';
 import { card, drop, full, has, keep, saved } from './mine.js';
 const MOST = 60;
@@ -13,27 +13,27 @@ const flat = s => fold(s).toLowerCase().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦
 export function index(races) {
   return races.flatMap(r => {
     const [y, m, d] = r.date.split('-').map(Number), place = flat([r.comp, raceTitle(r), dayName(r.date), dayText(r.date), PERIOD[r.period], r.come].join(' ')), tags = flat(place + ` ${r.groups > 1 ? r.group : ''} ${d}/${m}/${y} ${d}/${m} ${d}-${m}-${y} ${d}-${m} ${r.date} ${y}`).split(/[\s،()]+/);
-    return r.rows.map(x => ({ r, x, group: r.groups > 1 ? String(r.group) : '', text: flat(`${x.name} ${x.ring} ${x.chip} ${x.bird || ''}`) + ' ' + place, tags: new Set([...tags, String(x.n), ...flat(x.ring + ' ' + x.chip).split(' ')]), code: [tight(x.ring), tight(x.chip)] }));
+    return r.rows.map(x => ({ r, x, group: r.groups > 1 ? String(r.group) : '', text: flat(`${x.name} ${x.ring} ${x.chip} ${x.bird || ''} ${again(x.n) ? 'مكرر إعادة' : ''}`) + ' ' + place, tags: new Set([...tags, ...String(x.n).split(' '), ...flat(x.ring + ' ' + x.chip).split(' ')]), code: [tight(x.ring), tight(x.chip)] }));
   });
 }
 export function find(rows, q) {
   let s = flat(q), group = null, n = null; if (!s) return rows;
   s = s.replace(/(?:ال)?مجموعه\s*(\d+)/, (_, g) => { group = String(+g); return ' '; }).replace(/(?:ال)?(?:ترتيب|رقم)\s*(\d{1,2})(?!\d)/, (_, x) => { n = +x; return ' '; });
   const words = s.split(/[\s،]+/).filter(Boolean), code = tight(s), whole = w => /^\d{1,2}$/.test(w) || /^\d+[/-]\d+([/-]\d+)?$/.test(w);
-  return rows.filter(e => (group === null || e.group === group) && (n === null || e.x.n === n) && (words.every(w => whole(w) ? e.tags.has(w.replace(/^0(?=\d)/, '')) || e.tags.has(w) : e.text.includes(w)) || code.length > 3 && e.code.some(c => c.includes(code))));
+  return rows.filter(e => (group === null || e.group === group) && (n === null || parseInt(e.x.n) === n) && (words.every(w => whole(w) ? e.tags.has(w.replace(/^0(?=\d)/, '')) || e.tags.has(w) : e.text.includes(w)) || code.length > 3 && e.code.some(c => c.includes(code))));
 }
 
 export function drawing(root, { go = () => {}, logo, past = null } = {}) {
   let years = null, v = null, rows = [], q = '', comp = '', live = false, early = null, all = false, view = 'draw', today = qatarDay(), last = null, best = null, day = '', still = false; const open = new Set();
   const facts = x => [x.ring && ['الحجل', h('span', { class: 'num' }, x.ring)], x.chip && ['الشريحة', h('span', { class: 'num' }, x.chip)], x.bird && ['اسم الطير', x.bird]].filter(Boolean).map(([t, y]) => h('small', {}, t + ': ', y));
-  const line = x => h('li', {}, h('b', {}, x.n), h('span', { class: 'who' }, x.name, h('span', { class: 'facts' }, facts(x))));
+  const spot = n => again(n) ? [parseInt(n), h('small', { class: 'twice' }, 'مكرر')] : n, line = x => h('li', {}, h('b', {}, spot(x.n)), h('span', { class: 'who' }, x.name, h('span', { class: 'facts' }, facts(x))));
   const when = r => h('span', { class: 'when' }, h('b', {}, `${dayName(r.date)} ${dayText(r.date)}`), h('small', {}, sign(r.period), PERIOD[r.period] + (r.come ? `، التواجد ${r.come}` : '')));
   // A group is closed until it is pressed, except when it is the whole competition.
   const group = (r, alone) => { const d = h('details', { class: 'race lot' + (r.groups > 1 ? '' : ' whole'), open: open.has(r.id) || alone === true }, h('summary', {}, r.groups > 1 && h('span', { class: 'g' }, h('small', {}, 'المجموعة'), h('b', {}, r.group)), h('h3', {}, comp ? title(r) : raceTitle(r)), when(r), h('small', { class: 'tag' }, people(r.rows.length)), sign('open'))); const fill = () => { if (d.open && !d.querySelector('ol')) d.append(h('ol', {}, r.rows.map(line))); }; fill(); d.addEventListener('toggle', () => { d.open ? open.add(r.id) : open.delete(r.id); fill(); }); return d; };
   // All competitions: one card each, with its days and how many take part.
   function deck() {
     return h('div', { class: 'deck' }, comps().map(c => {
-      const rs = v.races.filter(r => r.comp === c), n = rs.reduce((x, r) => x + r.rows.length, 0), a = rs[0].date, b = rs.at(-1).date;
+      const rs = v.races.filter(r => r.comp === c), n = rs.reduce((x, r) => x + r.rows.filter(y => !again(y.n)).length, 0), a = rs[0].date, b = rs.at(-1).date;
       return h('button', { class: rs.length > 1 ? 'big' : '', onclick: e => choose(c, e.currentTarget.querySelector('strong')) }, h('strong', {}, c), h('span', { class: 'sum' }, h('span', {}, h('b', {}, count(n, `n${c}`)), n > 10 ? ' مشاركًا' : ' مشاركين'), rs.length > 1 && h('span', {}, h('b', {}, count(rs.length, `g${c}`)), rs.length > 10 ? ' مجموعة' : ' مجموعات')), h('span', { class: 'dates' }, sign('schedule'), a === b ? `${dayName(a)} ${dayText(a)}` : `من ${dayText(a)} إلى ${dayText(b)}`), sign('go'));
     }));
   }
@@ -42,7 +42,7 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
   // The card of the news comes back to its place first, so nothing moves after the jump.
   const show = to => requestAnimationFrame(() => root.querySelector(to)?.scrollIntoView());
   const own = () => v && view === 'draw' && card(rows, today, { add: () => ask(true), remove: n => shift(() => { drop(n); draw(); }), choose: () => shift(draw) });
-  const ticket = ({ r, x }, i, hits) => h('li', {}, h('div', { class: 'stub' }, h('small', {}, 'الترتيب'), h('b', {}, x.n)), h('div', { class: 'main' }, h('strong', {}, x.name), h('span', { class: 'in' }, title(r), r.groups > 1 && h('b', {}, `المجموعة ${r.group}`)), h('span', { class: 'facts' }, facts(x))), when(r), hits.findIndex(e => fold(e.x.name) === fold(x.name)) === i && hold(x.name));
+  const ticket = ({ r, x }, i, hits) => h('li', {}, h('div', { class: 'stub' }, h('small', {}, 'الترتيب'), h('b', {}, spot(x.n))), h('div', { class: 'main' }, h('strong', {}, x.name), h('span', { class: 'in' }, title(r), r.groups > 1 && h('b', {}, `المجموعة ${r.group}`)), h('span', { class: 'facts' }, facts(x))), when(r), hits.findIndex(e => fold(e.x.name) === fold(x.name)) === i && hold(x.name));
   // One name with a long list: the button stands above it.
   const holds = hits => { const names = [...new Map(hits.map(e => [fold(e.x.name), e.x.name])).values()]; return names.length < 3 && h('div', { class: 'holds' }, names.map(n => h('section', {}, h('strong', {}, n), hold(n)))); };
   // Whoever is found, with what that name won before: the birds that reached the final of هدد التحدي and how many, the cars and the places.
@@ -67,6 +67,13 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
   function turn() {
     const races = v.races.filter(r => r.date === today).sort(order); if (!races.length || !begun()) return null;
     return h('section', { class: 'today' }, h('h2', { class: 'sec' }, 'مجموعات اليوم'), h('div', { class: 'races many' }, races.map(group)));
+  }
+  // The birds that run again, with their new turn.
+  function twice() {
+    const all = repeats(v.races, today); if (!all.length) return null; const names = [], days = [...new Map(all.map(x => [x.comp + x.date + x.period + x.group, x])).values()];
+    const box = h('section', { class: 'rerun' }, h('h2', { class: 'sec' }, `إعادات ${[...new Set(all.map(x => x.comp))].join('، ')}`), h('div', {}, days.map(d => h('article', {}, h('header', {}, h('b', {}, `${dayName(d.date)} ${dayText(d.date)}`), h('span', {}, sign(d.period), PERIOD[d.period]), h('span', { class: 'of' }, `المجموعة ${d.group}`), d.come && h('small', {}, `التواجد ${d.come}`)),
+      h('ol', {}, all.filter(x => x.date === d.date && x.group === d.group && x.comp === d.comp).map(x => { const n = nameBox('strong', x.name); names.push(n); return h('li', {}, h('b', { class: 'num' }, spot(x.n)), h('div', {}, n, h('small', {}, 'الشريحة: ', h('span', { class: 'num' }, x.chip)))); }))))));
+    oneLine(...names); return box;
   }
   const choose = (c, from) => shift(() => { comp = c; all = false; fill(); up(root); near(root); }, 'fade', from, from && (() => root.querySelector('.found h2.sec')));
   const bar = () => strip(comps(), comp, choose, 'المسابقة', 'كل المسابقات');
@@ -96,14 +103,14 @@ export function drawing(root, { go = () => {}, logo, past = null } = {}) {
       h('p', { class: 'key' }, 'يُعلن عن موعدي نصف نهائي الطلع ونهائي الطلع بعد انتهاء التصفيات.')));
   }
   // Only the list is redrawn while typing, so the keyboard stays open.
-  function fill() { root.querySelector('.found')?.replaceChildren(...[results()].flat(3).filter(Boolean)); const m = root.querySelector('.mine'); if (m) m.hidden = !!q.trim(); const t = root.querySelector('.today'); if (t) t.hidden = !!q.trim(); for (const b of root.querySelectorAll('.chips button')) b.setAttribute('aria-pressed', String(b.value === comp)); }
+  function fill() { root.querySelector('.found')?.replaceChildren(...[results()].flat(3).filter(Boolean)); const m = root.querySelector('.mine'); if (m) m.hidden = !!q.trim(); for (const t of root.querySelectorAll('.today,.rerun')) t.hidden = !!q.trim(); for (const b of root.querySelectorAll('.chips button')) b.setAttribute('aria-pressed', String(b.value === comp)); }
   function draw() {
     const x = root.querySelector('.chips')?.scrollLeft, plan = view === 'schedule';
     root.replaceChildren(h('div', { class: 'board' }, masthead({ live, on: view, go, logo }), !v ? bones('جارٍ التحميل') : [
       hero(plan ? 'slim' : 'front', [lit(plan ? ['جدول', 'مهرجان', 'مرمي'] : ['قرعة', 'مرمي'], v.year, false), lead(plan)]),
       plan ? schedule() : h('main', { class: 'wrap' }, !v.races.length ? h('p', { class: 'none' }, 'تظهر القرعة هنا بعد إعلانها.') : [
         own(), h('div', { class: 'find over' }, h('label', { for: 'lot' }, 'ابحث عن موعدك'), h('div', { class: 'box' }, sign('find'), h('input', { id: 'lot', type: 'search', autocomplete: 'off', placeholder: 'الاسم أو الحجل أو الشريحة', value: q, oninput: e => { q = e.target.value; all = false; fill(); if (past && !years) { const ask = past; past = null; ask().then(x => { years = x.seasons; if (q.trim()) fill(); }, () => { past = ask; }); } } })), h('p', { class: 'key' }, 'يمكنك البحث أيضًا باسم الطير أو المسابقة أو المجموعة أو التاريخ، مثل: المجموعة 4، أو 2 يناير.')),
-        turn(), bar(), h('div', { class: 'found' })])], foot()));
+        twice(), turn(), bar(), h('div', { class: 'found' })])], foot()));
     if (v) fill(); if (v && plan) { mark(day || root.querySelector('.plan .on')?.dataset.day || (paged.matches && root.querySelector('.plan>li')?.dataset.day) || ''); turnTo(day); } if (x) root.querySelector('.chips') && (root.querySelector('.chips').scrollLeft = x);
   }
   // Straight to the search. A phone opens its keyboard only inside the touch itself, so until the draw arrives a field outside the screen holds it, with whatever is typed.
