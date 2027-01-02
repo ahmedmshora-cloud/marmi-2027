@@ -10,7 +10,7 @@ import { GROUPS, crowned, fold, search } from './seasons.js';
 import { HADAD, proven } from './proof.js';
 
 export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = {}) {
-  let code = '', list = null, view = 'champions', year = '', group = '', q = '', live = false;
+  let code = '', list = null, view = 'champions', year = '', group = '', q = '', live = false, rolled = 0;
   const season = () => list.find(s => s.year === year), won = () => list.filter(s => s.titles.length || s.through);
   const pick = y => turn(() => { year = y; group = ''; go(`/champions/${y}`); draw(); }, y < year ? 'next' : 'prev');
 
@@ -31,10 +31,13 @@ export function archive(root, { go = () => {}, logo, shield = '/shield.png' } = 
         h('ol', {}, who.map(x => h('li', { class: x.n > 1 ? 'many' : '' }, h('b', { class: 'num' }, x.n), h('div', {}, whole(x.name), h('small', {}, reached(x.n).replace(/^\d+ /, ''), is(s.cars, x.name) ? h('em', {}, 'سيارة لكزس') : is(s.won, x.name) && h('em', {}, 'فائز في النهائي'))))))));
   }
   // Before its final هدد التحدي shows who reached it. The number is the one on the card of each (المتأهل رقم), which goes on from group to group.
+  // However many they become, the card keeps its height: the list rolls inside it, says how many are still below, and gives the movement back to the page at either end.
   function through(s) {
-    const names = [], box = h('section', { class: 'hadad' }, h('header', {}, h('h2', {}, HADAD), h('p', {}, 'المتأهلون إلى النهائي', s.last && h('small', {}, `النهائي ${dayName(s.last)} ${dayText(s.last)}`))),
-      s.through.map(g => h('div', { class: 'birds reach' }, h('h3', {}, `المجموعة ${g.group}`, h('small', {}, `${dayName(g.date)} ${dayText(g.date)}`)), h('ol', {}, g.rows.map((x, i) => { const n = nameBox('div', x.name); names.push(n); return h('li', {}, h('b', { class: 'num' + (x.no > 99 ? ' long' : '') }, h('span', {}, x.no || i + 1)), n); })))));
-    oneLine(...names); return box;
+    const names = [], more = h('button', { class: 'below', hidden: true, onclick: () => reel.scrollBy({ top: reel.clientHeight * .8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }), reel = h('div', { class: 'reel', tabIndex: 0, role: 'region', 'aria-label': 'المتأهلون إلى نهائي هدد التحدي' }), box = h('section', { class: 'hadad' }, h('header', {}, h('h2', {}, HADAD), h('p', {}, 'المتأهلون إلى النهائي', s.last && h('small', {}, `النهائي ${dayName(s.last)} ${dayText(s.last)}`))),
+      reel, more);
+    reel.append(...s.through.map(g => h('div', { class: 'birds reach' }, h('h3', {}, `المجموعة ${g.group}`, h('small', {}, `${dayName(g.date)} ${dayText(g.date)}`)), h('ol', {}, g.rows.map((x, i) => { const n = nameBox('div', x.name); names.push(n); return h('li', {}, h('b', { class: 'num' + (x.no > 99 ? ' long' : '') }, h('span', {}, x.no || i + 1)), n); })))));
+    const look = () => { if (!reel.clientHeight) return; rolled = reel.scrollTop; const end = reel.getBoundingClientRect().bottom, n = [...reel.querySelectorAll('li')].filter(x => x.getBoundingClientRect().bottom > end + 8).length; more.hidden = !n; if (n) more.textContent = `المزيد في الأسفل (${n})`; };
+    const at = rolled; reel.addEventListener('scroll', look, { passive: true }); new ResizeObserver(() => { if (at && !reel.scrollTop && rolled === at) reel.scrollTop = at; look(); }).observe(reel); oneLine(...names); return box;
   }
   // Who stood on the podium most often, each with the cups that were won.
   function most(s) {
