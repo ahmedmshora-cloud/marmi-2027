@@ -66,7 +66,8 @@ export class Team {
     this.sql.exec('UPDATE entries SET ok = 1 WHERE rowid = ?', id); this.sql.exec('DELETE FROM misses WHERE who = ?', pair); this.sql.exec('DELETE FROM misses WHERE rowid = (SELECT max(rowid) FROM misses WHERE who = ?)', ip);
     await this.tell({ title: 'دخول جديد لحساب admin', body: `من ${device === 'phone' ? 'جوال' : 'كمبيوتر'} جديد. لو مش أنت، أوقفه من صفحة «المستخدمون».`, tag: 'door', go: 'users' }).catch(e => console.warn(e)); return say({ box: JSON.parse(d.box) });
   }
-  async tell(m) { const all = this.sql.exec("SELECT * FROM bells WHERE who = 'admin'").toArray(); if (!all.length) return; const keys = await this.bellKeys(); await Promise.all(all.map(async b => { if (await push(keys, JSON.parse(b.sub), m, 1500, this.out) === null) this.sql.exec('DELETE FROM bells WHERE endpoint = ?', b.endpoint); })); }
+  async news(list) { for (const m of list) await this.tell(m, 43200); }
+  async tell(m, ttl = 1500) { const all = this.sql.exec("SELECT * FROM bells WHERE who = 'admin'").toArray(); if (!all.length) return; const keys = await this.bellKeys(); await Promise.all(all.map(async b => { if (await push(keys, JSON.parse(b.sub), m, ttl, this.out) === null) this.sql.exec('DELETE FROM bells WHERE endpoint = ?', b.endpoint); })); }
   // ---------- entering with the phone's own face or finger.
   // A question is good for five minutes and for one answer.
   async passAsk(request) {

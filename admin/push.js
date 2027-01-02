@@ -21,7 +21,7 @@ async function turnOn() {
   await tell(sub, true); on = true; deal.again(); toast('اشتغلت الإشعارات على هذا الجهاز');
 }
 export async function stopBell() { on = false; keep(SENT, null); const sub = can() && await now().catch(() => null); if (!sub) return; const end = sub.endpoint; await sub.unsubscribe().catch(() => {}); if (deal) await call('/api/team/bell', { key: deal.key(), body: { off: end } }).catch(() => {}); }
-const what = () => deal?.admin ? 'تذكير قبل كل فترة بنصف ساعة، وتنبيه لما توصل نتائج بانتظار اعتمادك.' : 'تذكير قبل كل فترة منافسات بنصف ساعة.';
+const what = () => deal?.admin ? 'تذكير قبل كل فترة بنصف ساعة، وتنبيه لما توصل نتائج بانتظار اعتمادك أو يتأجل موعد أو يتحدد موعد جديد.' : 'تذكير قبل كل فترة منافسات بنصف ساعة.';
 export function bellCard() {
   if (!deal) return null; const no = can() && Notification.permission === 'denied';
   return h('section', { class: 'card bell' }, h('h2', {}, 'الإشعارات'), h('p', {}, !can() ? IOS ? 'الإشعارات على الآيفون تشتغل من التطبيق فقط: أضف الموقع لشاشتك الرئيسية، افتحه من الأيقونة، وارجع لهذه الصفحة.' : 'المتصفح هذا ما يدعم الإشعارات.' : no ? 'الإشعارات مقفلة من إعدادات الجوال لهذا التطبيق. افتحها من هناك وارجع هنا.' : what()),
