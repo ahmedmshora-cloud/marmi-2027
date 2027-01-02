@@ -1,41 +1,41 @@
 // Admin area: data and corrections, draw, sheets and results. Everything shown here comes from admin/data.json, which only the admin login can open.
-import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270102l';
-import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270102l';
-import { people, pairKey } from './kin.js?v=20270102l';
-import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270102l';
-import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270102l';
-import { knownBox, calmEnter } from './known.js?v=20270102l';
-import { scan, listen, refIn, digits } from './scan.js?v=20270102l';
-import { check, renew, versionLine } from './fresh.js?v=20270102l';
-import { needsLook, wasLooked, setLook, lookView, CUT, cutIcon, EARLY, turned, setTurned } from './look.js?v=20270102l';
-import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, overall, saidOf, runs, did, regrouped } from './outcome.js?v=20270102l';
-import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270102l';
-import { againView, repeatsOf, countOf } from './again.js?v=20270102l';
-import { findings } from './review.js?v=20270102l';
-import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270102l';
-import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270102l';
-import { personView } from './person.js?v=20270102l';
-import './edition.js?v=20270102l'; // <marmi-edition>, the same file as marmi.live
-import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270102l';
-import { boxesView } from './boxes.js?v=20270102l';
-import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270102l';
-import { moveBird } from './move.js?v=20270102l';
-import { openPurse } from './purse.js?v=20270102l';
-import { financeView, leaveFinance } from './finance.js?v=20270102l';
-import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts, phoneBook, withPhones, heldCuts, sureEdits, cutId, wasSure } from './veil.js?v=20270102l';
-import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270102l';
-import { teamKeys, bossKeys, keysOf, adminKeys, firm, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102l';
-import { usersView, teamTitles } from './users.js?v=20270102l';
-import { shell, turn, between, appCard, slider } from './shell.js?v=20270102l';
-import { countUp, rings, welcome, soonCard, cheer, cheerPicture, endParty } from './touches.js?v=20270102l';
-import { talaPages, talaTables } from './tala.js?v=20270102l';
-import { harvestView, reportPages } from './harvest.js?v=20270102l';
-import { sizesOf, sizesView, sizesDoor } from './sizes.js?v=20270102l';
-import { story, capsule, longPress, holdMenu, shrink, skeleton } from './live.js?v=20270102l';
-import { startPass, passCard, passOffer, enter as byFace } from './pass.js?v=20270102l';
-import { startBell, stopBell, bellCard, bellOffer, badge } from './push.js?v=20270102l';
-import { nightButton } from './night.js?v=20270102l';
-import { figures, statsView, statsSheets } from './stats.js?v=20270102l';
+import { h, plural, groupsText, birdsText, fold, when, toast, ask, button, pick, step } from './ui.js?v=20270102m';
+import { runDraw, groupSizes, review, insert, BETWEEN } from './draw.js?v=20270102m';
+import { people, pairKey } from './kin.js?v=20270102m';
+import { FIELDS, NEW, OWNER, personOf, compose, applyEdits, warnings, tidy, isNumber, chips, lacks, ringTwins, teamFirst, learnOwners, holdsOwner, visible, inLog, derive, called, whoOf, setWho } from './records.js?v=20270102m';
+import { findBirds, directory, findPeople, samePerson, boughtBy } from './transfer.js?v=20270102m';
+import { knownBox, calmEnter } from './known.js?v=20270102m';
+import { scan, listen, refIn, digits } from './scan.js?v=20270102m';
+import { check, renew, versionLine } from './fresh.js?v=20270102m';
+import { needsLook, wasLooked, setLook, lookView, CUT, cutIcon, EARLY, turned, setTurned } from './look.js?v=20270102m';
+import { moveTurn, STATUS, RULES, readTime, byTime, through, winners, tally, withRepeats, numberOf, birdOf, overall, saidOf, runs, did, regrouped } from './outcome.js?v=20270102m';
+import { SPACE, join, forget, same, full, zip, unzip, space, Refused, LATE, AGAIN } from './sync.js?v=20270102m';
+import { againView, repeatsOf, countOf } from './again.js?v=20270102m';
+import { findings } from './review.js?v=20270102m';
+import { teamList, teamGroups, teamLike, teamEdits, LAST } from './teams.js?v=20270102m';
+import { sheetPages, dataPages, teamForm, transferForm, toSvg, toPdf, IMAGES, LARGE } from './sheets.js?v=20270102m';
+import { personView } from './person.js?v=20270102m';
+import './edition.js?v=20270102m'; // <marmi-edition>, the same file as marmi.live
+import { envelopePages, INSIDE, insideField, envelopeSet, envelopeFields, onEnvelope } from './envelope.js?v=20270102m';
+import { boxesView } from './boxes.js?v=20270102m';
+import { shiftsView, shiftId, moved, settled, MOVE, UNMOVE, unstruck } from './shifts.js?v=20270102m';
+import { moveBird } from './move.js?v=20270102m';
+import { openPurse } from './purse.js?v=20270102m';
+import { financeView, leaveFinance } from './finance.js?v=20270102m';
+import { veilKeys, veilWork, lastCopy, leaveCopy, nameless, copyOf, approved, secret, unveil, openParts, phoneBook, withPhones, heldCuts, sureEdits, cutId, wasSure } from './veil.js?v=20270102m';
+import { guard, shut, prints, HINT, prizesView } from './viewer.js?v=20270102m';
+import { teamKeys, bossKeys, keysOf, adminKeys, firm, shut as shutBox, unshut, writes, covers, mayWrite, parted, whole, partKey, folded, envelopeOf as sealFor, phonesKey, sees as seesPhones, userOf, call, desk, Gone } from './crew.js?v=20270102m';
+import { usersView, teamTitles } from './users.js?v=20270102m';
+import { shell, turn, between, appCard, slider } from './shell.js?v=20270102m';
+import { countUp, rings, welcome, soonCard, cheer, cheerPicture, endParty } from './touches.js?v=20270102m';
+import { talaPages, talaTables } from './tala.js?v=20270102m';
+import { harvestView, reportPages, rate } from './harvest.js?v=20270102m';
+import { sizesOf, sizesView, sizesDoor } from './sizes.js?v=20270102m';
+import { story, capsule, longPress, holdMenu, shrink, skeleton } from './live.js?v=20270102m';
+import { startPass, passCard, passOffer, enter as byFace } from './pass.js?v=20270102m';
+import { startBell, stopBell, bellCard, bellOffer, badge } from './push.js?v=20270102m';
+import { nightButton } from './night.js?v=20270102m';
+import { figures, statsView, statsSheets } from './stats.js?v=20270102m';
 
 const YEAR = 'مرمي 2027', DEVICE = 'marmi-device', SESSION = 'marmi-admin', STAY = 'marmi-stay', STAFF = 'marmi-staff-device', JOIN = 'marmi-staff-join';
 let STORE = 'marmi-admin-v1', SEALED = 'marmi-admin-sealed';
@@ -812,7 +812,7 @@ async function whatsAll(list, title) {
   if (await share() === false && d.open) { d.close(); byHand(); }
 }
 const waButton = (get, text = 'واتساب') => button(text, async () => { const [pages, name] = await get(); await whats(pages, name); }, 'btn wa');
-const office = () => import('./office.js?v=20270102l');
+const office = () => import('./office.js?v=20270102m');
 
 // ---------- data tab
 const usedCols = c => c.cols.map((t, i) => [t, i]).filter(([t, i]) => t !== 'مالك الفريق' && c.rows.some(r => String(r.v[i] ?? '').trim()));
@@ -2122,15 +2122,36 @@ function figuresOf(list) {
   const told = list.every(g => !RULES[g.c.kind].timed && !isFinal(g.c, g.s));
   return { n, parts: [...told ? [[n.through, list.every(g => g.c.kind === 'hadad') ? 'تأهل للنهائي' : 'متأهل'], n.again && [n.again, 'إعادة'], [n.here - n.through - n.again, n.blank ? 'باقي الحضور' : 'لم يتأهل']] : [[n.here, 'حضر']], [n.away, 'لم يحضر'], n.out && [n.out, 'مستبعد'], n.blank && [n.blank, 'لم يُسجل']].filter(Boolean) };
 }
+// What a competition counts on a day: its groups that are finished, and while none is, what is entered so far. So a rate is always of whole groups.
+function countedOf(l) {
+  const done = l.filter(g => !tally(g.keys, sureOf(g.c, g.s)).blank), base = done.length ? done : l, rest = done.length ? l.filter(g => !done.includes(g)) : [], of = x => x.length ? racesOf(x)[0].part : '';
+  return { base, sure: done.length > 0, part: of(base), late: rest.length ? `${of(rest)} لم ${rest.length > 1 ? 'تُعتمد نتائجها' : 'تُعتمد نتيجتها'} بعد` : '', ...figuresOf(base), groups: done.length > 1 && l[0].c.kind === 'hadad' ? done.map(g => ({ name: groupsOf([g]), t: figuresOf([g]).n })) : [] };
+}
+// In the middle of Arabic words the sign stays after its number.
+const rateIn = t => `\u2066${rate(t)}\u2069`;
+// The whole day, from the same groups: every bird that came over every bird, and هدد التحدي first.
+function dayOfAll(races) {
+  const sure = races.filter(x => x.sure), rows = [...sure].sort((a, b) => (b.kind === 'hadad') - (a.kind === 'hadad')), full = races.length > 0 && races.every(x => x.sure && !x.late);
+  return { rows, full, n: figuresOf(sure.flatMap(x => x.base)).n, late: races.filter(x => !x.sure || x.late).map(x => !x.sure ? x.name : `${x.name} ${x.late.split(' لم ')[0]}`) };
+}
 function storySlides() {
   const now = workday(), all = [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).filter(Boolean))].sort(), sure = g => sureOf(g.c, g.s), day = all.filter(d => d <= now).reverse().find(d => onDay(d).some(g => { const M = sure(g); return g.keys.some(k => M[k]); })) || focusDay(), list = onDay(day), out = [], more = (l, n) => l.length > n + 1 ? [...l.slice(0, n), h('li', { class: 'more' }, `و${l.length - n} غيرهم`)] : l;
   if (!list.length) return out;
   const races = racesOf(list), where = races.length === 1 ? [races[0].name, races[0].part].filter(Boolean).join('، ') : races.length === 2 ? `${races[0].name} و${races[1].name}` : racesText(races.length), { n, parts } = figuresOf(list), dogs = list.some(g => g.c.kind === 'saluki'), count = x => dogs ? String(x) : birdsOf(x), say = `${dateText(day)}، ${where}`;
   const dl = l => h('dl', { class: l.length > 4 ? 'tight' : '' }, l.map(([x, t]) => h('div', {}, h('dd', {}, x), h('dt', {}, t))));
   if (day > now || !n.here && !n.away && !n.out) out.push({ look: 'hur', num: n.all, title: 'الموعد القادم', head: `${count(n.all)} في القرعة`, say, body: [dl([[list.length, 'عدد المجموعات'], [races.length, 'عدد المسابقات']])] });
-  else out.push({ look: 'hur', num: n.here, title: 'حصاد اليوم', head: n.blank ? `حضر ${count(n.here)} حتى الآن من ${n.all}` : `حضر ${count(n.here)} من أصل ${n.all}`, say, body: [dl(parts)] });
-  const won = list.flatMap(g => { const M = official(g.c, g.s), map = byKey.get(g.c.name); return g.keys.filter(k => M[k] && !M[k].q && (M[k].s === 'ت' || M[k].w)).sort((a, b) => (M[a].w || 9) - (M[b].w || 9)).map(k => ({ g, w: M[k].w, name: shownName(map.get(k)) })); }), from = racesOf([...new Set(won.map(x => x.g))]), next1 = from.length === 1 && !won.some(x => x.w) && stagesOf(won[0].g.c)[stagesOf(won[0].g.c).indexOf(won[0].g.s) + 1];
-  if (won.length) { const many = new Set(won.map(x => x.g)).size > 1; out.push({ look: 'jeer', num: won.length, title: won.some(x => x.w) ? 'الفائزون' : won.length === 1 ? 'المتأهل' : 'المتأهلون', head: next1 ? `${won.length} إلى ${next1 === 'semi' ? 'تصفيات' : 'نهائي'} ${nice(won[0].g.c)}` : from.length === 1 ? from[0].name : `من ${racesText(from.length)}`, say: dateText(day), body: [h('ol', {}, more(won.map(x => h('li', {}, h('b', {}, x.name), (many || x.w) && h('small', {}, x.w ? `المركز ${['', 'الأول', 'الثاني', 'الثالث'][x.w]}` : from.length === 1 ? groupsOf([x.g]) : x.g.name))), 6))] }); }
+  else {
+    const told = races.map(x => ({ ...x, kind: x.l[0].c.kind, ...countedOf(x.l) })), shown = told.filter(x => x.n.all > x.n.blank), few = shown.length < 5, looks = ['hur', 'jeer'];
+    const won = shown.flatMap(x => x.base.flatMap(g => { const M = official(g.c, g.s), map = byKey.get(g.c.name); return g.keys.filter(k => M[k] && !M[k].q && (M[k].s === 'ت' || M[k].w)).sort((a, b) => (M[a].w || 9) - (M[b].w || 9)).map(k => ({ g, x, w: M[k].w, name: shownName(map.get(k)) })); }));
+    const through1 = won => { if (!won.length) return; const from = racesOf([...new Set(won.map(x => x.g))]), next1 = from.length === 1 && !won.some(x => x.w) && stagesOf(won[0].g.c)[stagesOf(won[0].g.c).indexOf(won[0].g.s) + 1], many = new Set(won.map(x => x.g)).size > 1; out.push({ look: 'jeer', num: won.length, title: won.some(x => x.w) ? 'الفائزون' : won.length === 1 ? 'المتأهل' : 'المتأهلون', head: next1 ? `${won.length} إلى ${next1 === 'semi' ? 'تصفيات' : 'نهائي'} ${nice(won[0].g.c)}` : from.length === 1 ? from[0].name : `من ${racesText(from.length)}`, say: dateText(day), body: [h('ol', {}, more(won.map(x => h('li', {}, h('b', {}, x.name), (many || x.w) && h('small', {}, x.w ? `المركز ${['', 'الأول', 'الثاني', 'الثالث'][x.w]}` : from.length === 1 ? groupsOf([x.g]) : x.g.name))), 6))] }); };
+    // Each competition by itself, with its own rate, and who goes through from it.
+    if (few) for (const x of shown) { const c = v => x.kind === 'saluki' ? String(v) : birdsOf(v); out.push({ look: 'hur', num: x.n.here, title: x.name, head: x.sure ? `نسبة الحضور ${rateIn(x.n)}` : `حضر ${c(x.n.here)} حتى الآن من ${x.n.all}`, say: [x.sure && `حضر ${c(x.n.here)} من ${x.n.all}`, x.part, dayWord(day)].filter(Boolean).join('، '), body: [dl(x.parts), x.late && h('p', { class: 'st-late' }, x.late)].filter(Boolean) }); through1(won.filter(w => w.x === x)); }
+    // Then the day: each competition on a line, and every bird of them together.
+    const d = dayOfAll(told), line = (name, t, cls = '') => h('li', { class: cls }, h('b', {}, name), h('small', {}, `${t.here} من ${t.all}`), h('i', { dir: 'ltr' }, rate(t)));
+    if (d.rows.length > 1) out.push({ look: 'hur', num: rate(d.n), title: d.full ? 'حضور اليوم كامل' : 'الحضور حتى الآن', head: `نسبة الحضور ${rateIn(d.n)}`, say: `حضر ${count(d.n.here)} من ${d.n.all}، ${dateText(day)}`, body: [h('ul', { class: 'st-rates' }, more(d.rows.map(x => line([x.name, d.rows.length < 4 && x.part].filter(Boolean).join('، '), x.n)), 5)), !d.full && h('p', { class: 'st-late' }, `لم تُعتمد بعد: ${d.late.length > 3 ? racesText(d.late.length) : d.late.join('، ')}`)].filter(Boolean) });
+    else if (!few) out.push({ look: 'hur', num: n.here, title: 'الحضور حتى الآن', head: `حضر ${count(n.here)} حتى الآن من ${n.all}`, say, body: [dl(parts)] });
+    if (!few) through1(won);
+  }
   const next = all.find(d => d > day), l = next ? onDay(next) : [], periods = ['am', '', 'pm'].map(p => [p, racesOf(l.filter(g => (g.period || '') === p))]).filter(([, r]) => r.length), room = Math.max(1, Math.floor(6 / periods.length));
   if (l.length) out.push({ look: 'dune', title: next === now ? 'مواعيد اليوم' : next === nextDay(now) ? 'مواعيد بكرة' : 'المواعيد بعدها', say: dateText(next), body: periods.map(([p, r]) => h('div', { class: 'st-when' }, p && h('h4', {}, clockOf(p)[0], h('small', {}, clockOf(p)[1])), h('span', {}, p ? PERIOD[p] : 'بدون فترة'), h('ul', {}, more(r.map(x => h('li', {}, h('b', {}, x.name), h('small', {}, x.part), h('i', {}, x.birds))), room)))) });
   if (l.length) out.at(-1).head = `${l.some(g => g.c.kind === 'saluki') ? `${l.reduce((n, g) => n + g.keys.length, 0)} مشاركة` : birdsOf(l.reduce((n, g) => n + g.keys.length, 0))} في القرعة`;
@@ -2139,20 +2160,20 @@ function storySlides() {
 // ---------- the page of news of the day (harvest.js), for the chairman and the head of the committee alone
 const isOffice = () => !!me.team && OFFICES.includes(me.user);
 function harvestOf(day) {
-  const first = DATA.schedule?.first, index = d => first ? Math.round((Date.parse(d) - Date.parse(first)) / 864e5) : 0, list = onDay(day), { n, parts } = figuresOf(list), dogs = list.some(g => g.c.kind === 'saluki'), birds = x => dogs ? String(x) : birdsOf(x), again = [];
-  const races = racesOf(list).map(({ l, name, part }) => {
-    const { c, s } = l[0], t = figuresOf(l).n, M = sureOf(c, s), map = byKey.get(c.name), mine = new Map(l.flatMap(g => g.keys.map(k => [k, g.n]))), one = k => map.get(k) || map.get(birdOf(k)), last = isFinal(c, s), many = l.length > 1, next = stagesOf(c)[stagesOf(c).indexOf(s) + 1];
+  const first = DATA.schedule?.first, index = d => first ? Math.round((Date.parse(d) - Date.parse(first)) / 864e5) : 0, list = onDay(day), dogs = list.some(g => g.c.kind === 'saluki'), birds = x => dogs ? String(x) : birdsOf(x), again = [];
+  const races = racesOf(list).map(({ l: every, name }) => {
+    const own = countedOf(every), l = own.base, { c, s } = l[0], t = own.n, M = sureOf(c, s), map = byKey.get(c.name), mine = new Map(l.flatMap(g => g.keys.map(k => [k, g.n]))), one = k => map.get(k) || map.get(birdOf(k)), last = isFinal(c, s), many = l.length > 1, next = stagesOf(c)[stagesOf(c).indexOf(s) + 1];
     // In الدعو the times of every group decide together, so nobody has gone through before all of them are in.
     const over = !RULES[c.kind].timed || !tally(orderOf(c, s).flat(), M).blank, line = k => ({ name: shownName(one(k)), time: M[k]?.t || '', at: many ? `المجموعة ${mine.get(k)}` : '' });
     const went = last || !over ? [] : through(c.kind, orderOf(c, s), M, passCount(c, s)).keys.filter(k => mine.has(k) && one(k)).map(line);
     const won = !last || t.blank ? [] : winners(c.kind, [l.flatMap(g => g.keys)], M).keys.map((k, i) => k && one(k) && { ...line(k), place: i + 1 }).filter(Boolean);
-    const back = c.kind === 'hadad' && s === 'main' ? repeatsOf(orderOf(c, s), M).filter(x => mine.has(x.k)) : []; for (const x of back) { const d = x.to && dayOf(c, s, x.to), p = x.to && periodOf(c, s, x.to); again.push({ name: shownName(one(x.k)), when: !x.to ? 'الموعد يتحدد لاحقًا' : [d && dayWord(d), p && PERIOD[p], `المجموعة ${x.to}`].filter(Boolean).join('، ') }); }
-    return { name, part, t, went, won, again: back.length, next: `${next === 'semi' ? 'تصفيات' : 'نهائي'} ${nice(c)}`, chooses: !RULES[c.kind].timed && !last };
+    const back = c.kind === 'hadad' && s === 'main' ? repeatsOf(orderOf(c, s), M).filter(x => mine.has(x.k)) : []; const repeats = back.map(x => { const d = x.to && dayOf(c, s, x.to), p = x.to && periodOf(c, s, x.to); return { name: shownName(one(x.k)), when: !x.to ? 'الموعد يتحدد لاحقًا' : [d && dayWord(d), p && PERIOD[p], `المجموعة ${x.to}`].filter(Boolean).join('، ') }; }); again.push(...repeats);
+    return { ...own, kind: c.kind, name, t, went, won, again: back.length, repeats, sameAgain: repeats.length && new Set(repeats.map(x => x.when)).size === 1 ? repeats[0].when : '', next: `${next === 'semi' ? 'تصفيات' : 'نهائي'} ${nice(c)}`, chooses: !RULES[c.kind].timed && !last };
   });
-  const days = harvestDays(), now = workday(), after = [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).filter(d => d > day))].sort()[0], l = after ? onDay(after) : [], sum = l.reduce((a, g) => a + g.keys.length, 0);
+  const all = dayOfAll(races), n = all.rows.length ? all.n : figuresOf(list).n, days = harvestDays(), now = workday(), after = [...new Set([...everyGroup()].map(g => dayOf(g.c, g.s, g.n)).filter(d => d > day))].sort()[0], l = after ? onDay(after) : [], sum = l.reduce((a, g) => a + g.keys.length, 0);
   const next = l.length > 0 && { title: after === now ? 'برنامج اليوم' : after === nextDay(now) ? 'برنامج بكرة' : after === nextDay(day) ? 'برنامج اليوم التالي' : 'الموعد التالي', date: dayWord(after), total: l.some(g => g.c.kind === 'saluki') ? `${sum} مشاركة` : birdsOf(sum), periods: ['am', '', 'pm'].map(p => ({ name: p ? PERIOD[p] : 'بدون فترة', clock: p ? clockOf(p) : null, races: racesOf(l.filter(g => (g.period || '') === p)).map(x => ({ name: x.name, part: x.part, birds: x.birds })) })).filter(p => p.races.length) };
-  const said = d => { const x = onDay(d), f = figuresOf(x).n; return [`حضر ${x.some(g => g.c.kind === 'saluki') ? f.here : birdsOf(f.here)} من ${f.all}`, racesOf(x).map(r => r.name).slice(0, 3).join(' و')].join('، '); };
-  return { day, date: dateText(day), index: index(day), races, n, parts, birds, again, sameAgain: again.length && new Set(again.map(x => x.when)).size === 1 ? again[0].when : '', next, past: days.filter(d => d !== day).reverse().slice(0, 6).map(d => ({ day: d, date: dayWord(d), index: index(d), say: said(d) })) };
+  const said = d => { const x = onDay(d), t = dayOfAll(racesOf(x).map(r => ({ ...r, kind: r.l[0].c.kind, ...countedOf(r.l) }))), f = t.rows.length ? t.n : figuresOf(x).n; return [t.rows.length && `نسبة الحضور ${rateIn(f)}`, `حضر ${x.some(g => g.c.kind === 'saluki') ? f.here : birdsOf(f.here)} من ${f.all}`, racesOf(x).map(r => r.name).slice(0, 3).join(' و')].filter(Boolean).join('، '); };
+  return { day, date: dateText(day), index: index(day), races, all, n, birds, again, next, past: days.filter(d => d !== day).reverse().slice(0, 6).map(d => ({ day: d, date: dayWord(d), index: index(d), say: said(d) })) };
 }
 // The days that have a final result, up to today.
 const harvestDays = () => { const now = workday(); return [...new Set([...everyGroup()].filter(g => { const M = sureOf(g.c, g.s); return g.keys.some(k => M[k]); }).map(g => dayOf(g.c, g.s, g.n)).filter(d => d && d <= now))].sort(); };
@@ -2540,7 +2561,7 @@ async function openSite(data) {
   setUp();
   followDraws();
   await freshStart(); await clearPublished(); setUp();
-  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270102l`).href, onload: ok, onerror: no })))));
+  await Promise.all(['app', 'shell'].map(f => new Promise((ok, no) => document.head.append(h('link', { rel: 'stylesheet', href: url(`admin/${f}.css?v=20270102m`).href, onload: ok, onerror: no })))));
   await Promise.all([document.fonts.load('400 20px Tajawal', 'مرمي'), document.fonts.load('700 20px Tajawal', 'مرمي'), ...Object.keys(IMAGES).filter(id => !LARGE.some(([x]) => x === id)).map(picture)]);
   for (const s of document.querySelectorAll('style')) s.remove();
   await openMoney(); if (me.team) guard(shutHere, me.view ? HINT : NOTMINE); else if (me.view) guard(); if (!inScope(comp)) comp = DATA.comps.find(inScope) || comp;

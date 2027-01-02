@@ -1,5 +1,5 @@
 // More touches of an application: the story of the day, the group that is running, the long press on a participant, and the shape of the page while its data opens.
-import { h } from './ui.js?v=20270102l';
+import { h } from './ui.js?v=20270102m';
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia('(max-width:860px)');
 
 // ---------- the story of the day: slides that turn by themselves. A touch on the left goes on, on the right goes back, and a finger that stays holds it.
@@ -7,12 +7,12 @@ const STAY = 6000;
 // The photographs, and who took them: their licences ask for the name. The bird of the first two stands in front of the figure, cut out of its own photograph.
 const LOOKS = { hur: { front: true, by: 'تصوير: Qatari، رخصة CC BY 2.0، مع تعديل' }, jeer: { front: true, by: 'تصوير: P. Hughes، رخصة CC BY 4.0، مع تعديل' }, dune: { by: 'تصوير: Nmvriend، رخصة CC BY-SA 4.0، مع قص' } };
 const photo = n => new URL(`img/harvest-${n}.webp`, import.meta.url).href;
-const scene = ({ look, num }) => h('div', { class: 'st-scene', 'aria-hidden': 'true' }, h('img', { class: 'st-back', src: photo(look), alt: '' }), num != null && h('b', { class: 'st-num', 'data-n': String(num).length }, num), LOOKS[look].front && h('img', { class: 'st-front', src: photo(`${look}-front`), alt: '' }), h('i', {}));
+const scene = ({ look, num }) => h('div', { class: 'st-scene', 'aria-hidden': 'true' }, h('img', { class: 'st-back', src: photo(look), alt: '' }), num != null && h('b', { 'data-n': String(num).length, class: /%/.test(num) ? 'st-num st-pct' : 'st-num' }, num), LOOKS[look].front && h('img', { class: 'st-front', src: photo(`${look}-front`), alt: '' }), h('i', {}));
 export function story(slides, name) {
   for (const { look } of slides) for (const n of LOOKS[look].front ? [look, `${look}-front`] : [look]) new Image().src = photo(n);
   let at = 0, began = 0, left = STAY, timer = 0, held = 0;
   const bars = slides.map(() => h('i', {}, h('b', {}))), stage = h('div', { class: 'st-stage', 'aria-live': 'polite' });
-  const d = h('dialog', { class: 'story', 'aria-label': name }, h('div', { class: 'st-bars', 'aria-hidden': 'true' }, bars), h('header', {}, h('b', {}, 'مرمي 2027'), h('button', { type: 'button', class: 'st-close', 'aria-label': 'إغلاق', onclick: () => d.close() }, '×')), stage,
+  const d = h('dialog', { class: 'story', 'aria-label': name }, h('div', { class: 'st-bars', 'aria-hidden': 'true' }, bars), h('header', {}, h('b', {}, 'حصاد اليوم'), h('button', { type: 'button', class: 'st-close', 'aria-label': 'إغلاق', onclick: () => d.close() }, '×')), stage,
     h('button', { type: 'button', class: 'st-side prev', 'aria-label': 'السابق' }), h('button', { type: 'button', class: 'st-side on', 'aria-label': 'التالي' }));
   const run = () => { clearTimeout(timer); began = performance.now(); d.classList.remove('held'); if (!calm.matches) timer = setTimeout(() => go(at + 1), left); };
   const go = n => { if (n >= slides.length) return d.close(); at = Math.max(0, n); left = STAY; bars.forEach((b, i) => { b.className = i < at ? 'done' : ''; if (i === at) { void b.offsetWidth; b.className = 'now'; } }); const x = slides[at]; d.dataset.look = x.look; stage.replaceChildren(scene(x), h('section', {}, h('h2', {}, x.title), h('div', { class: 'st-low' }, x.head && h('h3', {}, x.head), x.say && h('p', {}, x.say), ...x.body, h('cite', {}, LOOKS[x.look].by)))); run(); };
