@@ -35,7 +35,7 @@ export async function startPass(x) {
   deal = x; if (!HERE()) return x.again(); await look(); x.again();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && (bad || !able)) look().then(changed => changed && deal.again()); });
 }
-async function look() { const was = `${bad}${able}${!!list}`; able = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false); try { await load(); bad = false; } catch (e) { bad = true; console.warn(e); } return was !== `${bad}${able}${!!list}`; }
+async function look() { const was = `${bad}${able}${!!list}`; able = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false); try { if (able || keep(MINE)) await load(); else list = []; bad = false; } catch (e) { bad = true; console.warn(e); } return was !== `${bad}${able}${!!list}`; }
 const load = async () => { list = (await call('/api/team/pass', { key: deal.key() })).list; if (keep(MINE) && !list.some(p => p.id === keep(MINE))) keep(MINE, null); };
 const on = () => !!keep(MINE) && !!list?.some(p => p.id === keep(MINE));
 async function turnOn() {
