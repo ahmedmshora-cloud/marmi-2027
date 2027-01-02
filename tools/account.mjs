@@ -15,8 +15,8 @@ const keys = async (pass, key) => {
 const packed = async ({ team, safe, v }, may, user, password) => { const k = await keysOf(user, password), box = await shut(k.wrap, await envelopeOf(may, user, team, { view: v.view, mask: Buffer.from(v.mask).toString('base64') })); return { proof: k.proof, box, wrap: await shut(safe, k.wrap) }; };
 // Opened once with the new password, and signed out again.
 const tried = async (user, proof) => { const x = await call('/api/team/login', { body: { user, proof, device: 'check' } }); await call('/api/team/out', { key: x.token, body: {} }); return x; };
-export async function account({ pass, key, title, user }) {
-  const may = FIRST.find(([t]) => t === title)?.[1]; if (!may) throw new Error(`no ready account called ${title}`); if (!USER.test(user)) throw new Error('the login is marmi and a number');
+export async function account({ pass, key, title, user, may = FIRST.find(([t]) => t === title)?.[1] }) {
+  if (!may) throw new Error(`no ready account called ${title}`); if (!USER.test(user)) throw new Error('the login is marmi and a number');
   const K = await keys(pass, key), { boss } = K;
   const { users } = await call('/api/team/list', { key: boss }), twin = users.find(u => u.user === user || u.title === title); if (twin) throw new Error(`${twin.user} is there already, for ${twin.title}. Nothing was changed.`);
   const password = newPassword(), sent = await packed(K, may, user, password);
