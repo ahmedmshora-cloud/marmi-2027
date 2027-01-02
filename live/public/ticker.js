@@ -19,7 +19,7 @@ export function news(v) {
     const w = x.w || isFinal(r) && x.place <= 3 && (r.done && x.place);
     if (w) out.push([`المركز ${PLACE[w]}`, `${x.name}، ${name(r)}${x.t ? `، ${x.t}` : ''}`, 'win']); else if (x.q) out.push(['متأهل', `${x.name}، ${name(r)}${span([r])}`, 'win']);
   }
-  for (const x of v.twice || []) out.push(['إعادة', `${x.name}، ${x.comp}، الشريحة ${x.chip}، ${dayName(x.date)} ${dayText(x.date)}، ${PERIOD[x.period]}، المجموعة ${x.group}`, 'win']);
+  for (const x of v.twice || []) if (x.at > Date.now()) out.push(['إعادة', `${x.name}، ${x.comp}، الشريحة ${x.chip}، ${dayName(x.date)} ${dayText(x.date)}، ${PERIOD[x.period]}، المجموعة ${x.group}`, 'win']);
   const by = new Map(); for (const r of races) { const k = r.period + r.comp + r.stage; if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
   const tag = now ? 'اليوم' : days === 1 ? 'غدًا' : `${dayName(v.date)} ${dayText(v.date)}`;
   for (const rs of by.values()) out.push([tag, `${name(rs[0])}${span(rs)}، ${PERIOD[rs[0].period]}${rs[0].come ? `، التواجد ${rs[0].come}` : ''}، ${people(rs.reduce((n, r) => n + r.count, 0))}`, 'part']);
@@ -43,6 +43,8 @@ export function ticker(root) {
     label.textContent = v.date === v.today ? 'أخبار اليوم' : 'أخبار مرمي'; if (text && !now && !still) { next = list; text = t; } else { text = t; next = null; lay(list); }
   }
   track.addEventListener('animationiteration', () => { if (next) { const l = next; next = null; lay(l); } });
+  // A bird that runs again leaves the news when its turn begins.
+  setInterval(() => { if (v?.twice?.length) write(); }, 20000);
   // The items lie on one another, so the card keeps the height of the longest and nothing below it moves.
   setInterval(() => {
     const all = track.firstChild?.children; if (!phone.matches || still || document.hidden || !all || root.matches(':focus-within')) return;
