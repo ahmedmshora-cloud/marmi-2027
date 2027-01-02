@@ -1,20 +1,10 @@
 // The birds of هدد التحدي that still need an inspection. The status is kept in the notes column, as the registration file has it, so a change is logged, synced and taken back like any other correction.
-import { h, fold, button, toast } from './ui.js?v=20270102v';
-import { sheetPages } from './sheets.js?v=20270102v';
+import { h, fold, button, toast } from './ui.js?v=20270102u';
+import { sheetPages } from './sheets.js?v=20270102u';
+import { needsLook, wasLooked, turned, setTurned, setLook } from './notes.js?v=20270102u';
+export { needsLook, wasLooked, turned, setTurned, setLook };
 
-const NEEDS = /[يت]حتاج\s+(?:[إا]لى\s+|ل)?معاينة/, DONE = /تمت المعاينة(?:\s+\d{1,2}-\d{1,2}-\d{4})?/, NEED = 'يحتاج معاينة';
 export const EARLY = 'تسجيل مبكر';
-export const needsLook = note => NEEDS.test(note || ''), wasLooked = note => !needsLook(note) && DONE.test(note || '');
-// A bird that was turned down: why, and the chip that was read. It stays among those that need an inspection, and the words go when it passes.
-const TURNED = /[؛\s]*المعاينة مرفوضة: ([^؛]*?)(?: \(المقروءة (\S+)\))?\s*(?=؛|$)/;
-export const turned = note => { const m = String(note || '').match(TURNED); return m ? { why: m[1], read: m[2] || '' } : null; };
-export const setTurned = (note, why, read = '') => { const s = String(note || '').replace(TURNED, '').trim(); return why ? [s, `المعاينة مرفوضة: ${why.replace(/؛/g, '،').replace(/\s+/g, ' ').trim()}${read ? ` (المقروءة ${read})` : ''}`].filter(Boolean).join('؛ ') : s; };
-// `day` as 28-12-2026. Without it the words are only taken away.
-export function setLook(note, need, day = '') {
-  const s = need ? String(note || '') : setTurned(note, '');
-  if (need) return needsLook(s) ? s : DONE.test(s) ? s.replace(DONE, NEED) : [NEED, s].filter(Boolean).join('؛ ');
-  return day ? s.replace(NEEDS, `تمت المعاينة ${day}`) : s.replace(NEEDS, '').replace(/^[\s؛.،]+/, '').trim();
-}
 
 export function lookSheet(rows, date, year, placed = false) {
   const cols = [{ head: 'م', w: 6, pad: 2, size: 11.5, get: (r, i) => i + 1, bold: false }, ...placed ? [['المجموعة', 0], ['الترتيب', 1]].map(([head, i]) => ({ head, w: 9, headSize: 10.5, size: 12, get: r => r.at?.[i] ?? '--' })) : [{ head: 'رقم الطلب', headSize: 10.5, w: 10, size: 12, get: r => r.no }], { head: 'الاسم', w: placed ? 38 : 40, size: 12, align: 'r', pad: 6, whole: true, get: r => r.n }, { head: 'الجنسية', w: 12, size: 11.5, get: r => r.nat || '--' }, { head: 'الجوال', w: 19, size: 11.5, ltr: true, get: r => r.p || '--' }, { head: 'الشريحة', w: placed ? 25 : 22, size: 11.5, ltr: true, get: r => r.c || '--' }];

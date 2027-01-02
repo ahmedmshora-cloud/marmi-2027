@@ -1,5 +1,6 @@
 // What the accounts that only look receive: the same data without phones, personal numbers, how the draw was made, and the work of the staff.
 // The hiding happens before anything is sealed for them, here on the working devices and in tools/encrypt.js, so what is hidden never reaches their device. Their key opens this copy only: the key the working devices share is not in it and cannot be worked out from it.
+import { NOTES, brief } from './notes.js?v=20270102u';
 const enc = new TextEncoder(), hexOf = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const mac = async (key, text) => crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), enc.encode(text));
 // From the shared key of the working devices: what the viewers open, what stands for a hidden number, and what lets a working device send the copy.
@@ -20,12 +21,14 @@ function walk(x, cols, on, known, kind) {
   const text = s => { const t = s.replace(/\d{7,}/g, m => known.has(m) ? HID : m); return !kind || kind === 'ring' && t.replace(INSIDE, '').trim() === '' ? t.replace(INSIDE, HID) : t; };
   const hide = v => typeof v === 'string' || typeof v === 'number' ? v === '' ? '' : on(String(v)) : Array.isArray(v) ? v.map(hide) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, y]) => [k, ['at', 'by', 'k'].includes(k) ? y : hide(y)])) : v;
   if (typeof x === 'string') return text(x);
+  if (Array.isArray(x) && x.length === 3 && typeof x[0] === 'string' && NOTES.test(x[0])) return [x[0], ...x.slice(1).map(y => text(brief(y)))];
   if (Array.isArray(x)) return typeof x[0] === 'string' && x.length === 3 && SECRET.test(x[0]) ? [x[0], hide(x[1]), hide(x[2])] : x.map(y => walk(y, cols, on, known, kind)); // [column, before, after] in the log of a team
   if (!x || typeof x !== 'object') return x;
-  const secret = typeof x.col === 'string' && SECRET.test(x.col);
+  const secret = typeof x.col === 'string' && SECRET.test(x.col), note = typeof x.col === 'string' && NOTES.test(x.col);
   return Object.fromEntries(Object.entries(x).map(([k, v]) => {
     if (FIELD.has(k) || SECRET.test(k) || secret && (k === 'from' || k === 'to')) return [k, hide(v)];
-    if (k === 'v' && Array.isArray(v) && cols) return [k, v.map((y, i) => SECRET.test(cols[i] || '') ? hide(y) : walk(y, cols, on, known, kindOf(cols[i] || '')))];
+    if (note && (k === 'from' || k === 'to')) return [k, text(brief(v))]; if (NOTES.test(k)) return [k, v && typeof v === 'object' ? { ...v, ...('from' in v ? { from: text(brief(v.from)) } : {}), ...('to' in v ? { to: text(brief(v.to)) } : {}) } : text(brief(v))];
+    if ((k === 'v' || k === 'base') && Array.isArray(v) && cols) return [k, v.map((y, i) => NOTES.test(cols[i] || '') ? text(brief(y)) : SECRET.test(cols[i] || '') ? hide(y) : walk(y, cols, on, known, kindOf(cols[i] || '')))];
     return [k, KEEP.has(k) && typeof v !== 'object' ? v : walk(v, cols, on, known, kindOf(['from', 'to'].includes(k) && x.col || k))];
   }));
 }
@@ -64,7 +67,7 @@ export const approved = (r, again = false) => { const { undo, back, ...x } = r; 
 export const nameless = ({ acts, log, ...rest }) => unsigned(rest);
 export const veilWork = async (...x) => nameless(await hidden(...x));
 // The copy carries the work it was made from and how it was made, so one from before a change of what is hidden is made again.
-export const copyOf = sha => `${sha}-4`;
+export const copyOf = sha => `${sha}-5`;
 async function hidden(all, cols, mask) {
   const doc = { ...all, results: each(all.results, r => approved(r)), ...(all.edits ? { edits: sureEdits(all) } : {}) };
   const added = Object.entries(doc.added || {}), out = await veil([[only(doc, WORK), null], ...added.map(([c, l]) => [l, cols(c)])], mask);
@@ -88,7 +91,7 @@ export function sectionData(seen, kind) {
   return { ...rest, comps, order: seen.comps.flatMap((c, i) => c.kind === kind ? [i] : []), draws: Object.fromEntries(Object.entries(seen.draws || {}).filter(([id]) => has.has(id.split('|')[0]))), ...(seen.transfers ? { transfers: seen.transfers.filter(of) } : {}), ...(seen.struck ? { struck: seen.struck.filter(of) } : {}), ...(seen.teams ? { teams: seen.teams.filter(x => teams.has(x.t)).map(x => only(x, ['t', 'last', 'was', 'sort'])) } : {}) };
 }
 // Whether a correction holds what a section does not get: a phone, a personal number, or text that hides one.
-export const secret = (col, ...values) => SECRET.test(col || '') || values.some(v => { const s = String(v ?? ''); return s.includes(HID) || walk(s, null, x => x, new Set(), kindOf(col || '')) !== s; });
+export const secret = (col, ...values) => SECRET.test(col || '') || NOTES.test(col || '') && values.some(v => brief(v) !== String(v ?? '')) || values.some(v => { const s = String(v ?? ''); return s.includes(HID) || walk(s, null, x => x, new Set(), kindOf(col || '')) !== s; });
 // Of the work of the devices, what each section needs beside its own: who was added, removed and moved, and corrections whose text hides a number.
 export async function openParts(doc, comps, row, mask) {
   const x = await hidden(doc, n => comps.find(c => c.name === n)?.cols || [], mask), out = {};
